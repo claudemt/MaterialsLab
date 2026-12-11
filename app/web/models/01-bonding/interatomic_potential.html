@@ -1,0 +1,1102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       原子间势能曲线 · 模型专属样式（纯 Canvas 2D）
+       物理：Lennard-Jones 12-6 势（教材 2.3.5 脚注 / 习题 B13）
+             E(r) = 4ε[(σ/r)^12 − (σ/r)^6]
+             r0 = 2^(1/6)σ,  E0 = ε,  k = 72ε/r0²
+             展开 E = −E0 + c x² − g x³ , c = 36ε/r0² , g = 252ε/r0³
+             α = 3g k_B /(4c² r0) = 0.14583 k_B/ε
+       语义色：E(r)→c-e ; F_N→c-f ; F_A→c-fa ; F_R→c-fr
+               能级线→c-lvl ; 转折点→c-turn ; ⟨r⟩→c-mean ; 漂移→c-drift
+       ======================================================== */
+    :root {
+      --c-e: #22d3ee;
+      --c-f: #f59e0b;
+      --c-fa: #38bdf8;
+      --c-fr: #f472b6;
+      --c-lvl: #ef4444;
+      --c-turn: #a78bfa;
+      --c-mean: #10b981;
+      --c-drift: #fb923c;
+      --theme-color: var(--c-e);
+    }
+.light-theme {
+      --c-e: #0891b2;
+      --c-f: #d97706;
+      --c-fa: #0284c7;
+      --c-fr: #db2777;
+      --c-lvl: #dc2626;
+      --c-turn: #7c3aed;
+      --c-mean: #059669;
+      --c-drift: #ea580c;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      grid-template-rows: min-content minmax(0, 1fr) minmax(0, auto);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.goal { font-size: 12px; line-height: 1.55; color: var(--text-sub); background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); padding: 8px 10px; }
+.formula-strip { font-family: var(--font-mono); font-size: 12.5px; line-height: 1.7; color: var(--text-sub); word-break: break-word; }
+.src-note { font-size: 12px; color: var(--text-muted); }
+.badge { display: inline-block; font-size: 9.5px; font-weight: 800; line-height: 1.3; padding: 1px 6px; margin-left: 5px; border-radius: 99px; border: 1px solid var(--panel-border); color: var(--text-muted); vertical-align: middle; white-space: nowrap; }
+.stage-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stage-name { font-size: 18px; font-weight: 900; color: var(--text-main); }
+.stage-badge { font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--panel-border); white-space: nowrap; }
+.stage-badge.harm { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.45); color: #34d399; }
+.light-theme .stage-badge.harm { color: #059669; }
+.stage-badge.anh { background: rgba(251,146,60,0.15); border-color: rgba(251,146,60,0.5); color: #fb923c; }
+.light-theme .stage-badge.anh { color: #c2410c; }
+.stage-badge.diss { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.5); color: #f87171; }
+.light-theme .stage-badge.diss { color: #dc2626; }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 9px; row-gap: 4px; font-size: 12.5px; color: var(--text-sub); line-height: 1.45; align-items: baseline; }
+.readout .k { font-weight: 700; white-space: nowrap; }
+.readout .v { font-family: var(--font-mono); font-weight: 700; color: var(--text-main); text-align: left; }
+.sec-line { margin-top: 4px; padding-top: 7px; border-top: 1px dashed var(--panel-border); font-size: 12px; font-weight: 800; color: var(--text-muted); letter-spacing: 0.5px; }
+.note-small { font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.snap-block { display: flex; flex-direction: column; gap: 8px; }
+.snap-block.empty { display: none; }
+.snap-grid { display: grid; grid-template-columns: auto 1fr 1fr; column-gap: 8px; row-gap: 3px; font-size: 12.5px; color: var(--text-sub); }
+.snap-grid .h { font-weight: 800; color: var(--text-muted); font-size: 12px; }
+.snap-grid .c { font-family: var(--font-mono); font-weight: 700; color: var(--text-main); }
+.snap-grid .c.old { color: var(--text-muted); }
+.legend-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 3px; padding-top: 8px; border-top: 1px dashed var(--panel-border); }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; touch-action: none; }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 7px; flex-shrink: 0; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.stage-name { font-size: 16px; }
+.readout { font-size: 12.5px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<script defer src="../../assets/canvas-resize-bridge.js" data-ms-canvas-resize="1"></script>
+
+  
+  
+  
+  
+
+  
+  
+  
+  
+
+  <link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">势能曲线计算中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">原子间势能曲线</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+
+      <div class="stage-row">
+        <span class="stage-name" id="s-mat">钨 W</span>
+        <span class="stage-badge anh" id="s-badge">非简谐振动</span>
+      </div>
+
+      
+      <div class="readout" id="ro-key">
+        <span class="k" id="k-drift">⟨r⟩−\(r_{0}\)</span><span class="v" id="s-drift">—</span>
+        <span class="k" id="k-alpha">膨胀系数 \(\alpha\)</span><span class="v" id="s-alpha">—</span>
+      </div>
+
+      <div class="snap-block empty" id="snap-block">
+        <div class="sec-line" id="t-sec-snap">快照对比</div>
+        <div class="snap-grid">
+          <span class="h"></span><span class="h" id="t-cur">当前</span><span class="h" id="t-old">快照</span>
+          <span class="k" id="k-sm">材料</span><span class="c" id="sn-cur-m">—</span><span class="c old" id="sn-old-m">—</span>
+          <span class="k">\(E_{0}\)</span><span class="c" id="sn-cur-e">—</span><span class="c old" id="sn-old-e">—</span>
+          <span class="k">k</span><span class="c" id="sn-cur-k">—</span><span class="c old" id="sn-old-k">—</span>
+          <span class="k">\(\alpha\)</span><span class="c" id="sn-cur-a">—</span><span class="c old" id="sn-old-a">—</span>
+        </div>
+      </div>
+
+      <div class="legend-row">
+        <div class="legend-item"><div class="dot e"></div><span id="t-legE">E(r)</span></div>
+        <div class="legend-item"><div class="dot lvl"></div><span id="t-legLvl">振动能级</span></div>
+        <div class="legend-item"><div class="dot mean"></div><span id="t-legMean">⟨r⟩</span></div>
+        <div class="legend-item"><div class="dot drift"></div><span id="t-legDrift">漂移轨迹</span></div>
+      </div>
+
+      
+      <div class="goal" id="t-goal"></div>
+      <div class="status-desc" id="t-desc"></div>
+      <div class="readout mp-fold" id="ro-geom">
+        <span class="k" id="k-r0">间距 \(r_{0}\)</span><span class="v" id="s-r0">—</span>
+        <span class="k" id="k-E0">阱深 \(E_{0}\)</span><span class="v" id="s-E0">—</span>
+        <span class="k" id="k-kk">曲率 k</span><span class="v" id="s-kk">—</span>
+        <span class="k" id="k-Emod">模量 E</span><span class="v"><span id="s-Emod">—</span><span class="badge" id="t-bEmod">示意</span></span>
+        <span class="k" id="k-fmax">最大吸引力</span><span class="v" id="s-fmax">—</span>
+      </div>
+      <div class="sec-line mp-fold" id="t-sec-vib">振动状态</div>
+      <div class="readout mp-fold">
+        <span class="k" id="k-T">温度 T</span><span class="v" id="s-T"><span id="s-Tn">—</span> (k<sub>B</sub>T = <span id="s-kT">—</span> eV)</span>
+        <span class="k" id="k-turn">转折点</span><span class="v" id="s-turn">—</span>
+        <span class="k" id="k-mean">中心 ⟨r⟩</span><span class="v" id="s-mean">—</span>
+        <span class="k" id="k-tm">熔点</span><span class="v" id="s-tm">—</span>
+      </div>
+      <div class="legend-row mp-fold">
+        <div class="legend-item"><div class="dot f"></div><span id="t-legF">\(F_{N}\)</span></div>
+        <div class="legend-item"><div class="dot turn"></div><span id="t-legTurn">转折点</span></div>
+      </div>
+      <div class="formula-strip" id="t-formula"></div>
+      <div class="note-small" id="t-ro"></div>
+      <div class="note-small" id="s-honest" data-no-math="1"></div>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="render-canvas"></canvas>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-preset">材料预设</div>
+        <div class="chip-row">
+          <div class="chip preset active" id="preset-W" onclick="applyPreset('W')"><span id="p-W">钨 W</span></div>
+          <div class="chip preset" id="preset-Fe" onclick="applyPreset('Fe')"><span id="p-Fe">铁 Fe</span></div>
+          <div class="chip preset" id="preset-Al" onclick="applyPreset('Al')"><span id="p-Al">铝 Al</span></div>
+          <div class="chip preset" id="preset-Ar" onclick="applyPreset('Ar')"><span id="p-Ar">固态氩 Ar</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-eps">单键阱深 \(\varepsilon\)</div>
+        <div class="slider-item">
+          <span class="lab">\(\varepsilon\)</span>
+          <input type="range" id="slider-eps" min="0" max="1000" step="1" value="792">
+          <span class="val-display" id="val-eps">2.225 eV</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-temp">温度 T</div>
+        <div class="slider-item">
+          <span class="lab">T</span>
+          <input type="range" id="slider-t" min="10" max="4000" step="10" value="1200">
+          <span class="val-display" id="val-t">1200 K</span>
+          <div class="play-btn" id="btn-heat" onclick="toggleHeat()" title="自动升温"><span id="t-heat">▶</span></div>
+        </div>
+        
+        <div class="chip-row">
+          <div class="chip key" id="chip-harm" onclick="toggleChip('harm')"><span id="c-harm">强制简谐</span></div>
+        </div>
+      </div>
+
+      
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-sig">尺度 \(\sigma\)</div>
+        <div class="slider-item">
+          <span class="lab">\(\sigma\)</span>
+          <input type="range" id="slider-sig" min="0.150" max="0.400" step="0.001" value="0.244">
+          <span class="val-display" id="val-sig">0.244 nm</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-view">显示与开关</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-showF" onclick="toggleChip('showF')"><span id="c-showF">F 图</span></div>
+          <div class="chip active" id="chip-drift" onclick="toggleChip('drift')"><span id="c-drift">漂移轨迹</span></div>
+          <div class="chip" id="chip-parts" onclick="toggleChip('parts')"><span id="c-parts">分力</span></div>
+          <div class="chip" id="chip-snap" onclick="takeSnapshot()"><span id="c-snap">存快照</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    /* ============ 物理常数与材料数据 ============
+       势函数：Lennard-Jones 12-6（教材 2.3.5 范德华力脚注给出该式，习题 B13 即考此式）
+         E(r) = 4ε[(σ/r)^12 − (σ/r)^6]
+         F_A  = −24ε(σ/r)^6 / r      （吸引，取负）
+         F_R  = +48ε(σ/r)^12 / r     （排斥，取正）
+         F_N  = F_A + F_R = −dE/dr
+       闭式解：r0 = 2^(1/6)σ；E0 = ε；k = (d²E/dr²)|r0 = 72ε/r0² = 57.146 ε/σ²
+       势阱展开 E = −E0 + c x² − g x³ + …（x = r − r0）
+         c = k/2 = 36ε/r0² ；g = −E'''(r0)/6 = 252ε/r0³
+       线膨胀系数（经典非简谐一阶微扰）：α = 3g·k_B/(4c²·r0) = 0.145833 k_B/ε
+       材料参数取法：ε 取「单键」阱深 = 内聚能 /(Z/2)，Z 为最近邻配位数；
+                     r0 取实测最近邻原子间距，σ = r0 / 2^(1/6)。
+       （教材 2.3.1 给出 r0 典型量级 0.2–0.3 nm，主价键键能 1–10 eV/atom，与此一致）
+    ============================================ */
+
+    var KB = 8.617333e-5;          // eV/K
+    var EV_PER_NM2_TO_NPM = 0.1602;// 1 eV/nm² → N/m
+    var EV_PER_NM_TO_NN = 0.1602;  // 1 eV/nm  → nN
+    var TWO16 = Math.pow(2, 1 / 6);// 1.122462
+
+    var MATS = {
+      // eps: eV/键 ; r0: nm ; TmK: 实测熔点(K) ; Eexp: 实测杨氏模量(GPa) ; aExp: 实测线膨胀系数(1e-6/K)
+      W:  { eps: 2.2250, r0: 0.27412, TmK: 3695, Eexp: 411, aExp: 4.5,  coh: 8.90, Z: 8,  lat: "BCC" },
+      Fe: { eps: 1.0700, r0: 0.24824, TmK: 1811, Eexp: 211, aExp: 11.8, coh: 4.28, Z: 8,  lat: "BCC" },
+      Al: { eps: 0.5650, r0: 0.28635, TmK: 933,  Eexp: 70,  aExp: 23.1, coh: 3.39, Z: 12, lat: "FCC" },
+      Ar: { eps: 0.013333, r0: 0.37554, TmK: 84, Eexp: null, aExp: null, coh: 0.080, Z: 12, lat: "FCC" }
+    };
+
+    /* ============ 多语言字典 ============ */
+    var LANG = {
+      zh: {
+        loading: "势能曲线计算中...",
+        title: "原子间势能曲线",status: "当前状态",
+        goal: "势阱左陡右缓，升温后振动中心 ⟨r⟩ 右移即热膨胀；强制简谐后漂移消失。",
+        desc: "热膨胀不是「原子变大」。原子在两个转折点之间往复，右侧软壁一侧停留更久，⟨r⟩ 于是系统性右移。按下<b>「强制简谐」</b>把势阱换成同曲率的对称抛物线：振幅照样随温度变大，⟨r⟩ 却不动，漂移轨迹拉成一条竖线。",
+        formula: "E(r) = 4ε[(σ/r)¹² − (σ/r)⁶]<br>r₀ = 2^(1/6)σ，E₀ = ε，k = 72ε/r₀²<br>α = 3g·k_B/(4c²·r₀)，c = 36ε/r₀²，g = 252ε/r₀³<br>能级 E = −E₀ + k_BT（一维经典近似）",
+        ro: "<b>读数对应：</b>r₀→晶格常数；E₀→键能、热稳定性；k→杨氏模量（E 仅示意量级）；α→热膨胀；最大吸引力→理论断裂强度；⟨r⟩ 为 1/v 时间平均。熔点只给相对高低，不由本模型算。",
+        kR0: "间距 r₀", kE0: "阱深 E₀", kKK: "曲率 k", kEmod: "模量 E",
+        kAlpha: "膨胀系数 α", kFmax: "最大吸引力", kT: "温度 T", kTurn: "转折点",
+        kMean: "中心 ⟨r⟩", kDrift: "⟨r⟩−r₀", kTm: "熔点", kSm: "材料",
+        bEmod: "示意",
+        secVib: "振动状态", secSnap: "快照对比",
+        cur: "当前", old: "快照",
+        legE: "E(r)", legF: "F_N", legLvl: "振动能级", legTurn: "转折点",
+        legMean: "⟨r⟩", legDrift: "漂移轨迹",
+        lPreset: "材料预设", lEps: "单键阱深 ε", lSig: "尺度 σ",
+        lTemp: "温度 T", lView: "显示与开关",
+        pW: "钨 W", pFe: "铁 Fe", pAl: "铝 Al", pAr: "固态氩 Ar",
+        cHarm: "强制简谐", cShowF: "F(r) 图", cDrift: "漂移轨迹", cParts: "分力", cSnap: "存快照",
+        badgeHarm: "简谐（对称阱）", badgeAnh: "非简谐振动", badgeDiss: "接近解离",
+        matW: "钨 W", matFe: "铁 Fe", matAl: "铝 Al", matAr: "固态氩 Ar", matCustom: "自定义势阱",
+        tmHigh: "高 ▲▲", tmMid: "中 ▲", tmLow: "低 ▼", tmVLow: "极低 ▼▼",
+        honestHarm: "<b>简谐模式：</b>势阱换成对称抛物线 E=−E₀+c·x²（c 与真实阱谷底曲率相同）。α 严格为 0，⟨r⟩≡r₀。这不是真实材料，是用来对照的反事实实验。",
+        honest: "<b>诚实标注：</b>E 与 α 由<b>单键对势</b>估出，只保证量级与趋势（W 算得约 {Ec} GPa，实测 {Ee} GPa），未含配位几何、多体效应与低温量子压制。α 与阱形的关系不适用于因瓦合金一类磁体积效应补偿材料。",
+        axR: "原子间距 r (nm)", axE: "势能 E (eV)", axF: "作用力 F (nN)",
+        labE0: "−E₀", labInfl: "拐点 |F|max", labZero: "F = 0",
+        labRmin: "r_min", labRmax: "r_max", labMean: "⟨r⟩", labDrift: "⟨r⟩ 随 T 漂移",
+        labFA: "F_A 引力", labFR: "F_R 斥力",
+        labHarmOn: "简谐 · 无漂移",
+        titleE: "(b) 势能 E(r)", titleF: "(a) 作用力 F(r)",
+        dissWarn: "k_BT ≥ ε：键已断（原子飞离），能级已钳制在 0.98ε",
+        dissWarnShort: "k_BT ≥ ε：键已断，能级钳制在 0.98ε",
+        tmRef: "实测"
+      },
+      en: {
+        loading: "Computing potential curve...",
+        title: "Interatomic Potential Curve",status: "Current state",
+        goal: "Steep left wall, soft right tail: on heating ⟨r⟩ drifts outward — that is thermal expansion; force harmonic and the drift vanishes.",
+        desc: "Expansion is not atoms growing. The atom shuttles between two turning points and lingers longer on the soft right side, so ⟨r⟩ drifts outward. Hit <b>\"Force harmonic\"</b> to swap in a symmetric parabola of the same curvature: the amplitude still grows with T, yet ⟨r⟩ stays put and the drift track becomes a vertical line.",
+        formula: "E(r) = 4ε[(σ/r)¹² − (σ/r)⁶]<br>r₀ = 2^(1/6)σ, E₀ = ε, k = 72ε/r₀²<br>α = 3g·k_B/(4c²·r₀), c = 36ε/r₀², g = 252ε/r₀³<br>level E = −E₀ + k_BT (1-D classical)",
+        ro: "<b>What the readouts map to:</b> r₀ → lattice parameter; E₀ → bond energy, thermal stability; k → Young's modulus (E is indicative only); α → thermal expansion; max attraction → theoretical strength; ⟨r⟩ is the 1/v time average. Melting point is a relative label, not computed here.",
+        kR0: "r₀", kE0: "E₀", kKK: "k", kEmod: "E",
+        kAlpha: "α", kFmax: "Max attr.", kT: "T", kTurn: "Turn. pts",
+        kMean: "⟨r⟩", kDrift: "⟨r⟩−r₀", kTm: "Tm", kSm: "Material",
+        bEmod: "indicative",
+        secVib: "Vibration", secSnap: "Snapshot",
+        cur: "Now", old: "Snapshot",
+        legE: "E(r)", legF: "F_N", legLvl: "level", legTurn: "turning pts",
+        legMean: "⟨r⟩", legDrift: "drift track",
+        lPreset: "Materials", lEps: "Bond well depth ε", lSig: "Length scale σ",
+        lTemp: "Temperature T", lView: "Display & switches",
+        pW: "W", pFe: "Fe", pAl: "Al", pAr: "solid Ar",
+        cHarm: "Force harmonic", cShowF: "F(r) plot", cDrift: "Drift track", cParts: "F_A / F_R", cSnap: "Snapshot",
+        badgeHarm: "harmonic (symmetric)", badgeAnh: "anharmonic", badgeDiss: "near dissociation",
+        matW: "Tungsten W", matFe: "Iron Fe", matAl: "Aluminium Al", matAr: "Solid argon Ar", matCustom: "Custom well",
+        tmHigh: "high ▲▲", tmMid: "medium ▲", tmLow: "low ▼", tmVLow: "very low ▼▼",
+        honestHarm: "<b>Harmonic mode:</b> the well is replaced by the symmetric parabola E = −E₀ + c·x² (same curvature at the bottom). α is exactly 0 and ⟨r⟩ ≡ r₀. Not a real material — the counterfactual control.",
+        honest: "<b>Honest labelling:</b> E and α come from a <b>single pair potential</b>, so only the order of magnitude and the trend are reliable (W gives ≈{Ec} GPa vs {Ee} GPa measured). Coordination geometry, many-body effects and low-T quantum suppression are absent. The α–well-shape link fails for Invar-type magnetovolume compensated alloys (excluded here).",
+        axR: "interatomic distance r (nm)", axE: "potential E (eV)", axF: "force F (nN)",
+        labE0: "−E₀", labInfl: "inflection |F|max", labZero: "F = 0",
+        labRmin: "r_min", labRmax: "r_max", labMean: "⟨r⟩", labDrift: "⟨r⟩ drift with T",
+        labFA: "F_A attraction", labFR: "F_R repulsion",
+        labHarmOn: "harmonic · no drift",
+        titleE: "(b) potential E(r)", titleF: "(a) force F(r)",
+        dissWarn: "k_BT ≥ ε: bond broken; level clamped at 0.98ε",
+        dissWarnShort: "k_BT ≥ ε: bond broken, clamped at 0.98ε",
+        tmRef: "meas."
+      }
+    };
+
+    /* ============ 主题配色（canvas 用固定色，随主题切换整表） ============ */
+    var SCHEME_DARK = {
+      axis: "#cbd5e1", grid: "rgba(255,255,255,0.06)", textMain: "#f8fafc", textSub: "#94a3b8",
+      e: "#22d3ee", f: "#f59e0b", fa: "#38bdf8", fr: "#f472b6",
+      lvl: "#ef4444", turn: "#a78bfa", mean: "#10b981", drift: "#fb923c",
+      ball: "#ffffff", ballGlow: "rgba(255,255,255,0.35)",
+      fillWell: "rgba(239,68,68,0.10)", dash: "rgba(255,255,255,0.28)", panel: "rgba(255,255,255,0.04)"
+    };
+    var SCHEME_LIGHT = {
+      axis: "#334155", grid: "rgba(0,0,0,0.07)", textMain: "#1a1a2e", textSub: "#4b5563",
+      e: "#0891b2", f: "#d97706", fa: "#0284c7", fr: "#db2777",
+      lvl: "#dc2626", turn: "#7c3aed", mean: "#059669", drift: "#ea580c",
+      ball: "#1a1a2e", ballGlow: "rgba(0,0,0,0.20)",
+      fillWell: "rgba(220,38,38,0.08)", dash: "rgba(0,0,0,0.28)", panel: "rgba(0,0,0,0.03)"
+    };
+    var scheme = SCHEME_DARK;
+
+    /* canvas 不解析 CSS 变量 —— 字体栈必须写死 */
+    var FONT_UI = '"Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif';
+    var FONT_MONO = '"SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace';
+
+    /* ============ 状态 ============ */
+    var eps = MATS.W.eps;          // eV / 键
+    var sig = MATS.W.r0 / TWO16;   // nm
+    var Tnow = 1200;               // K
+    var matKey = "W";
+    var show = { harm: false, showF: true, drift: true, parts: false };
+    var autoHeat = false;
+    var snap = null;
+
+    var ballR = 0, ballV = 0, ballM = 1;
+    var meanR = 0, rmin = 0, rmax = 0, level = 0, dissoc = false;
+    var driftPts = new Float64Array(2 * 48);
+    var driftN = 0;
+    var dirty = true;          // 参数变化 → 重算 ⟨r⟩ 与漂移轨迹
+
+    /* ============ 势函数 ============ */
+    function r0of() { return TWO16 * sig; }
+    function cCoef() { var r0 = r0of(); return 36 * eps / (r0 * r0); }          // eV/nm²
+    function gCoef() { var r0 = r0of(); return 252 * eps / (r0 * r0 * r0); }    // eV/nm³
+    function kCurv() { var r0 = r0of(); return 72 * eps / (r0 * r0); }          // eV/nm²
+
+    function Vlj(r) {
+      var t = sig / r, t2 = t * t, t6 = t2 * t2 * t2;
+      return 4 * eps * (t6 * t6 - t6);
+    }
+    function Vharm(r) {
+      var x = r - r0of();
+      return -eps + cCoef() * x * x;
+    }
+    function V(r) { return show.harm ? Vharm(r) : Vlj(r); }
+
+    function Flj(r) {
+      var t = sig / r, t2 = t * t, t6 = t2 * t2 * t2, t12 = t6 * t6;
+      return 24 * eps * (2 * t12 - t6) / r;                                     // eV/nm
+    }
+    function FljA(r) { var t = sig / r, t2 = t * t, t6 = t2 * t2 * t2; return -24 * eps * t6 / r; }
+    function FljR(r) { var t = sig / r, t2 = t * t, t6 = t2 * t2 * t2; return 48 * eps * t6 * t6 / r; }
+    function Fharm(r) { return -2 * cCoef() * (r - r0of()); }
+    function F(r) { return show.harm ? Fharm(r) : Flj(r); }
+
+    /* 转折点：LJ 有闭式解。令 τ = k_BT/ε，u=(σ/r)^6，则 u = (1 ± √τ)/2 */
+    function turningPoints(tau) {
+      var r0 = r0of();
+      if (show.harm) {
+        var amp = Math.sqrt(tau * eps / cCoef());
+        return [r0 - amp, r0 + amp];
+      }
+      var s = Math.sqrt(tau);
+      var u1 = (1 + s) / 2, u2 = (1 - s) / 2;
+      if (u2 <= 1e-12) u2 = 1e-12;
+      return [sig * Math.pow(u1, -1 / 6), sig * Math.pow(u2, -1 / 6)];
+    }
+
+    /* ⟨r⟩：定能级上按 1/v 加权的真时间平均
+       ∫ r dr/√(E−V) / ∫ dr/√(E−V)，用 r = a + b·sinθ 消去端点的平方根奇点 */
+    function meanROf(tau) {
+      var r0 = r0of();
+      if (show.harm) return r0;
+      if (tau <= 1e-7) return r0;
+      var tp = turningPoints(tau);
+      var a = 0.5 * (tp[0] + tp[1]), b = 0.5 * (tp[1] - tp[0]);
+      var L = -eps + tau * eps;
+      var N = 100, num = 0, den = 0, i, th, r, dl, dr, prod, h, w;
+      for (i = 0; i < N; i++) {
+        th = (-Math.PI / 2) + Math.PI * (i + 0.5) / N;
+        r = a + b * Math.sin(th);
+        dl = r - tp[0]; dr = tp[1] - r;
+        prod = dl * dr;
+        if (prod <= 0) continue;
+        h = (L - Vlj(r)) / prod;
+        if (h <= 0) continue;
+        w = 1 / Math.sqrt(h);
+        num += r * w; den += w;
+      }
+      if (den <= 0) return r0;
+      return num / den;
+    }
+
+    function tauOf(T) {
+      var tau = KB * T / eps;
+      if (tau > 0.98) { tau = 0.98; }
+      if (tau < 1e-6) tau = 1e-6;
+      return tau;
+    }
+
+    function recompute() {
+      var tau = tauOf(Tnow);
+      dissoc = (KB * Tnow / eps) >= 0.98;
+      level = -eps + tau * eps;
+      var tp = turningPoints(tau);
+      rmin = tp[0]; rmax = tp[1];
+      meanR = meanROf(tau);
+
+      // 漂移轨迹：⟨r⟩(T') 与能级高度 (T' 从 0 扫到当前 T)
+      driftN = 48;
+      for (var i = 0; i < driftN; i++) {
+        var Tp = Tnow * (i / (driftN - 1));
+        var tp2 = tauOf(Tp);
+        driftPts[2 * i] = meanROf(tp2);
+        driftPts[2 * i + 1] = -eps + tp2 * eps;
+      }
+
+      // 质量：让振动周期与材料无关地约为 1 s，纯为可视
+      ballM = kCurv() / 36.0;
+      if (ballR < rmin || ballR > rmax || !isFinite(ballR)) { ballR = 0.5 * (rmin + rmax); ballV = 0; }
+      dirty = false;
+    }
+
+    /* ============ 数值格式 ============ */
+    function sig3(x) {
+      var ax = Math.abs(x);
+      if (ax === 0) return "0";
+      if (ax >= 100) return x.toFixed(0);
+      if (ax >= 10) return x.toFixed(1);
+      if (ax >= 1) return x.toFixed(3);
+      if (ax >= 0.01) return x.toFixed(4);
+      return x.toExponential(2);
+    }
+
+    /* ============ 画布 ============ */
+    var canvas = document.getElementById("render-canvas");
+    var ctx = canvas.getContext("2d");
+    var plotE = null, plotF = null, CW = 0, CH = 0;
+
+    function handleResize() {
+      var wrap = document.getElementById("graph-wrapper");
+      if (!wrap) return;
+      var w = wrap.clientWidth, h = wrap.clientHeight;
+      if (w === 0 || h === 0) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+      CW = w; CH = h;
+      layout();
+    }
+
+    function layout() {
+      var narrow = CW < 520;
+      var ml = narrow ? 46 : 62, mr = narrow ? 14 : 24, mt = 26, mb = 40;
+      var iw = Math.max(60, CW - ml - mr);
+      var ih = Math.max(80, CH - mt - mb);
+      if (show.showF) {
+        var gap = 34;
+        var hF = Math.max(50, (ih - gap) * 0.34);
+        var hE = Math.max(60, ih - gap - hF);
+        plotF = { x: ml, y: mt, w: iw, h: hF };
+        plotE = { x: ml, y: mt + hF + gap, w: iw, h: hE };
+      } else {
+        plotF = null;
+        plotE = { x: ml, y: mt, w: iw, h: ih };
+      }
+    }
+
+    function xRange() { var r0 = r0of(); return [0.82 * r0, 2.45 * r0]; }
+    function eRange() { return [-1.28 * eps, 1.15 * eps]; }
+    function fRange() { var r0 = r0of(); var u = eps / r0; return [-3.4 * u, 5.2 * u]; }
+
+    function xPix(p, r) { var xr = xRange(); return p.x + (r - xr[0]) / (xr[1] - xr[0]) * p.w; }
+    function yPixE(p, E) { var er = eRange(); return p.y + (er[1] - E) / (er[1] - er[0]) * p.h; }
+    function yPixF(p, Fv) { var fr = fRange(); return p.y + (fr[1] - Fv) / (fr[1] - fr[0]) * p.h; }
+
+    function niceStep(span, target) {
+      var raw = span / target;
+      var mag = Math.pow(10, Math.floor(Math.log10(raw)));
+      var n = raw / mag;
+      var s = (n <= 1.5) ? 1 : (n <= 3) ? 2 : (n <= 7) ? 5 : 10;
+      return s * mag;
+    }
+
+    function drawAxes(p, kind, t) {
+      var xr = xRange();
+      var yr = (kind === "E") ? eRange() : fRange();
+      ctx.save();
+      ctx.fillStyle = scheme.panel;
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+
+      // 网格
+      ctx.strokeStyle = scheme.grid; ctx.lineWidth = 1;
+      var sx = niceStep(xr[1] - xr[0], 5);
+      var i, v, px, py;
+      ctx.beginPath();
+      for (v = Math.ceil(xr[0] / sx) * sx; v <= xr[1] + 1e-9; v += sx) {
+        px = Math.round(xPix(p, v)) + 0.5;
+        ctx.moveTo(px, p.y); ctx.lineTo(px, p.y + p.h);
+      }
+      var sy = niceStep(yr[1] - yr[0], 4);
+      for (v = Math.ceil(yr[0] / sy) * sy; v <= yr[1] + 1e-9; v += sy) {
+        py = Math.round((kind === "E" ? yPixE(p, v) : yPixF(p, v))) + 0.5;
+        ctx.moveTo(p.x, py); ctx.lineTo(p.x + p.w, py);
+      }
+      ctx.stroke();
+
+      // 边框 + 零线
+      ctx.strokeStyle = scheme.axis; ctx.lineWidth = 1.2;
+      ctx.strokeRect(p.x + 0.5, p.y + 0.5, p.w - 1, p.h - 1);
+      var y0 = (kind === "E") ? yPixE(p, 0) : yPixF(p, 0);
+      if (y0 > p.y && y0 < p.y + p.h) {
+        ctx.beginPath(); ctx.setLineDash([]);
+        ctx.strokeStyle = scheme.axis; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.4;
+        ctx.moveTo(p.x, Math.round(y0) + 0.5); ctx.lineTo(p.x + p.w, Math.round(y0) + 0.5);
+        ctx.stroke(); ctx.globalAlpha = 1;
+      }
+
+      // 刻度文字
+      ctx.fillStyle = scheme.textSub;
+      ctx.font = "11px " + FONT_MONO;
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      for (v = Math.ceil(yr[0] / sy) * sy; v <= yr[1] + 1e-9; v += sy) {
+        py = (kind === "E") ? yPixE(p, v) : yPixF(p, v);
+        var lbl = (kind === "E") ? v.toFixed(Math.abs(sy) < 0.1 ? 2 : 1)
+                                 : (v * EV_PER_NM_TO_NN).toFixed(Math.abs(sy * EV_PER_NM_TO_NN) < 1 ? 1 : 0);
+        ctx.fillText(lbl, p.x - 6, py);
+      }
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      for (v = Math.ceil(xr[0] / sx) * sx; v <= xr[1] + 1e-9; v += sx) {
+        ctx.fillText(v.toFixed(2), xPix(p, v), p.y + p.h + 5);
+      }
+
+      // 轴名 + 图题
+      ctx.font = "bold 11.5px " + FONT_UI;
+      ctx.fillStyle = scheme.textMain;
+      ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      var ttl = kind === "E" ? t.titleE : t.titleF;
+      ctx.fillText(ttl, p.x + 4, p.y - 5);
+      var ttlW = ctx.measureText(ttl).width;
+      ctx.fillStyle = scheme.textSub;
+      ctx.font = "11px " + FONT_UI;
+      if (window.innerWidth <= 768) {
+        // 手机端画布全宽、紧贴页眉：右上角「返回 / EN / 主题」按钮列会压住右对齐的纵轴名，所以紧跟图题左对齐
+        ctx.textAlign = "left";
+        ctx.fillText(kind === "E" ? t.axE : t.axF, p.x + 4 + ttlW + 12, p.y - 5);
+      } else {
+        ctx.textAlign = "right";
+        ctx.fillText(kind === "E" ? t.axE : t.axF, p.x + p.w, p.y - 5);
+      }
+      ctx.restore();
+    }
+
+    function clipTo(p) { ctx.save(); ctx.beginPath(); ctx.rect(p.x, p.y, p.w, p.h); ctx.clip(); }
+
+    function drawCurve(p, fn, mapY, color, width, dash) {
+      var xr = xRange(), N = 300, i, r, y, started = false;
+      ctx.save(); ctx.beginPath();
+      ctx.strokeStyle = color; ctx.lineWidth = width;
+      ctx.setLineDash(dash || []);
+      ctx.lineJoin = "round"; ctx.lineCap = "round";
+      for (i = 0; i <= N; i++) {
+        r = xr[0] + (xr[1] - xr[0]) * i / N;
+        y = mapY(p, fn(r));
+        if (!isFinite(y)) { started = false; continue; }
+        y = Math.max(p.y - 400, Math.min(p.y + p.h + 400, y));
+        if (!started) { ctx.moveTo(xPix(p, r), y); started = true; }
+        else ctx.lineTo(xPix(p, r), y);
+      }
+      ctx.stroke(); ctx.restore();
+    }
+
+    function vline(p, r, color, width, dash, alpha) {
+      var px = xPix(p, r);
+      if (px < p.x - 2 || px > p.x + p.w + 2) return;
+      ctx.save();
+      ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []);
+      ctx.beginPath(); ctx.moveTo(px, p.y); ctx.lineTo(px, p.y + p.h); ctx.stroke();
+      ctx.restore();
+    }
+
+    function tagText(x, y, txt, color, align, baseline, bold) {
+      ctx.save();
+      ctx.font = (bold ? "bold " : "") + "11px " + FONT_UI;
+      ctx.textAlign = align || "left"; ctx.textBaseline = baseline || "top";
+      ctx.fillStyle = color;
+      ctx.fillText(txt, x, y);
+      ctx.restore();
+    }
+
+    function drawFrame(t) {
+      var r0 = r0of();
+      ctx.clearRect(0, 0, CW, CH);
+
+      /* ---------- F(r) 面板 ---------- */
+      if (plotF) {
+        drawAxes(plotF, "F", t);
+        clipTo(plotF);
+        if (show.parts && !show.harm) {
+          drawCurve(plotF, FljA, yPixF, scheme.fa, 1.6, [5, 4]);
+          drawCurve(plotF, FljR, yPixF, scheme.fr, 1.6, [5, 4]);
+        }
+        drawCurve(plotF, F, yPixF, scheme.f, 2.4);
+        // r0 处 F=0
+        vline(plotF, r0, scheme.mean, 1.2, [4, 4], 0.65);
+        var fy0 = yPixF(plotF, 0), fx0 = xPix(plotF, r0);
+        ctx.save(); ctx.fillStyle = scheme.f; ctx.beginPath();
+        ctx.arc(fx0, fy0, 4.5, 0, 6.2832); ctx.fill(); ctx.restore();
+        tagText(fx0 + 6, fy0 - 16, t.labZero, scheme.f, "left", "top", true);
+
+        // 拐点（最大吸引力 = 理论断裂强度）
+        if (!show.harm) {
+          var rInf = sig * Math.pow(156 / 42, 1 / 6);
+          var fInf = Flj(rInf);
+          var ix = xPix(plotF, rInf), iy = yPixF(plotF, fInf);
+          if (ix > plotF.x && ix < plotF.x + plotF.w) {
+            ctx.save();
+            ctx.strokeStyle = scheme.turn; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.arc(ix, iy, 5, 0, 6.2832); ctx.stroke(); ctx.restore();
+            tagText(ix + 7, iy + 3, t.labInfl, scheme.turn, "left", "top");
+          }
+        }
+        // 同步游标
+        vline(plotF, ballR, scheme.ball, 1.3, [3, 4], 0.55);
+        ctx.restore();
+
+        // 分力图例
+        if (show.parts && !show.harm) {
+          tagText(plotF.x + 6, plotF.y + 4, t.labFA, scheme.fa, "left", "top");
+          tagText(plotF.x + 6, plotF.y + 19, t.labFR, scheme.fr, "left", "top");
+        }
+      }
+
+      /* ---------- E(r) 面板 ---------- */
+      var p = plotE;
+      drawAxes(p, "E", t);
+      clipTo(p);
+
+      // 转折点之间的振动区着色
+      var xa = xPix(p, rmin), xb = xPix(p, rmax);
+      var yLvl = yPixE(p, level), yBot = yPixE(p, -eps);
+      ctx.save();
+      ctx.fillStyle = scheme.fillWell;
+      ctx.fillRect(xa, yLvl, Math.max(1, xb - xa), Math.max(1, yBot - yLvl));
+      ctx.restore();
+
+      // 三条参考能级（教材图 b 的 T1<T2<T3 三个圆点）
+      if (show.drift) {
+        for (var q = 1; q <= 3; q++) {
+          var Tq = Tnow * q / 3;
+          var tq = tauOf(Tq);
+          var Lq = -eps + tq * eps;
+          var tpq = turningPoints(tq);
+          var yq = yPixE(p, Lq);
+          ctx.save();
+          ctx.globalAlpha = 0.42; ctx.strokeStyle = scheme.lvl; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+          ctx.beginPath(); ctx.moveTo(xPix(p, tpq[0]), yq); ctx.lineTo(xPix(p, tpq[1]), yq); ctx.stroke();
+          ctx.restore();
+          var mq = meanROf(tq);
+          ctx.save();
+          ctx.fillStyle = scheme.drift; ctx.globalAlpha = 0.9;
+          ctx.beginPath(); ctx.arc(xPix(p, mq), yq, 3.6, 0, 6.2832); ctx.fill(); ctx.restore();
+        }
+        // 漂移轨迹
+        if (driftN > 1) {
+          ctx.save();
+          ctx.strokeStyle = scheme.drift; ctx.lineWidth = 2.2; ctx.setLineDash([]);
+          ctx.beginPath();
+          for (var d = 0; d < driftN; d++) {
+            var dx = xPix(p, driftPts[2 * d]), dy = yPixE(p, driftPts[2 * d + 1]);
+            if (d === 0) ctx.moveTo(dx, dy); else ctx.lineTo(dx, dy);
+          }
+          ctx.stroke(); ctx.restore();
+        }
+      }
+
+      // 势能曲线
+      drawCurve(p, V, yPixE, scheme.e, 2.6);
+      if (show.harm) {
+        // 对照：淡淡画出真实的非对称阱
+        drawCurve(p, Vlj, yPixE, scheme.e, 1.2, [4, 5]);
+      }
+
+      // 能级线
+      ctx.save();
+      ctx.strokeStyle = scheme.lvl; ctx.lineWidth = 2; ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(xPix(p, rmin), yLvl); ctx.lineTo(xPix(p, rmax), yLvl); ctx.stroke();
+      ctx.restore();
+
+      // 转折点
+      ctx.save();
+      ctx.fillStyle = scheme.turn;
+      ctx.beginPath(); ctx.arc(xa, yLvl, 5, 0, 6.2832); ctx.fill();
+      ctx.beginPath(); ctx.arc(xb, yLvl, 5, 0, 6.2832); ctx.fill();
+      ctx.restore();
+
+      // r0 与 −E0
+      vline(p, r0, scheme.mean, 1.2, [4, 4], 0.5);
+      ctx.save();
+      ctx.fillStyle = scheme.e;
+      ctx.beginPath(); ctx.arc(xPix(p, r0), yPixE(p, -eps), 4.5, 0, 6.2832); ctx.fill();
+      ctx.restore();
+
+      // ⟨r⟩ 竖线
+      vline(p, meanR, scheme.mean, 2.4, [], 1);
+
+      // 振动小球
+      var bx = xPix(p, ballR), by = yPixE(p, V(ballR));
+      ctx.save();
+      ctx.fillStyle = scheme.ballGlow;
+      ctx.beginPath(); ctx.arc(bx, by, 11, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = scheme.ball;
+      ctx.beginPath(); ctx.arc(bx, by, 6, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = scheme.lvl; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, yLvl); ctx.stroke();
+      ctx.restore();
+
+      ctx.restore(); // clip
+
+      // 标注文字
+      // 标注夹在绘图区内，窄画布不压到刻度文字
+      tagText(Math.max(xa - 4, p.x + 34), yLvl - 16, t.labRmin, scheme.turn, "right", "top");
+      tagText(Math.min(xb + 5, p.x + p.w - 36), yLvl - 16, t.labRmax, scheme.turn, "left", "top");
+      var mx = xPix(p, meanR);
+      tagText(Math.min(mx + 6, p.x + p.w - 30), p.y + 4, t.labMean, scheme.mean, "left", "top", true);
+      tagText(xPix(p, r0), yPixE(p, -eps) + 8, t.labE0, scheme.e, "center", "top");
+      if (show.drift) {
+        tagText(p.x + p.w - 6, p.y + p.h - 34, show.harm ? t.labHarmOn : t.labDrift,
+          show.harm ? scheme.mean : scheme.drift, "right", "top", true);
+      }
+      // 横轴名
+      ctx.save();
+      ctx.fillStyle = scheme.textSub; ctx.font = "11.5px " + FONT_UI;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(t.axR, p.x + p.w / 2, p.y + p.h + 21);
+      ctx.restore();
+
+      if (dissoc) {
+        // 窄画布只画短警示，避免文字溢出绘图区
+        tagText(p.x + 8, p.y + 6, p.w < 420 ? t.dissWarnShort : t.dissWarn, scheme.lvl, "left", "top", true);
+      }
+    }
+
+    /* ============ 读数面板 ============ */
+    function tmLabel(t) {
+      if (eps >= 1.6) return t.tmHigh;
+      if (eps >= 0.8) return t.tmMid;
+      if (eps >= 0.15) return t.tmLow;
+      return t.tmVLow;
+    }
+
+    function currentStats() {
+      var r0 = r0of();
+      var k_evnm2 = kCurv();
+      var k_Npm = k_evnm2 * EV_PER_NM2_TO_NPM;
+      var Emod_GPa = k_Npm / (r0 * 1e-9) / 1e9;
+      var alpha = show.harm ? 0 : (0.1458333 * KB / eps);
+      var rInf = sig * Math.pow(156 / 42, 1 / 6);
+      var fmax = show.harm ? null : Math.abs(Flj(rInf)) * EV_PER_NM_TO_NN;
+      return { r0: r0, k: k_Npm, E: Emod_GPa, alpha: alpha, fmax: fmax };
+    }
+
+    function setTxt(id, s) { var el = document.getElementById(id); if (el) el.textContent = s; }
+
+    function updateStatus() {
+      var t = LANG[MSE3D.lang] || LANG.zh;
+      var st = currentStats();
+      var m = MATS[matKey];
+
+      setTxt("s-mat", matKey === "custom" ? t.matCustom : t["mat" + matKey]);
+
+      var badge = document.getElementById("s-badge");
+      var bcls = "stage-badge ", btxt;
+      if (show.harm) { bcls += "harm"; btxt = t.badgeHarm; }
+      else if (dissoc || (KB * Tnow / eps) > 0.75) { bcls += "diss"; btxt = t.badgeDiss; }
+      else { bcls += "anh"; btxt = t.badgeAnh; }
+      badge.className = bcls; badge.textContent = btxt;
+
+      setTxt("s-r0", st.r0.toFixed(4) + " nm");
+      setTxt("s-E0", sig3(eps) + " eV/" + (MSE3D.lang === "en" ? "bond" : "键"));
+      setTxt("s-kk", st.k.toFixed(1) + " N/m");
+      setTxt("s-Emod", st.E >= 10 ? st.E.toFixed(0) + " GPa" : st.E.toFixed(2) + " GPa");
+      setTxt("s-alpha", show.harm ? "0（严格）" .replace("（严格）", MSE3D.lang === "en" ? " (exactly)" : "（严格）")
+                                  : (st.alpha * 1e6).toFixed(2) + " ×10⁻⁶ /K");
+      setTxt("s-fmax", st.fmax === null ? "—" : st.fmax.toFixed(2) + " nN");
+
+      var tmTxt = tmLabel(t);
+      if (m) tmTxt += " · " + t.tmRef + " " + m.TmK + " K";
+      setTxt("s-tm", tmTxt);
+
+      setTxt("s-Tn", Math.round(Tnow) + " K");
+      setTxt("s-kT", (KB * Tnow).toFixed(4));
+      setTxt("s-turn", rmin.toFixed(4) + " / " + rmax.toFixed(4) + " nm");
+      setTxt("s-mean", meanR.toFixed(5) + " nm");
+      var dr = meanR - st.r0;
+      setTxt("s-drift", (dr >= 0 ? "+" : "") + (dr * 1000).toFixed(3) + " pm (" + (dr / st.r0 * 100).toFixed(3) + " %)");
+
+      // 快照
+      setTxt("sn-cur-m", matKey === "custom" ? "—" : matKey);
+      setTxt("sn-cur-e", sig3(eps));
+      setTxt("sn-cur-k", st.k.toFixed(0));
+      setTxt("sn-cur-a", show.harm ? "0" : (st.alpha * 1e6).toFixed(1));
+      if (snap) {
+        setTxt("sn-old-m", snap.mat);
+        setTxt("sn-old-e", sig3(snap.eps));
+        setTxt("sn-old-k", snap.k.toFixed(0));
+        setTxt("sn-old-a", snap.alpha === 0 ? "0" : (snap.alpha * 1e6).toFixed(1));
+      } else {
+        setTxt("sn-old-m", "—"); setTxt("sn-old-e", "—"); setTxt("sn-old-k", "—"); setTxt("sn-old-a", "—");
+      }
+
+      // 诚实标注
+      var hEl = document.getElementById("s-honest");
+      if (show.harm) hEl.innerHTML = t.honestHarm;
+      else {
+        var wStats = null;
+        var savedE = eps, savedS = sig, savedH = show.harm;
+        eps = MATS.W.eps; sig = MATS.W.r0 / TWO16;
+        wStats = currentStats();
+        eps = savedE; sig = savedS; show.harm = savedH;
+        hEl.innerHTML = t.honest.replace("{Ec}", wStats.E.toFixed(0)).replace("{Ee}", "411");
+      }
+    }
+
+    function updateTranslations() {
+      var t = LANG[MSE3D.lang] || LANG.zh;
+      var L = document.getElementById("loading"); if (L) L.textContent = t.loading;
+      document.getElementById("t-title").textContent = t.title;
+      
+      document.getElementById("t-status").textContent = t.status;
+      var html = { "t-goal": t.goal, "t-desc": t.desc, "t-formula": t.formula, "t-ro": t.ro };
+      for (var hid in html) {
+        if (Object.prototype.hasOwnProperty.call(html, hid)) {
+          var hEl = document.getElementById(hid); if (hEl) hEl.innerHTML = html[hid];
+        }
+      }
+
+      var map = {
+        "k-r0": t.kR0, "k-E0": t.kE0, "k-kk": t.kKK, "k-Emod": t.kEmod, "k-alpha": t.kAlpha,
+        "k-fmax": t.kFmax, "k-T": t.kT, "k-turn": t.kTurn, "k-mean": t.kMean, "k-drift": t.kDrift,
+        "k-tm": t.kTm, "k-sm": t.kSm, "t-bEmod": t.bEmod,
+        "t-sec-vib": t.secVib, "t-sec-snap": t.secSnap, "t-cur": t.cur, "t-old": t.old,
+        "t-legE": t.legE, "t-legF": t.legF, "t-legLvl": t.legLvl, "t-legTurn": t.legTurn,
+        "t-legMean": t.legMean, "t-legDrift": t.legDrift,
+        "l-preset": t.lPreset, "l-eps": t.lEps, "l-sig": t.lSig, "l-temp": t.lTemp, "l-view": t.lView,
+        "p-W": t.pW, "p-Fe": t.pFe, "p-Al": t.pAl, "p-Ar": t.pAr,
+        "c-harm": t.cHarm, "c-showF": t.cShowF, "c-drift": t.cDrift, "c-parts": t.cParts, "c-snap": t.cSnap
+      };
+      for (var id in map) { if (Object.prototype.hasOwnProperty.call(map, id)) setTxt(id, map[id]); }
+      updateStatus();
+    }
+
+    /* ============ 控件 ============ */
+    var sEps = document.getElementById("slider-eps");
+    var sSig = document.getElementById("slider-sig");
+    var sT = document.getElementById("slider-t");
+    var vEps = document.getElementById("val-eps");
+    var vSig = document.getElementById("val-sig");
+    var vT = document.getElementById("val-t");
+
+    // ε 用对数滑块：0.01 → 3.0 eV
+    var EPS_MIN = 0.01, EPS_RATIO = 300;
+    function epsFromSlider(v) { return EPS_MIN * Math.pow(EPS_RATIO, v / 1000); }
+    function sliderFromEps(e) { return Math.round(1000 * Math.log(e / EPS_MIN) / Math.log(EPS_RATIO)); }
+
+    function syncSliderLabels() {
+      vEps.textContent = sig3(eps) + " eV";
+      vSig.textContent = sig.toFixed(3) + " nm";
+      vT.textContent = Math.round(Tnow) + " K";
+    }
+
+    sEps.addEventListener("input", function () {
+      eps = epsFromSlider(parseFloat(sEps.value));
+      matKey = "custom"; markPresets();
+      dirty = true; syncSliderLabels();
+    });
+    sSig.addEventListener("input", function () {
+      sig = parseFloat(sSig.value);
+      matKey = "custom"; markPresets();
+      dirty = true; syncSliderLabels();
+    });
+    sT.addEventListener("input", function () {
+      Tnow = parseFloat(sT.value);
+      dirty = true; syncSliderLabels();
+    });
+
+    function markPresets() {
+      ["W", "Fe", "Al", "Ar"].forEach(function (kk) {
+        var el = document.getElementById("preset-" + kk);
+        if (el) el.classList.toggle("active", matKey === kk);
+      });
+    }
+
+    window.applyPreset = function (key) {
+      var m = MATS[key]; if (!m) return;
+      matKey = key;
+      eps = m.eps; sig = m.r0 / TWO16;
+      sEps.value = sliderFromEps(eps);
+      sSig.value = sig.toFixed(3);
+      if (key === "Ar" && Tnow > 300) { Tnow = 60; sT.value = Tnow; }
+      markPresets(); dirty = true; syncSliderLabels(); updateStatus();
+    };
+
+    window.toggleChip = function (name) {
+      show[name] = !show[name];
+      var el = document.getElementById("chip-" + name);
+      if (el) el.classList.toggle("active", show[name]);
+      if (name === "showF") layout();
+      dirty = true; updateStatus();
+    };
+
+    window.takeSnapshot = function () {
+      var st = currentStats();
+      snap = { mat: matKey === "custom" ? "—" : matKey, eps: eps, k: st.k, alpha: st.alpha };
+      var sb = document.getElementById("snap-block");
+      if (sb) sb.classList.remove("empty");
+      var el = document.getElementById("chip-snap");
+      if (el) { el.classList.add("active"); setTimeout(function () { el.classList.remove("active"); }, 350); }
+      updateStatus();
+    };
+
+    window.toggleHeat = function () {
+      autoHeat = !autoHeat;
+      var b = document.getElementById("btn-heat");
+      b.classList.toggle("on", autoHeat);
+      document.getElementById("t-heat").textContent = autoHeat ? "⏸" : "▶";
+    };
+
+    /* ============ 回调注册 ============ */
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function (theme) {
+      scheme = (theme === "light") ? SCHEME_LIGHT : SCHEME_DARK;
+      updatePanelBorder();
+    };
+
+    function updatePanelBorder() {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      if (window.innerWidth <= 768) {
+        panel.style.borderLeftColor = "var(--theme-color)";
+        panel.style.borderTopColor = "var(--panel-border)";
+      } else {
+        panel.style.borderTopColor = "var(--theme-color)";
+        panel.style.borderLeftColor = "var(--panel-border)";
+      }
+    }
+
+    window.addEventListener("resize", function () { handleResize(); updatePanelBorder(); });
+
+    /* ============ 动画循环 ============ */
+    var lastTs = 0, statAcc = 0, drawErrCount = 0;
+
+    function stepBall(dt) {
+      var span = rmax - rmin;
+      if (!(span > 0) || !isFinite(ballR)) { ballR = 0.5 * (rmin + rmax); ballV = 0; return; }
+      var nsub = 20, h = dt / nsub, i, a, kin;
+      for (i = 0; i < nsub; i++) {
+        a = F(ballR) / ballM;
+        ballV += a * h;
+        ballR += ballV * h;
+        if (ballR <= rmin) { ballR = rmin; ballV = Math.abs(ballV); }
+        else if (ballR >= rmax) { ballR = rmax; ballV = -Math.abs(ballV); }
+        // 能量壳层重投影：保证振幅严格落在两个经典转折点上
+        kin = level - V(ballR);
+        if (kin < 0) kin = 0;
+        ballV = (ballV >= 0 ? 1 : -1) * Math.sqrt(2 * kin / ballM);
+      }
+    }
+
+    function loop(ts) {
+      if (!lastTs) lastTs = ts;
+      var dt = Math.min((ts - lastTs) / 1000, 0.05);
+      lastTs = ts;
+
+      if (autoHeat) {
+        Tnow += dt * 260;
+        if (Tnow > 4000) { Tnow = 10; }
+        sT.value = Math.round(Tnow / 10) * 10;
+        vT.textContent = Math.round(Tnow) + " K";
+        dirty = true;
+      }
+      if (dirty) recompute();
+      stepBall(dt);
+
+      statAcc += dt;
+      if (statAcc > 0.15) { updateStatus(); statAcc = 0; }
+
+      try {
+        drawFrame(LANG[MSE3D.lang] || LANG.zh);
+      } catch (de) {
+        drawErrCount++;
+        if (drawErrCount <= 3) console.error("[interatomic_potential] 渲染异常:", de);
+        if (drawErrCount === 1) {
+          ctx.clearRect(0, 0, CW, CH);
+          ctx.fillStyle = "#ff0054"; ctx.font = "13px " + FONT_MONO;
+          ctx.textAlign = "left"; ctx.textBaseline = "top";
+          ctx.fillText("渲染异常: " + (de.message || de), 20, 20);
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+
+    /* ============ 启动 ============ */
+    try {
+      if (window.innerWidth < 560) {
+        show.showF = false;
+        document.getElementById("chip-showF").classList.remove("active");
+      }
+      scheme = (document.body.classList.contains("light-theme")) ? SCHEME_LIGHT : SCHEME_DARK;
+      sEps.value = sliderFromEps(eps);
+      sSig.value = sig.toFixed(3);
+      sT.value = Tnow;
+      markPresets();
+      syncSliderLabels();
+      handleResize();
+      recompute();
+      ballR = rmin + 0.25 * (rmax - rmin);
+      ballV = 0;
+      updateTranslations();
+      updatePanelBorder();
+      requestAnimationFrame(loop);
+      setTimeout(function () {
+        var l = document.getElementById("loading");
+        if (l) { l.style.opacity = "0"; setTimeout(function () { if (l.parentNode) l.remove(); }, 600); }
+      }, 300);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>&#128165; 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[interatomic_potential] 启动失败:", initErr);
+    }
+  })();
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "../../deps/three/three.module.min.js",
+    "three/addons/": "../../deps/three/addons/"
+  }
+}
+</script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<style>/* ========================================================
+       晶体学限制定理 · 模型专属样式
+       --------------------------------------------------------
+       语义色映射：
+         主色/合法 → --primary-color (Cyan)
+         禁忌     → --accent-color (Red)
+         警告     → --warning-color (Amber)
+       three.js + 8按钮(5合法+3禁忌) + 透视相机
+       ======================================================== */
+
+    :root {
+      --primary-color: #00f5d4;
+      --accent-color: #ff0054;
+      --warning-color: #fca311;
+      --theme-color: var(--primary-color);
+      --label-box-bg: rgba(15,20,25,0.85);
+      --hud-text-shadow: #000;
+    }
+.light-theme {
+      --primary-color: #0d9488;
+      --accent-color: #be185d;
+      --warning-color: #b45309;
+      --label-box-bg: rgba(255,255,255,0.9);
+      --hud-text-shadow: rgba(255,255,255,0.9);
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.status-layout { display: flex; flex-direction: column; width: 100%; gap: 12px; }
+.status-left { display: flex; flex-direction: column; justify-content: center; text-align: left; width: 100%; }
+.math-alert-box { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.math-alert { background: rgba(255,255,255,0.05); border: 1px solid var(--panel-border); color: var(--text-main); padding: 10px 16px; border-radius: var(--radius-sm); font-weight: 700; font-size: 18px; font-family: var(--font-serif); font-style: italic; letter-spacing: 1px; white-space: nowrap; transition: all var(--duration-hover) var(--ease-smooth); text-align: center; width: 100%; box-sizing: border-box; }
+.scene-label { position: absolute; color: var(--text-main); font-family: var(--font-serif); font-size: 16px; font-weight: 700; font-style: italic; transform: translate(-50%, -50%); pointer-events: none; text-shadow: 0 0 6px var(--hud-text-shadow), 0 0 3px var(--hud-text-shadow); transition: opacity 0.1s; z-index: 5; }
+.label-A { color: var(--text-main); }
+.label-B { color: var(--accent-color); }
+.label-C { color: var(--warning-color); }
+.label-clash { color: var(--accent-color); border: 1px solid var(--accent-color); }
+.label-valid { color: var(--primary-color); border: 1px solid var(--primary-color); }
+.btn-group-title { font-size: 13px; font-weight: 700; color: var(--text-sub); text-align: left; border-bottom: 2px solid var(--panel-border); padding-bottom: 6px; margin-bottom: 2px; }
+.grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; width: 100%; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) calc(max(8px, env(safe-area-inset-bottom)) + 12px) max(8px, env(safe-area-inset-left)); overflow: hidden; }
+.math-alert { font-size: 15px; padding: 6px 8px; }
+.btn-group-title { font-size: 12px; margin-bottom: 0; }
+.grid-5, .grid-4, .grid-3 { gap: 6px; }
+.scene-label { font-size: 14px; }
+.label-box { font-size: 12px; padding: 6px 10px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">计算几何与装配物理环境...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">晶体学限制定理</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-layout">
+        <div class="status-left">
+          <div class="status-title" id="t-math1">目标旋转角</div>
+          <div class="math-alert-box">
+            <div class="math-alert valid" id="math-alpha" data-no-math="1">\(\alpha\) = 0°</div>
+          </div>
+        </div>
+        <div class="status-left">
+          <div class="status-title" id="t-math2">平移限制方程 m</div>
+          <div class="math-alert-box">
+            <div class="math-alert warning" id="math-m" data-no-math="1">\(2cos(\alpha) = 2.000\)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper">
+      <div id="label-A" class="scene-label label-A">A</div>
+      <div id="label-B" class="scene-label label-B">B</div>
+      <div id="label-C" class="scene-label label-C">C</div>
+      <div id="label-clash" class="scene-label label-box"></div>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-row">
+        <div class="btn-group-title" id="t-grp1">合法的晶体学对称轴 (平移列必定重合)</div>
+        <div class="grid-5">
+          <button class="toggle-btn" id="btn-1"><span id="t-btn-1-main">n=1</span><span class="sub" id="t-btn-1-sub">360°</span></button>
+          <button class="toggle-btn" id="btn-2"><span id="t-btn-2-main">n=2</span><span class="sub" id="t-btn-2-sub">180°</span></button>
+          <button class="toggle-btn" id="btn-3"><span id="t-btn-3-main">n=3</span><span class="sub" id="t-btn-3-sub">120°</span></button>
+          <button class="toggle-btn" id="btn-4"><span id="t-btn-4-main">n=4</span><span class="sub" id="t-btn-4-sub">90°</span></button>
+          <button class="toggle-btn" id="btn-6"><span id="t-btn-6-main">n=6</span><span class="sub" id="t-btn-6-sub">60°</span></button>
+        </div>
+      </div>
+      <div class="ctrl-row">
+        <div class="btn-group-title" id="t-grp2">禁忌轴 (非整数平移)</div>
+        <div class="grid-3">
+          <button class="toggle-btn forbidden" id="btn-5"><span id="t-btn-5-main">n=5</span><span class="sub" id="t-btn-5-sub">72° 禁忌</span></button>
+          <button class="toggle-btn forbidden" id="btn-7"><span id="t-btn-7-main">n=7</span><span class="sub" id="t-btn-7-sub">51.4° 禁忌</span></button>
+          <button class="toggle-btn forbidden" id="btn-8"><span id="t-btn-8-main">n=8</span><span class="sub" id="t-btn-8-sub">45° 禁忌</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  
+
+  <script type="module">
+import * as THREE from 'three';
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+function safeSetHTML(id, html) { var el = document.getElementById(id); if (el) el.innerHTML = html; }
+
+    var LANG_DICT = {
+      zh: {
+        loading: "计算几何与装配物理环境...", title: "晶体学限制定理",math1: "目标旋转角", math2: "平移限制方程 m",
+        grp1: "合法的晶体学对称轴 (平移列必定重合)", grp2: "禁忌轴 (非整数平移) 与视图控制",
+        btn1: "n=1", btn1Sub: "360°", btn2: "n=2", btn2Sub: "180°", btn3: "n=3", btn3Sub: "120°",
+        btn4: "n=4", btn4Sub: "90°", btn6: "n=6", btn6Sub: "60°",
+        btn5: "n=5", btn5Sub: "72° 禁忌", btn7: "n=7", btn7Sub: "51.4° 禁忌", btn8: "n=8", btn8Sub: "45° 禁忌",
+        clashMsg: "发生碰撞距离：", validMsg: "平移列完美对齐，间距 = t"
+      },
+      en: {
+        loading: "Booting Physics Engine...", title: "Crystallographic Restriction",math1: "Rotation Angle", math2: "Restriction Eq. m",
+        grp1: "Valid Symmetry Axes", grp2: "Forbidden Axes & View",
+        btn1: "n=1", btn1Sub: "360°", btn2: "n=2", btn2Sub: "180°", btn3: "n=3", btn3Sub: "120°",
+        btn4: "n=4", btn4Sub: "90°", btn6: "n=6", btn6Sub: "60°",
+        btn5: "n=5", btn5Sub: "72° Invalid", btn7: "n=7", btn7Sub: "51.4° Invalid", btn8: "n=8", btn8Sub: "45° Invalid",
+        clashMsg: "Clash Distance: ", validMsg: "Perfectly aligned, spacing = t"
+      }
+    };
+
+    function updateTranslations() {
+      var t = LANG_DICT[MSE3D.lang];
+      var loading = document.getElementById("loading");
+      if (loading && !loading.innerHTML.includes("Error")) loading.innerHTML = t.loading;
+      safeSetHTML("t-title", t.title);safeSetHTML("t-math1", t.math1);
+      safeSetHTML("t-math2", t.math2);
+      safeSetHTML("t-grp1", t.grp1);
+      safeSetHTML("t-grp2", t.grp2);
+      safeSetHTML("t-btn-1-main", t.btn1); safeSetHTML("t-btn-1-sub", t.btn1Sub);
+      safeSetHTML("t-btn-2-main", t.btn2); safeSetHTML("t-btn-2-sub", t.btn2Sub);
+      safeSetHTML("t-btn-3-main", t.btn3); safeSetHTML("t-btn-3-sub", t.btn3Sub);
+      safeSetHTML("t-btn-4-main", t.btn4); safeSetHTML("t-btn-4-sub", t.btn4Sub);
+      safeSetHTML("t-btn-6-main", t.btn6); safeSetHTML("t-btn-6-sub", t.btn6Sub);
+      safeSetHTML("t-btn-5-main", t.btn5); safeSetHTML("t-btn-5-sub", t.btn5Sub);
+      safeSetHTML("t-btn-7-main", t.btn7); safeSetHTML("t-btn-7-sub", t.btn7Sub);
+      safeSetHTML("t-btn-8-main", t.btn8); safeSetHTML("t-btn-8-sub", t.btn8Sub);
+
+      // 如果已完成动画，更新碰撞标签
+      if (typeof phase !== "undefined" && phase === 4) {
+        var e = 2 * Math.cos(targetAngle);
+        if (Math.abs(e - Math.round(e)) < 0.01) {
+          document.getElementById("label-clash").innerText = t.validMsg;
+        } else {
+          var n = Math.round(-e);
+          var b = Math.abs(atomC.position.x - (atomB.position.x + n * T));
+          document.getElementById("label-clash").innerHTML = t.clashMsg + '<b style="font-size:16px;">' + (b / T).toFixed(3) + '</b> < t';
+        }
+      }
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      var themeColor = document.documentElement.style.getPropertyValue("--theme-color") || "var(--primary-color)";
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = themeColor; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = themeColor; panel.style.borderLeftColor = "var(--panel-border)"; }
+    };
+
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function (theme) {
+      window.updatePanelBorder();
+      if (window.updateThemeAssets) window.updateThemeAssets(theme);
+    };
+    window.addEventListener("resize", window.updatePanelBorder);
+  
+;
+
+    var container = document.getElementById("graph-wrapper");
+    var scene = new THREE.Scene();
+    var camera, cameraInitialized = false;
+
+    var COLOR_SCHEMES = {
+      dark: { bg: 0x050508, base: 0x00f5d4, origin: 0xffffff, originEmissive: 0x222222, B: 0xff0054, C: 0xfca311, grid: 0x4a5568, gridOpacity: 0.5, ghostB: 0xff0054, ghostBlending: THREE.AdditiveBlending, ghostOpacity: 0.25, lineRowB: 0xff0054, lineRowBOpacity: 0.5, clash: 0xff0054, clashFlash: 0xff8a65, ambientInt: 0.9, dirInt: 1.5, pointInt: 1, backInt: 0.8 },
+      light: { bg: 0xf1f5f9, base: 0x0d9488, origin: 0x1a1a2e, originEmissive: 0x000000, B: 0xbe185d, C: 0xb45309, grid: 0x94a3b8, gridOpacity: 0.6, ghostB: 0xbe185d, ghostBlending: THREE.NormalBlending, ghostOpacity: 0.5, lineRowB: 0xbe185d, lineRowBOpacity: 0.7, clash: 0xbe185d, clashFlash: 0xf0a060, ambientInt: 0.7, dirInt: 1.1, pointInt: 0.6, backInt: 0.5 }
+    };
+    var COLORS = COLOR_SCHEMES.dark;
+
+    var CONFIG = { translationPeriod: 4, atomRadius: 0.45, metalness: 0.15, roughness: 0.25, clearcoat: 1 };
+    var T = CONFIG.translationPeriod;
+
+    var atomA, atomB, atomC;
+    var baseAtoms = [], rowBAtoms = [];
+    var lineRowB, clashHighlightMesh, gridLines = [];
+    var mats = {};
+    var phase = 0, animProgress = 0, startAngle = 0, targetAngle = 0, clashPointX = 0;
+    var animTimeout1 = null, animTimeout2 = null;
+
+    function createCameras() {
+      var w = container.clientWidth || 800, h = container.clientHeight || 600;
+      camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
+    }
+    createCameras();
+
+    var renderer = new ScientificRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.domElement.style.position = "absolute";
+    renderer.domElement.style.top = "0";
+    renderer.domElement.style.left = "0";
+    renderer.domElement.style.borderRadius = "16px";
+    container.appendChild(renderer.domElement);
+
+    var controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.enableRotate = true;
+    controls.enablePan = false;
+    controls.minPolarAngle = 0.45;
+    controls.maxPolarAngle = Math.PI - 0.45;
+    if (window.__mse3dSpin === undefined) window.__mse3dSpin = controls;
+
+    var ambientLight = new THREE.AmbientLight(0xffffff, COLORS.ambientInt);
+    scene.add(ambientLight);
+    var dirLight = new THREE.DirectionalLight(0xffffff, COLORS.dirInt);
+    dirLight.position.set(5, 10, 7);
+    scene.add(dirLight);
+    var pointLight = new THREE.PointLight(0xffffff, COLORS.pointInt);
+    pointLight.position.set(0, 10, 10);
+    scene.add(pointLight);
+    var backLight = new THREE.DirectionalLight(0xffffff, COLORS.backInt);
+    backLight.position.set(-5, -5, -5);
+    scene.add(backLight);
+
+    function buildGeometry() {
+      mats.grid = new THREE.LineDashedMaterial({ color: COLORS.grid, dashSize: 0.3, gapSize: 0.2, transparent: true, opacity: COLORS.gridOpacity });
+      for (var i = -5; i <= 5; i++) {
+        var line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(i * T, -12, -0.1), new THREE.Vector3(i * T, 12, -0.1)]), mats.grid);
+        line.computeLineDistances();
+        scene.add(line);
+        gridLines.push(line);
+      }
+
+      var geo = new THREE.SphereGeometry(CONFIG.atomRadius, 32, 32);
+      var solidProps = { roughness: CONFIG.roughness, metalness: CONFIG.metalness, clearcoat: CONFIG.clearcoat, clearcoatRoughness: 0.1 };
+      mats.base = new THREE.MeshPhysicalMaterial({ color: COLORS.base, ...solidProps });
+      mats.origin = new THREE.MeshPhysicalMaterial({ color: COLORS.origin, emissive: COLORS.originEmissive, ...solidProps });
+      mats.B = new THREE.MeshPhysicalMaterial({ color: COLORS.B, ...solidProps });
+      mats.C = new THREE.MeshPhysicalMaterial({ color: COLORS.C, ...solidProps });
+
+      for (var j = -4; j <= 4; j++) {
+        var atom = new THREE.Mesh(geo, j === 0 ? mats.origin : mats.base);
+        atom.position.set(j * T, 0, 0);
+        scene.add(atom);
+        baseAtoms.push(atom);
+        if (j === 0) atomA = atom;
+      }
+
+      atomB = new THREE.Mesh(geo, mats.B);
+      atomC = new THREE.Mesh(geo, mats.C);
+      scene.add(atomB, atomC);
+
+      mats.ghostB = new THREE.MeshBasicMaterial({ color: COLORS.ghostB, transparent: true, opacity: COLORS.ghostOpacity, blending: COLORS.ghostBlending, depthWrite: false });
+      for (var k = -5; k <= 5; k++) {
+        if (k === 0) continue;
+        var ghost = new THREE.Mesh(geo, mats.ghostB);
+        ghost.visible = false;
+        ghost.scale.setScalar(0.7);
+        scene.add(ghost);
+        rowBAtoms.push({ mesh: ghost, offset: k * T });
+      }
+
+      mats.lineRowB = new THREE.LineDashedMaterial({ color: COLORS.lineRowB, dashSize: 0.4, gapSize: 0.2, transparent: true, opacity: COLORS.lineRowBOpacity });
+      lineRowB = new THREE.Line(new THREE.BufferGeometry(), mats.lineRowB);
+      scene.add(lineRowB);
+
+      mats.clash = new THREE.MeshPhysicalMaterial({ color: COLORS.clash, clearcoat: 1 });
+      clashHighlightMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1, 32).translate(0, 0.5, 0), mats.clash);
+      clashHighlightMesh.visible = false;
+      scene.add(clashHighlightMesh);
+    }
+
+    function updateBond3D(mesh, p1, p2) {
+      var dir = new THREE.Vector3().subVectors(p2, p1);
+      var len = dir.length();
+      if (len < 0.001) return;
+      mesh.position.copy(p1);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      mesh.scale.set(1, len, 1);
+    }
+
+    function updateThemeColor(n) {
+      var isValid = [1, 2, 3, 4, 6].indexOf(n) !== -1;
+      var colorVar = isValid ? "var(--primary-color)" : "var(--accent-color)";
+      document.documentElement.style.setProperty("--theme-color", colorVar);
+      var alpha = document.getElementById("math-alpha");
+      if (isValid) { alpha.classList.add("valid"); alpha.classList.remove("invalid"); }
+      else { alpha.classList.add("invalid"); alpha.classList.remove("valid"); }
+    }
+
+    function triggerRotation(n) {
+      if (animTimeout1) clearTimeout(animTimeout1);
+      if (animTimeout2) clearTimeout(animTimeout2);
+
+      var isValid = [1, 2, 3, 4, 6].indexOf(n) !== -1;
+      MSE3D.vibrate(isValid ? [10, 30, 10] : 50);
+
+      document.querySelectorAll(".toggle-btn").forEach(function (btn) {
+        btn.classList.remove("active-valid", "active-invalid");
+      });
+      var btn = document.getElementById("btn-" + n);
+      if (btn) btn.classList.add(isValid ? "active-valid" : "active-invalid");
+
+      updateThemeColor(n);
+
+      rowBAtoms.forEach(function (r) { r.mesh.visible = false; });
+      lineRowB.geometry.setFromPoints([]);
+      clashHighlightMesh.visible = false;
+      document.getElementById("label-clash").style.opacity = 0;
+
+      startAngle = targetAngle;
+      targetAngle = 360 / n * (Math.PI / 180);
+      phase = 1;
+      animProgress = 0;
+    }
+
+    window.updateThemeAssets = function (theme) {
+      COLORS = COLOR_SCHEMES[theme];
+      renderer.setClearColor(COLORS.bg, 1);
+      ambientLight.intensity = COLORS.ambientInt;
+      dirLight.intensity = COLORS.dirInt;
+      pointLight.intensity = COLORS.pointInt;
+      backLight.intensity = COLORS.backInt;
+      if (mats.grid) { mats.grid.color.setHex(COLORS.grid); mats.grid.opacity = COLORS.gridOpacity; mats.grid.needsUpdate = true; gridLines.forEach(function (l) { l.computeLineDistances(); }); }
+      if (mats.base) { mats.base.color.setHex(COLORS.base); mats.base.needsUpdate = true; }
+      if (mats.origin) { mats.origin.color.setHex(COLORS.origin); mats.origin.emissive.setHex(COLORS.originEmissive); mats.origin.needsUpdate = true; }
+      if (mats.B) { mats.B.color.setHex(COLORS.B); mats.B.needsUpdate = true; }
+      if (mats.C) { mats.C.color.setHex(COLORS.C); mats.C.needsUpdate = true; }
+      if (mats.ghostB) { mats.ghostB.color.setHex(COLORS.ghostB); mats.ghostB.opacity = COLORS.ghostOpacity; mats.ghostB.blending = COLORS.ghostBlending; mats.ghostB.needsUpdate = true; }
+      if (mats.lineRowB) { mats.lineRowB.color.setHex(COLORS.lineRowB); mats.lineRowB.opacity = COLORS.lineRowBOpacity; mats.lineRowB.needsUpdate = true; lineRowB.computeLineDistances(); }
+      if (mats.clash) { mats.clash.color.setHex(COLORS.clash); mats.clash.needsUpdate = true; }
+    };
+
+    // 绑定按钮
+    var btnMap = { "btn-1": 1, "btn-2": 2, "btn-3": 3, "btn-4": 4, "btn-6": 6, "btn-5": 5, "btn-7": 7, "btn-8": 8 };
+    Object.keys(btnMap).forEach(function (id) {
+      var btn = document.getElementById(id);
+      if (btn) btn.addEventListener("click", function () { triggerRotation(btnMap[id]); });
+    });
+
+    function handleResize() {
+      if (!container.clientWidth) return;
+      var w = container.clientWidth, h = container.clientHeight;
+      if (w === 0 || h === 0) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      var mobile = window.innerWidth <= 768;
+      if (!cameraInitialized) {
+        var halfW = 16.6, halfH = 9.4;
+        var tanH = Math.tan(THREE.MathUtils.degToRad(22.5));
+        var zFit = Math.max(halfW / (tanH * camera.aspect), halfH / tanH) * 1.04;
+        var y = mobile ? 0 : 1.5;
+        camera.position.set(0, y, zFit);
+        controls.target.set(0, y, 0);
+        cameraInitialized = true;
+      }
+      controls.update();
+      renderer.setSize(w, h);
+      window.dispatchEvent(new Event("resize"));
+    }
+
+    function resetView() {
+      var w = container.clientWidth || 800, h = container.clientHeight || 600;
+      camera.aspect = w / h;
+      var halfW = 16.6, halfH = 9.4;
+      var tanH = Math.tan(THREE.MathUtils.degToRad(22.5));
+      var zFit = Math.max(halfW / (tanH * camera.aspect), halfH / tanH) * 1.04;
+      var y = window.innerWidth <= 768 ? 0 : 1.5;
+      camera.position.set(0, y, zFit);
+      controls.target.set(0, y, 0);
+      camera.updateProjectionMatrix();
+      controls.update();
+    }
+    renderer.domElement.addEventListener("dblclick", resetView);
+
+    var resizeObserver = new ResizeObserver(function () { handleResize(); });
+
+    function updateLabels() {
+      if (!atomA || !atomB || !atomC) return;
+      var w = container.clientWidth, h = container.clientHeight;
+      var project = function (pos) {
+        var p = pos.clone().project(camera);
+        return { x: (0.5 * p.x + 0.5) * w, y: (-0.5 * p.y + 0.5) * h };
+      };
+      var pa = project(atomA.position);
+      var pb = project(atomB.position);
+      var pc = project(atomC.position);
+      document.getElementById("label-A").style.left = (pa.x - 20) + "px";
+      document.getElementById("label-A").style.top = (pa.y + 20) + "px";
+      document.getElementById("label-B").style.left = (pb.x + 20) + "px";
+      document.getElementById("label-B").style.top = (pb.y - 20) + "px";
+      document.getElementById("label-C").style.left = (pc.x - 25) + "px";
+      document.getElementById("label-C").style.top = (pc.y - 20) + "px";
+      if (phase === 4) {
+        var cp = project(new THREE.Vector3(clashPointX, atomC.position.y, 0).lerp(atomC.position, 0.5));
+        document.getElementById("label-clash").style.left = cp.x + "px";
+        document.getElementById("label-clash").style.top = (cp.y - 35) + "px";
+      }
+    }
+
+    function animate() {
+      var m = 2 * Math.cos(targetAngle);
+      if (phase === 1) {
+        animProgress += 0.035;
+        var e1 = Math.min(animProgress, 1);
+        var eased1 = 1 - Math.pow(1 - e1, 3);
+        var angle = startAngle + (targetAngle - startAngle) * eased1;
+        atomB.position.set(T * Math.cos(angle), T * Math.sin(angle), 0);
+        atomC.position.set(-T * Math.cos(angle), T * Math.sin(angle), 0);
+        document.getElementById("math-alpha").innerText = "α = " + (180 * angle / Math.PI).toFixed(1) + "°";
+        document.getElementById("math-m").innerText = "2cos(α) = " + (2 * Math.cos(angle)).toFixed(3);
+        if (e1 === 1) { phase = 0; animTimeout1 = setTimeout(function () { phase = 2; animProgress = 0; window.__mlRenderLoop?.invalidate(); }, 400); }
+      } else if (phase === 2) {
+        animProgress += 0.025;
+        var e2 = Math.min(animProgress, 1);
+        var eased2 = 1 - Math.pow(1 - e2, 3);
+        rowBAtoms.forEach(function (r) { r.mesh.visible = true; r.mesh.position.set(atomB.position.x + r.offset * eased2, atomB.position.y, 0); });
+        var lineLen = 6 * T * eased2;
+        if (lineLen > 0.01) {
+          lineRowB.geometry.setFromPoints([new THREE.Vector3(atomB.position.x - lineLen, atomB.position.y, 0), new THREE.Vector3(atomB.position.x + lineLen, atomB.position.y, 0)]);
+          lineRowB.computeLineDistances();
+        }
+        if (e2 === 1) { phase = 0; animTimeout2 = setTimeout(function () { phase = 3; window.__mlRenderLoop?.invalidate(); }, 300); }
+      } else if (phase === 3) {
+        var nInt = Math.round(-m);
+        clashPointX = atomB.position.x + nInt * T;
+        var dist = Math.abs(atomC.position.x - clashPointX);
+        var isValid = Math.abs(m - Math.round(m)) < 0.01;
+        var dict = LANG_DICT[MSE3D.lang];
+        if (isValid) {
+          document.getElementById("label-clash").className = "scene-label label-box label-valid";
+          document.getElementById("label-clash").innerText = dict.validMsg;
+        } else {
+          clashHighlightMesh.visible = true;
+          clashHighlightMesh.material.color.setHex(COLORS.clash);
+          updateBond3D(clashHighlightMesh, atomC.position, new THREE.Vector3(clashPointX, atomC.position.y, 0));
+          document.getElementById("label-clash").className = "scene-label label-box label-clash";
+          document.getElementById("label-clash").innerHTML = dict.clashMsg + '<b style="font-size:16px;">' + (dist / T).toFixed(3) + '</b> < t';
+        }
+        document.getElementById("label-clash").style.opacity = 1;
+        phase = 4;
+      }
+      updateLabels();
+      var cameraChanged = controls.update();
+      renderer.render(scene, camera);
+      return phase === 1 || phase === 2 || phase === 3 || cameraChanged;
+}
+
+    try {
+      resizeObserver.observe(container);
+      buildGeometry();
+      if (document.body.classList.contains("light-theme")) window.updateThemeAssets("light");
+      else renderer.setClearColor(COLORS.bg, 1);
+      setTimeout(function () {
+        handleResize();
+        triggerRotation(1);
+        var loading = document.getElementById("loading");
+        if (loading) { loading.style.opacity = "0"; setTimeout(function () { loading.remove(); }, 600); }
+        window.__mlRenderLoop = window.MLRenderLoop.start({controls:controls,step:animate,active:function(){return phase===1 || phase===2 || phase===3;}});
+      }, 100);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[restriction] 启动失败:", initErr);
+    }
+  
+</script>
+
+</body>
+</html>

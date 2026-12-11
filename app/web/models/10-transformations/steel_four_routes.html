@@ -1,0 +1,1234 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       同一块钢的四种命运 · 模型专属样式（纯 Canvas 2D，无外部依赖）
+       --------------------------------------------------------
+       语义色映射：
+         缓冷支（珠光体路径/组织） → --semantic-a  绿
+         淬火支（马氏体路径/组织） → --semantic-danger 红
+         回火保温段与弥散碳化物   → --semantic-c  琥珀
+         当前状态点 / 强调        → --accent
+         C 曲线（无刻度示意背景） → --text-muted 灰
+       ======================================================== */
+
+    /* 注意：不要写 :root {--theme-color:var(--accent)}
+—— light-theme 类挂在 body 上，
+       在 :root 处解析 var(--accent) 会永远拿到深色值，切浅色时这条边框不跟着变。
+       故下面各处直接用 var(--accent)。 */
+
+    #app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(296px, 336px);
+      grid-template-rows: min-content minmax(0, 1fr) min-content;
+      gap: 11px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(14px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+      touch-action: pan-y;
+    }
+.cell {
+      display: flex; flex-direction: column; min-width: 0; min-height: 0;
+      border: 1px solid var(--panel-border); border-radius: var(--radius-lg);
+      background: var(--canvas-bg); box-shadow: var(--canvas-shadow); overflow: hidden;
+      transition: background var(--duration-theme) var(--ease-smooth), border-color var(--duration-theme) var(--ease-smooth);
+    }
+.cell-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 12px 7px; border-bottom: 1px solid var(--panel-border); flex-shrink: 0;
+    }
+.cell-title { font-size: 12px; font-weight: 800; letter-spacing: 1px; color: var(--text-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cell-tag {
+      font-size: 12px; font-weight: 800; padding: 2.5px 8px; border-radius: var(--radius-sm);
+      white-space: nowrap; background: rgba(128,128,128,0.16); border: 1px solid var(--panel-border); color: var(--text-sub);
+    }
+.cell-tag.slow { background: rgba(16,185,129,0.14); border-color: var(--semantic-a); color: var(--semantic-a); }
+.cell-tag.fast { background: rgba(239,68,68,0.14); border-color: var(--semantic-danger); color: var(--semantic-danger); }
+.cell-tag.temper { background: rgba(245,158,11,0.14); border-color: var(--semantic-c); color: var(--semantic-c); }
+.cv-box { flex: 1; position: relative; min-height: 0; min-width: 0; }
+.cv-box > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; }
+/* 宽屏三格同屏；此前缺这条网格声明，三块 100% 宽画布叠在 0 高容器里，整页空白 */
+#graph-wrapper { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 10px; min-height: 0; }
+/* 右侧栏并入状态读数（原状态面板被统一布局隐藏） */
+#controls-bottom .ro-struct { width: 100%; margin-top: 4px; padding-top: 9px; border-top: 1px dashed var(--panel-border); font-size: 12.5px; line-height: 1.5; }
+#controls-bottom .metrics { width: 100%; margin-top: 2px; }
+#controls-bottom .metric { grid-template-columns: 58px minmax(0, 1fr) 88px; }
+.goal { border-left: 3px solid var(--accent); padding-left: 9px; }
+.stage-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stage-name { font-size: 17px; font-weight: 800; color: var(--text-main); }
+.badge {
+      padding: 3px 9px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 800; white-space: nowrap;
+      background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.32); color: var(--text-main);
+    }
+.badge.slow { background: rgba(16,185,129,0.15); border-color: var(--semantic-a); color: var(--semantic-a); }
+.badge.fast { background: rgba(239,68,68,0.15); border-color: var(--semantic-danger); color: var(--semantic-danger); }
+.badge.temper { background: rgba(245,158,11,0.15); border-color: var(--semantic-c); color: var(--semantic-c); }
+.badge.muted { color: var(--text-sub); }
+.ro-struct { font-size: 12.5px; color: var(--text-main); font-weight: 700; }
+.ro-struct span.k { color: var(--text-sub); font-weight: 600; }
+.metrics { display: flex; flex-direction: column; gap: 6px; margin-top: 1px; }
+.metric { display: grid; grid-template-columns: 62px 1fr 96px; align-items: center; gap: 8px; }
+.metric .m-k { font-size: 12.5px; font-weight: 700; color: var(--text-sub); white-space: nowrap; }
+.metric .m-bar { height: 7px; border-radius: 4px; background: var(--slider-track-bg); overflow: hidden; }
+/* m-fill 是行内 span：不写 display:block 时 width/height 都不生效 */
+    .metric .m-fill { display: block; height: 100%; border-radius: 4px; width: 0%; transition: width 0.22s var(--ease-smooth); }
+.metric .m-v { font-family: var(--font-mono); font-size: 12.5px; font-weight: 700; color: var(--text-main); text-align: right; white-space: nowrap; }
+/* 「—（脆性，无有效屈服）」比 96px 读数列长得多，必须允许折行，
+       否则在中英两种语言下都会被面板右边缘裁掉半句。 */
+    .metric .m-v.none { color: var(--semantic-danger); font-size: 12px; white-space: normal; line-height: 1.25; }
+.metric.pinned .m-k { color: var(--accent); }
+.metric.pinned .m-v { color: var(--accent); }
+.perf-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--text-main); }
+.perf-row .k { font-size: 12px; color: var(--text-sub); font-weight: 700; }
+.divider { border-top: 1px dashed var(--panel-border); margin-top: 2px; padding-top: 6px; }
+.ctrl-section { display: flex; flex-direction: column; gap: 4px; }
+/* 刻度条左右边距 = 滑块两侧占位（标签 20+10 / 读数 92+10）再各加半个滑块钮（20px 钮 → 10px），
+       这样百分比刻度才与钮心的行程严格对齐 */
+    .tickbar { position: relative; height: 29px; margin: -2px 112px 0 40px; }
+.tickbar .tk { position: absolute; top: 0; transform: translateX(-50%); font-size: 12px; color: var(--text-sub); white-space: nowrap; }
+.tickbar .tk::before { content: ""; position: absolute; left: 50%; top: -4px; width: 1px; height: 4px; background: var(--text-muted); }
+.tickbar .tk.vc { top: 14px; color: var(--semantic-danger); font-weight: 800; }
+.tickbar .tk.vc::before { background: var(--semantic-danger); height: 18px; top: -18px; }
+/* ---------- 手机竖屏：单列纵向滚动 ----------
+       块顺序不在本页指定（不写 order），由 theme.js/css 接管：页眉 → 画布 → 控件 → 状态面板 */
+    @media (max-width: 768px) {
+      #app-layout {
+        display: flex; flex-direction: column; gap: 9px; height: 100%;
+        overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+        padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      }
+      #header { padding: 9px 52px 9px 12px; border-radius: var(--radius-md); }
+      /* 三块画布竖排在手机端总高约 1700px，故一次只显示一格，
+         由控件区顶部的「① 工艺 / ② 结构 / ③ 性质」切换（默认 ① 工艺） */
+      #graph-wrapper { width: 100%; grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); gap: 9px; }
+      #app-layout .cell { width: 100%; min-height: 306px; }
+      #graph-wrapper[data-view="1"] > .cell:not([data-v="1"]),
+      #graph-wrapper[data-view="2"] > .cell:not([data-v="2"]),
+      #graph-wrapper[data-view="3"] > .cell:not([data-v="3"]) { display: none; }
+      #controls-bottom .view-sec { display: flex; }
+      /* 格头紧贴页眉之下，右端让开右上角「返回 / EN / 主题」按钮列（否则标签胶囊右缘会钻到 EN 按钮底下） */
+      #app-layout .cell-head { padding-right: 46px; }
+      #controls-bottom { padding: 10px 12px 12px; border-radius: var(--radius-md); }
+      #status-panel {
+        padding: 10px 12px 11px; border-radius: var(--radius-md);
+        border-top: 1px solid var(--panel-border); border-left: 4px solid var(--accent);
+        overflow: visible; gap: 5px;
+      }
+      #status-panel .stage-row { gap: 7px; padding-right: 0; }
+      #status-panel .stage-name { font-size: 15px; }
+      #status-panel .ro-struct { font-size: 12.5px; }
+      /* 滑块两行式：标签左、读数右一行，滑块整行；刻度条边距 = 半个 18px 钮 */
+      .slider-item { flex-wrap: wrap; gap: 2px 10px; min-height: 0; }
+      .slider-item .lab { order: 1; width: auto; }
+      .slider-item .val-display { order: 2; margin-left: auto; width: auto; font-size: 12px; }
+      .slider-item input[type=range] { order: 3; flex: 1 1 100%; width: 100%; }
+      .tickbar { margin: -4px 9px 0 9px; }
+      /* 滑块组压成「名称 …… 读数」一行 + 通栏滑块（+ 刻度条）；
+         组名里已写着 R / T，滑块左侧的单字母符号手机端不再重复 */
+      #controls-bottom .sl-sec { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 0; }
+      #controls-bottom .sl-sec > .ctrl-label { flex: 1 1 auto; border-bottom: 0; padding-bottom: 0; }
+      #controls-bottom .sl-sec > .slider-item { display: contents; }
+      #controls-bottom .sl-sec .slider-item .lab { display: none; }
+      #controls-bottom .sl-sec > .tickbar { order: 4; flex: 1 1 100%; }
+      /* 四种命运按钮自己说得明白，手机端省去组标题；四枚一行，内边距收窄免得英文折行 */
+      .ctrl-label.m-hide { display: none; }
+      .route-row .chip { padding: 8px 4px; }
+    }
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">热处理路径计算中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">同一块钢的四种命运</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+
+      <div class="stage-row">
+        <span class="stage-name" id="s-route">调质</span>
+        <span class="badge fast" id="s-branch">擦过鼻子</span>
+      </div>
+      <div class="ro-struct"><span class="k" id="k-struct">组织</span>&nbsp; <span id="s-struct">回火索氏体</span></div>
+
+      
+      <div class="metrics">
+        <div class="metric">
+          <span class="m-k">HRC</span>
+          <span class="m-bar"><span class="m-fill" id="bar-hrc"></span></span>
+          <span class="m-v" id="s-hrc">25</span>
+        </div>
+        <div class="metric">
+          <span class="m-k">\(\sigma\)<sub>y</sub></span>
+          <span class="m-bar"><span class="m-fill" id="bar-sy"></span></span>
+          <span class="m-v" id="s-sy">620 MPa</span>
+        </div>
+        <div class="metric">
+          <span class="m-k">\(\delta\)</span>
+          <span class="m-bar"><span class="m-fill" id="bar-el"></span></span>
+          <span class="m-v" id="s-el">16 %</span>
+        </div>
+      </div>
+
+      
+      <div class="metrics mp-fold">
+        <div class="metric pinned">
+          <span class="m-k">E</span>
+          <span class="m-bar"><span class="m-fill" id="bar-e"></span></span>
+          <span class="m-v" id="s-e">200 GPa</span>
+        </div>
+        <div class="metric">
+          <span class="m-k" id="k-tough">韧性</span>
+          <span class="m-bar"><span class="m-fill" id="bar-tough"></span></span>
+          <span class="m-v" id="s-tough" style="font-size:12px">示意</span>
+        </div>
+      </div>
+      <div class="note" id="t-emod">E 不随热处理改变：组织不敏感量。</div>
+      <div class="perf-row divider mp-fold"><span class="k" id="k-use">④ 效能</span><span id="s-use">轴、齿轮、连杆</span></div>
+      <div class="goal" id="t-lede">工艺连续可调，组织在临界冷速处突变，性能沿取舍曲线移动，只有杨氏模量 E 不变。</div>
+      <div class="note" id="t-tip">提示占位</div>
+      <div class="note" id="t-n1">① 灰色 C 形曲线为<b>无刻度示意背景</b>，本页只判定「擦没擦过鼻子」。</div>
+      <div class="note" id="t-n2">② 组织均为<b>程序化示意绘制</b>，非真实金相。同一张晶粒图只换层片间距。</div>
+      <div class="note" id="t-n3">③ 方点为<b>实测锚点</b>；空心点落在底部灰带上，表示该状态未给出 \(\sigma\)<sub>y</sub>（脆性，无有效屈服）。</div>
+      <div class="note" id="t-rate">冷却速率 R 取 850→550 ℃ 段的平均值；滑块在炉冷、空冷、油淬、水淬处吸附。</div>
+      <div class="note" id="hint-temper">140 处为「不回火」；调质窗口 550–650 ℃。</div>
+    </div>
+
+    
+    <div id="graph-wrapper" data-view="1">
+      <div class="cell" data-v="1">
+        <div class="cell-head">
+          <span class="cell-title" id="t-c1">① 工艺 · 冷却路径</span>
+          <span class="cell-tag" id="tag-c1">未擦过鼻子</span>
+        </div>
+        <div class="cv-box" id="box1"><canvas id="cv1"></canvas></div>
+      </div>
+      <div class="cell" data-v="2">
+        <div class="cell-head">
+          <span class="cell-title" id="t-c2">② 结构 · 显微组织</span>
+          <span class="cell-tag" id="tag-c2">示意</span>
+        </div>
+        <div class="cv-box" id="box2"><canvas id="cv2"></canvas></div>
+      </div>
+      <div class="cell" data-v="3">
+        <div class="cell-head">
+          <span class="cell-title" id="t-c3">③ 性质 · 强度—塑性取舍</span>
+          <span class="cell-tag" id="tag-c3">定量锚点</span>
+        </div>
+        <div class="cv-box" id="box3"><canvas id="cv3"></canvas></div>
+      </div>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      
+      <div class="ctrl-section view-sec" id="view-sec">
+        <div class="chip-row">
+          <div class="chip active" id="view-1" onclick="setView(1)"><span id="v-1">① 工艺</span></div>
+          <div class="chip" id="view-2" onclick="setView(2)"><span id="v-2">② 结构</span></div>
+          <div class="chip" id="view-3" onclick="setView(3)"><span id="v-3">③ 性质</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section sl-sec">
+        <div class="ctrl-label" id="l-rate">冷却速率 R</div>
+        <div class="slider-item">
+          <span class="lab">R</span>
+          <input type="range" id="slider-r" min="-2" max="3" step="0.01" value="2.778" aria-label="cooling rate">
+          <span class="val-display" id="val-r">600 K/s</span>
+        </div>
+        <div class="tickbar" id="tickbar"></div>
+      </div>
+
+      <div class="ctrl-section sl-sec">
+        <div class="ctrl-label" id="l-temper">回火温度 T<sub>回火</sub></div>
+        <div class="slider-item">
+          <span class="lab">T</span>
+          <input type="range" id="slider-t" min="140" max="650" step="10" value="600" aria-label="tempering temperature">
+          <span class="val-display" id="val-t">600 ℃</span>
+        </div>
+      </div>
+
+      
+      <div class="ctrl-section">
+        <div class="ctrl-label m-hide" id="l-routes">四种命运</div>
+        <div class="chip-row route-row">
+          <div class="chip" id="chip-anneal" onclick="applyRoute('anneal')"><span id="c-anneal">完全退火</span></div>
+          <div class="chip" id="chip-normalize" onclick="applyRoute('normalize')"><span id="c-normalize">正火</span></div>
+          <div class="chip" id="chip-quench" onclick="applyRoute('quench')"><span id="c-quench">淬火</span></div>
+          <div class="chip active" id="chip-qt" onclick="applyRoute('qt')"><span id="c-qt">调质</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="chip-row route-row" id="adv-route">
+          <div class="chip" id="chip-lowTemper" onclick="applyRoute('lowTemper')"><span id="c-lowTemper">低温回火</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    /* =========================================================
+       0. 中英双语字典
+       ========================================================= */
+    var LANG = {
+      zh: {
+        loading: "热处理路径计算中...",
+        title: "同一块钢的四种命运",status: "当前状态",
+        lede: "工艺连续可调，组织在临界冷速处突变，性能沿取舍曲线移动，只有杨氏模量 E 不变。",
+        kStruct: "组织", kTough: "韧性", kUse: "④ 效能",
+        c1: "① 工艺 · 冷却路径", c2: "② 结构 · 显微组织", c3: "③ 性质 · 强度—塑性取舍",
+        n1: "① 灰色 C 形曲线为<b>无刻度示意背景</b>，本页只判定「擦没擦过鼻子」。",
+        n2: "② 组织均为<b>程序化示意绘制</b>，非真实金相。同一张晶粒图只换层片间距。",
+        n3: "③ 方点为<b>实测锚点</b>；空心点落在底部灰带上，表示该状态未给出 σ<sub>y</sub>（脆性，无有效屈服）。",
+        lRate: "冷却速率 R",
+        lTemper: "回火温度 T<sub>回火</sub>",
+        lRoutes: "四种命运",
+        v1: "① 工艺", v2: "② 结构", v3: "③ 性质",
+        hintTemper: "140 处为「不回火」；调质窗口 550–650 ℃。",
+        hintTemperOff: "冷速未过临界值，得珠光体——退火 / 正火件不回火，此旋钮置灰。",
+        noteRate: "冷却速率 R 取 850→550 ℃ 段的平均值；滑块在炉冷、空冷、油淬、水淬处吸附。",
+        emod: "E 不随热处理改变：组织不敏感量。",
+        tagSlow: "未擦过鼻子", tagFast: "擦过鼻子", tagSchematic: "示意", tagAnchor: "定量锚点", tagTemper: "已回火",
+        rAnneal: "完全退火", rNormalize: "正火", rQuench: "淬火（水淬，淬态）",
+        rLowTemper: "淬火 + 低温回火", rQt: "调质（淬火+高温回火）",
+        rInterSlow: "中间冷速（表未列出）", rInterT: "中温回火（表未列出）",
+        cAnneal: "完全退火", cNormalize: "正火", cQuench: "淬火", cLowTemper: "低温回火", cQt: "调质",
+        sCoarse: "粗珠光体 + 铁素体", sFine: "细珠光体 + 铁素体", sSorbite: "极细珠光体（索氏体）",
+        sMart: "马氏体（淬态）", sTMart: "回火马氏体", sTTroost: "回火屈氏体", sTSorb: "回火索氏体",
+        uAnneal: "深度冷成形坯料", uNormalize: "切削加工毛坯 / 普通结构件",
+        uQuench: "不能直接服役，须回火", uLowTemper: "刃具、量具", uQt: "轴、齿轮、连杆",
+        uInter: "未列出，仅作趋势演示",
+        noSy: "—（脆性，无有效屈服）",
+        tipSlow: "缓冷支：冷得越快，珠光体层片越细，强度升、塑性降——这是连续的。",
+        tipSlowX: "已越出「炉冷—空冷」两个实测锚点，读数为按 lg R 的外推示意值。",
+        tipFast: "淬火支：扩散被冻结，组织在临界冷速处<b>突变</b>为马氏体，不是渐变。",
+        tipQuenchOnly: "淬态马氏体硬而脆，<b>不能直接服役</b>，须回火。",
+        tipQt: "调质：唯一同时给出 σ<sub>y</sub> 与 δ 的淬火态——强韧兼备的落点。",
+        tipInterT: "此回火温度不在两档（150–250、550–650）之内，σ<sub>y</sub> 不作估计。",
+        offLabel: "不回火", naLabel: "不适用", unitC: " ℃", unitK: " K/s",
+        lamLabel: "层片间距", lamClamp: "（像素已到下限，实际更细）",
+        transLabel: "转变温度", carbLabel: "弥散碳化物",
+        axT: "T", axt: "时间（对数，示意）", austen: "奥氏体化 γ",
+        nose: "鼻尖", transStart: "转变开始", temperHold: "回火保温",
+        axDelta: "伸长率 δ / %", axSy: "屈服强度 σy / MPa",
+        bandNoSy: "σy 无有效值（脆性）",
+        pAnneal: "退火", pNormalize: "正火", pQt: "调质", pQuench: "淬态", pLow: "低温回火",
+        slowBranch: "缓冷支", fastBranch: "淬火支", curNow: "当前"
+      },
+      en: {
+        loading: "Computing heat-treatment path...",
+        title: "Four Fates of One Steel",status: "Current State",
+        lede: "Processing is a continuous knob, yet the microstructure jumps at the critical cooling rate, properties slide along a trade-off curve — and only Young's modulus E stays put.",
+        kStruct: "Structure", kTough: "Toughness", kUse: "4 Performance",
+        c1: "1 Processing · cooling path", c2: "2 Structure · micrograph", c3: "3 Property · strength-ductility",
+        n1: "(1) The grey C-curve is an <b>unscaled schematic backdrop</b>; this page only judges whether the path clears the nose.",
+        n2: "(2) All microstructures are <b>procedurally drawn schematics</b>, not real micrographs. One grain map, only the lamellar spacing changes.",
+        n3: "(3) Filled squares are <b>measured anchors</b>; hollow points sit on the grey rail, meaning no &sigma;<sub>y</sub> is defined for that state (brittle, no valid yield).",
+        lRate: "Cooling rate R",
+        lTemper: "Tempering temperature T<sub>temper</sub>",
+        lRoutes: "Four fates",
+        v1: "1 Process", v2: "2 Structure", v3: "3 Property",
+        hintTemper: "140 means \"no tempering\"; the Q&amp;T window is 550-650 &deg;C.",
+        hintTemperOff: "Below the critical rate the product is pearlite - annealed / normalized parts are not tempered, so this knob is disabled.",
+        noteRate: "R is the mean cooling rate over 850&rarr;550 &deg;C; the slider snaps at furnace, air, oil and water.",
+        emod: "E does not change with heat treatment: a structure-insensitive property.",
+        tagSlow: "nose not cleared", tagFast: "nose cleared", tagSchematic: "schematic", tagAnchor: "measured anchors", tagTemper: "tempered",
+        rAnneal: "Full anneal", rNormalize: "Normalizing", rQuench: "Water quench (as-quenched)",
+        rLowTemper: "Quench + low temper", rQt: "Quench &amp; temper (Q&amp;T)",
+        rInterSlow: "Intermediate rate (not tabulated)", rInterT: "Mid-range temper (not tabulated)",
+        cAnneal: "Full anneal", cNormalize: "Normalize", cQuench: "Quench", cLowTemper: "Low temper", cQt: "Q&amp;T",
+        sCoarse: "Coarse pearlite + ferrite", sFine: "Fine pearlite + ferrite", sSorbite: "Very fine pearlite (sorbite)",
+        sMart: "Martensite (as-quenched)", sTMart: "Tempered martensite", sTTroost: "Tempered troostite", sTSorb: "Tempered sorbite",
+        uAnneal: "Blank for deep cold forming", uNormalize: "Machining stock / general parts",
+        uQuench: "Not serviceable as-is; must be tempered", uLowTemper: "Cutting tools, gauges", uQt: "Shafts, gears, con-rods",
+        uInter: "Not tabulated; trend demonstration only",
+        noSy: "— (brittle, no valid yield)",
+        tipSlow: "Slow branch: the faster it cools, the finer the pearlite lamellae - strength up, ductility down, continuously.",
+        tipSlowX: "Beyond the two measured anchors (furnace / air); readings are extrapolated in lg R and schematic.",
+        tipFast: "Quench branch: diffusion is frozen out; at the critical rate the structure <b>jumps</b> to martensite - it does not blend.",
+        tipQuenchOnly: "As-quenched martensite is hard but brittle; it <b>cannot be used as-is</b> and must be tempered.",
+        tipQt: "Q&amp;T: the only quenched state for which the table lists both &sigma;<sub>y</sub> and &delta; - the strong-and-tough landing point.",
+        tipInterT: "This tempering temperature falls outside the two tabulated windows (150-250, 550-650), so &sigma;<sub>y</sub> is not estimated.",
+        offLabel: "no temper", naLabel: "n/a", unitC: " °C", unitK: " K/s",
+        lamLabel: "lamellar spacing", lamClamp: "(pixel floor reached; really finer)",
+        transLabel: "transformation T", carbLabel: "dispersed carbides",
+        axT: "T", axt: "time (log, schematic)", austen: "austenitized γ",
+        nose: "nose", transStart: "transformation starts", temperHold: "tempering hold",
+        axDelta: "elongation δ / %", axSy: "yield strength σy / MPa",
+        bandNoSy: "no valid σy (brittle)",
+        pAnneal: "anneal", pNormalize: "normalize", pQt: "Q&T", pQuench: "as-quenched", pLow: "low temper",
+        slowBranch: "slow branch", fastBranch: "quench branch", curNow: "now"
+      }
+    };
+    function T_() { return LANG[MSE3D.lang] || LANG.zh; }
+
+    /* =========================================================
+       1. 物理常量与数据表（全部取自教材，见 s-src 行）
+       ---------------------------------------------------------
+       TA   奥氏体化温度 850 ℃          （第 11 章 TTT/CCT 图）
+       A1   共析温度 727 ℃
+       VC   临界冷却速率 300 K/s         （同图，共析钢示意值）
+       层片间距 λ：泽纳给出的趋势是 λ 随过冷度 ΔT = A1 − T_转变 单调变细
+             （见第 11 章泽纳人物栏 λ ∝ 1/ΔT）。数值则直接钉在教材退火/正火
+             金相对照图标注的两个 S₀ 上：炉冷约 700 ℃ 转变 → 0.7 µm，
+             空冷约 620 ℃ 转变 → 0.3 µm（该图并注明「单位长度片层数约为 2.3 倍」）。
+             两点定出 λ = LAM_A · ΔT^(−LAM_N)，LAM_A = 5.319、LAM_N = 0.6153，
+             使屏幕读数与纸面标注在两个实测锚点上严格对齐；
+             只作内部绘图规则，界面上不出现公式。
+       性能锚点（45 钢四种热处理对照表）：
+             退火 σy 280 / HRC 15 / δ 35
+             正火 σy 340 / HRC 22 / δ 28
+             淬火 σy  —  / HRC 58 / δ <1
+             调质 σy 620 / HRC 25 / δ 16
+             淬火+低温回火 σy — / HRC 52 / δ 8
+       冷速锚点：炉冷 ≈50 ℃/h、空冷 ≈10 ℃/s（退火/正火金相对照图）；
+                 油 ≈50 ℃/s、水 500–1000 ℃/s（850→550 段，淬火介质一节）
+       ========================================================= */
+    var TA = 850, A1 = 727, VC = 300, LAM_A = 5.319, LAM_N = 0.6153, E_STEEL = 200;
+    var R_FURNACE = 0.0139, R_AIR = 10, R_OIL = 50, R_WATER = 600;
+    var LF = Math.log10(R_FURNACE), LN = Math.log10(R_AIR);
+
+    // C 曲线（转变开始线）上支：按 T 升序 [T, log10 t]
+    var C_UPPER = [[550, 0], [590, 0.415], [620, 1.36], [660, 2.60], [700, 4.03], [722, 5.40]];
+    // 下支（鼻尖以下），仅为画出 C 形，无标注
+    var C_LOWER = [[0, 550], [0.35, 480], [0.90, 430], [1.80, 390], [3.20, 360], [5.40, 345]];
+
+    // 淬火支：回火温度 → HRC / δ
+    var HRC_T = [[20, 58], [200, 52], [400, 45], [500, 36], [600, 25], [650, 25]];
+    var EL_T = [[20, 0.5], [200, 8], [600, 16], [650, 16]];
+    // 韧性示意条：取教材绪论插图中四列对照条的长度比（满量程 2.10）
+    var TOUGH_ANNEAL = 1.51 / 2.10, TOUGH_NORM = 1.30 / 2.10,
+        TOUGH_QUENCH = 0.21 / 2.10, TOUGH_QT = 1.68 / 2.10;
+
+    function interpTab(tab, x) {
+      if (x <= tab[0][0]) return tab[0][1];
+      for (var i = 1; i < tab.length; i++) {
+        if (x <= tab[i][0]) {
+          var f = (x - tab[i - 1][0]) / (tab[i][0] - tab[i - 1][0]);
+          return tab[i - 1][1] + f * (tab[i][1] - tab[i - 1][1]);
+        }
+      }
+      return tab[tab.length - 1][1];
+    }
+    function cUpperU(Tv) { return interpTab(C_UPPER, Tv); }
+
+    // 冷却线 T = TA − R t 与 C 曲线上支的交点温度（缓冷支才有）
+    function transTemp(R) {
+      function g(Tv) { return Math.log10((TA - Tv) / R) - cUpperU(Tv); }
+      var lo = 550.001, hi = 721.999;
+      if (g(lo) <= 0) return 550;
+      if (g(hi) >= 0) return 722;
+      for (var i = 0; i < 60; i++) {
+        var mid = 0.5 * (lo + hi);
+        if (g(mid) > 0) lo = mid; else hi = mid;
+      }
+      return 0.5 * (lo + hi);
+    }
+
+    /* =========================================================
+       2. 状态与性能模型
+       ========================================================= */
+    var stR = R_WATER;   // K/s
+    var stT = 600;       // ℃，null = 不回火
+    var S = null;        // 当前状态对象
+
+    function computeState() {
+      var s = { R: stR, Tt: stT, E: E_STEEL };
+      s.quench = (stR >= VC);
+      if (!s.quench) {
+        s.Ttrans = transTemp(stR);
+        s.dT = A1 - s.Ttrans;
+        s.lam = LAM_A * Math.pow(Math.max(1, s.dT), -LAM_N);
+        var f = (Math.log10(stR) - LF) / (LN - LF);
+        s.f = f;
+        s.HRC = 15 + f * (22 - 15);
+        s.sy = 280 + f * (340 - 280);
+        s.el = 35 + f * (28 - 35);
+        s.tough = TOUGH_ANNEAL + f * (TOUGH_NORM - TOUGH_ANNEAL);
+        s.syKnown = true;
+        s.extrap = (stR > R_AIR * 1.02 || stR < R_FURNACE * 0.98);
+        s.struct = (stR < 0.1) ? "sCoarse" : ((stR < 25) ? "sFine" : "sSorbite");
+        // 工艺名与效能只在教材两个实测锚点（炉冷 50 ℃/h、空冷 10 ℃/s）附近才给出，
+        // 离开锚点一律写「教材表未列」——否则会出现「正火」配 σy 319 MPa 这种
+        // 名字来自教材表、数字却不是教材表的读数。
+        var lgR = Math.log10(stR), NEAR = 0.25;   // ±0.25 decade ≈ ×1.8
+        var atAnneal = Math.abs(lgR - LF) <= NEAR, atNorm = Math.abs(lgR - LN) <= NEAR;
+        s.route = atAnneal ? "rAnneal" : (atNorm ? "rNormalize" : "rInterSlow");
+        s.use = atAnneal ? "uAnneal" : (atNorm ? "uNormalize" : "uInter");
+      } else {
+        var Tq = (stT === null) ? 20 : stT;
+        s.HRC = interpTab(HRC_T, Tq);
+        s.el = interpTab(EL_T, Tq);
+        s.sy = (stT !== null && stT >= 550) ? 620 : null;
+        s.syKnown = (s.sy !== null);
+        s.tough = TOUGH_QUENCH + (s.el - 0.5) / (16 - 0.5) * (TOUGH_QT - TOUGH_QUENCH);
+        s.extrap = false;
+        if (stT === null) { s.struct = "sMart"; s.route = "rQuench"; s.use = "uQuench"; }
+        else if (stT < 250) { s.struct = "sTMart"; s.route = (stT >= 150) ? "rLowTemper" : "rInterT"; s.use = "uLowTemper"; }
+        else if (stT < 500) { s.struct = "sTTroost"; s.route = "rInterT"; s.use = "uInter"; }
+        else { s.struct = "sTSorb"; s.route = (stT >= 550) ? "rQt" : "rInterT"; s.use = (stT >= 550) ? "uQt" : "uInter"; }
+      }
+      return s;
+    }
+
+    /* =========================================================
+       3. 主题配色：全部从 theme.css 变量读取
+       ========================================================= */
+    var C = {};
+    function hexA(h, a) {
+      h = (h || "").trim();
+      if (h.charAt(0) === "#" && h.length === 7) {
+        return "rgba(" + parseInt(h.substr(1, 2), 16) + "," + parseInt(h.substr(3, 2), 16) +
+          "," + parseInt(h.substr(5, 2), 16) + "," + a + ")";
+      }
+      if (h.indexOf("rgb") === 0) return h;
+      return "rgba(128,128,128," + a + ")";
+    }
+    function readColors() {
+      var cs = getComputedStyle(document.body);
+      function v(n, fb) { var x = cs.getPropertyValue(n); x = x ? x.trim() : ""; return x || fb; }
+      var light = document.body.classList.contains("light-theme");
+      C.light = light;
+      C.text = v("--text-main", "#f8fafc");
+      C.sub = v("--text-sub", "#94a3b8");
+      C.muted = v("--text-muted", "#64748b");
+      C.accent = v("--accent", "#06b6d4");
+      C.a = v("--semantic-a", "#10b981");
+      C.b = v("--semantic-b", "#8b5cf6");
+      C.c = v("--semantic-c", "#f59e0b");
+      C.danger = v("--semantic-danger", "#ef4444");
+      C.frame = light ? "rgba(0,0,0,0.22)" : "rgba(255,255,255,0.26)";
+      C.grid = light ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.07)";
+      C.cLine = light ? "rgba(71,85,105,0.55)" : "rgba(148,163,184,0.50)";
+      C.cFill = light ? "rgba(71,85,105,0.07)" : "rgba(148,163,184,0.08)";
+      C.matrix = light ? "rgba(100,116,139,0.10)" : "rgba(148,163,184,0.13)";
+      C.lam = light ? "rgba(30,41,59,0.78)" : "rgba(203,213,225,0.72)";
+      C.ferrite = light ? "rgba(148,163,184,0.45)" : "rgba(226,232,240,0.22)";
+      C.gb = light ? "rgba(30,41,59,0.45)" : "rgba(226,232,240,0.42)";
+      C.needle = light ? "#475569" : "#b9c4d2";
+      C.lath = light ? "rgba(100,116,139,0.13)" : "rgba(203,213,225,0.10)";
+      C.band = light ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.05)";
+      C.hatch = light ? "rgba(0,0,0,0.16)" : "rgba(255,255,255,0.14)";
+    }
+
+    /* =========================================================
+       4. 画布骨架
+       ========================================================= */
+    function makePanel(cvId, boxId) {
+      var cv = document.getElementById(cvId);
+      var box = document.getElementById(boxId);
+      var o = { cv: cv, ctx: cv.getContext("2d"), box: box, w: 0, h: 0 };
+      o.resize = function () {
+        var w = box.clientWidth, h = box.clientHeight;
+        if (!w || !h) return;
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        cv.width = Math.max(1, Math.round(w * dpr));
+        cv.height = Math.max(1, Math.round(h * dpr));
+        o.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        o.w = w; o.h = h;
+      };
+      return o;
+    }
+    var P1 = null, P2 = null, P3 = null;
+
+    function txt(ctx, s, x, y, col, size, align, base, weight) {
+      ctx.fillStyle = col;
+      ctx.font = (weight || 700) + " " + size + "px -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
+      ctx.textAlign = align || "left";
+      ctx.textBaseline = base || "alphabetic";
+      ctx.fillText(s, x, y);
+    }
+
+    /* =========================================================
+       5. 第 ① 格：T–t 冷却路径 + 无刻度 C 曲线
+       ========================================================= */
+    function drawProcess() {
+      if (!P1 || !P1.w) return;
+      var ctx = P1.ctx, W = P1.w, H = P1.h, t = T_();
+      ctx.clearRect(0, 0, W, H);
+      var ml = 26, mr = 12, mt = 20, mb = 24;
+      var pw = W - ml - mr, ph = H - mt - mb;
+      if (pw < 50 || ph < 50) return;
+      var U0 = -2.4, U1 = 5.6, T0 = 0, T1 = 920;
+      function X(u) { return ml + (u - U0) / (U1 - U0) * pw; }
+      function Y(Tv) { return mt + (1 - (Tv - T0) / (T1 - T0)) * ph; }
+      var small = Math.max(10, Math.min(11, pw / 22));
+
+      // 坐标框（无刻度）
+      ctx.strokeStyle = C.frame; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(X(U0), Y(T1)); ctx.lineTo(X(U0), Y(T0)); ctx.lineTo(X(U1), Y(T0));
+      ctx.stroke();
+      txt(ctx, t.axT, X(U0) - 4, Y(T1) + 2, C.sub, small, "right", "top");
+      txt(ctx, t.axt, X(U1), Y(T0) + 5, C.muted, small, "right", "top", 600);
+
+      // C 曲线（示意，灰色，无刻度）
+      var pts = [];
+      for (var i = C_UPPER.length - 1; i >= 0; i--) pts.push([X(C_UPPER[i][1]), Y(C_UPPER[i][0])]);
+      for (var j = 1; j < C_LOWER.length; j++) pts.push([X(C_LOWER[j][0]), Y(C_LOWER[j][1])]);
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (var k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+      ctx.lineTo(X(U1), pts[pts.length - 1][1]);
+      ctx.lineTo(X(U1), pts[0][1]);
+      ctx.closePath();
+      ctx.fillStyle = C.cFill; ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (var k2 = 1; k2 < pts.length; k2++) ctx.lineTo(pts[k2][0], pts[k2][1]);
+      ctx.strokeStyle = C.cLine; ctx.lineWidth = 1.5; ctx.stroke();
+
+      // 奥氏体化线
+      ctx.save();
+      ctx.setLineDash([4, 4]); ctx.strokeStyle = C.grid; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(X(U0), Y(TA)); ctx.lineTo(X(U1), Y(TA)); ctx.stroke();
+      ctx.restore();
+      txt(ctx, t.austen, X(U1) - 2, Y(TA) - 4, C.muted, small, "right", "bottom", 600);
+
+      // 鼻尖
+      var nx = X(0), ny = Y(550);
+      ctx.beginPath(); ctx.arc(nx, ny, 3.6, 0, 6.2832);
+      ctx.fillStyle = C.cLine; ctx.fill();
+      txt(ctx, t.nose, nx + 6, ny + 3, C.muted, small, "left", "top", 800);
+
+      // 冷却曲线
+      var col = S.quench ? C.danger : C.a;
+      ctx.strokeStyle = col; ctx.lineWidth = 2.2;
+      ctx.lineJoin = "round"; ctx.lineCap = "round";
+      ctx.beginPath();
+      var started = false, uEnd = 0;
+      for (var Tv = TA; Tv >= 20; Tv -= 4) {
+        var u = Math.log10((TA - Tv) / stR);
+        if (!isFinite(u)) continue;
+        if (u < U0) { u = U0; }
+        var px = X(u), py = Y(Tv);
+        if (!started) { ctx.moveTo(px, py); started = true; } else { ctx.lineTo(px, py); }
+        uEnd = u;
+      }
+      ctx.stroke();
+
+      // 转变起点 / 擦过鼻尖判定
+      if (!S.quench) {
+        var ux = X(Math.log10((TA - S.Ttrans) / stR)), uy = Y(S.Ttrans);
+        ctx.beginPath(); ctx.arc(ux, uy, 4.6, 0, 6.2832);
+        ctx.fillStyle = C.a; ctx.fill();
+        ctx.strokeStyle = C.light ? "#fff" : "rgba(0,0,0,0.4)"; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.font = "800 " + small + "px -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
+        var lw2 = ctx.measureText(t.transStart).width;
+        if (ux + 7 + lw2 > X(U1)) txt(ctx, t.transStart, ux - 7, uy - 6, C.a, small, "right", "bottom", 800);
+        else txt(ctx, t.transStart, ux + 7, uy - 6, C.a, small, "left", "bottom", 800);
+      } else {
+        txt(ctx, t.tagFast, X(U0) + 5, Y(T1) + 2, C.danger, small + 0.5, "left", "top", 800);
+      }
+
+      // 回火保温段
+      if (S.quench && stT !== null) {
+        var yb = Y(20), yt = Y(stT);
+        ctx.save();
+        ctx.strokeStyle = C.c; ctx.lineWidth = 2.2; ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(X(uEnd), yb);
+        ctx.lineTo(X(1.05), yb);
+        ctx.lineTo(X(1.75), yt);
+        ctx.lineTo(X(3.75), yt);
+        ctx.lineTo(X(4.55), yb);
+        ctx.stroke();
+        ctx.restore();
+        txt(ctx, t.temperHold, X(2.75), yt - 5, C.c, small, "center", "bottom", 800);
+      }
+    }
+
+    /* =========================================================
+       6. 第 ② 格：程序化显微组织（示意）
+       ========================================================= */
+    function mulberry32(a) {
+      return function () {
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        var x = Math.imul(a ^ a >>> 15, 1 | a);
+        x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x;
+        return ((x ^ x >>> 14) >>> 0) / 4294967296;
+      };
+    }
+    // 晶界曲线（归一化坐标），照搬绪论插图的三团版式
+    function quadPts(p0, cp, p1, n) {
+      var out = [];
+      for (var i = 0; i <= n; i++) {
+        var s = i / n, m = 1 - s;
+        out.push([m * m * p0[0] + 2 * m * s * cp[0] + s * s * p1[0],
+                  m * m * p0[1] + 2 * m * s * cp[1] + s * s * p1[1]]);
+      }
+      return out;
+    }
+    var CURVE_A = quadPts([0.55, 0], [0.44, 0.5], [0.36, 1.0], 24);
+    var TRI = 10;
+    var CURVE_B = quadPts(CURVE_A[TRI], [0.72, 0.36], [1.0, 0.33], 12);
+    var GRAIN_ANG = [0, -25 * Math.PI / 180, 38 * Math.PI / 180];
+    // 马氏体针片（照搬绪论插图的分布），[cx, cy, deg, len]，坐标系 3.35 × 2.23
+    var NEEDLES = [
+      [0.75, 1.55, -38, 1.50], [1.70, 1.65, -65, 1.20], [2.50, 1.60, -15, 1.35],
+      [0.60, 0.85, 22, 1.25], [1.55, 1.00, -40, 1.55], [2.65, 0.90, 50, 1.15],
+      [1.00, 0.35, -18, 1.40], [2.10, 0.40, 28, 1.30], [2.90, 0.45, -55, 1.00],
+      [0.45, 1.75, 8, 0.90], [2.05, 1.35, 75, 0.85], [1.35, 0.60, 60, 0.80],
+      [0.95, 1.95, -30, 1.05], [2.55, 2.00, 40, 0.95], [1.85, 2.05, -8, 0.90]
+    ];
+
+    function drawStructure() {
+      if (!P2 || !P2.w) return;
+      var ctx = P2.ctx, W = P2.w, H = P2.h, t = T_();
+      ctx.clearRect(0, 0, W, H);
+      var pad = 9, innerW = W - 2 * pad;
+      var small = Math.max(10, Math.min(11, innerW / 22));
+      // 页脚读数先排版：一行放不下就拆成两行（英文标签在窄格里会超宽），页脚高度随行数走
+      var lines = footerLines(ctx, t, small, innerW);
+      var footer = 14 + 12 * lines.length;
+      var F = { x: pad, y: pad, w: innerW, h: H - 2 * pad - footer };
+      if (F.w < 60 || F.h < 60) return;
+      function fx(nx) { return F.x + nx * F.w; }
+      function fy(ny) { return F.y + (1 - ny) * F.h; }
+
+      // 取景框 + 基体
+      ctx.save();
+      ctx.beginPath();
+      var rr = 6;
+      ctx.moveTo(F.x + rr, F.y);
+      ctx.arcTo(F.x + F.w, F.y, F.x + F.w, F.y + F.h, rr);
+      ctx.arcTo(F.x + F.w, F.y + F.h, F.x, F.y + F.h, rr);
+      ctx.arcTo(F.x, F.y + F.h, F.x, F.y, rr);
+      ctx.arcTo(F.x, F.y, F.x + F.w, F.y, rr);
+      ctx.closePath();
+      ctx.fillStyle = C.matrix; ctx.fill();
+      ctx.clip();
+
+      if (!S.quench) drawPearlite(ctx, F, fx, fy);
+      else drawMartensite(ctx, F, fx, fy);
+
+      ctx.restore();
+      ctx.strokeStyle = C.frame; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.rect(F.x + 0.5, F.y + 0.5, F.w - 1, F.h - 1);
+      ctx.stroke();
+
+      // 页脚读数
+      var fy0 = F.y + F.h + 13;
+      if (!S.quench) {
+        var p = lamPx(F);
+        var n = Math.max(2, Math.ceil(32 / p));
+        var bx = F.x + 8, by = F.y + F.h - 12;
+        // 层片标尺：n 个间距
+        ctx.strokeStyle = C.accent; ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(bx, by - 5); ctx.lineTo(bx, by); ctx.lineTo(bx + n * p, by); ctx.lineTo(bx + n * p, by - 5);
+        ctx.stroke();
+        txt(ctx, n + "λ ≈ " + (n * S.lam).toFixed(2) + " µm", bx + n * p + 6, by, C.accent, small, "left", "alphabetic", 800);
+      }
+      for (var li = 0; li < lines.length; li++) {
+        txt(ctx, lines[li][0], F.x, fy0 + 12 * li, lines[li][1], small, "left", "middle", lines[li][2]);
+      }
+    }
+    // 页脚文字：缓冷支给「层片间距 · 转变温度」（超宽时拆成两行）+ 可能的像素下限提示；
+    // 淬火支只写组织名或碳化物（示意）。碳化物只画不数：carbCount() 是绘图颗粒数，不是物理量，不能当读数抛给学生
+    function footerLines(ctx, t, small, maxW) {
+      ctx.font = "700 " + small + "px -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
+      var out = [];
+      if (!S.quench) {
+        var a = t.lamLabel + " λ ≈ " + S.lam.toFixed(3) + " µm";
+        var b = t.transLabel + " ≈ " + Math.round(S.Ttrans) + " °C";
+        if (ctx.measureText(a + " · " + b).width <= maxW) out.push([a + " · " + b, C.sub, 700]);
+        else { out.push([a, C.sub, 700]); out.push([b, C.sub, 700]); }
+        if (lamClamped({ w: maxW })) out.push([t.lamClamp, C.muted, 600]);
+      } else {
+        out.push([(stT === null) ? t.sMart : (t.carbLabel + "（" + t.tagSchematic + "）· T = " + stT + " °C"), C.sub, 700]);
+      }
+      return out;
+    }
+
+    function lamPxRaw(F) {
+      // 名义放大：粗珠光体 λ = 0.7 µm 时视场内约排 11 条层片
+      return S.lam * (F.w / 11) / 0.7;
+    }
+    function lamPx(F) { return Math.max(2.8, lamPxRaw(F)); }
+    function lamClamped(F) { return lamPxRaw(F) < 2.8; }
+
+    function polyPath(ctx, arr, fx, fy) {
+      ctx.beginPath();
+      ctx.moveTo(fx(arr[0][0]), fy(arr[0][1]));
+      for (var i = 1; i < arr.length; i++) ctx.lineTo(fx(arr[i][0]), fy(arr[i][1]));
+      ctx.closePath();
+    }
+    function drawPearlite(ctx, F, fx, fy) {
+      var A = CURVE_A, B = CURVE_B;
+      var g1 = [[0, 0]].concat(A).concat([[0, 1]]);
+      var g2 = A.slice(TRI).reverse().concat(B).concat([[1, 1]]);
+      var g3 = [[0.55, 0], [1, 0], [1, 0.33]].concat(B.slice().reverse()).concat(A.slice(1, TRI).reverse());
+      var grains = [g1, g2, g3];
+      var p = lamPx(F);
+      var lw = Math.max(0.7, Math.min(2.4, p * 0.24));
+      var diag = Math.hypot(F.w, F.h);
+      for (var gi = 0; gi < 3; gi++) {
+        ctx.save();
+        polyPath(ctx, grains[gi], fx, fy);
+        ctx.clip();
+        ctx.translate(F.x + F.w / 2, F.y + F.h / 2);
+        ctx.rotate(GRAIN_ANG[gi]);
+        ctx.strokeStyle = C.lam; ctx.lineWidth = lw;
+        ctx.beginPath();
+        for (var y = -diag; y <= diag; y += p) { ctx.moveTo(-diag, y); ctx.lineTo(diag, y); }
+        ctx.stroke();
+        ctx.restore();
+      }
+      // 先共析铁素体网（示意：宽度随冷速收窄，教材金相对照图 4 µm → 1.3 µm）
+      var fw = Math.max(2.2, Math.min(10, 9.5 - 6.6 * Math.max(0, S.f)));
+      ctx.save();
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.strokeStyle = C.ferrite; ctx.lineWidth = fw;
+      ctx.beginPath();
+      ctx.moveTo(fx(A[0][0]), fy(A[0][1]));
+      for (var i = 1; i < A.length; i++) ctx.lineTo(fx(A[i][0]), fy(A[i][1]));
+      ctx.moveTo(fx(B[0][0]), fy(B[0][1]));
+      for (var j = 1; j < B.length; j++) ctx.lineTo(fx(B[j][0]), fy(B[j][1]));
+      ctx.stroke();
+      ctx.strokeStyle = C.gb; ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function carbCount() {
+      if (stT === null) return 0;
+      return Math.round(18 + (stT - 150) / 500 * 82);
+    }
+    function drawMartensite(ctx, F, fx, fy) {
+      var sx = F.w / 3.35, sy = F.h / 2.23, L = Math.min(F.w / 3.35, F.h / 2.05);
+      var w = (stT === null) ? 0 : Math.max(0, Math.min(1, (stT - 150) / 500));
+      // 高温回火：板条底
+      if (stT !== null && w > 0.05) {
+        ctx.save();
+        ctx.strokeStyle = C.lath; ctx.lineWidth = Math.max(2.5, F.h / 26);
+        ctx.beginPath();
+        for (var i = 0; i <= 13; i++) {
+          var yy = F.y + F.h * (0.04 + i * 0.072);
+          ctx.moveTo(F.x, yy); ctx.lineTo(F.x + F.w, yy + F.h * 0.035);
+        }
+        ctx.globalAlpha = 0.35 + 0.65 * w;
+        ctx.stroke();
+        ctx.restore();
+      }
+      // 马氏体针片
+      ctx.save();
+      ctx.globalAlpha = 1 - 0.40 * w;
+      ctx.fillStyle = C.needle;
+      for (var n = 0; n < NEEDLES.length; n++) {
+        var nd = NEEDLES[n];
+        var cx = F.x + nd[0] * sx, cy = F.y + F.h - nd[1] * sy;
+        var len = nd[3] * L, hw = Math.max(1.4, L * 0.037);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(nd[2] * Math.PI / 180);
+        ctx.beginPath();
+        ctx.moveTo(-len / 2, 0); ctx.lineTo(0, hw); ctx.lineTo(len / 2, 0); ctx.lineTo(0, -hw);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+      // 弥散碳化物：数量随回火温度递增，高温段颗粒球化粗化
+      if (stT !== null) {
+        var cnt = carbCount();
+        var rnd = mulberry32(20260906);
+        var rad = (0.9 + 1.7 * w) * Math.max(0.8, F.w / 240);
+        ctx.fillStyle = C.c;
+        for (var q = 0; q < cnt; q++) {
+          var px = F.x + (0.03 + 0.94 * rnd()) * F.w;
+          var py = F.y + (0.04 + 0.92 * rnd()) * F.h;
+          ctx.beginPath();
+          ctx.arc(px, py, rad * (0.75 + 0.5 * rnd()), 0, 6.2832);
+          ctx.fill();
+        }
+      }
+    }
+
+    /* =========================================================
+       7. 第 ③ 格：σy–δ 取舍图（整条轨迹静态画出，当前状态为亮点）
+       ========================================================= */
+    var RAIL = 88;                       // 灰带内的“σy 无有效值”栏杆高度
+    function slowPoint(R) {
+      var f = (Math.log10(R) - LF) / (LN - LF);
+      return { el: 35 + f * (28 - 35), sy: 280 + f * (340 - 280) };
+    }
+    function drawProperty() {
+      if (!P3 || !P3.w) return;
+      var ctx = P3.ctx, W = P3.w, H = P3.h, t = T_();
+      ctx.clearRect(0, 0, W, H);
+      var ml = 40, mr = 14, mt = 16, mb = 32;
+      var pw = W - ml - mr, ph = H - mt - mb;
+      if (pw < 60 || ph < 60) return;
+      var D1 = 40, Y1 = 700;
+      function X(d) { return ml + d / D1 * pw; }
+      function Y(sv) { return mt + (1 - sv / Y1) * ph; }
+      var small = Math.max(10, Math.min(11, pw / 22));
+
+      // 网格与坐标
+      ctx.strokeStyle = C.grid; ctx.lineWidth = 1;
+      var dt = [0, 10, 20, 30, 40], st = [0, 200, 400, 600];
+      var i;
+      for (i = 0; i < dt.length; i++) {
+        ctx.beginPath(); ctx.moveTo(X(dt[i]), Y(0)); ctx.lineTo(X(dt[i]), Y(Y1)); ctx.stroke();
+        txt(ctx, String(dt[i]), X(dt[i]), Y(0) + 5, C.muted, small, "center", "top", 600);
+      }
+      for (i = 0; i < st.length; i++) {
+        ctx.beginPath(); ctx.moveTo(X(0), Y(st[i])); ctx.lineTo(X(D1), Y(st[i])); ctx.stroke();
+        txt(ctx, String(st[i]), X(0) - 5, Y(st[i]), C.muted, small, "right", "middle", 600);
+      }
+      ctx.strokeStyle = C.frame; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(X(0), Y(Y1)); ctx.lineTo(X(0), Y(0)); ctx.lineTo(X(D1), Y(0)); ctx.stroke();
+      txt(ctx, t.axDelta, X(D1), Y(0) + 17, C.sub, small, "right", "top", 700);
+      txt(ctx, t.axSy, X(0) - 5, Y(Y1) - 4, C.sub, small, "left", "bottom", 700);
+
+      // 底部灰带：σy 无有效值
+      ctx.save();
+      ctx.beginPath(); ctx.rect(X(0), Y(160), pw, Y(0) - Y(160)); ctx.clip();
+      ctx.fillStyle = C.band; ctx.fillRect(X(0), Y(160), pw, Y(0) - Y(160));
+      ctx.strokeStyle = C.hatch; ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (var hx = -ph; hx < pw + ph; hx += 9) { ctx.moveTo(X(0) + hx, Y(0)); ctx.lineTo(X(0) + hx + ph, Y(0) - ph); }
+      ctx.stroke();
+      ctx.restore();
+      txt(ctx, t.bandNoSy, X(D1) - 4, Y(160) - 4, C.muted, small, "right", "bottom", 700);
+
+      // 缓冷支轨迹（连续）
+      var pA = slowPoint(0.01), pB = slowPoint(VC);
+      ctx.strokeStyle = hexA(C.a, 0.55); ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(X(pA.el), Y(pA.sy)); ctx.lineTo(X(pB.el), Y(pB.sy)); ctx.stroke();
+      txt(ctx, t.slowBranch, X(pB.el) - 2, Y(pB.sy) - 8, hexA(C.a, 0.9), small, "right", "bottom", 700);
+
+      // 淬火支：栏杆（σy 无有效值）+ 调质锚点
+      ctx.save();
+      ctx.strokeStyle = hexA(C.danger, 0.55); ctx.lineWidth = 2.4; ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(X(0.5), Y(RAIL)); ctx.lineTo(X(interpTab(EL_T, 549)), Y(RAIL));
+      ctx.stroke();
+      ctx.setLineDash([2, 4]); ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(X(16), Y(RAIL)); ctx.lineTo(X(16), Y(620));
+      ctx.stroke();
+      ctx.restore();
+      // 支名放在回火竖线左侧（σy = 300 高度）；画在栏杆下方会与「淬态」标签叠印
+      txt(ctx, t.fastBranch, X(16) - 5, Y(300), hexA(C.danger, 0.9), small, "right", "middle", 700);
+
+      // 锚点
+      function square(d, sv, col) {
+        ctx.fillStyle = col; ctx.fillRect(X(d) - 4, Y(sv) - 4, 8, 8);
+        ctx.strokeStyle = C.light ? "rgba(255,255,255,0.85)" : "rgba(0,0,0,0.45)";
+        ctx.lineWidth = 1; ctx.strokeRect(X(d) - 4, Y(sv) - 4, 8, 8);
+      }
+      function hollow(d, col) {
+        ctx.beginPath(); ctx.arc(X(d), Y(RAIL), 4.4, 0, 6.2832);
+        ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
+      }
+      square(35, 280, C.a); txt(ctx, t.pAnneal, X(35), Y(280) - 8, C.a, small, "center", "bottom", 800);
+      square(28, 340, C.a); txt(ctx, t.pNormalize, X(28), Y(340) - 8, C.a, small, "center", "bottom", 800);
+      square(16, 620, C.c); txt(ctx, t.pQt, X(16), Y(620) - 8, C.c, small, "center", "bottom", 800);
+      hollow(0.5, C.danger); txt(ctx, t.pQuench, X(0.5) + 3, Y(RAIL) + 9, C.danger, small, "left", "top", 800);
+      hollow(8, C.danger); txt(ctx, t.pLow, X(8), Y(RAIL) - 9, C.danger, small, "center", "bottom", 800);
+
+      // 当前状态点
+      var cx = X(Math.max(0.3, S.el)), cy = S.syKnown ? Y(S.sy) : Y(RAIL);
+      ctx.beginPath(); ctx.arc(cx, cy, 8.5, 0, 6.2832);
+      ctx.fillStyle = hexA(C.accent, 0.22); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy, 5, 0, 6.2832);
+      ctx.fillStyle = C.accent; ctx.fill();
+      ctx.strokeStyle = C.light ? "#ffffff" : "rgba(0,0,0,0.45)"; ctx.lineWidth = 1.6; ctx.stroke();
+      if (cx - ml < 46) txt(ctx, t.curNow, cx + 11, cy + 1, C.accent, small, "left", "middle", 800);
+      else txt(ctx, t.curNow, cx - 11, cy + 1, C.accent, small, "right", "middle", 800);
+    }
+
+    /* =========================================================
+       8. 渲染与面板刷新
+       ========================================================= */
+    function render() {
+      if (!S) return;
+      try {
+        drawProcess(); drawStructure(); drawProperty();
+      } catch (e) {
+        console.error("[steel_four_routes] 渲染异常:", e);
+      }
+    }
+
+    function setBar(id, frac, col) {
+      var el = document.getElementById(id);
+      el.style.width = Math.max(0, Math.min(100, frac * 100)).toFixed(1) + "%";
+      el.style.background = col;
+    }
+    function fmtR(R) {
+      if (R < 0.1) return R.toFixed(3);
+      if (R < 10) return R.toFixed(2);
+      if (R < 100) return R.toFixed(1);
+      return String(Math.round(R));
+    }
+
+    function updateUI() {
+      var t = T_();
+      S = computeState();
+      var branchCol = S.quench ? C.danger : C.a;
+
+      // 冷速读数
+      var rTxt = fmtR(stR) + t.unitK;
+      if (stR < 0.1) rTxt += " (≈" + Math.round(stR * 3600) + " °C/h)";
+      document.getElementById("val-r").textContent = rTxt;
+      document.getElementById("val-t").textContent =
+        (!S.quench) ? t.naLabel : ((stT === null) ? t.offLabel : (stT + t.unitC));
+
+      // 回火旋钮的可用性（只在淬火支生效）
+      var sT = document.getElementById("slider-t");
+      sT.disabled = !S.quench;
+      document.getElementById("hint-temper").innerHTML = S.quench ? t.hintTemper : t.hintTemperOff;
+
+      // 状态栏
+      document.getElementById("s-route").innerHTML = t[S.route];
+      var b = document.getElementById("s-branch");
+      b.textContent = S.quench ? t.tagFast : t.tagSlow;
+      b.className = "badge " + (S.quench ? "fast" : "slow");
+      document.getElementById("s-struct").innerHTML = t[S.struct];
+
+      // 读数与条
+      document.getElementById("s-hrc").textContent = S.HRC.toFixed(0);
+      setBar("bar-hrc", S.HRC / 70, branchCol);
+      var syEl = document.getElementById("s-sy");
+      if (S.syKnown) {
+        syEl.textContent = Math.round(S.sy) + " MPa";
+        syEl.className = "m-v";
+        setBar("bar-sy", S.sy / 700, branchCol);
+      } else {
+        syEl.textContent = t.noSy;
+        syEl.className = "m-v none";
+        setBar("bar-sy", 0, branchCol);
+      }
+      var elTxt = (S.el < 1) ? "<1 %" : (S.el.toFixed(S.el < 10 ? 1 : 0) + " %");
+      document.getElementById("s-el").textContent = elTxt;
+      setBar("bar-el", S.el / 40, branchCol);
+      document.getElementById("s-e").textContent = E_STEEL + " GPa";
+      setBar("bar-e", E_STEEL / 400, C.accent);
+      setBar("bar-tough", S.tough, C.c);
+      document.getElementById("s-tough").textContent = t.tagSchematic;
+
+      document.getElementById("s-use").innerHTML = t[S.use];
+
+      // 提示
+      var tip;
+      if (!S.quench) tip = S.extrap ? (t.tipSlow + " " + t.tipSlowX) : t.tipSlow;
+      else if (stT === null) tip = t.tipFast + " " + t.tipQuenchOnly;
+      else if (S.route === "rQt") tip = t.tipQt;
+      else if (S.route === "rInterT") tip = t.tipInterT;
+      else tip = t.tipFast;
+      document.getElementById("t-tip").innerHTML = tip;
+
+      // 三格头部标签
+      var g1 = document.getElementById("tag-c1");
+      g1.textContent = S.quench ? t.tagFast : t.tagSlow;
+      g1.className = "cell-tag " + (S.quench ? "fast" : "slow");
+      var g2 = document.getElementById("tag-c2");
+      g2.textContent = (S.quench && stT !== null) ? t.tagTemper : t.tagSchematic;
+      g2.className = "cell-tag " + ((S.quench && stT !== null) ? "temper" : "");
+      document.getElementById("tag-c3").textContent = t.tagAnchor;
+
+      // 工艺胶囊高亮
+      var map = { rAnneal: "anneal", rNormalize: "normalize", rQuench: "quench", rLowTemper: "lowTemper", rQt: "qt" };
+      var keys = ["anneal", "normalize", "quench", "lowTemper", "qt"];
+      for (var i = 0; i < keys.length; i++) {
+        document.getElementById("chip-" + keys[i]).classList.toggle("active", map[S.route] === keys[i]);
+      }
+      render();
+    }
+
+    /* =========================================================
+       9. 控件
+       ========================================================= */
+    var sliderR = document.getElementById("slider-r");
+    var sliderT = document.getElementById("slider-t");
+    var SNAPS = [R_FURNACE, R_AIR, R_OIL, R_WATER];
+
+    sliderR.addEventListener("input", function () {
+      var l = parseFloat(sliderR.value);
+      for (var i = 0; i < SNAPS.length; i++) {
+        if (Math.abs(l - Math.log10(SNAPS[i])) < 0.045) { l = Math.log10(SNAPS[i]); break; }
+      }
+      stR = Math.pow(10, l);
+      updateUI();
+    });
+    sliderT.addEventListener("input", function () {
+      var v = parseFloat(sliderT.value);
+      stT = (v < 150) ? null : v;
+      updateUI();
+    });
+
+    window.applyRoute = function (key) {
+      MSE3D.vibrate(12);
+      if (key === "anneal") { stR = R_FURNACE; stT = null; }
+      else if (key === "normalize") { stR = R_AIR; stT = null; }
+      else if (key === "quench") { stR = R_WATER; stT = null; }
+      else if (key === "lowTemper") { stR = R_WATER; stT = 200; }
+      else { stR = R_WATER; stT = 600; }
+      sliderR.value = Math.log10(stR);
+      sliderT.value = (stT === null) ? 140 : stT;
+      updateUI();
+    };
+
+    // 手机端一次只显示一格画布（① 工艺 / ② 结构 / ③ 性质，CSS 按 data-view 隐藏其余两格）；
+    // 宽屏三格同屏，这个值不起作用。刚显示出来的那格尺寸从 0 变为实际大小，这里立即重设画布并重画
+    window.setView = function (v) {
+      MSE3D.vibrate(10);
+      document.getElementById("graph-wrapper").setAttribute("data-view", String(v));
+      for (var i = 1; i <= 3; i++) document.getElementById("view-" + i).classList.toggle("active", i === v);
+      P1.resize(); P2.resize(); P3.resize(); render();
+    };
+
+    // 冷速滑块下的四个吸附点与临界冷速刻度
+    function buildTicks() {
+      var bar = document.getElementById("tickbar");
+      while (bar.firstChild) bar.removeChild(bar.firstChild);
+      var marks = [
+        { R: R_FURNACE, zh: "炉冷", en: "furnace" },
+        { R: R_AIR, zh: "空冷", en: "air" },
+        { R: R_OIL, zh: "油淬", en: "oil" },
+        { R: VC, zh: "vᴄ", en: "vᴄ", vc: true },
+        { R: R_WATER, zh: "水淬", en: "water" }
+      ];
+      for (var i = 0; i < marks.length; i++) {
+        var d = document.createElement("div");
+        d.className = "tk" + (marks[i].vc ? " vc" : "");
+        d.style.left = ((Math.log10(marks[i].R) + 2) / 5 * 100).toFixed(2) + "%";
+        d.textContent = (MSE3D.lang === "en") ? marks[i].en : marks[i].zh;
+        bar.appendChild(d);
+      }
+    }
+
+    /* =========================================================
+       10. 双语与主题回调
+       ========================================================= */
+    function updateTranslations() {
+      var t = T_();
+      var L = document.getElementById("loading");
+      if (L) L.textContent = t.loading;
+      document.getElementById("t-title").innerHTML = t.title;
+      
+      document.getElementById("t-status").innerHTML = t.status;
+      document.getElementById("t-lede").innerHTML = t.lede;
+      document.getElementById("k-struct").innerHTML = t.kStruct;
+      document.getElementById("k-tough").innerHTML = t.kTough;
+      document.getElementById("k-use").innerHTML = t.kUse;
+      document.getElementById("t-c1").innerHTML = t.c1;
+      document.getElementById("t-c2").innerHTML = t.c2;
+      document.getElementById("t-c3").innerHTML = t.c3;
+      document.getElementById("t-n1").innerHTML = t.n1;
+      document.getElementById("t-n2").innerHTML = t.n2;
+      document.getElementById("t-n3").innerHTML = t.n3;
+      document.getElementById("l-rate").innerHTML = t.lRate;
+      document.getElementById("l-temper").innerHTML = t.lTemper;
+      document.getElementById("l-routes").innerHTML = t.lRoutes;
+      document.getElementById("v-1").innerHTML = t.v1;
+      document.getElementById("v-2").innerHTML = t.v2;
+      document.getElementById("v-3").innerHTML = t.v3;
+      document.getElementById("t-rate").innerHTML = t.noteRate;
+      document.getElementById("t-emod").innerHTML = t.emod;
+      document.getElementById("c-anneal").innerHTML = t.cAnneal;
+      document.getElementById("c-normalize").innerHTML = t.cNormalize;
+      document.getElementById("c-quench").innerHTML = t.cQuench;
+      document.getElementById("c-lowTemper").innerHTML = t.cLowTemper;
+      document.getElementById("c-qt").innerHTML = t.cQt;
+      buildTicks();
+      updateUI();
+    }
+
+    function onTheme() {
+      readColors();
+      updateUI();
+    }
+
+    /* =========================================================
+       11. 启动
+       ========================================================= */
+    try {
+      readColors();
+      P1 = makePanel("cv1", "box1");
+      P2 = makePanel("cv2", "box2");
+      P3 = makePanel("cv3", "box3");
+      var ro = new ResizeObserver(function () {
+        P1.resize(); P2.resize(); P3.resize(); render();
+      });
+      ro.observe(P1.box); ro.observe(P2.box); ro.observe(P3.box);
+      P1.resize(); P2.resize(); P3.resize();
+
+      sliderR.value = Math.log10(stR);
+      sliderT.value = 600;
+
+      MSE3D.onLangChange = updateTranslations;   // 赋值时不再自动执行，需显式重放一次
+      MSE3D.toggleLang();
+      MSE3D.onThemeChange = onTheme;
+
+      window.addEventListener("resize", function () {
+        P1.resize(); P2.resize(); P3.resize(); render();
+      });
+
+      setTimeout(function () {
+        P1.resize(); P2.resize(); P3.resize(); render();
+        var loading = document.getElementById("loading");
+        if (loading) {
+          loading.style.opacity = "0";
+          setTimeout(function () { if (loading.parentNode) loading.parentNode.removeChild(loading); }, 600);
+        }
+      }, 260);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>&#128165; 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[steel_four_routes] 启动失败:", initErr);
+    }
+  })();
+  </script>
+  
+</body>
+</html>

@@ -1,0 +1,3053 @@
+{
+  "groups": [
+    {
+      "id": "01",
+      "title": "原子与化学键合",
+      "en": "1. Atomic & Chemical Bonding",
+      "models": [
+        "01-01",
+        "01-02",
+        "01-03",
+        "01-04",
+        "01-05",
+        "01-06",
+        "01-07",
+        "01-08",
+        "01-09",
+        "01-10",
+        "01-11",
+        "01-12",
+        "01-13"
+      ],
+      "docTitle": "原子与化学键合",
+      "overview": "原子轨道、势能与电子填充共同确定成键和能级。先比较孤立原子的量子态，再把轨道耦合与占据数连接到能带、光学吸收和材料响应。",
+      "category": "电子与成键",
+      "equation": "\\(H\\psi=E\\psi,\\qquad F(r)=-\\mathrm dU/\\mathrm dr\\)",
+      "sections": [
+        {
+          "title": "原子与轨道",
+          "models": [
+            "01-01",
+            "01-02",
+            "01-03",
+            "01-04",
+            "01-12"
+          ]
+        },
+        {
+          "title": "成键与结构",
+          "models": [
+            "01-05",
+            "01-06",
+            "01-07",
+            "01-08",
+            "01-10"
+          ]
+        },
+        {
+          "title": "从能级到能带",
+          "models": [
+            "01-09",
+            "01-11",
+            "01-13"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "title": "几何晶体学基础",
+      "en": "2. Geometrical Crystallography Basics",
+      "models": [
+        "02-01",
+        "02-02",
+        "02-03",
+        "02-04",
+        "02-05",
+        "02-06",
+        "02-07",
+        "02-08",
+        "02-09",
+        "02-11",
+        "02-12",
+        "02-13",
+        "02-14",
+        "02-15",
+        "02-17",
+        "02-18",
+        "02-19",
+        "02-20"
+      ],
+      "docTitle": "几何晶体学基础",
+      "overview": "点阵描述平移周期，基元描述每个平移胞中的物理内容。矩阵、群运算与对偶基矢把晶体对称、晶面指数和倒易空间放在同一坐标体系中。",
+      "category": "结构与散射",
+      "equation": "\\(\\mathbf r=A(\\mathbf n+\\mathbf u),\\qquad A^{\\mathsf T}B=2\\pi I\\)",
+      "sections": [
+        {
+          "title": "平移与平面周期",
+          "models": [
+            "02-01",
+            "02-04",
+            "02-05",
+            "02-08",
+            "02-09",
+            "02-19"
+          ]
+        },
+        {
+          "title": "对称操作与群",
+          "models": [
+            "02-02",
+            "02-03",
+            "02-06",
+            "02-07",
+            "02-11",
+            "02-12",
+            "02-20"
+          ]
+        },
+        {
+          "title": "三维晶格与取向",
+          "models": [
+            "02-13",
+            "02-14",
+            "02-15",
+            "02-17",
+            "02-18"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "title": "三维晶体结构与密堆积",
+      "en": "3. 3D Crystal Structures & Close-Packing",
+      "models": [
+        "03-10",
+        "03-11",
+        "03-12",
+        "03-13",
+        "03-14",
+        "03-15"
+      ],
+      "docTitle": "三维晶体结构与密堆积",
+      "overview": "晶格度量和分数坐标共同决定距离、配位与晶面。周期边界上的邻居属于体相结构；有限显示范围的缺边不改变体相配位数。",
+      "category": "结构与散射",
+      "equation": "\\(d^2=\\Delta\\mathbf u^{\\mathsf T}A^{\\mathsf T}A\\Delta\\mathbf u\\)",
+      "sections": [
+        {
+          "title": "密堆、间隙与几何约束",
+          "models": [
+            "03-12"
+          ]
+        },
+        {
+          "title": "化学基元与配位网络",
+          "models": [
+            "03-10"
+          ]
+        },
+        {
+          "title": "晶面与结构有序度",
+          "models": [
+            "03-11",
+            "03-14",
+            "03-13",
+            "03-15"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "title": "晶体衍射与倒易空间",
+      "en": "4. Diffraction & Reciprocal Space",
+      "models": [
+        "04-01",
+        "04-02",
+        "04-03",
+        "04-04",
+        "04-05",
+        "04-06",
+        "04-09",
+        "04-10"
+      ],
+      "docTitle": "晶体衍射与倒易空间",
+      "overview": "倒格矢规定散射的几何条件，基元的相干求和决定反射强度。晶粒尺寸、取向分布与相变则改变峰宽、斑点形态和反射序列。",
+      "category": "结构与散射",
+      "equation": "\\(F_{hkl}=\\sum_j f_j\\exp[2\\pi\\mathrm i(hx_j+ky_j+lz_j)]\\)",
+      "sections": [
+        {
+          "title": "傅里叶变换与对偶空间",
+          "models": [
+            "04-01",
+            "04-02",
+            "04-03",
+            "04-04"
+          ]
+        },
+        {
+          "title": "散射几何与选择定则",
+          "models": [
+            "04-05",
+            "04-06"
+          ]
+        },
+        {
+          "title": "峰宽与结构演化",
+          "models": [
+            "04-09",
+            "04-10"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "05",
+      "title": "晶体缺陷与位错动力学",
+      "en": "5. Crystal Defects & Dislocation Dynamics",
+      "models": [
+        "05-01",
+        "05-02",
+        "05-03",
+        "05-04",
+        "05-05",
+        "05-06",
+        "05-07",
+        "05-08",
+        "05-09",
+        "05-10",
+        "05-11"
+      ],
+      "docTitle": "晶体缺陷与位错动力学",
+      "overview": "Burgers 矢量与位错线方向区分刃型、螺型和混合位错。外应力提供运动驱动力，滑移几何、扩散、层错能及钉扎条件决定实际运动与反应。",
+      "category": "缺陷与输运",
+      "equation": "\\(\\mathbf f=(\\boldsymbol\\sigma\\cdot\\mathbf b)\\times\\boldsymbol\\xi\\quad[\\mathrm{N\\,m^{-1}}]\\)",
+      "sections": [
+        {
+          "title": "缺陷几何与滑移",
+          "models": [
+            "05-01",
+            "05-02",
+            "05-03",
+            "05-04"
+          ]
+        },
+        {
+          "title": "位错环与增殖",
+          "models": [
+            "05-05",
+            "05-06",
+            "05-07",
+            "05-08"
+          ]
+        },
+        {
+          "title": "扩散、层错与反应",
+          "models": [
+            "05-09",
+            "05-10",
+            "05-11"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "06",
+      "title": "热力学和相图",
+      "en": "6. Thermodynamics & Phase Diagrams",
+      "models": [
+        "06-01",
+        "06-02",
+        "06-03",
+        "06-04",
+        "06-05",
+        "06-06",
+        "06-07",
+        "06-08",
+        "06-09",
+        "06-10",
+        "06-11",
+        "06-12",
+        "06-13",
+        "06-14",
+        "06-15",
+        "06-16"
+      ],
+      "docTitle": "热力学和相图",
+      "overview": "各相自由能的公切线给出平衡共存组成；整体成分通过守恒确定相份。局部曲率失稳、热激活与经验相图模板分别回答不同问题。",
+      "category": "自由能与组织",
+      "equation": "\\(\\mu_i^\\alpha=\\mu_i^\\beta,\\qquad x_0=f_\\alpha x_\\alpha+f_\\beta x_\\beta\\)",
+      "sections": [
+        {
+          "title": "自由能、熵与相平衡",
+          "models": [
+            "06-01",
+            "06-11",
+            "06-12",
+            "06-13",
+            "06-14",
+            "06-16"
+          ]
+        },
+        {
+          "title": "二元相图与相份",
+          "models": [
+            "06-02",
+            "06-03",
+            "06-04",
+            "06-05",
+            "06-06",
+            "06-07",
+            "06-08",
+            "06-09"
+          ]
+        },
+        {
+          "title": "多组元与化学平衡",
+          "models": [
+            "06-10",
+            "06-15"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "07",
+      "title": "点缺陷与原子扩散",
+      "en": "7. Point Defects & Diffusion",
+      "models": [
+        "07-01",
+        "07-02",
+        "07-03",
+        "07-04"
+      ],
+      "docTitle": "点缺陷与原子扩散",
+      "overview": "离散随机跳跃在长波长极限给出扩散方程。平衡缺陷浓度决定可迁移载体数量，形成反应约束电荷守恒，通量差决定晶格标记的漂移。",
+      "category": "缺陷与输运",
+      "equation": "\\(\\partial_t c=D\\nabla^2c,\\qquad\\langle R^2\\rangle=2dDt\\)",
+      "sections": [
+        {
+          "title": "随机运动与平衡缺陷",
+          "models": [
+            "07-01",
+            "07-02"
+          ]
+        },
+        {
+          "title": "电荷补偿与本征通量",
+          "models": [
+            "07-03",
+            "07-04"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "08",
+      "title": "界面、晶界与烧结",
+      "en": "8. Interfaces, Grain Boundaries & Sintering",
+      "models": [
+        "08-01",
+        "08-02",
+        "08-03",
+        "08-04"
+      ],
+      "docTitle": "界面、晶界与烧结",
+      "overview": "取向失配规定晶界几何，界面能和曲率规定化学势差。烧结颈增长是否伴随致密化取决于物质源与输运通道，不能由最终形状单独判断。",
+      "category": "缺陷与输运",
+      "equation": "\\(\\Delta\\mu=\\gamma\\Omega(R_1^{-1}+R_2^{-1})\\)",
+      "sections": [
+        {
+          "title": "晶界几何与能量",
+          "models": [
+            "08-01",
+            "08-02"
+          ]
+        },
+        {
+          "title": "物质输运与润湿",
+          "models": [
+            "08-03",
+            "08-04"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "09",
+      "title": "凝固与结晶",
+      "en": "9. Solidification & Crystal Growth",
+      "models": [
+        "09-01",
+        "09-02",
+        "09-03"
+      ],
+      "docTitle": "凝固与结晶",
+      "overview": "新相的体自由能收益与界面代价产生临界晶核。长大阶段的温度梯度、溶质边界层与界面各向异性共同决定平面界面的失稳和择优生长。",
+      "category": "自由能与组织",
+      "equation": "\\(\\Delta G=4\\pi r^2\\gamma-4\\pi r^3\\Delta g_v/3\\)",
+      "sections": [
+        {
+          "title": "形核与界面失稳",
+          "models": [
+            "09-01",
+            "09-02"
+          ]
+        },
+        {
+          "title": "取向与竞争长大",
+          "models": [
+            "09-03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "10",
+      "title": "固态相变与热处理",
+      "en": "10. Solid-State Transformations & Heat Treatment",
+      "models": [
+        "10-01",
+        "10-02",
+        "10-03",
+        "10-04",
+        "10-05"
+      ],
+      "docTitle": "固态相变与热处理",
+      "overview": "自由能决定稳定相，守恒条件和运动机制决定转变路径。形核、调幅分解与无扩散的晶格变形各有不同的动力学；热处理路径必须与具体材料参数配合。",
+      "category": "自由能与组织",
+      "equation": "\\(\\partial_t c=\\nabla\\cdot[M\\nabla(f^{\\prime}(c)-2\\kappa\\nabla^2c)]\\)",
+      "sections": [
+        {
+          "title": "相变稳定性与局域动力学",
+          "models": [
+            "10-03",
+            "10-04"
+          ]
+        },
+        {
+          "title": "晶格对应与热处理路径",
+          "models": [
+            "10-02",
+            "10-01",
+            "10-05"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "11",
+      "title": "晶体化学与电化学",
+      "en": "11. Crystal Chemistry & Electrochemistry",
+      "models": [
+        "11-01",
+        "11-02",
+        "11-03",
+        "11-04",
+        "11-05",
+        "11-06",
+        "11-07",
+        "11-08",
+        "11-09",
+        "11-10",
+        "11-11",
+        "11-12",
+        "11-13",
+        "11-14",
+        "11-15",
+        "11-16",
+        "11-17",
+        "11-18",
+        "11-19"
+      ],
+      "docTitle": "晶体化学：从化学键到结构稳定性",
+      "overview": "局域配位、晶格能和缺陷反应连接结构与化学稳定性。电极反应、离子迁移及吸附模型进一步把化学势差转化为可测的电势、电流和覆盖度。",
+      "category": "化学与材料响应",
+      "equation": "\\(\\widetilde\\mu_i=\\mu_i+z_iF\\phi\\)",
+      "sections": [
+        {
+          "title": "局域成键与晶体化学",
+          "models": [
+            "11-01",
+            "11-02",
+            "11-03",
+            "11-04",
+            "11-14",
+            "11-15",
+            "11-16"
+          ]
+        },
+        {
+          "title": "缺陷、扩散与电化学",
+          "models": [
+            "11-05",
+            "11-06",
+            "11-07",
+            "11-11",
+            "11-12",
+            "11-17"
+          ]
+        },
+        {
+          "title": "相平衡、界面与反应",
+          "models": [
+            "11-08",
+            "11-09",
+            "11-10",
+            "11-13",
+            "11-18",
+            "11-19"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "12",
+      "title": "材料力学与失效",
+      "en": "12. Mechanics & Failure",
+      "models": [
+        "12-01",
+        "12-02",
+        "12-03",
+        "12-04",
+        "12-05",
+        "12-06",
+        "12-07",
+        "12-08",
+        "12-09",
+        "12-10",
+        "12-11",
+        "12-12",
+        "12-13",
+        "12-14",
+        "12-15",
+        "12-16"
+      ],
+      "docTitle": "材料力学：从晶体中的键到结构失效",
+      "overview": "应力平衡与本构关系决定响应；屈服、裂纹扩展和结构失稳对应不同判据。比较材料各向异性、缺陷尺度与构件几何，区分刚度、强度和韧度。",
+      "category": "化学与材料响应",
+      "equation": "\\(\\partial_j\\sigma_{ij}+f_i=0,\\qquad\\sigma_{ij}=C_{ijkl}\\varepsilon_{kl}\\)",
+      "sections": [
+        {
+          "title": "本构与应力变换",
+          "models": [
+            "12-01",
+            "12-02",
+            "12-03",
+            "12-04"
+          ]
+        },
+        {
+          "title": "滑移、强化与寿命",
+          "models": [
+            "12-05",
+            "12-06",
+            "12-07",
+            "12-08",
+            "12-09",
+            "12-10"
+          ]
+        },
+        {
+          "title": "构件几何与多场响应",
+          "models": [
+            "12-11",
+            "12-12",
+            "12-13",
+            "12-14",
+            "12-15",
+            "12-16"
+          ]
+        }
+      ]
+    }
+  ],
+  "models": [
+    {
+      "id": "01-01",
+      "chapter": "01",
+      "name": "波尔原子模型",
+      "en": "Bohr Atomic Model",
+      "path": "models/01-bonding/Bohr.html",
+      "doc": "docs/materials-bonding.html",
+      "summary": "单电子库仑体系满足 Eₙ∝−Z²/n²，跃迁能为 |E_f−E_i|。多电子圆环只表示壳层，不是由同一能级公式求出的真实轨道。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "01-02",
+      "chapter": "01",
+      "name": "原子轨道",
+      "en": "Atomic Orbitals",
+      "path": "models/01-bonding/atomic_orbitals.html",
+      "doc": "docs/materials-bonding.html",
+      "summary": "归一化氢样波函数驱动三维概率采样、实波函数截面与径向概率分布；n、角向态与 Z 分别改变节点和尺度。非零磁量子数的实轨道是 ±m 的线性组合。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "related": [
+        "01-03",
+        "01-09"
+      ],
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "01-03",
+      "chapter": "01",
+      "name": "杂化轨道",
+      "en": "Orbital Hybridization",
+      "path": "models/01-bonding/orbital_hybrid.html",
+      "doc": "docs/materials-bonding.html",
+      "summary": "sp、sp²、sp³ 是原子轨道的线性组合，分别产生理想二、三、四方向几何。基底变换本身不决定真实分子的总能量或精确键角。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "01-04",
+      "chapter": "01",
+      "name": "VSEPR 与分子几何",
+      "en": "VSEPR Theory",
+      "path": "models/01-bonding/vsepr.html",
+      "doc": "docs/materials-bonding.html",
+      "summary": "VSEPR 比较成键电子对与孤对电子的理想占位，展示几何趋势。模型未求解多电子能量，因此不能定量预测键角和畸变幅度。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "01-05",
+      "chapter": "01",
+      "name": "金属键与电子海模型",
+      "en": "Metallic Bond & Electron Sea",
+      "path": "models/01-bonding/metallic_bond.html",
+      "doc": "docs/materials-bonding.html",
+      "summary": "离子实与离域电子的运动示意金属键的非定向性；它不计算费米面、散射时间或电导张量。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "01-06",
+      "chapter": "01",
+      "name": "离子键与解理断裂",
+      "en": "Ionic Bond & Cleavage",
+      "path": "models/01-bonding/ionic_bond.html",
+      "doc": "docs/materials-bonding.html",
+      "related": [
+        "11-03"
+      ],
+      "summary": "异号离子排列展示剪切或解理时局域静电环境的变化。真实断裂能还受表面终止、极性补偿与弛豫影响。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "01-07",
+      "chapter": "01",
+      "name": "共价键：金刚石网络",
+      "en": "Covalent Bond: Diamond",
+      "path": "models/01-bonding/diamond_structure.html",
+      "doc": "docs/materials-bonding.html",
+      "summary": "金刚石是 fcc 平移点阵加双原子基元，最近邻构成四面体。几何网络和 sp³ 方向性不能单独定量预测硬度或带隙。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "01-08",
+      "chapter": "01",
+      "name": "氢键与冰晶格空洞",
+      "en": "Hydrogen Bond in Ice",
+      "path": "models/01-bonding/H2O_hydrogen_bond.html",
+      "doc": "docs/materials-bonding.html",
+      "summary": "冰的开放四面体氢键网络联系配位与空隙。图示不包含温度涨落、氢无序的完整统计或全部冰相。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "01-09",
+      "chapter": "01",
+      "name": "能带结构",
+      "en": "Energy Band",
+      "path": "models/01-bonding/energy_band.html",
+      "doc": "docs/materials-bonding.html",
+      "summary": "对称抛物线带边与 Fermi–Dirac 占据数展示带隙、费米能级及温度的作用。载流子密度、态密度和掺杂电中性未自洽求解。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "01-10",
+      "chapter": "01",
+      "name": "原子间势能曲线",
+      "en": "Interatomic Potential Curve",
+      "path": "models/01-bonding/interatomic_potential.html",
+      "doc": "docs/materials-bonding.html",
+      "related": [
+        "11-04",
+        "12-03"
+      ],
+      "summary": "势能的一阶导数给出力，稳定平衡满足 U′(r₀)=0、U″(r₀)>0，曲率给出局域刚度。热膨胀还要求势阱非对称性与热统计。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "01-11",
+      "chapter": "01",
+      "name": "从分子轨道到能带",
+      "en": "LCAO to Energy Band",
+      "path": "models/01-bonding/lcao_to_band.html",
+      "doc": "docs/materials-bonding.html",
+      "summary": "两原子的非正交 LCAO 解为 E±=(α±β)/(1±S)，相对原子能级位移含 β−αS；均匀开边界 S=0 链有 Eⱼ−α=2βcos[jπ/(N+1)]。手动参数下按能量顺序填充。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "01-12",
+      "chapter": "01",
+      "name": "电子填充与周期表",
+      "en": "Electron Configuration & the Periodic Table",
+      "path": "models/01-bonding/electron_configuration.html",
+      "doc": "docs/materials-bonding.html",
+      "summary": "元素电子排布组织壳层填充与周期性；近似填充顺序存在例外，离子化次序须按实际电子态处理。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "01-13",
+      "chapter": "01",
+      "name": "带隙与吸收边",
+      "en": "Band Gap and Absorption Edge",
+      "path": "models/01-bonding/band_gap_optics.html",
+      "doc": "docs/materials-bonding.html",
+      "summary": "对同一示意入射光谱作阶跃吸收，逐波长分配为透射、热化及每吸收光子一个 E_g 的带边能量，满足 P_in=P_tr+P_th+P_gap。该上界不等于光伏电学效率。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "02-01",
+      "chapter": "02",
+      "name": "晶体的平移对称性",
+      "en": "Translational Symmetry",
+      "path": "models/02-crystallography/translation.html",
+      "doc": "docs/materials-crystallography.html",
+      "summary": "整系数平移 R=ma+nb+pc 生成周期点阵；格点标记等价位置，基元给出各位置上的原子配置。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "02-02",
+      "chapter": "02",
+      "name": "对称操作的矩阵化",
+      "en": "Matrix of Symmetry Operations",
+      "path": "models/02-crystallography/matrix_symmetry.html",
+      "doc": "docs/crystallography-point-groups.html#sec-0b45f586c536",
+      "summary": "笛卡尔坐标中的正交矩阵保持长度和夹角；矩阵乘法的顺序决定复合对称操作。",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "02-03",
+      "chapter": "02",
+      "name": "4mm 对称操作",
+      "en": "4mm Point Group",
+      "path": "models/02-crystallography/4mm.html",
+      "doc": "docs/materials-crystallography.html",
+      "summary": "4mm 含四个旋转操作和四个镜映操作，由四重旋转与一个镜映生成。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "02-04",
+      "chapter": "02",
+      "name": "二维复式点阵：石墨烯",
+      "en": "2D Lattice: Graphene",
+      "path": "models/02-crystallography/graphene.html",
+      "doc": "docs/materials-crystallography.html",
+      "summary": "石墨烯蜂窝网由三角 Bravais 点阵加两原子基元构成；沿单根键平移不能保持整网重合。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "02-05",
+      "chapter": "02",
+      "name": "正多边形镶嵌",
+      "en": "Polygon Tessellation",
+      "path": "models/02-crystallography/tessellate.html",
+      "doc": "docs/materials-crystallography.html",
+      "summary": "单一种类的正多边形边对边铺砌要求顶角整周闭合，只有正三角形、正方形和正六边形满足；这不是一般晶体限制证明。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "02-06",
+      "chapter": "02",
+      "name": "二维点群",
+      "en": "2D Point Groups",
+      "path": "models/02-crystallography/2D_point_group.html",
+      "doc": "docs/crystallography-point-groups.html",
+      "summary": "二维晶体点群由允许的旋转与镜映构成；恒等群仍含恒等操作，平移属于另一层对称。",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "02-07",
+      "chapter": "02",
+      "name": "晶体学限制定理",
+      "en": "Crystallographic Restriction",
+      "path": "models/02-crystallography/restriction.html",
+      "doc": "docs/materials-crystallography.html",
+      "summary": "保持周期点阵的旋转要求 2cosθ 为整数，因此允许 1、2、3、4、6 重轴；该限制依赖平移周期性。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "02-08",
+      "chapter": "02",
+      "name": "二维晶系与对称性",
+      "en": "2D Systems & Symmetry",
+      "path": "models/02-crystallography/2D_crystal_systems_symmetry.html",
+      "doc": "docs/materials-crystallography.html",
+      "summary": "二维有四个晶系、五类 Bravais 点阵；有心矩形是独立点阵类型，不是第五个晶系。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "02-09",
+      "chapter": "02",
+      "name": "二维布拉维点阵",
+      "en": "2D Bravais Lattices",
+      "path": "models/02-crystallography/2D_centering.html",
+      "doc": "docs/materials-crystallography.html",
+      "summary": "改用菱形原胞不改变完整点阵的对称性；加心是否产生独立类型，须比较平移点阵而非晶胞外形。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "02-11",
+      "chapter": "02",
+      "name": "二维滑移",
+      "en": "2D Glide Reflections",
+      "path": "models/02-crystallography/2D_glide.html",
+      "doc": "docs/materials-crystallography.html",
+      "summary": "滑移反射由镜映与沿镜线的平移组成；连续两次滑移给出两倍滑移量的纯平移。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "02-12",
+      "chapter": "02",
+      "name": "立方/四方/正交对称",
+      "en": "3D Symmetry Operations",
+      "path": "models/02-crystallography/symmetry_operations.html",
+      "doc": "docs/crystallography-point-groups.html",
+      "summary": "比较立方、四方与正交度量的最高点对称；真实结构的原子基元可使点群进一步降低。",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "02-13",
+      "chapter": "02",
+      "name": "三维晶系",
+      "en": "3D Crystal Systems",
+      "path": "models/02-crystallography/3D_crystal_system.html",
+      "doc": "docs/materials-crystallography.html",
+      "summary": "七晶系按特征点对称区分；晶胞边长和夹角除对称约束外，还须组成正定度量。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "02-14",
+      "chapter": "02",
+      "name": "底心到面心点阵",
+      "en": "Base to Face-Centered",
+      "path": "models/02-crystallography/base_face_center.html",
+      "doc": "docs/materials-crystallography.html",
+      "summary": "面心平移闭包包含三组面心位置；F 惯用胞含四个格点，原胞体积为其四分之一。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "02-15",
+      "chapter": "02",
+      "name": "三维布拉维点阵",
+      "en": "3D Bravais Lattices",
+      "path": "models/02-crystallography/3D_Bravais_lattice.html",
+      "doc": "docs/materials-crystallography.html",
+      "summary": "14 类 Bravais 点阵区分完整平移几何；不同晶胞选择或重复中心化记号不自动产生新类型。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "related": [
+        "04-04"
+      ],
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ],
+      "relatedWorkspaces": [
+        {
+          "route": {
+            "type": "tool",
+            "id": "structures"
+          },
+          "state": {
+            "structure": "bcc",
+            "mode": "interstitials"
+          },
+          "label": "bcc 点阵与间隙分布"
+        },
+        {
+          "route": {
+            "type": "tool",
+            "id": "structures"
+          },
+          "state": {
+            "structure": "fcc",
+            "mode": "interstitials"
+          },
+          "label": "fcc 点阵与间隙分布"
+        }
+      ]
+    },
+    {
+      "id": "02-17",
+      "chapter": "02",
+      "name": "立方晶面与面间距",
+      "en": "Cubic Planes & Spacing",
+      "path": "models/02-crystallography/sc-planes.html",
+      "doc": "docs/materials-crystallography.html",
+      "summary": "简单立方晶面间距为 d=a/√(h²+k²+l²)；实际衍射可见性还取决于几何条件和结构因子。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "related": [
+        "03-11",
+        "04-05"
+      ],
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "02-18",
+      "chapter": "02",
+      "name": "极射赤面投影几何",
+      "en": "Stereographic Projection",
+      "path": "models/02-crystallography/stereographic_projection.html",
+      "doc": "docs/crystallography-point-groups.html",
+      "summary": "极射投影将球面方向映为平面点，保角而不保球面距离或面积。",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "02-19",
+      "chapter": "02",
+      "name": "17 种平面群的生成与识别",
+      "en": "Plane Groups: Generation & Identification",
+      "path": "models/02-crystallography/plane_group_17.html",
+      "doc": "docs/materials-crystallography.html",
+      "summary": "由镜映和滑移检验生成元闭合，再逐基元识别二维图案对称；g² 对应两倍滑移量的平移。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "02-20",
+      "chapter": "02",
+      "name": "凯莱表与生成元闭包",
+      "en": "Cayley Table & Generators",
+      "path": "models/02-crystallography/cayley_table.html",
+      "doc": "docs/crystallography-point-groups.html#sec-83ad4aabd9cb",
+      "summary": "Dₙ 由 c、m 生成，满足 cⁿ=m²=e 与 mcm=c⁻¹；凯莱表显示复合次序与非交换性。",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "03-10",
+      "chapter": "03",
+      "name": "钙钛矿与结构畸变",
+      "en": "Perovskite & Phase Transition",
+      "path": "models/03-crystal-structures/perovskite.html",
+      "doc": "docs/materials-crystal-structures.html",
+      "related": [
+        "11-16",
+        "10-04"
+      ],
+      "summary": "立方 ABO₃ 参考结构中 A–O 为十二配位、B–O 为六配位；八面体倾转与 B 位偏心是不同畸变。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "workspace": {
+        "id": "structures",
+        "state": {
+          "structure": "perovskite"
+        }
+      },
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "03-11",
+      "chapter": "03",
+      "name": "晶面与 Miller 指数",
+      "en": "Miller Index Workbench",
+      "path": "models/03-crystal-structures/miller_index_lab.html",
+      "doc": "docs/crystallography-conventions.html",
+      "summary": "固定晶轴时，平移原点改变截距而不改变晶面取向；法线由倒格矢给出，同指数晶向未必与之平行。",
+      "workspace": {
+        "id": "structures",
+        "state": {
+          "structure": "fcc"
+        }
+      },
+      "related": [
+        "03-14",
+        "02-17",
+        "04-04"
+      ],
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "03-12",
+      "chapter": "03",
+      "name": "半径比与配位几何",
+      "en": "Radius Ratio & Contact Geometry",
+      "path": "models/03-crystal-structures/pauling_radius_ratio.html",
+      "doc": "docs/materials-crystal-structures.html",
+      "related": [
+        "11-02"
+      ],
+      "summary": "半径比阈值描述指定硬球配位的接触几何，不是实际配位数或晶相稳定性的充分判据。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "workspace": {
+        "id": "structures",
+        "state": {
+          "structure": "nacl"
+        }
+      },
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "03-13",
+      "chapter": "03",
+      "name": "无规网络与径向分布函数",
+      "en": "Continuous Random Network & RDF",
+      "path": "models/03-crystal-structures/amorphous_rdf.html",
+      "doc": "docs/materials-crystal-structures.html",
+      "summary": "固定拓扑的二维 A₂O₃ 类比网保留三连接节点；展示 A–A 部分径向分布与断桥连通性，峰宽含数值平滑。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "03-14",
+      "chapter": "03",
+      "name": "六方四指数",
+      "en": "Miller-Bravais Four-Index System",
+      "path": "models/03-crystal-structures/hex_four_index.html",
+      "doc": "docs/materials-crystal-structures.html",
+      "summary": "u+v+t=0 是消除冗余、保留基轴对称性的规范；晶面 h+k+i=0 则来自三条基轴的线性关系。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "workspace": {
+        "id": "structures",
+        "state": {
+          "structure": "hcp"
+        }
+      },
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "03-15",
+      "chapter": "03",
+      "name": "单晶·多晶·非晶",
+      "en": "Single Crystal / Polycrystal / Amorphous",
+      "path": "models/03-crystal-structures/order_continuum.html",
+      "doc": "docs/materials-crystal-structures.html",
+      "summary": "局部取样比较单晶、多晶与无序区域的径向分布和衍射；多晶仍保留晶粒内周期，构型切换不求冷却动力学。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "04-01",
+      "chapter": "04",
+      "name": "双频叠加与拍频",
+      "en": "Two-Frequency Superposition & Beats",
+      "path": "models/04-diffraction/Fourier_time_frequency.html",
+      "doc": "docs/materials-diffraction.html",
+      "summary": "调节两个正弦分量的振幅与角频率，比较各分量、叠加波和带符号的正弦系数。拍角频率为 |ω₂−ω₁|，普通拍频为 |ω₂−ω₁|/(2π)。模型没有可调时间窗，也没有计算 FFT。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "04-02",
+      "chapter": "04",
+      "name": "一维傅里叶变换",
+      "en": "Function Fourier Transform",
+      "path": "models/04-diffraction/Fourier_transform.html",
+      "doc": "docs/materials-diffraction.html",
+      "summary": "对单缝、双缝、有限光栅及自定义函数作有限区间数值 Fourier 积分，比较实空间形状、变换实部和强度。单缝第一零点满足 k₀=2π/w。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "04-03",
+      "chapter": "04",
+      "name": "二维晶格与倒易空间",
+      "en": "2D Reciprocal Space",
+      "path": "models/04-diffraction/2D_reciprocal.html",
+      "doc": "docs/crystallography-reciprocal.html",
+      "summary": "由 aᵢ·bⱼ=2πδᵢⱼ 构造二维倒格基矢，并比较 Wigner–Seitz 原胞与第一 Brillouin 区。面积满足 S*= (2π)²/S；θ=90°只保证正交，正方还需 a₁=a₂。",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "04-04",
+      "chapter": "04",
+      "name": "三维晶格与倒易空间",
+      "en": "3D Reciprocal Space",
+      "path": "models/04-diffraction/3D_reciprocal.html",
+      "doc": "docs/crystallography-reciprocal.html",
+      "summary": "三维正定晶胞度量确定实格基矢；逆转置或叉积给倒格基矢，体积满足 VV*=(2π)³。当前画面展示实格与倒格的基矢和平行六面体。",
+      "workspace": {
+        "id": "diffraction",
+        "state": {
+          "structure": "fcc"
+        }
+      },
+      "related": [
+        "03-11"
+      ],
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ],
+      "relatedWorkspaces": [
+        {
+          "route": {
+            "type": "tool",
+            "id": "diffraction"
+          },
+          "state": {
+            "presentation": "reciprocal"
+          },
+          "label": "实空间与倒易空间联动"
+        },
+        {
+          "route": {
+            "type": "tool",
+            "id": "diffraction"
+          },
+          "state": {
+            "structure": "bcc",
+            "h": 1,
+            "k": 0,
+            "l": 0,
+            "presentation": "phase"
+          },
+          "label": "系统消光现象"
+        }
+      ]
+    },
+    {
+      "id": "04-05",
+      "chapter": "04",
+      "name": "布拉格方程",
+      "en": "Bragg's Law",
+      "path": "models/04-diffraction/bragg.html",
+      "doc": "docs/materials-diffraction.html",
+      "summary": "两束等幅晶面反射的相位差为 4πd sinθ/λ，归一强度为 cos²(2πd sinθ/λ)。Δ=2d sinθ=nλ 时增强。",
+      "workspace": {
+        "id": "diffraction",
+        "state": {
+          "structure": "fcc"
+        }
+      },
+      "related": [
+        "04-06"
+      ],
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ],
+      "relatedWorkspaces": [
+        {
+          "route": {
+            "type": "tool",
+            "id": "diffraction"
+          },
+          "state": {
+            "structure": "bcc",
+            "h": 1,
+            "k": 0,
+            "l": 0,
+            "presentation": "phase"
+          },
+          "label": "系统消光现象"
+        }
+      ]
+    },
+    {
+      "id": "04-06",
+      "chapter": "04",
+      "name": "粉末 XRD 原理",
+      "en": "Powder X-Ray Diffraction",
+      "path": "models/04-diffraction/powder_xrd.html",
+      "doc": "docs/materials-diffraction.html",
+      "summary": "给定两组面间距及波长，由 Bragg 条件计算 2θ、粉末衍射圆锥与前向平面探测器上的圆环。超出前向探测器的反射仍可在理想一维角谱中存在。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "04-09",
+      "chapter": "04",
+      "name": "谢乐展宽与相干长度",
+      "en": "Scherrer Broadening & Coherent Length",
+      "path": "models/04-diffraction/Scherrer.html",
+      "doc": "docs/materials-diffraction.html",
+      "summary": "Scherrer 关系 β_size=Kλ/(D cosθ) 联系相干散射长度与 2θ 峰宽。本页用等面积高斯峰及高斯仪器卷积，比较固定空间视窗的相干域和观测峰。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "related": [
+        "04-06",
+        "12-06"
+      ],
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "04-10",
+      "chapter": "04",
+      "name": "嵌锂过程与原位衍射",
+      "en": "Lithiation & Operando Diffraction",
+      "path": "models/04-diffraction/operando_xrd.html",
+      "doc": "docs/materials-diffraction.html",
+      "summary": "以 Li 含量 x 扫描 LiFePO₄/FePO₄ 两相和 LiₓCoO₂ 示例，比较固定两相峰与 c(x) 造成的峰移。面积换算须校正散射权重，分窗串峰仍会偏置读数；倍率中间支路是唯象设定。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "05-01",
+      "chapter": "05",
+      "name": "伯格斯回路与矢量",
+      "en": "Burgers Circuit & Vector",
+      "path": "models/05-defects/Burgers_edge_dislocation.html",
+      "doc": "docs/materials-defects.html",
+      "related": [
+        "05-02",
+        "05-03",
+        "12-05"
+      ],
+      "summary": "固定回路取向后，闭合差定义 Burgers 矢量；不穿过额外位错的回路变形不改变该矢量。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "05-02",
+      "chapter": "05",
+      "name": "刃型位错产生及滑移",
+      "en": "Edge Dislocation Slip",
+      "path": "models/05-defects/local_slip_and_edge_dislocation.html",
+      "doc": "docs/materials-defects.html",
+      "related": [
+        "12-05"
+      ],
+      "summary": "刃型位错满足 b⊥ξ；位错滑移把整体剪切分解成局部原子重排。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "05-03",
+      "chapter": "05",
+      "name": "螺型位错产生及滑移",
+      "en": "Screw Dislocation Slip",
+      "path": "models/05-defects/local_slip_and_screw_dislocation.html",
+      "doc": "docs/materials-defects.html",
+      "summary": "螺型位错满足 b∥ξ；交滑移面必须包含这一方向并属于允许滑移系。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "05-04",
+      "chapter": "05",
+      "name": "混合位错产生及滑移",
+      "en": "Mixed Dislocation Slip",
+      "path": "models/05-defects/local_slip_and_mixed_dislocation.html",
+      "doc": "docs/materials-defects.html",
+      "summary": "同一位错的 Burgers 矢量保持不变，局部线方向变化使刃型与螺型分量连续变化。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "05-05",
+      "chapter": "05",
+      "name": "位错环的扩张与演化",
+      "en": "Dislocation Loop Evolution",
+      "path": "models/05-defects/dislocation_loop.html",
+      "doc": "docs/materials-defects.html",
+      "summary": "含刃型和螺型段的滑移环扩张扫过滑移面，并留下 Burgers 矢量对应的剪切。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "05-06",
+      "chapter": "05",
+      "name": "全刃型位错环",
+      "en": "All-Edge Dislocation Loop",
+      "path": "models/05-defects/dislocation_loop_edge.html",
+      "doc": "docs/materials-defects.html",
+      "summary": "棱柱位错环的 b 垂直环面，各段均为刃型；滑移与攀移必须按 b 和局部线向区分。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "05-07",
+      "chapter": "05",
+      "name": "螺型位错交滑移",
+      "en": "Screw Dislocation Cross-Slip",
+      "path": "models/05-defects/cross_slip.html",
+      "doc": "docs/materials-defects.html",
+      "summary": "螺型段可转入另一个包含 b 的允许滑移面；实际过程还需跨越激活势垒。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "05-08",
+      "chapter": "05",
+      "name": "双交滑移与位错增值",
+      "en": "Double Cross-Slip and Dislocation Multiplication",
+      "path": "models/05-defects/cross_slip_FR.html",
+      "doc": "docs/materials-defects.html",
+      "summary": "双交滑移可留下钉扎段；只有具备适当约束并可持续弓出的位错段才形成增殖源。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "05-09",
+      "chapter": "05",
+      "name": "刃型位错攀移",
+      "en": "Edge Dislocation Climb",
+      "path": "models/05-defects/climb.html",
+      "doc": "docs/materials-defects.html",
+      "related": [
+        "07-02",
+        "11-11",
+        "12-10"
+      ],
+      "summary": "点缺陷的吸收或发射使位错刃分量沿滑移面法向移动，速率受缺陷供应与输运限制。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "05-10",
+      "chapter": "05",
+      "name": "扩展位错与层错",
+      "en": "Extended Dislocation & Stacking Fault",
+      "path": "models/05-defects/extended_dislocation.html",
+      "doc": "docs/materials-defects.html",
+      "summary": "在固定弹性系数的示意模型中，相对层错能降低使两个偏位错的平衡间距增大。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "related": [
+        "05-11"
+      ],
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ],
+      "relatedWorkspaces": [
+        {
+          "route": {
+            "type": "tool",
+            "id": "structures"
+          },
+          "state": {
+            "structure": "fcc",
+            "mode": "stacking"
+          },
+          "label": "fcc 与 hcp 堆垛"
+        }
+      ]
+    },
+    {
+      "id": "05-11",
+      "chapter": "05",
+      "name": "汤普森四面体与位错反应",
+      "en": "Thompson Tetrahedron & Dislocation Reactions",
+      "path": "models/05-defects/thompson_tetrahedron.html",
+      "doc": "docs/materials-defects.html",
+      "summary": "Thompson 四面体表示 fcc 位错反应的 Burgers 矢量守恒；b²规则只估计相近线长下的弹性能趋势。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "06-01",
+      "chapter": "06",
+      "name": "规则溶液的自由能—成分曲线",
+      "en": "Regular Solution G-x Curve",
+      "path": "models/06-thermodynamics/regular_solution_Gx.html",
+      "doc": "docs/materials-thermodynamics.html",
+      "related": [
+        "10-03",
+        "11-08"
+      ],
+      "summary": "公切线给出平衡共存组成，局部曲率给出旋节失稳；两者共同定位相分离。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "06-02",
+      "chapter": "06",
+      "name": "二元匀晶相图",
+      "en": "Binary Isomorphous Phase Diagram",
+      "path": "models/06-thermodynamics/phase_diagram_isomorphous.html",
+      "doc": "docs/materials-thermodynamics.html",
+      "summary": "在预设液固相界上移动温度与总成分，由结线端点和杠杆规则求相份。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "06-03",
+      "chapter": "06",
+      "name": "二元共晶相图",
+      "en": "Binary Eutectic Phase Diagram",
+      "path": "models/06-thermodynamics/phase_diagram_binary.html",
+      "doc": "docs/materials-thermodynamics.html",
+      "summary": "共晶反应 L→α+β；比较相份与共晶组织组成物的比例。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "06-04",
+      "chapter": "06",
+      "name": "二元共析相图",
+      "en": "Binary Eutectoid Phase Diagram",
+      "path": "models/06-thermodynamics/phase_diagram_eutectoid.html",
+      "doc": "docs/materials-thermodynamics.html",
+      "summary": "共析反应 γ→α+β；全固态相平衡与转变速率分别由热力学和动力学决定。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "06-05",
+      "chapter": "06",
+      "name": "二元包晶相图",
+      "en": "Binary Peritectic Phase Diagram",
+      "path": "models/06-thermodynamics/phase_diagram_peritectic.html",
+      "doc": "docs/materials-thermodynamics.html",
+      "summary": "包晶反应 L+α→β；相图给出平衡关系，反应完成度另受扩散与界面迁移约束。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "06-06",
+      "chapter": "06",
+      "name": "二元包析相图",
+      "en": "Binary Peritectoid Phase Diagram",
+      "path": "models/06-thermodynamics/phase_diagram_peritectoid.html",
+      "doc": "docs/materials-thermodynamics.html",
+      "summary": "包析反应 α+γ→β；两固相生成第三相，保持组成守恒。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "06-07",
+      "chapter": "06",
+      "name": "二元偏晶相图",
+      "en": "Binary Monotectic Phase Diagram",
+      "path": "models/06-thermodynamics/phase_diagram_monotectic.html",
+      "doc": "docs/materials-thermodynamics.html",
+      "summary": "偏晶反应 L₁→α+L₂；区分液液不互溶、偏晶反应与重力分层。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "06-08",
+      "chapter": "06",
+      "name": "生成稳定化合物的相图",
+      "en": "Phase Diagram with Stable Compound",
+      "path": "models/06-thermodynamics/phase_diagram_compound.html",
+      "doc": "docs/materials-thermodynamics.html",
+      "summary": "固定组成中间相可一致熔化或包晶分解；比较相界拓扑与相份。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "06-09",
+      "chapter": "06",
+      "name": "铁碳相图",
+      "en": "Iron-Carbon Phase Diagram",
+      "path": "models/06-thermodynamics/phase_diagram_fe_c.html",
+      "doc": "docs/materials-thermodynamics.html",
+      "summary": "切换亚稳 Fe–Fe₃C 与稳定 Fe–石墨系，分别读取相份与组织组成物。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "06-10",
+      "chapter": "06",
+      "name": "三元组成与相份",
+      "en": "Ternary Composition & Phase Fractions",
+      "path": "models/06-thermodynamics/phase_diagram_ternary.html",
+      "doc": "docs/materials-thermodynamics.html",
+      "summary": "用重心坐标和给定相端点检验三元组成守恒；端点与结线决定可行相份。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "06-11",
+      "chapter": "06",
+      "name": "能量地形与热激活",
+      "en": "Energy Landscape & Thermal Activation",
+      "path": "models/06-thermodynamics/thermal_activation_landscape.html",
+      "doc": "docs/materials-thermodynamics.html",
+      "summary": "势垒与热涨落共同控制跃迁；比较等待时间、占据分布和温度。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "06-12",
+      "chapter": "06",
+      "name": "G-T 曲线与过冷度",
+      "en": "G-T Curves and Undercooling",
+      "path": "models/06-thermodynamics/g_vs_t_melting.html",
+      "doc": "docs/materials-thermodynamics.html",
+      "summary": "过冷度 ΔT 是温差；凝固驱动力 D=G_L−G_α 是自由能差，近熔点 D≈ΔH_mΔT/T_m。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "06-13",
+      "chapter": "06",
+      "name": "混合熵与近邻相互作用",
+      "en": "Mixing Entropy vs Enthalpy Lattice",
+      "path": "models/06-thermodynamics/mixing_lattice.html",
+      "doc": "docs/materials-thermodynamics.html",
+      "summary": "从混合计数和近邻键能构造熵、焓与自由能，连接正则溶液的 Ω。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "06-14",
+      "chapter": "06",
+      "name": "自由能与共晶相图",
+      "en": "From G-x Curves to a Eutectic Phase Diagram",
+      "path": "models/06-thermodynamics/gx_to_eutectic.html",
+      "doc": "docs/materials-thermodynamics.html",
+      "summary": "由三相自由能的稳定公切线生成相界，比较匀晶、共晶与包晶拓扑。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "related": [
+        "06-01",
+        "06-03"
+      ],
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "06-15",
+      "chapter": "06",
+      "name": "Ellingham 图与氧分压",
+      "en": "Ellingham Diagram & Nomographic Scales",
+      "path": "models/06-thermodynamics/ellingham_nomograph.html",
+      "doc": "docs/materials-chem-thermodynamics.html",
+      "related": [
+        "11-18"
+      ],
+      "summary": "用 ΔG=ΔG°+RT ln Q 换算氧化平衡分压；环境改变反应驱动力。",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "06-16",
+      "chapter": "06",
+      "name": "单组分 p-T 图与相界斜率",
+      "en": "p-T Diagram & Clapeyron Slope",
+      "path": "models/06-thermodynamics/pt_clapeyron.html",
+      "doc": "docs/materials-thermodynamics.html",
+      "summary": "用 dp/dT=ΔH/(TΔV) 联系潜热、体积变化与相界斜率。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "07-01",
+      "chapter": "07",
+      "name": "随机游走与扩散标度律",
+      "en": "Random Walk & the √t Diffusion Law",
+      "path": "models/07-diffusion/random_walk_diffusion.html",
+      "doc": "docs/materials-diffusion.html",
+      "summary": "无偏独立步满足 ⟨R²⟩=nλ²，D=λ²Γ/(2d)；方向偏置增加漂移项，须与扩散方差区分。",
+      "related": [
+        "11-11",
+        "11-12"
+      ],
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "07-02",
+      "chapter": "07",
+      "name": "空位平衡与形成自由能",
+      "en": "Vacancy Equilibrium",
+      "path": "models/07-diffusion/vacancy_equilibrium.html",
+      "doc": "docs/materials-diffusion.html",
+      "related": [
+        "11-05",
+        "07-03"
+      ],
+      "summary": "独立格点的形成焓、形成熵与构型熵确定空位平衡：c/(1−c)=exp(ΔS_f/k_B−ΔH_f/k_BT)。稀极限退化为指数 Arrhenius 形式。",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "07-03",
+      "chapter": "07",
+      "name": "Kröger–Vink 缺陷反应",
+      "en": "Kröger-Vink Equation Balancer",
+      "path": "models/07-diffusion/kroger_vink_builder.html",
+      "doc": "docs/materials-chemical-examples.html",
+      "related": [
+        "11-17",
+        "11-12"
+      ],
+      "summary": "Kröger–Vink 记号区分化学种、占据位点及相对有效电荷。形式反应须满足元素、电荷和位点守恒；配平不等于预测平衡常数。",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "07-04",
+      "chapter": "07",
+      "name": "柯肯达尔标记漂移",
+      "en": "Kirkendall Marker Drift",
+      "path": "models/07-diffusion/kirkendall_marker.html",
+      "doc": "docs/materials-diffusion.html",
+      "summary": "不同本征扩散率产生净格点漂移，标记运动可区分原子通量与互扩散。漂移方向取决于通量差和坐标约定。",
+      "docSection": "热激活、空位与标记漂移",
+      "docSectionId": "sec-9ea8dbf9db67",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "08-01",
+      "chapter": "08",
+      "name": "小角度晶界与位错墙",
+      "en": "Read-Shockley Low-Angle Grain Boundary",
+      "path": "models/08-interfaces/read_shockley_wall.html",
+      "doc": "docs/materials-interfaces.html#sec-ee0afc656c01",
+      "summary": "理想对称倾转晶界满足 D=b/[2sin(θ/2)]；晶界能采用以弧度计算的 Read–Shockley 小角近似。",
+      "docSection": "倾转晶界与位错墙",
+      "docSectionId": "sec-ee0afc656c01",
+      "related": [
+        "05-01",
+        "12-06"
+      ],
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "08-02",
+      "chapter": "08",
+      "name": "重合位置点阵与 Σ 值",
+      "en": "Coincidence Site Lattice & Σ",
+      "path": "models/08-interfaces/csl_sigma.html",
+      "doc": "docs/materials-interfaces.html#sec-ee0afc656c01",
+      "summary": "Σ 描述重合位置点阵的几何指数；取向容差、重合几何与真实晶界能是不同量。",
+      "docSection": "倾转晶界与位错墙",
+      "docSectionId": "sec-ee0afc656c01",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "08-03",
+      "chapter": "08",
+      "name": "烧结颈增长与致密化",
+      "en": "Sintering Neck: the Source Decides",
+      "path": "models/08-interfaces/sintering_neck_source.html",
+      "doc": "docs/materials-interfaces.html#sec-3ce76cefbe97",
+      "summary": "烧结颈长大和颗粒中心靠近是不同观测量；表面扩散可以增颈而不致密化，晶界或晶格输运的结果取决于物质源与空位汇。",
+      "docSection": "曲率驱动与烧结输运",
+      "docSectionId": "sec-3ce76cefbe97",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "08-04",
+      "chapter": "08",
+      "name": "界面张力与接触角",
+      "en": "Three-Tension Balance: the Contact-Angle Family",
+      "path": "models/08-interfaces/young_wetting_triangle.html",
+      "doc": "docs/materials-interfaces.html#sec-647f891136ca",
+      "related": [
+        "11-09",
+        "09-01"
+      ],
+      "summary": "Young 平衡 γ_SV−γ_SL=γ_LV cosθ 只在合法部分润湿区间给出有限接触角。越界对应完全润湿或退润湿极限。",
+      "docSection": "三相接触线与润湿",
+      "docSectionId": "sec-647f891136ca",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "09-01",
+      "chapter": "09",
+      "name": "形核能垒与临界晶核",
+      "en": "Nucleation Barrier and Critical Nucleus",
+      "path": "models/09-solidification/nucleation_barrier.html",
+      "doc": "docs/materials-solidification.html#sec-3805d062b05a",
+      "related": [
+        "11-10",
+        "08-04"
+      ],
+      "summary": "界面代价与体自由能收益产生临界晶核；润湿降低异质形核能垒。",
+      "docSection": "球形晶核与形核能垒",
+      "docSectionId": "sec-3805d062b05a",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "09-02",
+      "chapter": "09",
+      "name": "成分过冷与界面失稳",
+      "en": "Constitutional Supercooling",
+      "path": "models/09-solidification/constitutional_undercooling.html",
+      "doc": "docs/materials-solidification.html#sec-421375dbf32a",
+      "summary": "液相溶质边界层改变局部液相线；比较真实温度梯度与成分过冷阈值。",
+      "docSection": "固–液界面前沿的溶质场",
+      "docSectionId": "sec-421375dbf32a",
+      "related": [
+        "11-13",
+        "09-03"
+      ],
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "09-03",
+      "chapter": "09",
+      "name": "择优取向与竞争生长选晶",
+      "en": "Preferred Orientation & Competitive Growth",
+      "path": "models/09-solidification/dendrite_competition.html",
+      "doc": "docs/materials-solidification.html#sec-8040b6c3199d",
+      "summary": "二维元胞中预设速度各向异性与空间遮蔽产生取向选择；相对单位用于比较趋势。",
+      "docSection": "成分过冷与界面稳定性",
+      "docSectionId": "sec-8040b6c3199d",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "10-01",
+      "chapter": "10",
+      "name": "TTT 冷却路径工作台",
+      "en": "TTT / CCT Cooling Path Workbench",
+      "path": "models/10-transformations/ttt_cct_cooling_path.html",
+      "doc": "docs/materials-transformations.html",
+      "summary": "以示意等温曲线、冷却路径与近似累积比较转变；实际组织须由材料标定的非等温动力学确定。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "10-02",
+      "chapter": "10",
+      "name": "贝茵应变与马氏体变体",
+      "en": "Bain Strain & Martensite Variants",
+      "path": "models/10-transformations/bain_strain_variants.html",
+      "doc": "docs/materials-transformations.html",
+      "summary": "用均匀 Bain 应变连接 fcc 与 bcc/bct，并比较不同变体的晶格对应。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "10-03",
+      "chapter": "10",
+      "name": "调幅分解与形核对照",
+      "en": "Spinodal Decomposition vs Nucleation",
+      "path": "models/10-transformations/spinodal_vs_nucleation.html",
+      "doc": "docs/materials-transformations.html",
+      "related": [
+        "06-01",
+        "11-08"
+      ],
+      "summary": "守恒成分场连接自由能、扰动增长与组织尺度；显式步进受组成边界与时间步约束。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "10-04",
+      "chapter": "10",
+      "name": "朗道序参量与回线",
+      "en": "Landau Order Parameter & Hysteresis",
+      "path": "models/10-transformations/landau_order_parameter.html",
+      "doc": "docs/materials-transformations.html",
+      "summary": "比较自由能全局极小与亚稳分支；外场回线和零场相变阶数回答不同问题。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "related": [
+        "03-10",
+        "11-16"
+      ],
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "10-05",
+      "chapter": "10",
+      "name": "钢的热处理路径与组织",
+      "en": "Four Fates of the Same Steel",
+      "path": "models/10-transformations/steel_four_routes.html",
+      "doc": "docs/materials-transformations.html",
+      "summary": "炉冷、空冷、淬火与回火是热历史的不同实现；产物仍取决于材料与尺寸。",
+      "docSection": "各模型观察要点",
+      "docSectionId": "sec-879a3992ff01",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "11-01",
+      "chapter": "11",
+      "name": "电负性差与离子性",
+      "en": "Electronegativity and bond ionicity",
+      "path": "models/11-crystal-chemistry/ionicity.html",
+      "doc": "docs/materials-crystal-chemistry.html#sec-0a7ad7a7fd1f",
+      "related": [],
+      "summary": "Pauling 经验式 P=1−exp[−(Δχ)²/4] 表示电负性差和键极性的趋势，不是唯一、可测的部分电荷定义。",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ],
+      "relatedWorkspaces": [
+        {
+          "route": {
+            "type": "tool",
+            "id": "structures"
+          },
+          "state": {
+            "structure": "diamond",
+            "mode": "coordination"
+          },
+          "label": "金刚石与闪锌矿"
+        }
+      ]
+    },
+    {
+      "id": "11-02",
+      "chapter": "11",
+      "name": "离子半径比与配位几何",
+      "en": "Ionic radius-ratio rules",
+      "path": "models/11-crystal-chemistry/radius_ratio.html",
+      "doc": "docs/materials-crystal-chemistry.html#sec-e100edf719f5",
+      "related": [
+        "03-12"
+      ],
+      "summary": "半径比规则由硬球接触几何给配位区间；离子半径依赖价态和配位，几何阈值不能充分预测稳定晶体结构。",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ],
+      "relatedWorkspaces": [
+        {
+          "route": {
+            "type": "tool",
+            "id": "structures"
+          },
+          "state": {
+            "structure": "cscl",
+            "mode": "coordination"
+          },
+          "label": "CsCl 配位与平移"
+        }
+      ]
+    },
+    {
+      "id": "11-03",
+      "chapter": "11",
+      "name": "Born–Landé 晶格能",
+      "en": "Born–Landé lattice energy",
+      "path": "models/11-crystal-chemistry/born_lande.html",
+      "doc": "docs/materials-crystal-chemistry.html#sec-704a2c5a67f1",
+      "related": [
+        "01-06"
+      ],
+      "summary": "Born–Landé 公式给指定平衡最近邻距下的离子晶格组装能，依赖 Madelung 常数、价数与 Born 排斥指数。",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ],
+      "relatedWorkspaces": [
+        {
+          "route": {
+            "type": "tool",
+            "id": "structures"
+          },
+          "state": {
+            "structure": "nacl",
+            "mode": "coordination"
+          },
+          "label": "NaCl 配位与子晶格"
+        }
+      ]
+    },
+    {
+      "id": "11-04",
+      "chapter": "11",
+      "name": "化学键势阱与键刚度",
+      "en": "Morse bond potential",
+      "path": "models/11-crystal-chemistry/morse.html",
+      "doc": "docs/materials-crystal-chemistry.html#sec-2b269ea35c89",
+      "related": [
+        "01-10"
+      ],
+      "summary": "Morse 势的井深为 D_e，平衡点曲率为 2D_ea²；力由 −dU/dr 得到。单键局域刚度还需结构几何才能映射到宏观模量。",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "11-05",
+      "chapter": "11",
+      "name": "空位形成的温度依赖",
+      "en": "Equilibrium vacancies",
+      "path": "models/11-crystal-chemistry/vacancies.html",
+      "doc": "docs/materials-crystal-chemistry.html",
+      "related": [
+        "07-02"
+      ],
+      "summary": "两态独立格点满足 c_v/(1−c_v)=exp(ΔS_f/k_B−ΔH_f/k_BT)，稀极限为 c_v≈exp(−G_f/k_BT)。每缺陷能量与 k_B 配对。",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "11-06",
+      "chapter": "11",
+      "name": "Nernst 电极电势",
+      "en": "Nernst equation",
+      "path": "models/11-crystal-chemistry/nernst.html",
+      "doc": "docs/materials-electrochemistry.html#sec-a530b7c88efe",
+      "summary": "Nernst 式 E=E°−RT lnQ/(nF) 给平衡电势，Q 必须为无量纲活度商。它不决定界面反应速率，也不是外加过电势。",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "11-07",
+      "chapter": "11",
+      "name": "电极界面反应动力学",
+      "en": "Butler–Volmer kinetics",
+      "path": "models/11-crystal-chemistry/butler_volmer.html",
+      "doc": "docs/materials-electrochemistry.html#sec-c341023f8178",
+      "summary": "Butler–Volmer 关系将单界面过电势与正反反应电流联系；单独的 η–j 曲线不包含电解质欧姆降。",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "11-08",
+      "chapter": "11",
+      "name": "正则溶液与相分离",
+      "en": "Regular-solution free energy",
+      "path": "models/11-crystal-chemistry/regular_solution.html",
+      "doc": "docs/materials-chem-thermodynamics.html#sec-eb8b09f19e7a",
+      "related": [
+        "06-01",
+        "10-03"
+      ],
+      "summary": "温度与相互作用参数改变自由能；公切线、双节线与旋节线区分平衡和失稳。",
+      "docSection": "二元固溶体的混合自由能",
+      "docSectionId": "sec-eb8b09f19e7a",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "11-09",
+      "chapter": "11",
+      "name": "界面能与接触角",
+      "en": "Young contact angle",
+      "path": "models/11-crystal-chemistry/contact_angle.html",
+      "doc": "docs/materials-chem-thermodynamics.html#sec-385ce93b6c09",
+      "related": [
+        "08-04"
+      ],
+      "summary": "接触角由固气、固液、液气界面自由能平衡决定；超出 |cosθ|≤1 时有限角度解不成立。",
+      "docSection": "润湿角与界面自由能",
+      "docSectionId": "sec-385ce93b6c09",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "11-10",
+      "chapter": "11",
+      "name": "均匀成核临界半径",
+      "en": "Classical nucleation",
+      "path": "models/11-crystal-chemistry/nucleation.html",
+      "doc": "docs/materials-chem-thermodynamics.html#sec-2f474888adc4",
+      "related": [
+        "09-01"
+      ],
+      "summary": "球核的表面能与体自由能竞争，给出临界半径 r* 和形核能垒 ΔG*。",
+      "docSection": "经典球核成核势垒",
+      "docSectionId": "sec-2f474888adc4",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "11-11",
+      "chapter": "11",
+      "name": "扩散系数与扩散长度",
+      "en": "Arrhenius diffusivity",
+      "path": "models/11-crystal-chemistry/diffusivity.html",
+      "doc": "docs/materials-crystal-chemistry.html",
+      "summary": "Arrhenius 扩散系数 D=D₀exp(−Q/RT) 与时间共同决定一维均方根位移 √(2Dt)。扩散宽度是概率尺度，不是确定运动前沿。",
+      "related": [
+        "07-01",
+        "07-04"
+      ],
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "11-12",
+      "chapter": "11",
+      "name": "离子扩散与电导率",
+      "en": "Nernst–Einstein conductivity",
+      "path": "models/11-crystal-chemistry/ion_transport.html",
+      "doc": "docs/materials-electrochemistry.html#sec-f6b9befc7ad3",
+      "summary": "独立载流子满足 Nernst–Einstein 关系 σ=nq²D/(k_BT)。载流子数、扩散系数和器件厚度分别改变电导与电阻，界面还会限制总电流。",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "11-13",
+      "chapter": "11",
+      "name": "非平衡凝固溶质分配",
+      "en": "Scheil segregation",
+      "path": "models/11-crystal-chemistry/scheil.html",
+      "doc": "docs/materials-chem-thermodynamics.html#sec-0677f4291de8",
+      "summary": "Scheil 极限用局部界面平衡与质量守恒计算偏析，并在组成域外停止报告。",
+      "docSection": "Scheil 偏析式的质量守恒推导",
+      "docSectionId": "sec-0677f4291de8",
+      "materialStudy": "processing",
+      "workspaces": [
+        "processing"
+      ]
+    },
+    {
+      "id": "11-14",
+      "chapter": "11",
+      "name": "键价和与局域配位",
+      "en": "Bond-valence sum",
+      "path": "models/11-crystal-chemistry/bond_valence.html",
+      "doc": "docs/materials-crystal-chemistry.html#sec-0471db50cefb",
+      "related": [],
+      "summary": "键价和 V=Σexp[(R₀−R_ij)/B] 用配位键距检验经验价态一致性。R₀、B 必须按离子对及价态标定。",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ],
+      "relatedWorkspaces": [
+        {
+          "route": {
+            "type": "tool",
+            "id": "structures"
+          },
+          "state": {
+            "structure": "wurtzite",
+            "mode": "coordination"
+          },
+          "label": "纤锌矿与四面体配位"
+        }
+      ]
+    },
+    {
+      "id": "11-15",
+      "chapter": "11",
+      "name": "八面体 d⁶ 晶场与自旋态",
+      "en": "Octahedral d6 spin states",
+      "path": "models/11-crystal-chemistry/cfse_d6.html",
+      "doc": "docs/materials-crystal-chemistry.html#sec-a5825cd261ac",
+      "summary": "八面体 d⁶ 简化晶场模型中 E_HS=−0.4Δ+P、E_LS=−2.4Δ+3P，故 Δ=P 时两态等能。",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "11-16",
+      "chapter": "11",
+      "name": "钙钛矿容忍因子与结构畸变",
+      "en": "Goldschmidt tolerance factor",
+      "path": "models/11-crystal-chemistry/perovskite_tolerance.html",
+      "doc": "docs/materials-crystal-chemistry.html",
+      "related": [
+        "03-10"
+      ],
+      "summary": "容忍因子 t=(r_A+r_O)/[√2(r_B+r_O)] 比较理想钙钛矿的离子尺寸匹配。t 不是相稳定、畸变方向或铁电性的充分判据。",
+      "materialStudy": "characterization",
+      "workspaces": [
+        "characterization"
+      ]
+    },
+    {
+      "id": "11-17",
+      "chapter": "11",
+      "name": "受主掺杂氧化锆的电荷补偿",
+      "en": "Oxygen vacancies in acceptor-doped zirconia",
+      "path": "models/11-crystal-chemistry/ysz_doping.html",
+      "doc": "docs/materials-crystal-chemistry.html",
+      "related": [
+        "07-03"
+      ],
+      "summary": "仅氧空位补偿时，三价受主阳离子分数 x 对应每阳离子 x/2 个空位、氧位空位比例 x/4，组成为 M₁₋ₓAₓO₂₋ₓ/₂。",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ],
+      "relatedWorkspaces": [
+        {
+          "route": {
+            "type": "tool",
+            "id": "structures"
+          },
+          "state": {
+            "structure": "fluorite",
+            "mode": "coordination"
+          },
+          "label": "萤石与离子通道"
+        }
+      ]
+    },
+    {
+      "id": "11-18",
+      "chapter": "11",
+      "name": "金属氧化与平衡氧分压",
+      "en": "Ellingham equilibrium oxygen pressure",
+      "path": "models/11-crystal-chemistry/ellingham.html",
+      "doc": "docs/materials-crystal-chemistry.html",
+      "related": [
+        "06-15"
+      ],
+      "summary": "对 M+½O₂→MO，纯凝聚相活度为1时 log₁₀(p_O₂/p°)=2(ΔH°−TΔS°)/(RT ln10)。ΔG° 对 T 的斜率为 −ΔS°，log p 含 1/T 项；常焓熵近似忽略热容和相变。",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "11-19",
+      "chapter": "11",
+      "name": "Langmuir 吸附等温线",
+      "en": "Langmuir adsorption isotherm",
+      "path": "models/11-crystal-chemistry/langmuir_adsorption.html",
+      "doc": "docs/materials-crystal-chemistry.html",
+      "summary": "Langmuir 模型假设等能、独立、单层位点，给出 θ=Kp/(1+Kp) 及半覆盖点 p=1/K。",
+      "materialStudy": "transport",
+      "workspaces": [
+        "transport"
+      ]
+    },
+    {
+      "id": "12-01",
+      "chapter": "12",
+      "name": "单轴弹塑性应力–应变",
+      "en": "Bilinear stress–strain",
+      "path": "models/12-mechanics/elastic_plastic.html",
+      "doc": "docs/materials-mechanics.html#sec-e0fc0df5d40a",
+      "summary": "单轴应变分解为弹性和塑性部分；卸载斜率由E决定，零应力截距是残余塑性应变。",
+      "docSection": "弹性与屈服的区别",
+      "docSectionId": "sec-e0fc0df5d40a",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "12-02",
+      "chapter": "12",
+      "name": "泊松比与体积应变",
+      "en": "Poisson contraction",
+      "path": "models/12-mechanics/poisson.html",
+      "doc": "docs/materials-elasticity.html#sec-dc58c09d6a95",
+      "summary": "单轴小应变弹性中，横向应变为−νε，体积应变为(1−2ν)ε。",
+      "docSection": "各向同性 Hooke 定律",
+      "docSectionId": "sec-dc58c09d6a95",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "12-03",
+      "chapter": "12",
+      "name": "立方晶体弹性各向异性",
+      "en": "Cubic elastic anisotropy",
+      "path": "models/12-mechanics/cubic_E.html",
+      "doc": "docs/materials-elasticity.html#sec-40b53a4e79ee",
+      "summary": "立方晶体的方向模量由C11、C12、C44共同决定；晶体对称性不等同于各向同性。",
+      "docSection": "立方晶体弹性张量",
+      "docSectionId": "sec-40b53a4e79ee",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "12-04",
+      "chapter": "12",
+      "name": "平面应力莫尔圆",
+      "en": "Mohr circle of plane stress",
+      "path": "models/12-mechanics/mohr.html",
+      "doc": "docs/materials-elasticity.html#sec-3b34383e8409",
+      "summary": "Mohr 圆表示平面应力分量随截面转动的变化，圆上角度是物理转角的两倍。",
+      "docSection": "平面应力与莫尔圆",
+      "docSectionId": "sec-3b34383e8409",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "12-05",
+      "chapter": "12",
+      "name": "Schmid 分解剪应力",
+      "en": "Resolved shear stress",
+      "path": "models/12-mechanics/schmid.html",
+      "doc": "docs/materials-plasticity.html#sec-ff0718f8a03b",
+      "related": [
+        "05-02"
+      ],
+      "summary": "正交的滑移方向和滑移面法向限定可达姿态，分解剪应力为σcosφcosλ。",
+      "docSection": "应力在滑移系上的投影",
+      "docSectionId": "sec-ff0718f8a03b",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "12-06",
+      "chapter": "12",
+      "name": "Hall–Petch 晶粒强化",
+      "en": "Grain-size strengthening",
+      "path": "models/12-mechanics/hall_petch.html",
+      "doc": "docs/materials-plasticity.html#sec-d6f5799b7fad",
+      "related": [
+        "08-01",
+        "04-09"
+      ],
+      "summary": "在适用的晶粒范围内，Hall–Petch关系用d的逆平方根拟合初始屈服应力。",
+      "docSection": "晶界与位错塞积：Hall–Petch 经验律",
+      "docSectionId": "sec-d6f5799b7fad",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "12-07",
+      "chapter": "12",
+      "name": "Griffith 脆性裂纹起裂",
+      "en": "Griffith crack criterion",
+      "path": "models/12-mechanics/griffith.html",
+      "doc": "docs/materials-fracture.html#sec-15977d3d561c",
+      "summary": "Griffith 模型通过弹性能释放与新生表面能比较给出理想脆性起裂条件。",
+      "docSection": "从弹性能释放导出 Griffith 判据",
+      "docSectionId": "sec-15977d3d561c",
+      "related": [
+        "12-08",
+        "12-09"
+      ],
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "12-08",
+      "chapter": "12",
+      "name": "断裂韧度与裂纹安全裕度",
+      "en": "Stress intensity and toughness",
+      "path": "models/12-mechanics/irwin.html",
+      "doc": "docs/materials-fracture.html#sec-b4a32cb210b7",
+      "summary": "KI随远场拉应力和裂纹半长平方根增大；与KIc比较前须检查小范围屈服及几何条件。",
+      "docSection": "应力强度因子与能量释放率",
+      "docSectionId": "sec-b4a32cb210b7",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "12-09",
+      "chapter": "12",
+      "name": "Paris 疲劳裂纹扩展",
+      "en": "Paris fatigue crack growth",
+      "path": "models/12-mechanics/fatigue_paris.html",
+      "doc": "docs/materials-fracture.html#sec-fc4f5fbed097",
+      "summary": "Paris 关系描述适用扩展区间内da/dN与ΔK的幂律；累计周次还依赖初始缺陷和终止条件。",
+      "docSection": "Paris 疲劳裂纹增长积分",
+      "docSectionId": "sec-fc4f5fbed097",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "12-10",
+      "chapter": "12",
+      "name": "稳态蠕变温度与应力",
+      "en": "Norton–Arrhenius creep",
+      "path": "models/12-mechanics/creep.html",
+      "doc": "docs/materials-creep-structures.html#sec-d279aba430e4",
+      "related": [
+        "05-09"
+      ],
+      "summary": "Norton–Arrhenius关系描述给定机制区间的稳态蠕变率，不包含初生、加速及破断阶段。",
+      "docSection": "高温下不能再只比较瞬时屈服强度",
+      "docSectionId": "sec-d279aba430e4",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "12-11",
+      "chapter": "12",
+      "name": "圆孔应力集中",
+      "en": "Kirsch stress concentration",
+      "path": "models/12-mechanics/kirsch.html",
+      "doc": "docs/materials-fracture.html#sec-4efa95db9976",
+      "summary": "Kirsch 解给出无限板圆孔周围的线弹性应力场；单轴拉伸下孔缘最大环向应力为3σ∞。",
+      "docSection": "圆孔应力集中与裂纹奇异性不同",
+      "docSectionId": "sec-4efa95db9976",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "12-12",
+      "chapter": "12",
+      "name": "简支梁跨中载荷挠度",
+      "en": "Simply supported beam bending",
+      "path": "models/12-mechanics/beam.html",
+      "doc": "docs/materials-creep-structures.html#sec-6220ed422b33",
+      "summary": "简支梁跨中载荷的挠度按FL³/(EI)变化，截面高度通过I∝h³显著改变刚度。",
+      "docSection": "简支梁跨中载荷：为什么截面高度重要",
+      "docSectionId": "sec-6220ed422b33",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "12-13",
+      "chapter": "12",
+      "name": "Euler 细长柱屈曲",
+      "en": "Euler critical buckling",
+      "path": "models/12-mechanics/buckling.html",
+      "doc": "docs/materials-creep-structures.html#sec-af02544d427b",
+      "summary": "Euler 屈曲由最弱弯曲方向和有效长度决定；若先屈服，线弹性临界载荷不再适用。",
+      "docSection": "Euler 柱屈曲和材料屈服是竞争过程",
+      "docSectionId": "sec-af02544d427b",
+      "related": [
+        "12-01",
+        "12-12"
+      ],
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "12-14",
+      "chapter": "12",
+      "name": "实心圆轴扭转",
+      "en": "Circular shaft torsion",
+      "path": "models/12-mechanics/torsion.html",
+      "doc": "docs/materials-creep-structures.html#sec-534f66f424f6",
+      "summary": "实心圆轴满足τ=Tr/J、φ=TL/(GJ)，其中J=πd⁴/32。",
+      "docSection": "圆轴扭转和剪切模量",
+      "docSectionId": "sec-534f66f424f6",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "12-15",
+      "chapter": "12",
+      "name": "连续纤维复合材料模量",
+      "en": "Voigt–Reuss composite bounds",
+      "path": "models/12-mechanics/composites.html",
+      "doc": "docs/materials-creep-structures.html#sec-6460248c8172",
+      "summary": "一维等应变与等应力极限给出Voigt和Reuss模量；随组分比例的变化方向取决于两相刚度差。",
+      "docSection": "复合材料的上、下界",
+      "docSectionId": "sec-6460248c8172",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    },
+    {
+      "id": "12-16",
+      "chapter": "12",
+      "name": "热膨胀与全约束热应力",
+      "en": "Thermoelastic stress",
+      "path": "models/12-mechanics/thermal_stress.html",
+      "doc": "docs/materials-creep-structures.html#sec-3de3b2b7dc61",
+      "summary": "均匀杆全约束时σ=−EαΔT；自由热膨胀不产生这一约束应力。",
+      "docSection": "热应变与固定端反作用力",
+      "docSectionId": "sec-3de3b2b7dc61",
+      "materialStudy": "strength",
+      "workspaces": [
+        "strength"
+      ]
+    }
+  ],
+  "schemaVersion": 3,
+  "workspaces": [
+    {
+      "id": "structures",
+      "title": "晶体结构",
+      "path": "structures.html",
+      "doc": "docs/materials-crystal-structures.html",
+      "runtime": "native",
+      "module": "assets/structure-lab.js",
+      "exportName": "mountStructureLab",
+      "css": [
+        "assets/structure-lab.css"
+      ],
+      "defaultState": {
+        "structure": "fcc"
+      },
+      "topics": [
+        "02",
+        "03",
+        "11"
+      ],
+      "featured": true,
+      "nav": true,
+      "preview": "crystal",
+      "sourceModels": [
+        "03-10",
+        "03-11",
+        "03-12",
+        "03-14"
+      ],
+      "tags": [
+        "bcc 点阵与间隙分布",
+        "fcc 点阵与间隙分布",
+        "hcp 点阵与间隙分布",
+        "fcc 与 hcp 堆垛",
+        "NaCl 配位与子晶格",
+        "CsCl 配位与平移",
+        "金刚石与闪锌矿",
+        "纤锌矿与四面体配位",
+        "萤石与离子通道"
+      ]
+    },
+    {
+      "id": "diffraction",
+      "title": "倒易空间与衍射",
+      "path": "diffraction.html",
+      "doc": "docs/materials-diffraction.html",
+      "runtime": "native",
+      "module": "assets/diffraction-lab.js",
+      "exportName": "mountDiffractionLab",
+      "css": [
+        "assets/diffraction-lab.css"
+      ],
+      "defaultState": {
+        "structure": "fcc"
+      },
+      "topics": [
+        "02",
+        "03",
+        "04"
+      ],
+      "featured": true,
+      "nav": true,
+      "navLabel": "衍射",
+      "preview": "reciprocal",
+      "sourceModels": [
+        "04-04",
+        "04-05"
+      ],
+      "tags": [
+        "实空间与倒易空间联动",
+        "系统消光现象"
+      ]
+    },
+    {
+      "id": "workbench",
+      "title": "晶体学工作台",
+      "path": "workbench.html",
+      "doc": "docs/materials-crystallography.html",
+      "runtime": "frame",
+      "topics": [
+        "02",
+        "03",
+        "04"
+      ],
+      "featured": false,
+      "nav": false,
+      "tags": [
+        "旋转与平移对称性耦合"
+      ]
+    },
+    {
+      "id": "molecules",
+      "title": "分子对称",
+      "path": "molecules/index.html",
+      "doc": "docs/molecular-point-groups.html",
+      "runtime": "frame",
+      "topics": [
+        "01",
+        "02"
+      ],
+      "featured": false,
+      "nav": true
+    },
+    {
+      "id": "atlas",
+      "title": "晶体点群",
+      "path": "atlas/index.html",
+      "doc": "docs/crystallography-point-groups.html",
+      "runtime": "frame",
+      "topics": [
+        "02"
+      ],
+      "featured": false,
+      "nav": true,
+      "tags": [
+        "三维点群"
+      ]
+    },
+    {
+      "id": "docs",
+      "title": "理论讲义",
+      "path": "docs.html",
+      "doc": "",
+      "runtime": "frame",
+      "topics": [],
+      "featured": false,
+      "nav": true,
+      "navLabel": "讲义"
+    },
+    {
+      "id": "quiz",
+      "title": "专题小测",
+      "path": "quiz/index.html",
+      "doc": "",
+      "runtime": "frame",
+      "topics": [],
+      "featured": false,
+      "nav": true,
+      "navLabel": "小测"
+    },
+    {
+      "id": "characterization",
+      "title": "结构与表征",
+      "path": "materials-characterization.html",
+      "doc": "docs/materials-characterization.html",
+      "runtime": "native",
+      "module": "assets/materials-workspace.js",
+      "exportName": "mountCharacterization",
+      "css": [
+        "assets/materials-workspace.css"
+      ],
+      "defaultState": {},
+      "topics": [
+        "02",
+        "03",
+        "04",
+        "11"
+      ],
+      "sourceModels": [
+        "02-01",
+        "02-02",
+        "02-03",
+        "02-04",
+        "02-05",
+        "02-06",
+        "02-07",
+        "02-08",
+        "02-09",
+        "02-11",
+        "02-12",
+        "02-13",
+        "02-14",
+        "02-15",
+        "02-17",
+        "02-18",
+        "02-19",
+        "02-20",
+        "03-10",
+        "03-11",
+        "03-12",
+        "03-13",
+        "03-14",
+        "03-15",
+        "04-01",
+        "04-02",
+        "04-03",
+        "04-04",
+        "04-05",
+        "04-06",
+        "04-09",
+        "04-10",
+        "11-02",
+        "11-14",
+        "11-16"
+      ],
+      "featured": true,
+      "nav": true
+    },
+    {
+      "id": "processing",
+      "title": "加工与组织",
+      "path": "materials-processing.html",
+      "doc": "docs/materials-processing.html",
+      "runtime": "native",
+      "module": "assets/materials-workspace.js",
+      "exportName": "mountProcessing",
+      "css": [
+        "assets/materials-workspace.css"
+      ],
+      "defaultState": {
+        "view": "microstructure"
+      },
+      "topics": [
+        "06",
+        "09",
+        "10",
+        "11"
+      ],
+      "sourceModels": [
+        "06-01",
+        "06-02",
+        "06-03",
+        "06-04",
+        "06-05",
+        "06-06",
+        "06-07",
+        "06-08",
+        "06-09",
+        "06-10",
+        "06-11",
+        "06-12",
+        "06-13",
+        "06-14",
+        "06-15",
+        "06-16",
+        "09-01",
+        "09-02",
+        "09-03",
+        "10-01",
+        "10-02",
+        "10-03",
+        "10-04",
+        "10-05",
+        "11-08",
+        "11-10",
+        "11-13"
+      ],
+      "featured": true,
+      "nav": true
+    },
+    {
+      "id": "strength",
+      "title": "组织与强度",
+      "path": "materials-strength.html",
+      "doc": "docs/materials-strength.html",
+      "runtime": "native",
+      "module": "assets/materials-workspace.js",
+      "exportName": "mountStrength",
+      "css": [
+        "assets/materials-workspace.css"
+      ],
+      "defaultState": {},
+      "topics": [
+        "05",
+        "08",
+        "12"
+      ],
+      "sourceModels": [
+        "05-01",
+        "05-02",
+        "05-03",
+        "05-04",
+        "05-05",
+        "05-06",
+        "05-07",
+        "05-08",
+        "05-09",
+        "05-10",
+        "05-11",
+        "08-01",
+        "08-02",
+        "12-01",
+        "12-02",
+        "12-03",
+        "12-04",
+        "12-05",
+        "12-06",
+        "12-07",
+        "12-08",
+        "12-09",
+        "12-10",
+        "12-11",
+        "12-12",
+        "12-13",
+        "12-14",
+        "12-15",
+        "12-16"
+      ],
+      "featured": true,
+      "nav": true
+    },
+    {
+      "id": "transport",
+      "title": "功能与输运",
+      "path": "materials-transport.html",
+      "doc": "docs/materials-transport.html",
+      "runtime": "native",
+      "module": "assets/materials-workspace.js",
+      "exportName": "mountTransport",
+      "css": [
+        "assets/materials-workspace.css"
+      ],
+      "defaultState": {},
+      "topics": [
+        "01",
+        "07",
+        "08",
+        "11"
+      ],
+      "sourceModels": [
+        "01-01",
+        "01-02",
+        "01-03",
+        "01-04",
+        "01-05",
+        "01-06",
+        "01-07",
+        "01-08",
+        "01-09",
+        "01-10",
+        "01-11",
+        "01-12",
+        "01-13",
+        "07-01",
+        "07-02",
+        "07-03",
+        "07-04",
+        "08-03",
+        "08-04",
+        "11-01",
+        "11-03",
+        "11-04",
+        "11-05",
+        "11-06",
+        "11-07",
+        "11-09",
+        "11-11",
+        "11-12",
+        "11-15",
+        "11-17",
+        "11-18",
+        "11-19"
+      ],
+      "featured": true,
+      "nav": true
+    }
+  ]
+}

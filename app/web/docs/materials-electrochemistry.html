@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']]},svg:{fontCache:'global'}};</script>
+  <script async src="../deps/mathjax/tex-svg.js"></script>
+<link rel="stylesheet" href="../assets/math-ui.css">
+<script defer src="../assets/math-ui.js"></script>
+
+
+
+<link rel="stylesheet" href="../assets/model-ui.css">
+</head>
+<body class="page">
+  <main class="page-shell doc-body">
+<h1 id="sec-3dbddc1bdac2">电化学、腐蚀与离子输运</h1>
+<p>化学反应可能同时受<strong>热力学反应方向、界面电子转移动力学、溶液输运与固体缺陷扩散</strong>四种不同约束。平衡电极电势回答“反应是否有驱动力”，电流密度回答“反应能多快发生”，两者不是同一个物理量。</p>
+<p>相关交互：<a href="../models/11-crystal-chemistry/nernst.html">Nernst 电势</a>、<a href="../models/11-crystal-chemistry/butler_volmer.html">Butler–Volmer 界面动力学</a>、<a href="../models/11-crystal-chemistry/ion_transport.html">理想离子电导</a>、<a href="../models/11-crystal-chemistry/diffusivity.html">扩散系数</a>、<a href="../models/11-crystal-chemistry/vacancies.html">空位热激活</a>、<a href="../models/11-crystal-chemistry/ellingham.html">Ellingham 氧分压</a>、<a href="../models/11-crystal-chemistry/langmuir_adsorption.html">表面吸附</a>。</p>
+<h2 id="sec-a530b7c88efe">电势来自 Gibbs 自由能</h2>
+<p>以还原反应 \(\mathrm{Ox}+ne^-\rightleftharpoons\mathrm{Red}\) 为例。反应标准自由能与标准还原电势满足 \(\Delta_rG^\circ=-nFE^\circ\)，对一般非标准活度则有</p>
+<div class="math-display">\[\Delta_rG=\Delta_rG^\circ+RT\ln Q=-nFE.\]</div>
+<p>两式相减得</p>
+<div class="math-display">\[-nF(E-E^\circ)=RT\ln Q
+\quad\Longrightarrow\quad
+E=E^\circ-\frac{RT}{nF}\ln Q.\]</div>
+<p>这里 \(Q\) 是无量纲反应商，固体纯相的活度在标准近似下取 1，离子活度通常不应简单用浓度代替。298 K 时 \(2.303RT/F\approx0.0592\,\mathrm V\)，所以对一电子反应，十倍反应商变化对应约 59 mV 的电势移动。</p>
+<h2 id="sec-c341023f8178">从平衡电流到界面动力学</h2>
+<p>在平衡点附近，氧化与还原方向的部分电流大小均约为交换电流密度 \(j_0\)，净电流为零。过电势 \(\eta=E-E_{eq}\) 改变反应活化自由能。以电荷转移系数 \(\alpha\) 为模型参数，则</p>
+<div class="math-display">\[j=j_0\left[\exp\left(\frac{\alpha nF\eta}{RT}\right)-\exp\left(-\frac{(1-\alpha)nF\eta}{RT}\right)\right].\]</div>
+<p>若 \(|nF\eta|\ll RT\)，对指数分别展开到一阶，两个常数项抵消，得到</p>
+<div class="math-display">\[j\simeq j_0\left(\frac{\alpha nF\eta}{RT}+\frac{(1-\alpha)nF\eta}{RT}\right)=\frac{nFj_0}{RT}\eta.\]</div>
+<p>因此近零过电势是线性电荷转移电阻区域，其面积比电阻约为 \(R_{ct}=RT/(nFj_0)\)。大过电势下若只有单侧反应贡献占优，则可得到 Tafel 对数关系，但扩散极限电流、电极膜阻抗与溶液欧姆降会使真实曲线偏离无限指数增长。</p>
+<h2 id="sec-3d448b698608">腐蚀电流与腐蚀电位</h2>
+<p>在开放的腐蚀体系中，金属的阳极溶解和氧还原或析氢等阴极反应耦合。混合电位 \(E_{corr}\) 由总阳极电流与总阴极电流的大小平衡确定，此处净外电流可为零，但各部分反应仍在进行，因此存在有限的腐蚀电流密度 \(j_{corr}\)。<strong>腐蚀电位不等于腐蚀速率</strong>：后者还取决于交换电流、传质、界面面积和电化学反应的电子数。</p>
+<p>若已知金属密度 \(\rho\)、摩尔质量 \(M\)、溶解反应电子数 \(n\) 与腐蚀电流密度 \(j_{corr}\)，Faraday 定律给出理想均匀腐蚀的厚度下降速度</p>
+<div class="math-display">\[\frac{\mathrm dh}{\mathrm dt}=\frac{j_{corr}M}{nF\rho}.\]</div>
+<p>例如取某二价金属 \(j_{corr}=0.1\,\mathrm{A/m^2}\)、\(M=0.05585\,\mathrm{kg/mol}\)、\(\rho=7870\,\mathrm{kg/m^3}\)，则速度约为 \(3.7\times10^{-12}\,\mathrm{m/s}\)，即约 \(0.12\,\mathrm{mm/year}\)。这个结果假定电子效率为 100%、表面均匀溶解，不适用于孔蚀深度预测。</p>
+<h2 id="sec-f6b9befc7ad3">固体离子电导与跳跃扩散</h2>
+<p>带电粒子数密度 \(n\) 和电荷 \(q\) 的漂移电流密度为 \(j=nqv_d\)。若迁移率定义为 \(v_d=\mu E\)，则电导率 \(\sigma=nq\mu\)。在稀独立粒子、局部热平衡假设下，Einstein 关系为 \(D=\mu k_BT/q\)，于是</p>
+<div class="math-display">\[\sigma=\frac{nq^2D}{k_BT}.\]</div>
+<p>这表达了一个经常混淆的问题：空位浓度增加不自动意味着导电率按同样倍数增加；空位可与掺杂离子缔合，迁移势垒和迁移相关性也可能发生变化。<a href="../models/11-crystal-chemistry/ion_transport.html">理想离子电导</a> 仅展示这些效应被忽略的基准关系。</p>
+  </main>
+  <script src="../assets/theme.js"></script>
+</body>
+</html>

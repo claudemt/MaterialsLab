@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang=zh-CN>
+<head>
+<meta charset=UTF-8>
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MaterialsLab</title>
+<script src="../../assets/theme.js"></script>
+<script>window.addEventListener("error",(function(e){const n=document.getElementById("loading");n&&(n.innerHTML='<div style="padding: 20px; color:#ff0054; background:#000; width:100%; height:100%; box-sizing:border-box;"><b>💥 代码运行错误:</b> '+e.message+"</div>")})),document.addEventListener("contextmenu",(e=>e.preventDefault())),document.addEventListener("keydown",(e=>{if("F12"===e.key||e.ctrlKey&&e.shiftKey&&("I"===e.key||"J"===e.key)||e.ctrlKey&&"U"===e.key)return e.preventDefault(),!1}))</script>
+
+
+<style>:root {--bg-dark:#050508;--panel-bg:rgba(10, 12, 16, 0.75);--panel-border:rgba(255, 255, 255, 0.08);--text-main:#ffffff;--text-sub:#8b9bb4;--bg-radial-start:#151a28;--bg-radial-end:#050508;--grid-line-color:rgba(255,255,255,0.015);--color-motif:#ff0054;--color-mirror:#00f5d4;--color-center:#fca311;--color-cell-fill:rgba(100, 150, 255, 0.25);--color-cell-stroke:rgba(200, 220, 255, 0.9);--theme-color:var(--color-center);--btn-bg:rgba(10,12,16,0.85);--btn-border:var(--theme-color);--btn-text:var(--theme-color);--btn-hover-bg:rgba(255,255,255,0.05);--shadow-heavy:rgba(0,0,0,0.5)}
+.light-theme {--bg-dark:#f0f2f5;--panel-bg:rgba(255, 255, 255, 0.75);--panel-border:rgba(0, 0, 0, 0.08);--text-main:#1a1a2e;--text-sub:#4b5563;--bg-radial-start:#e2e8f0;--bg-radial-end:#f8fafc;--grid-line-color:rgba(0,0,0,0.04);--color-motif:#e11d48;--color-mirror:#0d9488;--color-center:#b45309;--color-cell-fill:rgba(59, 130, 246, 0.2);--color-cell-stroke:rgba(30, 64, 175, 0.8);--btn-bg:rgba(255, 255, 255, 0.85);--btn-border:var(--theme-color);--btn-text:var(--theme-color);--btn-hover-bg:rgba(0,0,0,0.03);--shadow-heavy:rgba(0,0,0,0.1)}
+body,html {margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background:var(--bg-dark);font-family:-apple-system,sans-serif;color:var(--text-main);user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent;transition:background .4s ease,color .4s ease}
+body::before {content:"";position:absolute;top:0;left:0;right:0;bottom:0;background:radial-gradient(circle at 50% 50%,var(--bg-radial-start) 0,var(--bg-radial-end) 100%);z-index:-2;transition:background .4s ease}
+body::after {content:"";position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(var(--grid-line-color) 1px,transparent 1px),linear-gradient(90deg,var(--grid-line-color) 1px,transparent 1px);background-size:40px 40px;z-index:-1;transition:background .4s ease}
+#app-layout {display:grid;grid-template-columns:minmax(0,3fr) minmax(280px,1fr);grid-template-rows:min-content minmax(0,1fr) minmax(0,auto);gap:15px;height:100%;box-sizing:border-box;padding:max(15px,env(safe-area-inset-top)) max(15px,env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(15px,env(safe-area-inset-left));position:relative;z-index:10}
+.math-alert {background:rgba(128,128,128,.1);border:1px solid var(--theme-color);color:var(--theme-color);padding:10px 12px;border-radius:8px;font-weight:700;font-size:15px;font-family:"Times New Roman",serif;font-style:italic;box-shadow:inset 0 0 10px rgba(0,0,0,.3);margin-top:4px;transition:all .4s ease}
+canvas#render-canvas {display:block;width:100%;height:100%;outline:0}
+.ctrl-section {width:100%;display:flex;flex-direction:column;gap:10px}
+@media (max-width:768px){#app-layout {display:flex;flex-direction:column;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+.math-alert {font-size:13px;padding:6px 10px}
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<div id="lang-toggle" class="hidden" aria-hidden="true"></div>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+<div id=loading>晶格引力场初始化...</div>
+<div class=top-right-buttons>
+</div>
+<div id=app-layout>
+<div id=header class=glass-panel>
+<h1 id=t-title>二维晶系与对称演化</h1>
+</div>
+<div id=status-panel class=glass-panel>
+<div class=status-title id=t-status>当前点阵与对称群</div>
+<div class=status-value><span id=current-lattice>斜晶系</span></div>
+<div class=math-alert id=current-math>\(\mathrm{a} \neq \mathrm{b}, \theta \neq 90^\circ\) &nbsp;|&nbsp; Point Group: \(2\ (C_2)\)</div>
+<div class=status-desc id=current-desc>无高阶对称性，仅含二重旋转轴 (180°)。此为二维空间最普遍的基础构型。</div>
+<div class=legend-container>
+<div class=legend-item><div class="dot cell"></div><span id=t-leg-cell>初基单胞</span></div>
+<div class=legend-item><div class="dot motif"></div><span id=t-leg-point>点阵阵点</span></div>
+<div class=legend-item><div class="dot mirror"></div><span id=t-leg-mirror>涌现镜面</span></div>
+<div class=legend-item><div class="dot center"></div><span id=t-leg-center>旋转中心</span></div>
+</div>
+</div>
+<div id=graph-wrapper>
+<canvas id=render-canvas></canvas>
+</div>
+<div id=controls-bottom class=glass-panel>
+<div class=ctrl-section>
+<div class=chip-group>
+<div class="chip active" id=btn-oblique onclick='setPreset("oblique")'>斜晶系</div>
+<div class="chip" id=btn-rectangular onclick='setPreset("rectangular")'>矩晶系</div>
+<div class="chip" id=btn-square onclick='setPreset("square")'>方晶系</div>
+<div class="chip" id=btn-hexagonal onclick='setPreset("hexagonal")'>六方晶系</div>
+</div>
+</div>
+<div class=ctrl-section>
+<div class=ctrl-label id=l-op>连续参数演化：</div>
+<div class=slider-group-container>
+<div class=slider-item>
+<span>a:</span>
+<input type=range id=slider-a min=0.8 max=2.0 step=0.01 value=1.6 oninput='onSliderInput("a")'>
+</div>
+<div class=slider-item>
+<span>b:</span>
+<input type=range id=slider-b min=0.8 max=2.0 step=0.01 value=1.2 oninput='onSliderInput("b")'>
+</div>
+<div class=slider-item>
+<span>\(\theta\):</span>
+<input type=range id=slider-theta min=45 max=135 step=1 value=70 oninput='onSliderInput("theta")'>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>MSE3D.onThemeChange=function(theme){};const LATTICE_INFO={oblique:{id:"oblique",math:"\\(a \\neq b, \\theta \\neq 90^\\circ\\)",pg:"\\(2\\ (C_2)\\)",zh:{name:"斜晶系 (Oblique)",desc:"无高阶对称性，仅含二重旋转轴 (180°)。此为二维空间最普遍的基础构型。"},en:{name:"Oblique Lattice",desc:"No high-order symmetry. Contains only 2-fold (180°) rotation axes."}},rectangular:{id:"rectangular",math:"\\(a \\neq b, \\theta = 90^\\circ\\)",pg:"\\(2mm\\ (C_{2v})\\)",zh:{name:"矩晶系 (Rectangular)",desc:"参数正交化导致对称性突变，涌现出 2 个相互垂直的镜像面 (m)。"},en:{name:"Rectangular Lattice",desc:"Orthogonal parameters generate 2 mutually perpendicular mirror planes."}},square:{id:"square",math:"\\(a = b, \\theta = 90^\\circ\\)",pg:"\\(4mm\\ (C_{4v})\\)",zh:{name:"方晶系 (Square)",desc:"高度简并态：存在 4 个夹角 45° 的镜像面，及四重旋转中心 (90°)。"},en:{name:"Square Lattice",desc:"Highly degenerate: 4 mirrors at 45°, and a 4-fold (90°) rotation center."}},hexagonal:{id:"hexagonal",math:"\\(a = b, \\theta = 120^\\circ\\)",pg:"\\(6mm\\ (C_{6v})\\)",zh:{name:"六方晶系 (Hexagonal)",desc:"二维极限密排对称态：存在 6 个镜像面，及六重旋转中心 (60°)。"},en:{name:"Hexagonal Lattice",desc:"Max 2D packing symmetry: 6 mirror planes, and a 6-fold rotation center."}}},LANG_DICT={zh:{loading:"晶格引力场初始化...",title:"二维晶系与对称演化",status:"当前点阵与对称群",legCell:"初基单胞",legPoint:"点阵阵点",legMirror:"涌现镜面",legCenter:"旋转中心",l1:"晶系预设：",l2:"连续参数演化：",btnOb:"斜晶系",btnRec:"矩晶系",btnSq:"方晶系",btnHex:"六方晶系"},en:{loading:"Lattice Engine Init...",title:"2D Crystal Systems & Symmetry",status:"Current Lattice & Group",legCell:"Primitive Cell",legPoint:"Lattice Point",legMirror:"Emergent Mirrors",legCenter:"Rotation Center",l1:"Crystal System Presets:",l2:"Continuous Params:",btnOb:"Oblique",btnRec:"Rectang.",btnSq:"Square",btnHex:"Hexagonal"}};let pA=1.6,pB=1.2,pTheta=70,tA=1.6,tB=1.2,tTheta=70,currentLatticeType="oblique";const EPS=.02,ANGLE_EPS=1.5;let isMagnetActiveLen=!1,isMagnetActiveTheta=!1;const PRESETS={oblique:{a:1.6,b:1.2,theta:70},rectangular:{a:1.6,b:1,theta:90},square:{a:1.3,b:1.3,theta:90},hexagonal:{a:1.3,b:1.3,theta:120}};function refreshMathJax(){window.MathJax&&MathJax.typesetPromise&&MathJax.typesetPromise().catch((e=>console.log("MathJax error:",e)))}function getLang(){return MSE3D.lang||"zh"}function updateUIDescription(){const e=LATTICE_INFO[currentLatticeType],lang=getLang();document.getElementById("current-lattice").innerHTML=e[lang].name,document.getElementById("current-math").innerHTML=`${e.math} &nbsp;|&nbsp; Point Group: ${e.pg}`,document.getElementById("current-desc").innerHTML=e[lang].desc,document.querySelectorAll(".chip").forEach((e=>e.classList.remove("active"))),document.getElementById("btn-"+currentLatticeType).classList.add("active");let t="oblique"===currentLatticeType?"var(--color-center)":"var(--color-mirror)";document.documentElement.style.setProperty("--theme-color",t),refreshMathJax()}function detectLatticeType(e,t,n){const r=Math.abs(e-t)<EPS,a=Math.abs(n-90)<1.5,o=Math.abs(n-120)<1.5||Math.abs(n-60)<1.5;return r?a?"square":o?"hexagonal":"oblique":a?"rectangular":"oblique"}MSE3D.onLangChange=function(lang){try{navigator.userActivation&&navigator.userActivation.hasBeenActive&&navigator.vibrate(10)}catch(e){}const l=lang||"zh";document.getElementById("lang-toggle").innerHTML="zh"===l?"EN":"中";const e=LANG_DICT[l];document.getElementById("t-title").innerHTML=e.title,document.getElementById("t-sub").innerHTML=e.sub,document.getElementById("t-status").innerHTML=e.status,document.getElementById("l-op").innerHTML=e.l2,document.getElementById("t-leg-cell").innerHTML=e.legCell,document.getElementById("t-leg-point").innerHTML=e.legPoint,document.getElementById("t-leg-mirror").innerHTML=e.legMirror,document.getElementById("t-leg-center").innerHTML=e.legCenter,document.getElementById("btn-oblique").innerHTML=e.btnOb,document.getElementById("btn-rectangular").innerHTML=e.btnRec,document.getElementById("btn-square").innerHTML=e.btnSq,document.getElementById("btn-hexagonal").innerHTML=e.btnHex,updateUIDescription()};window.setPreset=function(e){try{navigator.userActivation&&navigator.userActivation.hasBeenActive&&navigator.vibrate(10)}catch(e){}const t=PRESETS[e];tA=t.a,tB=t.b,tTheta=t.theta,document.getElementById("slider-a").value=tA,document.getElementById("slider-b").value=tB,document.getElementById("slider-theta").value=tTheta,isMagnetActiveLen=!1,isMagnetActiveTheta=!1};window.onSliderInput=function(e){let t=parseFloat(document.getElementById("slider-a").value),n=parseFloat(document.getElementById("slider-b").value),r=parseFloat(document.getElementById("slider-theta").value),a=!1;Math.abs(r-90)<=4?(r=90,a=!0):Math.abs(r-120)<=4&&(r=120,a=!0);let o=!1;if(Math.abs(t-n)<=.08&&(o=!0,"a"===e?t=n:"b"===e?n=t:t=n),a&&!isMagnetActiveTheta)try{navigator.userActivation&&navigator.userActivation.hasBeenActive&&navigator.vibrate(15)}catch(e){}if(o&&!isMagnetActiveLen)try{navigator.userActivation&&navigator.userActivation.hasBeenActive&&navigator.vibrate(15)}catch(e){}isMagnetActiveTheta=a,isMagnetActiveLen=o,document.getElementById("slider-a").value=t,document.getElementById("slider-b").value=n,document.getElementById("slider-theta").value=r,tA=t,tB=n,tTheta=r,pA=tA,pB=tB,pTheta=tTheta},window.addEventListener("resize",(()=>{const e=document.getElementById("status-panel");window.innerWidth<=768?(e.style.borderLeftColor="var(--theme-color)",e.style.borderTopColor="var(--panel-border)"):(e.style.borderTopColor="var(--theme-color)",e.style.borderLeftColor="var(--panel-border)")}));const canvas=document.getElementById("render-canvas"),ctx=canvas.getContext("2d");let cx,cy,BASE_SCALE=100;function handleResize(){
+  const wrapper=document.getElementById("graph-wrapper");if(!wrapper)return;
+  const width=wrapper.clientWidth,height=wrapper.clientHeight;if(!width||!height)return;
+  const ratio=Math.min(window.devicePixelRatio||1,2),pixelWidth=Math.round(width*ratio),pixelHeight=Math.round(height*ratio);
+  if(canvas.width!==pixelWidth)canvas.width=pixelWidth;
+  if(canvas.height!==pixelHeight)canvas.height=pixelHeight;
+  ctx.setTransform(ratio,0,0,ratio,0,0);cx=width/2;cy=height/2;BASE_SCALE=window.innerWidth<=768?65:110;
+}
+// ResizeObserver measures; the next frame writes only changed backing dimensions.
+// A canvas resize must not dispatch a synthetic window resize into every layout adapter.
+let resizeQueued=false;
+const resizeObserver=new ResizeObserver(()=>{
+  if(resizeQueued)return;resizeQueued=true;
+  requestAnimationFrame(()=>{resizeQueued=false;handleResize();});
+});function drawAtom(e,t,n){ctx.beginPath(),ctx.arc(e,t,n,0,2*Math.PI);let r=ctx.createRadialGradient(e-.3*n,t-.3*n,.1*n,e,t,n);r.addColorStop(0,"#ffffff"),r.addColorStop(.3,getComputedStyle(document.documentElement).getPropertyValue("--color-motif").trim()),r.addColorStop(.8,"#880022"),r.addColorStop(1,"#33000b"),ctx.fillStyle=r,ctx.shadowColor=getComputedStyle(document.documentElement).getPropertyValue("--color-motif").trim(),ctx.shadowBlur=8,ctx.fill(),ctx.lineWidth=.5,ctx.strokeStyle="#000",ctx.stroke(),ctx.shadowBlur=0}function drawCenterMarker(e,t,n){ctx.save(),ctx.translate(e,t),ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--color-center").trim(),ctx.shadowColor=getComputedStyle(document.documentElement).getPropertyValue("--color-center").trim(),ctx.shadowBlur=10;const r=window.innerWidth<=768?5:8;if(ctx.beginPath(),"2"===n)ctx.ellipse(0,0,1.2*r,.6*r,Math.PI/4,0,2*Math.PI);else if("4"===n)ctx.rect(.8*-r,.8*-r,1.6*r,1.6*r);else if("6"===n){for(let e=0;e<6;e++){let t=e*Math.PI/3;0===e?ctx.moveTo(r*Math.cos(t),r*Math.sin(t)):ctx.lineTo(r*Math.cos(t),r*Math.sin(t))}ctx.closePath()}ctx.fill(),ctx.restore()}function drawMirrorLine(e,t){ctx.save(),ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue("--color-mirror").trim(),ctx.lineWidth=2,ctx.setLineDash([10,8]),ctx.shadowColor=getComputedStyle(document.documentElement).getPropertyValue("--color-mirror").trim(),ctx.shadowBlur=8;let n=t*Math.cos(e),r=t*Math.sin(e);ctx.beginPath(),ctx.moveTo(-n,-r),ctx.lineTo(n,r),ctx.stroke(),ctx.restore()}function renderLoop(){pA+=.15*(tA-pA),pB+=.15*(tB-pB),pTheta+=.15*(tTheta-pTheta);const e=detectLatticeType(pA,pB,pTheta);e!==currentLatticeType&&(currentLatticeType=e,updateUIDescription()),ctx.clearRect(0,0,canvas.width,canvas.height),ctx.save(),ctx.translate(cx,cy),ctx.scale(1,-1);const t=pTheta*Math.PI/180,n=pA*BASE_SCALE,r=pB*BASE_SCALE*Math.cos(t),a=pB*BASE_SCALE*Math.sin(t),o=4*BASE_SCALE;if("hexagonal"===currentLatticeType){ctx.save(),ctx.strokeStyle="rgba(128,128,128,0.4)",ctx.lineWidth=1.5,ctx.setLineDash([5,5]),ctx.beginPath();for(let e=0;e<6;e++){let t=e*Math.PI/3,n=pA*BASE_SCALE*Math.cos(t),r=pA*BASE_SCALE*Math.sin(t);0===e?ctx.moveTo(n,r):ctx.lineTo(n,r)}ctx.closePath(),ctx.stroke(),ctx.restore()}if(ctx.beginPath(),ctx.moveTo(0,0),ctx.lineTo(n,0),ctx.lineTo(n+r,0+a),ctx.lineTo(r,a),ctx.closePath(),ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--color-cell-fill").trim(),ctx.fill(),ctx.lineWidth=2,ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue("--color-cell-stroke").trim(),ctx.stroke(),"rectangular"===currentLatticeType)drawMirrorLine(0,o),drawMirrorLine(Math.PI/2,o);else if("square"===currentLatticeType)drawMirrorLine(0,o),drawMirrorLine(Math.PI/2,o),drawMirrorLine(Math.PI/4,o),drawMirrorLine(3*Math.PI/4,o);else if("hexagonal"===currentLatticeType)for(let e=0;e<6;e++)drawMirrorLine(e*Math.PI/6,o);const c=window.innerWidth<=768?6:9;for(let e=-2;e<=2;e++)for(let t=-2;t<=2;t++){let o=e*n+t*r,i=0*e+t*a;drawAtom(o,i,c),"oblique"===currentLatticeType||"rectangular"===currentLatticeType?drawCenterMarker(o,i,"2"):"square"===currentLatticeType?drawCenterMarker(o,i,"4"):"hexagonal"===currentLatticeType&&drawCenterMarker(o,i,"6")}ctx.save(),ctx.scale(1,-1),ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--text-main").trim(),ctx.font="italic "+(window.innerWidth<=768?"14px":"20px")+' "Times New Roman"',ctx.textAlign="center",ctx.textBaseline="middle",ctx.shadowColor="#000",ctx.shadowBlur=4,ctx.fillText("a",n/2,20),ctx.fillText("b",r/2-20,-a/2),ctx.restore(),ctx.save(),ctx.beginPath();let i=.4*BASE_SCALE;ctx.arc(0,0,i,0,t),ctx.strokeStyle="rgba(128,128,128,0.7)",ctx.lineWidth=1.5,ctx.stroke(),ctx.scale(1,-1);let l=t/2;ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--text-main").trim(),ctx.font="italic "+(window.innerWidth<=768?"14px":"20px")+' "Times New Roman"',ctx.fillText("θ",1.3*i*Math.cos(l),1.3*-i*Math.sin(l)),ctx.restore(),ctx.restore(),requestAnimationFrame(renderLoop)}resizeObserver.observe(document.getElementById("graph-wrapper")),setTimeout((()=>{const e=document.getElementById("loading");e&&!e.innerHTML.includes("Error")&&(e.style.opacity="0",setTimeout((()=>e.remove()),600))}),500),requestAnimationFrame(renderLoop)</script>
+
+</body>
+</html>

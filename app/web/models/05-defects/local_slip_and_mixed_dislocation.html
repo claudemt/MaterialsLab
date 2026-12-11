@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  
+  
+
+  <style>/* ========================================================
+       局部滑移与混合位错 · 模型专属样式
+       --------------------------------------------------------
+       语义色映射：
+         原子   → --c-atom (Blue)
+         键     → --c-bond (Grey)
+         位错   → --c-disl (Red)
+         b 矢量 → --c-b (Cyan)
+         高亮   → --c-hl (Green)
+       单滑块（滑移进度 0~100）+ 双相机切换 + LineSegments2 + CSS2D
+       MathJax 公式 l 与 b 夹角 45°
+       ======================================================== */
+
+    :root {
+      --c-atom: #3a86ff;
+      --c-bond: #a0aab5;
+      --c-disl: #ff0054;
+      --c-b: #00E5FF;
+      --c-hl: #10b981;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.status-text { font-size: 24px; color: var(--c-disl); font-weight: 800; font-family: var(--font-mono); }
+.math-alert-box { margin-top: 8px; width: 100%; }
+.math-alert {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      background: color-mix(in srgb, var(--c-disl) 10%, transparent);
+      border: 1px solid color-mix(in srgb, var(--c-disl) 55%, transparent);
+      color: var(--text-main);
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      text-align: center;
+      width: 100%;
+      box-sizing: border-box;
+    }
+.math-alert .ratio-tag {
+      font-size: 12px;
+      font-weight: 700;
+      font-style: normal;
+      color: var(--c-disl);
+    }
+.hud-title { font-size: 12px; color: var(--c-disl); margin-bottom: 8px; font-weight: 700; letter-spacing: 1px; }
+.hud-math { font-size: 18px; color: var(--text-main); border-top: 1px dashed rgba(128,128,128,0.3); padding-top: 8px; text-align: center; margin-top: 6px; }
+.latex { font-family: var(--font-serif); font-style: italic; }
+.latex b { font-style: italic; font-weight: 900; }
+.latex sub, .latex sup { font-style: normal; font-weight: 400; font-size: 0.7em; }
+.light-theme .anno-label { background: rgba(255,255,255,0.9); color: #1a1a2e; }
+.cam-btn { width: 100%; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.2); color: var(--text-main); padding: 12px 16px; border-radius: var(--radius-md); font-size: 14px; font-weight: 700; cursor: pointer; transition: all var(--duration-hover) var(--ease-smooth); display: flex; align-items: center; justify-content: center; gap: 8px; }
+.light-theme .cam-btn { background: rgba(0,0,0,0.05); border-color: rgba(0,0,0,0.15); }
+.cam-btn:hover { background: rgba(128,128,128,0.2); transform: translateY(-2px); }
+.cam-btn:active { transform: scale(0.96); }
+.light-theme .cam-btn.active { background: rgba(139,92,246,0.15); border-color: #7c3aed; color: #7c3aed; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) calc(max(8px, env(safe-area-inset-bottom)) + 12px) max(8px, env(safe-area-inset-left)); overflow: hidden; }
+.status-text { font-size: 18px; margin-top: 2px; }
+.math-alert-box { margin-top: 6px; }
+.math-alert { font-size: 13px; padding: 5px 10px; justify-content: flex-start; text-align: left; }
+.math-alert .ratio-tag { font-size: 12px; }
+.hud-panel { display: none; }
+.cam-btn { padding: 10px 8px; border-radius: var(--radius-md); font-size: 13px; }
+}
+/* 页面本地修正：图例面板叠加在画布上，图例点恢复尺寸，画布不再被面板挤下 */
+#graph-wrapper > canvas {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      z-index: 0 !important;
+    }
+#graph-wrapper > .hud-panel {
+      position: absolute !important;
+      top: 12px !important;
+      left: 12px !important;
+      z-index: 3 !important;
+      width: max-content !important;
+      max-width: min(340px, calc(100% - 74px)) !important;
+      margin: 0 !important;
+      padding: 10px 12px !important;
+      border: 1px solid var(--line) !important;
+      border-radius: 10px !important;
+      background: color-mix(in srgb, var(--panel-bg) 88%, transparent) !important;
+      backdrop-filter: blur(6px);
+    }
+#graph-wrapper > .hud-panel .hud-title { margin: 0 0 7px !important; }
+#graph-wrapper > .hud-panel .legend-item {
+      display: flex !important;
+      align-items: center !important;
+      gap: 8px !important;
+      margin: 0 0 5px !important;
+      font-size: 12.5px !important;
+      line-height: 1.5 !important;
+      color: var(--text-2) !important;
+      white-space: nowrap !important;
+    }
+#graph-wrapper > .hud-panel .legend-item:last-of-type { margin-bottom: 0 !important; }
+#graph-wrapper > .hud-panel .legend-item .dot {
+      display: inline-block !important;
+      width: 9px !important;
+      height: 9px !important;
+      border-radius: 2px !important;
+      flex: 0 0 auto !important;
+    }
+#graph-wrapper > .hud-panel .hud-math {
+      margin-top: 8px !important;
+      padding-top: 8px !important;
+      font-size: 13px !important;
+      line-height: 1.55 !important;
+      text-align: left !important;
+    }
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+<link rel="stylesheet" href="defects-polish.css" data-defects-polish="1">
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">加载晶格力学模型...</div>
+
+  
+
+  <div id="app-layout">
+    <div class="top-row">
+      <div id="header" class="glass-panel">
+        <h1 id="t-title">局部滑移与混合位错</h1>
+      </div>
+
+      <div id="status-panel" class="glass-panel">
+        <div class="status-title" id="t-info-title">位错演化进度</div>
+        <div class="status-text" id="step-indicator">0.0%</div>
+        <div class="math-alert-box">
+          <div class="math-alert" id="math-core">\(x_{core}\) = <span id="val-core">−10.5</span> a · <span class="ratio-tag" id="t-decomp-tag">b\(\perp\) = b∥ = 0.71b</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper">
+      <div class="hud-panel" id="hud-panel">
+        <div class="hud-title" id="t-htitle">混合位错几何特征</div>
+        <div class="legend-item"><span class="dot" style="background:var(--c-atom)"></span> <span id="t-leg-atom">简立方原子</span></div>
+        <div class="legend-item"><span class="dot" style="background:var(--c-bond);width:16px;height:4px;border-radius:2px"></span> <span id="t-leg-bond">断裂重组键</span></div>
+        <div class="legend-item"><span class="dot" style="background:0 0;border:2px solid var(--c-disl);width:8px;height:8px"></span> <span id="t-leg-line">位错线(投影)</span></div>
+        <div class="hud-math" id="t-math">\(\angle(\mathbf{l}, \mathbf{b}) = 45^\circ\)</div>
+      </div>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-row">
+        <div class="ctrl-label" id="t-control">全局控制：</div>
+        <div class="slider-group-container">
+          <div class="slider-item">
+            <span class="math-label" id="t-prog">进度</span>
+            <input type="range" id="slip-slider" min="0" max="100" step="0.5" value="0">
+            <span class="val-display" id="prog-val">0.0%</span>
+          </div>
+        </div>
+      </div>
+      <div class="btn-group-container">
+        <button class="cam-btn active" id="btn-ortho">
+          <span class="dot" style="background:#bd93f9;border:1px solid #bd93f9"></span><span id="t-cam">切换为透视视图</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function safeSetHTML(id, t) { var el = document.getElementById(id); if (el) el.innerHTML = t; }
+
+    var LANG = {
+      zh: {
+        loading: "加载晶格力学模型...", title: "局部滑移与混合位错", info: "位错演化进度", ctrl: "全局控制：", prog: "进度",
+        htitle: "混合位错几何特征", cam_persp: "切换为透视视图", cam_ortho: "切换回正交视图",
+        lbl_disl: "位错线 <span class='latex'><b><i>l</i></b></span> (混合型)", lbl_b: "伯氏矢量 <span class='latex'><b>b</b></span>",
+        math: "\\(\\angle(\\mathbf{l}, \\mathbf{b}) = 45^\\circ\\)", legAtom: "简立方原子", legBond: "断裂重组键", legLine: "位错线(投影)",
+        decompTag: "b⊥ = b∥ = 0.71b (45°分解)"
+      },
+      en: {
+        loading: "Loading crystal mechanics...", title: "Local Slip & Mixed Disloc.", info: "Evolution Progress", ctrl: "Control:", prog: "Prog.",
+        htitle: "Mixed Dislocation Feature", cam_persp: "To Perspective", cam_ortho: "To Orthographic",
+        lbl_disl: "Dislocation <span class='latex'><b><i>l</i></b></span> (Mixed)", lbl_b: "Burgers Vector <span class='latex'><b>b</b></span>",
+        math: "\\(\\angle(\\mathbf{l}, \\mathbf{b}) = 45^\\circ\\)", legAtom: "SC Atom", legBond: "Reforming Bond", legLine: "Disloc. Line",
+        decompTag: "b_edge = b_screw = 0.71b (45°)"
+      }
+    };
+
+    function updateTranslations() {
+      var e = LANG[MSE3D.lang];
+      var loading = document.getElementById("loading");
+      if (loading) loading.innerText = e.loading;
+      safeSetHTML("t-title", e.title);
+      safeSetHTML("t-info-title", e.info);
+      safeSetHTML("t-control", e.ctrl);
+      safeSetHTML("t-prog", e.prog);
+      safeSetHTML("t-htitle", e.htitle);
+      safeSetHTML("t-math", e.math);
+      safeSetHTML("t-leg-atom", e.legAtom);
+      safeSetHTML("t-leg-bond", e.legBond);
+      safeSetHTML("t-leg-line", e.legLine);
+      safeSetHTML("t-decomp-tag", e.decompTag);
+      if (window.MathJax && typeof MathJax.typesetPromise === "function") {
+        var els = [document.getElementById("t-math")].filter(function (x) { return x !== null; });
+        if (els.length > 0) MathJax.typesetPromise(els).catch(function () {});
+      }
+      if (window.update3DLabels) window.update3DLabels(e);
+      if (window.updateCamLabel) window.updateCamLabel(e);
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      var t = "var(--c-disl)";
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = t; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = t; panel.style.borderLeftColor = "var(--panel-border)"; }
+    };
+
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function (theme) {
+      window.updatePanelBorder();
+      if (window.updateRendererBg) window.updateRendererBg();
+    };
+    window.addEventListener("resize", window.updatePanelBorder);
+  </script>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../../deps/three/three.module.min.js",
+      "three/addons/": "../../deps/three/addons/"
+    }
+  }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<link rel="modulepreload" href="../../deps/three/addons/lines/LineMaterial.js">
+<link rel="modulepreload" href="../../deps/three/addons/lines/LineSegments2.js">
+<link rel="modulepreload" href="../../deps/three/addons/lines/LineSegmentsGeometry.js">
+<link rel="modulepreload" href="../../deps/three/addons/renderers/CSS2DRenderer.js">
+
+
+  <script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+    import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
+    import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+    import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+    import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+
+    var scene = new THREE.Scene();
+    var wrapper = document.getElementById("graph-wrapper");
+    var W = wrapper.clientWidth, H = wrapper.clientHeight;
+
+    var renderer = new ScientificRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+    renderer.setSize(W, H);
+    wrapper.appendChild(renderer.domElement);
+
+    window.updateRendererBg = function () {
+      var isLight = document.body.classList.contains("light-theme");
+      renderer.setClearColor(isLight ? 0xf1f5f9 : 0x050508, 1);
+    };
+    window.updateRendererBg();
+
+    var labelRenderer = new CSS2DRenderer();
+    var camera, orthoCamera;
+    labelRenderer.setSize(W, H);
+    labelRenderer.domElement.style.position = "absolute";
+    labelRenderer.domElement.style.top = "0px";
+    labelRenderer.domElement.style.pointerEvents = "none";
+    wrapper.appendChild(labelRenderer.domElement);
+
+    var isOrtho = true;
+    var frustumSize = W < 768 ? 24 : 14;
+
+    function createCameras() {
+      var asp = W / H;
+      camera = new THREE.PerspectiveCamera(40, asp, 0.1, 200);
+      var t = W < 768 ? 100 : 70;
+      camera.position.set(0, t, 0);
+      camera.up.set(0, 0, -1); // +Y top view: screen-up must not be parallel to the sight line.
+      orthoCamera = new THREE.OrthographicCamera(-frustumSize * asp, frustumSize * asp, frustumSize, -frustumSize, 0.1, 200);
+      orthoCamera.position.copy(camera.position);
+      orthoCamera.up.copy(camera.up);
+    }
+    createCameras();
+
+    var controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.object = orthoCamera;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+    var mainLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    mainLight.position.set(10, 20, 15);
+    scene.add(mainLight);
+    var fillLight = new THREE.DirectionalLight(0x556677, 0.5);
+    fillLight.position.set(-15, -10, -15);
+    scene.add(fillLight);
+
+    // 原子阵列（5×7×4，排除 y=0 层）
+    var atoms = [];
+    for (var x = -5; x <= 5; x++) {
+      for (var y = -3; y <= 3; y++) {
+        if (y === 0) continue;
+        for (var z = -3; z <= 3; z++) {
+          atoms.push({ x0: 2 * x, y0: 2 * (y > 0 ? y - 0.5 : y + 0.5), z0: 2 * z, x: 0, y: 0, z: 0 });
+        }
+      }
+    }
+
+    var sphereGeo = new THREE.SphereGeometry(0.38, 32, 32);
+    var sphereMat = new THREE.MeshPhysicalMaterial({ color: 0x3a86ff, metalness: 0.2, roughness: 0.1, clearcoat: 0.8 });
+    var instancedMesh = new THREE.InstancedMesh(sphereGeo, sphereMat, atoms.length);
+    scene.add(instancedMesh);
+
+    var dummy = new THREE.Object3D();
+    var bondMat = new LineMaterial({ color: 0xa0aab5, linewidth: 2.5, transparent: true, opacity: 0.6, resolution: new THREE.Vector2(W, H) });
+    var staticBonds = [], topInterface = [], botInterface = [];
+
+    // 预计算静态键 + 上下界面原子
+    for (var i = 0; i < atoms.length; i++) {
+      var a = atoms[i];
+      if (Math.abs(a.y0 - 1) < 0.01) topInterface.push(i);
+      if (Math.abs(a.y0 - (-1)) < 0.01) botInterface.push(i);
+      for (var j = i + 1; j < atoms.length; j++) {
+        var b = atoms[j];
+        if (Math.sign(a.y0) === Math.sign(b.y0)) {
+          var dx = Math.abs(a.x0 - b.x0), dy = Math.abs(a.y0 - b.y0), dz = Math.abs(a.z0 - b.z0);
+          if ((Math.abs(dx - 2) < 0.01 && dy < 0.01 && dz < 0.01) ||
+              (dx < 0.01 && Math.abs(dy - 2) < 0.01 && dz < 0.01) ||
+              (dx < 0.01 && dy < 0.01 && Math.abs(dz - 2) < 0.01)) {
+            staticBonds.push([i, j]);
+          }
+        }
+      }
+    }
+
+    var labelsGroup = new THREE.Group();
+    function createHTML_Label(html, cls) {
+      var div = document.createElement("div");
+      div.className = "anno-label " + cls;
+      div.innerHTML = html;
+      var obj = new CSS2DObject(div);
+      labelsGroup.add(obj);
+      return obj;
+    }
+    scene.add(labelsGroup);
+
+    // b 矢量箭头（沿对角线 1,0,1）
+    var bArrowGroup = new THREE.Group();
+    var arrowMat = new THREE.MeshPhysicalMaterial({ color: 0x00E5FF, metalness: 0.2, roughness: 0.2, emissive: 0x006677 });
+    var shaftLength = 2.828 - 1;
+    var shaftGeo = new THREE.CylinderGeometry(0.2, 0.2, shaftLength, 32);
+    shaftGeo.translate(0, shaftLength / 2, 0);
+    bArrowGroup.add(new THREE.Mesh(shaftGeo, arrowMat));
+    var headGeo = new THREE.ConeGeometry(0.4, 1, 32);
+    headGeo.translate(0, 2.328, 0);
+    bArrowGroup.add(new THREE.Mesh(headGeo, arrowMat));
+    bArrowGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 1).normalize());
+    var bOrigin = new THREE.Vector3(-6, 8, -6);
+    bArrowGroup.position.copy(bOrigin);
+    scene.add(bArrowGroup);
+
+    var lblBurgers = createHTML_Label("", "anno-b");
+    lblBurgers.position.copy(bOrigin).add(new THREE.Vector3(2, 2.4, 0));
+
+    // 位错线
+    var lblEdge = createHTML_Label("", "anno-t");
+    var tGeo = new THREE.CylinderGeometry(0.25, 0.25, 18, 16);
+    tGeo.rotateX(Math.PI / 2);
+    var tMat = new THREE.MeshPhysicalMaterial({ color: 0xff0054, emissive: 0x881133, transparent: true, opacity: 0.9 });
+    var tMesh = new THREE.Mesh(tGeo, tMat);
+
+    function updateDislocation(e) {
+      var t = 38 * e - 19;
+      var o = Math.min(1, 20 * e);
+      atoms.forEach(function (atom, idx) {
+        var a = atom.x0 - t;
+        var n = Math.sign(atom.y0);
+        var s = 0.5 * Math.max(Math.abs(atom.y0), 1.2);
+        var i = o * n * 0.5 * (1 - 2 / Math.PI * Math.atan(a / s));
+        var l = o * n * 0.16 * Math.exp(-(a * a + atom.y0 * atom.y0) / 10);
+        atom.x = atom.x0 + i;
+        atom.y = atom.y0 + l;
+        atom.z = atom.z0 + i;
+        dummy.position.set(atom.x, atom.y, atom.z);
+        dummy.updateMatrix();
+        instancedMesh.setMatrixAt(idx, dummy.matrix);
+      });
+      instancedMesh.instanceMatrix.needsUpdate = true;
+
+      var visible = e > 0.05 && e < 0.95;
+      lblEdge.element.style.opacity = visible ? "1" : "0";
+      lblBurgers.element.style.opacity = visible ? "1" : "0";
+      tMesh.visible = visible;
+      bArrowGroup.visible = visible;
+      if (visible) {
+        tMesh.position.set(t, 0, 0);
+        lblEdge.position.set(t, 5, 0);
+      }
+
+      // 重建键（含界面断裂重组键）
+      var pts = [];
+      for (var k = 0; k < staticBonds.length; k++) {
+        var p1 = atoms[staticBonds[k][0]], p2 = atoms[staticBonds[k][1]];
+        pts.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+      }
+      for (var m = 0; m < topInterface.length; m++) {
+        var top = atoms[topInterface[m]];
+        var minD = Infinity;
+        var cands = [];
+        for (var n = 0; n < botInterface.length; n++) {
+          var bot = atoms[botInterface[n]];
+          var dx = top.x - bot.x, dy = top.y - bot.y, dz = top.z - bot.z;
+          var dSq = dx * dx + dy * dy + dz * dz;
+          if (dSq < 12) { cands.push({ a2: bot, dSq: dSq }); if (dSq < minD) minD = dSq; }
+        }
+        cands.forEach(function (c) {
+          if (c.dSq <= minD + 0.6 && c.dSq <= 7.7284) {
+            pts.push(top.x, top.y, top.z, c.a2.x, c.a2.y, c.a2.z);
+          }
+        });
+      }
+      var oldBond = scene.getObjectByName("bondLinesObj");
+      if (oldBond) { oldBond.geometry.dispose(); scene.remove(oldBond); }
+      if (pts.length > 0) {
+        var geo = new LineSegmentsGeometry();
+        geo.setPositions(pts);
+        var line = new LineSegments2(geo, bondMat);
+        line.name = "bondLinesObj";
+        scene.add(line);
+      }
+    }
+
+    scene.add(tMesh);
+
+    window.update3DLabels = function (e) {
+      if (lblEdge && lblEdge.element) lblEdge.element.innerHTML = e.lbl_disl;
+      if (lblBurgers && lblBurgers.element) lblBurgers.element.innerHTML = e.lbl_b;
+    };
+    /* 模块加载后立即填充一次标签文字（普通脚本的 onLangChange 触发时尚未定义本函数，会被跳过） */
+    window.update3DLabels(LANG[MSE3D.lang]);
+
+    updateDislocation(0);
+
+    // 相机切换按钮
+    var orthoBtn = document.getElementById("btn-ortho");
+    window.updateCamLabel = function (e) {
+      var t = isOrtho ? "#bd93f9" : "transparent";
+      orthoBtn.innerHTML = '<span class="dot" style="background:' + t + '; border: 1px solid #bd93f9"></span><span id="t-cam">' + (isOrtho ? e.cam_persp : e.cam_ortho) + '</span>';
+    };
+    /* 初始填充相机按钮文案 */
+    window.updateCamLabel(LANG[MSE3D.lang]);
+    orthoBtn.addEventListener("click", function () {
+      MSE3D.vibrate(10);
+      isOrtho = !isOrtho;
+      orthoBtn.classList.toggle("active", isOrtho);
+      var e = LANG[MSE3D.lang];
+      window.updateCamLabel(e);
+      if (isOrtho) {
+        orthoCamera.position.copy(camera.position);
+        orthoCamera.quaternion.copy(camera.quaternion); orthoCamera.up.copy(camera.up);
+        var dist = camera.position.distanceTo(controls.target);
+        orthoCamera.zoom = 2 * frustumSize / (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+        orthoCamera.updateProjectionMatrix();
+        controls.object = orthoCamera;
+      } else {
+        camera.position.copy(orthoCamera.position);
+        camera.quaternion.copy(orthoCamera.quaternion); camera.up.copy(orthoCamera.up);
+        var d = 2 * frustumSize / orthoCamera.zoom / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+        camera.position.copy(controls.target).add(new THREE.Vector3().subVectors(orthoCamera.position, controls.target).normalize().multiplyScalar(d));
+        camera.updateProjectionMatrix();
+        controls.object = camera;
+      }
+    });
+
+    var slider = document.getElementById("slip-slider");
+    var progLabel = document.getElementById("prog-val");
+    var stepLabel = document.getElementById("step-indicator");
+    slider.addEventListener("input", function (e) {
+      var t = parseFloat(e.target.value);
+      if (progLabel) progLabel.innerText = t.toFixed(1) + "%";
+      if (stepLabel) stepLabel.innerText = t.toFixed(1) + "%";
+      var core = 21 * (t / 100) - 10.5;
+      var coreEl = document.getElementById("val-core");
+      if (coreEl) coreEl.innerText = (core >= 0 ? "+" : "") + core.toFixed(1);
+      updateDislocation(t / 100);
+    });
+
+    var lastCameraBreakpoint = null;
+    var resizeObserver = new ResizeObserver(function () {
+      if (!wrapper || !wrapper.clientWidth) return;
+      W = wrapper.clientWidth; H = wrapper.clientHeight;
+      if (W === 0 || H === 0) return;
+      var asp = W / H;
+      camera.aspect = asp;
+      /* ms-camera-breakpoint-guard */
+      var compactCamera = window.innerWidth <= 768;
+      // Never reset an orbit merely because a surrounding panel changed width.
+      if (lastCameraBreakpoint !== compactCamera) {
+        if (compactCamera) { camera.position.set(0, 100, 0); frustumSize = 24; }
+        else { camera.position.set(0, 70, 0); frustumSize = 14; }
+        lastCameraBreakpoint = compactCamera;
+      }
+      frustumSize = compactCamera ? 24 : 14;
+      camera.updateProjectionMatrix();
+      orthoCamera.left = -frustumSize * asp;
+      orthoCamera.right = frustumSize * asp;
+      orthoCamera.top = frustumSize;
+      orthoCamera.bottom = -frustumSize;
+      orthoCamera.updateProjectionMatrix();
+      renderer.setSize(W, H);
+      labelRenderer.setSize(W, H);
+      bondMat.resolution.set(W, H);
+      window.updatePanelBorder();
+    });
+
+    
+    // Render only while the user manipulates the scene or the camera damps.
+    // Original geometry updates remain managed by the model's own handlers.
+    let sceneFramePending = false;
+    function requestSceneRender() {
+      if (sceneFramePending || document.hidden) return;
+      sceneFramePending = true;
+      requestAnimationFrame(() => { sceneFramePending = false; animate(); });
+    }
+    function wakeScene() {
+      requestSceneRender();
+      setTimeout(requestSceneRender, 90);
+      setTimeout(requestSceneRender, 240);
+    }
+    window.__msRequestSceneRender = requestSceneRender;
+    controls.addEventListener('change', requestSceneRender);
+    document.addEventListener('input', wakeScene, { passive: true });
+    document.addEventListener('change', wakeScene, { passive: true });
+    document.addEventListener('click', wakeScene, { passive: true });
+    window.addEventListener('resize', requestSceneRender, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) requestSceneRender(); });
+function animate() {
+      
+      controls.update();
+      renderer.render(scene, isOrtho ? orthoCamera : camera);
+      labelRenderer.render(scene, isOrtho ? orthoCamera : camera);
+    
+      if (controls.autoRotate) requestSceneRender();
+    }
+
+    try {
+      resizeObserver.observe(wrapper);
+      animate();
+      setTimeout(function () {
+        var loading = document.getElementById("loading");
+        if (loading) {
+          loading.style.opacity = "0";
+          setTimeout(function () { loading.remove(); }, 600);
+        }
+      }, 150);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[local_slip_and_mixed_dislocation] 启动失败:", initErr);
+    }
+  </script>
+</body>
+</html>

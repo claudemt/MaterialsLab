@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="assets/theme.css">
+  <style>
+    .doc-toc a { border-color: var(--line); }
+  </style>
+<link rel="stylesheet" href="assets/math-ui.css">
+
+
+<link rel="stylesheet" href="assets/shell-ui.css">
+</head>
+<body class="page">
+  <header class="site-bar" id="site-bar">
+    <a class="site-bar-back" href="index.html">返回</a>
+    <span class="site-bar-title">理论讲义</span>
+    <span class="site-bar-spacer"></span>
+    <nav class="site-bar-actions">
+      <button class="text-btn" id="ms-theme-toggle" type="button"></button>
+    </nav>
+  </header>
+  <main class="page-shell">
+    <div class="page-header">
+      <h1>理论讲义</h1>
+    </div>
+<section class="page-section"><h2>晶体学</h2><div class="doc-toc"><a href="docs/crystallography-brillouin-kpath.html"><strong>第一布里渊区与 k 路径</strong><span>高对称点记号、标准 k 路径约定、与能带计算的关联、工作台六种内置路径</span></a>
+<a href="docs/crystallography-conventions.html"><strong>晶体学符号与坐标约定</strong><span>晶胞基矢、分数坐标、Miller 指数、点群与空间群记号、工作台配色语义</span></a>
+<a href="docs/crystallography-point-groups.html"><strong>点群的生成、同构与表示</strong><span>辨析 D4、C4v、D2d，证明特殊生成律，并由群作用推导特征标与投影算符</span></a>
+<a href="docs/crystallography-reciprocal.html"><strong>晶格与倒格</strong><span>正格矢、倒格矢定义、傅里叶变换关系、Wigner-Seitz 原胞与常见点阵倒格</span></a>
+<a href="docs/crystallography-representations.html"><strong>晶体点群与张量表示专题</strong><span>从空间矩阵、共轭类和特征标正交性出发，完整推导极/轴向量、二阶张量、直积、选律与应用</span></a>
+<a href="docs/crystallography-space-groups.html"><strong>空间群、螺旋轴与衍射消光</strong><span>从 Seitz 群乘法推到点群商群、非共形对称、结构因子消光及 Bloch 小群</span></a>
+<a href="docs/molecular-point-groups.html"><strong>分子点群与晶体点群：从核构型到光谱选择定则</strong><span>146 个分子及指定构型，包括 91 个可复算的计算构象；区分化学身份、点群、有限群振动表示、周期晶格与位点对称</span></a></div></section>
+<section class="page-section"><h2>材料力学</h2><div class="doc-toc"><a href="docs/materials-creep-structures.html"><strong>高温蠕变、梁柱失稳与复合材料</strong><span>Norton–Arrhenius、高温微观机制、Euler 梁柱、圆轴扭转、热应力与复合材料混合法则。</span></a>
+<a href="docs/materials-elasticity.html"><strong>弹性张量、方向模量和莫尔圆</strong><span>从四阶 Hooke 定律出发推导立方晶体各向异性、泊松效应与主应力求解。</span></a>
+<a href="docs/materials-fracture.html"><strong>断裂力学、裂纹尖端与疲劳寿命</strong><span>Griffith 能量释放率、Irwin 应力强度因子、Paris 定律与应力集中效应。</span></a>
+<a href="docs/materials-mechanics-examples.html"><strong>材料力学综合计算例题</strong><span>单轴拉伸、主应力、Griffith 起裂、疲劳积分、梁与屈曲的完整代入计算。</span></a>
+<a href="docs/materials-mechanics.html"><strong>材料力学：应力、应变与失效</strong><span>16 个交互模型贯通本构、弹性各向异性、塑性、断裂、疲劳、蠕变、梁柱结构与复合材料。</span></a>
+<a href="docs/materials-plasticity.html"><strong>位错、滑移与材料强化</strong><span>Schmid 因子、位错线能、Peach–Koehler 力、晶粒细化和多种强化机制的边界条件。</span></a></div></section>
+<section class="page-section"><h2>材料化学</h2><div class="doc-toc"><a href="docs/materials-chem-thermodynamics.html"><strong>混合、成核、润湿与凝固的化学热力学</strong><span>正则溶液、双切线、形核临界尺寸、Young 接触角和 Scheil 溶质偏析推导。</span></a>
+<a href="docs/materials-chemical-examples.html"><strong>典型无机材料的化学实例与计算</strong><span>NaCl、CsCl、ZnS、MgO、掺杂氧化锆、过渡金属配位、锂离子电池的具体物理化学计算。</span></a>
+<a href="docs/materials-crystal-chemistry.html"><strong>晶体化学：从离子半径到晶体结构</strong><span>离子性、配位半径比、Born–Landé 晶格能、键价和、晶场分裂，附逐步计算实例。</span></a>
+<a href="docs/materials-electrochemistry.html"><strong>电化学、腐蚀与离子输运</strong><span>从 Gibbs 自由能推出电极电势与动力学，贯通缺陷化学和固体离子输运。</span></a></div></section>
+<section class="page-section"><h2>材料科学</h2><div class="doc-toc"><a href="docs/materials-bonding.html"><strong>原子与化学键合</strong><span>从波尔能级到能带，看清键合如何决定材料的刚度、熔点与电学输运。</span></a>
+<a href="docs/materials-crystal-structures.html"><strong>三维晶体结构与密堆积</strong><span>密堆积、间隙位置与典型离子晶体结构，掌握配位、堆积因子与半径比规则。</span></a>
+<a href="docs/materials-crystallography.html"><strong>几何晶体学基础</strong><span>从平移对称到 14 种布拉维点阵与点群，建立描述晶体周期性的代数语言。</span></a>
+<a href="docs/materials-defects.html"><strong>晶体缺陷与位错动力学</strong><span>伯格斯矢量、滑移、攀移与位错反应，看懂塑性变形如何被位错运动接管。</span></a>
+<a href="docs/materials-diffraction.html"><strong>晶体衍射与倒易空间</strong><span>从傅里叶变换到倒格点、布拉格条件与结构因子，读懂一张 XRD 谱背后的全部几何。</span></a>
+<a href="docs/materials-diffusion.html"><strong>点缺陷与原子扩散</strong><span>由随机跳跃的主方程推导菲克定律、基本解、空位浓度与扩散偶的标记运动。</span></a>
+<a href="docs/materials-interfaces.html"><strong>界面、晶界与烧结</strong><span>从位错墙几何到晶界能、曲率驱动输运与三相接触角的连续推导。</span></a>
+<a href="docs/materials-solidification.html"><strong>凝固与结晶</strong><span>球形晶核能垒、界面前沿溶质场与成分过冷稳定性，附受控近似及参数含义。</span></a>
+<a href="docs/materials-thermodynamics.html"><strong>热力学和相图</strong><span>自由能曲线、公切线与杠杆定律，把一张相图还原为两相平衡的几何条件。</span></a>
+<a href="docs/materials-transformations.html"><strong>固态相变与热处理</strong><span>TTT/CCT、马氏体切变、调幅分解与朗道序参量，把冷却路径变成显微组织。</span></a></div></section>
+  </main>
+  <script src="assets/theme.js"></script>
+</body>
+</html>

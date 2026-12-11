@@ -1,0 +1,1217 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+<style>/* ==========================================================
+       凯莱表与生成元闭包 · 模型专属样式（纯 2D canvas + HTML 表 + SVG）
+       ----------------------------------------------------------
+       群论口径（严格照§3.2.2、表 Triangle_Cayley）：
+         生成元 c = C3（逆时针 120°）、m = m1；
+         书写惯例：写在右侧的算符先作用，故 m·c 表示「先 c 后 m」；
+         定义关系 c^3 = e，m^2 = e，c m = m c^2（等价于 m c = c^2 m）；
+         标准形 m^j c^i，元素次序锁死 e, c, c^2, m, mc, mc^2；
+         几何对照 m ↔ m1、mc ↔ m2、mc^2 ↔ m3（正文 m1·C3 = m2）。
+       语义色：
+         c 类（旋转）  → --semantic-b
+         m 类（镜面）  → --semantic-c
+         结果 / 高亮   → --accent
+         逆序对照      → --semantic-danger
+       ========================================================== */
+    :root { --theme-color: var(--accent); }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+      grid-template-rows: min-content minmax(0, 1fr);
+      gap: 13px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(14px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+      touch-action: pan-x pan-y;
+    }
+#stage { grid-column: 1 / 2; grid-row: 2 / 3; display: flex; flex-direction: column; gap: 11px;
+             min-height: 0; overflow-y: auto; overflow-x: hidden; touch-action: pan-x pan-y;
+             scrollbar-width: thin; scrollbar-color: rgba(128,128,128,0.4) transparent; }
+#side { grid-column: 2 / 3; grid-row: 1 / 3; display: flex; flex-direction: column; gap: 11px;
+             min-height: 0; overflow-y: auto; touch-action: pan-x pan-y;
+             scrollbar-width: thin; scrollbar-color: rgba(128,128,128,0.4) transparent; }
+#stage::-webkit-scrollbar, #side::-webkit-scrollbar, .table-wrap::-webkit-scrollbar { width: 6px; height: 6px; }
+#stage::-webkit-scrollbar-thumb, #side::-webkit-scrollbar-thumb, .table-wrap::-webkit-scrollbar-thumb { background: rgba(128,128,128,0.4); border-radius: 3px; }
+#cv { display: block; width: 100%; height: 100%; }
+.teach { font-size: 12.5px; line-height: 1.55; color: var(--text-sub); border-left: 3px solid var(--accent);
+             padding: 6px 0 6px 9px; margin: 0 0 9px 0; background: var(--accent-soft); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.ro-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+              font-size: 12px; padding: 3px 0; border-bottom: 1px dashed var(--panel-border); }
+.ro-row:last-child { border-bottom: none; }
+.ro-row .k { color: var(--text-muted); flex: 0 0 auto; }
+.ro-row .v { color: var(--text-main); font-weight: 800; font-family: var(--font-mono); text-align: right;
+                 word-break: break-word; }
+.v.hi { color: var(--accent); }
+.v.warn { color: var(--semantic-danger); }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 800;
+             border: 1px solid var(--panel-border); color: var(--text-sub); }
+.badge.ok { color: var(--semantic-a); border-color: var(--semantic-a); background: rgba(16,185,129,0.12); }
+.badge.no { color: var(--semantic-danger); border-color: var(--semantic-danger); background: rgba(239,68,68,0.12); }
+.sec-title { font-size: 12px; font-weight: 800; letter-spacing: 1.6px; color: var(--text-muted);
+                 text-transform: uppercase; margin: 0 0 8px 0; }
+.hint { font-size: 12px; line-height: 1.5; color: var(--text-muted); margin: 8px 0 0 0; }
+.slider-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+/* ---- 凯莱表 ---- */
+    .table-wrap { overflow-x: auto; overflow-y: hidden; border-radius: var(--radius-md);
+                  touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; flex: 0 0 auto; }
+table.cayley { border-collapse: separate; border-spacing: 0; margin: 0 auto; font-family: var(--font-mono); }
+table.cayley th, table.cayley td { min-width: 46px; height: 44px; padding: 0 4px; text-align: center;
+      font-size: 13px; border: 1px solid var(--panel-border); color: var(--text-sub); font-weight: 700; }
+table.cayley th.corner { color: var(--text-muted); font-size: 12px; font-weight: 800; background: rgba(128,128,128,0.10); }
+table.cayley th.rh { background: rgba(139,92,246,0.14); color: var(--text-main); }
+table.cayley th.ch { background: rgba(245,158,11,0.14); color: var(--text-main); }
+table.cayley td { cursor: pointer; color: var(--text-muted); background: rgba(128,128,128,0.05);
+                      transition: background 0.18s var(--ease-smooth), color 0.18s var(--ease-smooth); }
+table.cayley td.filled { color: var(--text-main); background: rgba(128,128,128,0.13); }
+table.cayley td.hi1 { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+table.cayley td.hi2 { background: rgba(239,68,68,0.15); color: var(--semantic-danger);
+                          box-shadow: inset 0 0 0 2px var(--semantic-danger); }
+table.cayley td.inv { background: rgba(16,185,129,0.18); color: var(--semantic-a);
+                           box-shadow: inset 0 0 0 2px var(--semantic-a); }
+table.cayley td.blk { background: rgba(139,92,246,0.14); }
+table.cayley td:active { transform: scale(0.96); }
+table.cayley .sepv { border-left-width: 3px; border-left-color: var(--text-muted); }
+table.cayley .seph { border-top-width: 3px; border-top-color: var(--text-muted); }
+/* 表格 + 图例同卡 */
+    .card.tbl-card { flex: 0 0 auto; padding: 10px; }
+.tbl-card .legend { justify-content: center; gap: 6px 12px; }
+/* ---- 凯莱图 ---- */
+    #cayley-graph { display: block; width: 100%; height: auto; max-height: 300px; }
+#cayley-graph .node-c { fill: rgba(128,128,128,0.10); stroke: var(--panel-border); }
+#cayley-graph .node-c.on { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
+#cayley-graph text { font-family: var(--font-mono); font-size: 12px; font-weight: 800;
+                         fill: var(--text-muted); text-anchor: middle; dominant-baseline: central; }
+#cayley-graph text.on { fill: var(--text-main); }
+#cayley-graph .e-c { stroke: var(--semantic-b); stroke-width: 2; fill: none; opacity: 0.10; }
+#cayley-graph .e-c.on { opacity: 0.95; }
+#cayley-graph .e-m { stroke: var(--semantic-c); stroke-width: 2; stroke-dasharray: 5 4; opacity: 0.10; }
+#cayley-graph .e-m.on { opacity: 0.95; }
+/* ---- 字串化简 ---- */
+    #word-in { width: 100%; min-height: 44px; box-sizing: border-box; padding: 10px 12px;
+      border-radius: var(--radius-sm); background: rgba(128,128,128,0.10); border: 1px solid var(--panel-border);
+      color: var(--text-main); font-family: var(--font-mono); font-size: 15px; font-weight: 800;
+      letter-spacing: 1px; outline: none; user-select: text; -webkit-user-select: text; }
+.word-line { font-family: var(--font-mono); font-size: 15px; font-weight: 800; color: var(--text-main);
+                 letter-spacing: 1px; word-break: break-all; line-height: 1.5; }
+.word-line .c { color: var(--semantic-b); }
+.word-line .m { color: var(--semantic-c); }
+.word-line .site { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); border-radius: 3px; }
+#step-log { max-height: 190px; overflow-y: auto; margin-top: 9px; touch-action: pan-y;
+                display: flex; flex-direction: column; gap: 6px; }
+.step-item { border-left: 3px solid var(--accent); padding: 4px 0 4px 8px; }
+.step-item .rule { font-size: 12px; font-weight: 800; color: var(--text-muted); letter-spacing: 0.5px; }
+.step-item .word-line { font-size: 13.5px; }
+.msg { font-size: 12.5px; font-weight: 700; margin-top: 8px; min-height: 16px; color: var(--text-sub); }
+.msg.bad { color: var(--semantic-danger); }
+.msg.good { color: var(--semantic-a); }
+.legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; flex: 0 0 auto; }
+.hidden { display: none !important; }
+/* ---- 手机端 ---- */
+    @media (max-width: 768px) {
+      #app-layout { display: block; overflow-y: auto; padding: 10px; }
+      #header { padding: 10px 62px 10px 14px; margin-bottom: 10px; }
+      #stage, #side { display: block; overflow: visible; }
+      #stage { margin-bottom: 10px; }
+      #side > * { margin-bottom: 10px; }
+      #status-panel { padding: 12px 14px; }
+      #graph-wrapper { min-height: 38vh; margin-bottom: 10px; }
+      table.cayley th, table.cayley td { min-width: 44px; height: 44px; font-size: 12px; }
+      .card { padding: 11px 12px; }
+      #cayley-graph { max-height: 260px; }
+    }
+/* 本页有两张主图（三角形画布 + 凯莱表）：竖屏手机画布取 34vh，首屏同时放下三角形、整张表与模式切换
+       （选择器加一级，压过 theme.css 的通用 46vh；只限竖屏，横屏手机仍按 theme.css 的 70vh） */
+    @media (max-width: 768px) and (orientation: portrait) {
+      #stage > #graph-wrapper { min-height: 34vh; }
+    }
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">凯莱表构建中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">凯莱表与生成元闭包</h1>
+    </div>
+
+    <div id="stage">
+      <div id="graph-wrapper"><canvas id="cv"></canvas></div>
+      
+      <div class="card tbl-card">
+        <div class="table-wrap">
+          <table class="cayley" id="tbl"></table>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><span class="sw" style="background:var(--semantic-b)"></span><span id="lg-row">行 \(g_{1}\)</span></div>
+          <div class="legend-item"><span class="sw" style="background:var(--semantic-c)"></span><span id="lg-col">列 \(g_{2}\)（先作用）</span></div>
+          <div class="legend-item"><span class="sw" style="background:var(--accent)"></span><span id="lg-r1">\(g_{1}\)·\(g_{2}\)</span></div>
+          <div class="legend-item"><span class="sw" style="background:var(--semantic-danger)"></span><span id="lg-r2">\(g_{2}\)·\(g_{1}\)</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="side">
+      
+      <div id="status-panel" class="card">
+        <div class="status-title" id="t-status">当前状态</div>
+        <p class="teach" id="t-teach">cⁿ=m²=e；mcm=c⁻¹。Dₙ=Cₙ∪mCₙ。</p>
+        <div class="ro-row"><span class="k" id="k-last">最近一次乘积</span><span class="v hi" id="s-last">—</span></div>
+        <div class="ro-row"><span class="k" id="k-geo">几何对照</span><span class="v" id="s-geo">—</span></div>
+        <div class="ro-row mp-fold"><span class="k" id="k-grp">当前群</span><span class="v hi" id="s-grp">\(D_{3}\)（正三角形，3m）</span></div>
+        <div class="ro-row mp-fold"><span class="k" id="k-swap">交换顺序</span><span class="v" id="s-swap">—</span></div>
+        <div class="ro-row mp-fold"><span class="k" id="k-ord">群的阶</span><span class="v" id="s-ord">6</span></div>
+        <div class="ro-row mp-fold"><span class="k" id="k-gen">已生成元素</span><span class="v" id="s-gen">0 / 6</span></div>
+        <div class="ro-row mp-fold"><span class="k" id="k-fill">表格已填</span><span class="v" id="s-fill">0 / 36</span></div>
+        <div class="ro-row mp-fold"><span class="k" id="k-step">动画</span><span class="v" id="s-step">待命</span></div>
+        <p class="hint" id="t-hint-tbl">点一格：先列操作，再行操作，得到该格乘积。</p>
+        <div class="note">
+          <div class="sec-title" id="t-conv">书写惯例</div>
+          <p class="hint" id="t-conv-txt">右侧操作先作用：m·c 先旋转 c，再镜映 m。</p>
+        </div>
+        <p class="hint" id="t-hint-n4">\(D_{4}\)（8×8）完整群表，程序不预填任何格子，请逐格点开自检。</p>
+        <div class="note mode-b hidden">
+          <div class="sec-title" id="t-clo">生成元闭包</div>
+          <p class="hint" id="t-hint-clo">迭代只填「列 c」与「列 m」两列，全表仍需你自己点开。</p>
+        </div>
+        <div class="note mode-c hidden">
+          <div class="sec-title" id="t-word">字串化简</div>
+          <p class="hint" id="t-hint-word">程序只判「这条关系此刻用不用得上」并执行最左边那处替换，绝不替你选路线。无关系可用时即到达标准形 \(m^jc^i\)。</p>
+        </div>
+      </div>
+
+      
+      <div class="card" id="controls">
+        <div class="chip-row">
+          <div class="chip active" id="tab-a">乘法表</div>
+          <div class="chip" id="tab-b">生成元闭包</div>
+          <div class="chip" id="tab-c">字串化简</div>
+        </div>
+        <div class="chip-row" style="margin-top:8px;">
+          <div class="chip active" id="btn-n3">\(D_{3}\) 正三角形</div>
+          <div class="chip" id="btn-n4">\(D_{4}\) 正方形</div>
+          <div class="chip mode-a" id="q-mc">m · c</div>
+          <div class="chip mode-a" id="q-cm">c · m</div>
+        </div>
+
+        
+        <div class="mode-b hidden" id="card-b1">
+          <div class="chip-row" style="margin-top:8px;">
+            <div class="chip" id="g-c">只取 c</div>
+            <div class="chip" id="g-m">只取 m</div>
+            <div class="chip active" id="g-cm">取 {c, m}</div>
+          </div>
+          <div class="chip-row" style="margin-top:8px;">
+            <div class="chip" id="clo-step">迭代一步</div>
+            <div class="chip" id="clo-run">自动迭代 ▶</div>
+          </div>
+          <div class="ro-row" style="margin-top:9px;"><span class="k" id="k-set">已得集合</span><span class="v hi" id="s-set">e</span></div>
+          <div class="ro-row"><span class="k" id="k-clostat">闭包状态</span><span class="v" id="s-clostat">未开始</span></div>
+          <svg id="cayley-graph" viewBox="0 0 280 280" role="img" aria-label="Cayley graph"></svg>
+          <div class="legend">
+            <div class="legend-item"><span class="sw" style="background:var(--semantic-b)"></span><span id="lg-ec">右乘 c（实线箭头）</span></div>
+            <div class="legend-item"><span class="sw" style="background:var(--semantic-c)"></span><span id="lg-em">右乘 m（虚线）</span></div>
+          </div>
+        </div>
+
+        
+        <div class="mode-c hidden" id="card-b2">
+          <input type="text" id="word-in" value="c2mcmc" autocomplete="off" spellcheck="false" aria-label="word" style="margin-top:8px;">
+          <div class="sec-title" style="margin-top:12px;" id="t-cur">当前字串</div>
+          <div class="word-line" id="w-cur"></div>
+          <div class="sec-title" style="margin-top:11px;" id="t-rules">下一步用哪条关系</div>
+          <div class="chip-row">
+            <div class="chip" id="r-1">\(c^{3} = e\)</div>
+            <div class="chip" id="r-2">\(m^{2} = e\)</div>
+            <div class="chip" id="r-3">\(c m = m c^{2}\)</div>
+          </div>
+          <div class="msg" id="w-msg"></div>
+          <div class="chip-row" style="margin-top:8px;">
+            <div class="chip" id="w-verify">动画验证</div>
+          </div>
+          <div id="step-log"></div>
+        </div>
+
+        
+        <div class="slider-row mp-adv">
+          <span class="ctrl-label" id="t-speed">每步时长</span>
+          <input type="range" id="sp" min="200" max="1600" step="50" value="650">
+          <span class="val-display" id="sp-v">650 ms</span>
+        </div>
+        <div class="chip-row mp-adv">
+          <div class="chip" id="btn-reset">复位三角形</div>
+          <div class="chip mode-b hidden" id="clo-reset">重置闭包</div>
+        </div>
+        <div class="mp-adv">
+          <div class="sec-title" id="t-tblctrl">表格操作</div>
+          <div class="chip-row">
+            <div class="chip" id="ck-order">顺序对照</div>
+            <div class="chip" id="ck-inv">互逆配对高亮</div>
+            <div class="chip" id="ck-blk">子群分块底色</div>
+            <div class="chip" id="ck-clear">清空表格</div>
+          </div>
+        </div>
+        <div class="chip-row mp-adv mode-c hidden">
+          <div class="chip" id="w-load">载入</div>
+          <div class="chip" id="w-eg1">\(c^{2}\)mcmc</div>
+          <div class="chip" id="w-eg2">mcmcm</div>
+          <div class="chip" id="w-clear">清空推导</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+"use strict";
+(function () {
+
+/* ============================================================
+   1. 群引擎：对 Dn 通用（元素编号 k = j*N + i，代表 m^j c^i）
+   ============================================================ */
+var N = 3;      // 主轴次
+var S = 0;      // 镜面基准偏移：n=3 取 0（m 过顶点 0），n=4 取 1（m 为 y 轴镜面，与教材表 Square_matrix 一致）
+var THETA0 = Math.PI / 2;   // 顶点 0 的方位角
+var SUP = ["", "", "²", "³", "⁴"];   // 上标 4 供 D₄ 的定义关系 c⁴ = e
+var SUBD = ["₁", "₂", "₃", "₄"];
+
+function order() { return 2 * N; }
+function ii(k) { return k % N; }
+function jj(k) { return Math.floor(k / N); }
+
+function nameOf(k) {
+  var i = ii(k), j = jj(k);
+  var cs = (i === 0) ? "" : ("c" + SUP[i]);
+  var ms = j ? "m" : "";
+  return (ms + cs) || "e";
+}
+function geoOf(k) {
+  var i = ii(k), j = jj(k);
+  if (j === 0) return (i === 0) ? "e" : ("C" + (N === 3 ? "₃" : "₄") + SUP[i]);
+  return "m" + SUBD[i];
+}
+/* (m^j1 c^i1)(m^j2 c^i2)：若 j2 = 0 得 m^j1 c^(i1+i2)；若 j2 = 1，用 c^a m = m c^(-a) 把 m 移到最左 */
+function mul(k1, k2) {
+  var i1 = ii(k1), j1 = jj(k1), i2 = ii(k2), j2 = jj(k2);
+  var j = (j1 + j2) % 2;
+  var i = (j2 === 0) ? ((i1 + i2) % N) : (((i2 - i1) % N + N) % N);
+  return j * N + i;
+}
+function inv(k) { return (jj(k) === 1) ? k : ((N - ii(k)) % N); }
+/* 元素作用在「顶点位置编号」上 */
+function permOf(k, p) {
+  var i = ii(k), j = jj(k);
+  return (j === 0) ? ((p + i) % N) : (((S - p - i) % N + N) % N);
+}
+function isRot(k) { return jj(k) === 0; }
+function rotAngle(k) { return 2 * Math.PI * ii(k) / N; }
+function axisAngle(k) { return THETA0 + Math.PI * (S - ii(k)) / N; }
+
+function setGroup(n) {
+  N = n;
+  S = (n === 4) ? 1 : 0;
+  THETA0 = (n === 4) ? Math.PI / 4 : Math.PI / 2;
+}
+
+/* ============================================================
+   2. 双语字典
+   ============================================================ */
+var LANG = {
+  zh: {
+    title: "凯莱表与生成元闭包", loading: "凯莱表构建中...",status: "当前状态",
+    teach: "cⁿ=m²=e；mcm=c⁻¹。Dₙ=Cₙ∪mCₙ。",
+    kGrp: "当前群", kOrd: "群的阶", kLast: "最近一次乘积", kGeo: "几何对照",
+    kSwap: "交换顺序", kGen: "已生成元素", kFill: "表格已填", kStep: "动画",
+    grp3: "D₃（正三角形，3m）", grp4: "D₄（正方形，4mm）",
+    idle: "待命", running: "运行中",
+    tblctrl: "表格操作", ckOrder:"顺序对照", ckInv: "互逆配对高亮",
+    ckBlk: "子群分块底色", ckClear: "清空表格",
+    lgRow: "行 g₁", lgCol: "列 g₂（先作用）", lgR1: "g₁·g₂", lgR2: "g₂·g₁",
+    hintTbl: "点一格：先列操作，再行操作，得到该格乘积。",
+    tabA: "乘法表", tabB: "生成元闭包", tabC: "字串化简",
+    speed: "每步时长", reset: "复位三角形", n3: "D₃ 正三角形", n4: "D₄ 正方形",
+    hintN4: "D₄（8×8）完整群表，程序不预填任何格子，请逐格点开自检。",
+    conv: "书写惯例",
+    convTxt: "右侧操作先作用：m·c 先旋转 c，再镜映 m。",
+    qmc: "m · c", qcm: "c · m",
+    clo: "生成元闭包", gC: "只取 c", gM: "只取 m", gCM: "取 {c, m}",
+    cloStep: "迭代一步", cloRun: "自动迭代 ▶", cloStop: "暂停 ⏸", cloReset: "重置闭包",
+    kSet: "已得集合", kClo: "闭包状态",
+    cloNot: "未开始", cloGo: "仍在生成新元素", cloDone: "不再产生新元素 · 闭包完成",
+    lgEc: "右乘 c（实线箭头）", lgEm: "右乘 m（虚线）",
+    hintClo: "迭代只填「列 c」与「列 m」两列，全表仍需你自己点开。",
+    word: "字串化简", load: "载入", cur: "当前字串",
+    rules: "下一步用哪条关系",
+    verify: "动画验证", wclear: "清空推导",
+    hintWord: "程序只判「这条关系此刻用不用得上」并执行最左边那处替换，绝不替你选路线。无关系可用时即到达标准形 \\(m^jc^i\\)。",
+    msgBad: "只认得字母 c、m、e 与幂次数字（可写 c2 / c^2 / c²）。",
+    msgLong: "字串太长了（上限 24 个字母）。",
+    msgNA: "这一步用不上这条关系。",
+    msgNF: "已到标准形，无关系可用。",
+    msgDone: "推导结束：标准形 = ",
+    msgLoaded: "已载入，请自己挑第一步。",
+    msgCap: "步数超过 200，已停下——请检查输入。",
+    stepPre: "① 先执行 ", stepPost: "② 再执行 ",
+    stepReset: "↺ 复位，改按相反顺序",
+    stepVer: "验证：从右往左逐字母执行 ",
+    same: "相同（这一对可交换）", diff: "不同 → 非阿贝尔群",
+    verifyOK: "落点与标准形一致 ✓", verifyNo: "落点不一致（请检查推导）",
+    capPre: "第 1 步（右侧先作用）：", capPost: "第 2 步：", capRes: "落定 ⇒ ",
+    capIdle: "点表中任一格"
+  },
+  en: {
+    title: "Cayley Table & Generator Closure", loading: "Building Cayley table...",status: "STATUS",
+    teach: "cⁿ=m²=e; mcm=c⁻¹. Dₙ=Cₙ∪mCₙ.",
+    kGrp: "Group", kOrd: "阶", kLast: "Latest product", kGeo: "Geometric name",
+    kSwap: "Swapped order", kGen: "Elements generated", kFill: "Cells filled", kStep: "Animation",
+    grp3: "D₃ (triangle, 3m)", grp4: "D₄ (square, 4mm)",
+    idle: "idle", running: "running",
+    tblctrl: "TABLE CONTROLS", ckOrder:"Compare order", ckInv: "Inverse pairs",
+    ckBlk: "Subgroup blocks", ckClear: "Clear table",
+    lgRow: "row g₁", lgCol: "col g₂ (acts first)", lgR1: "g₁·g₂", lgR2: "g₂·g₁",
+    hintTbl: "Select a cell: apply its column operation, then its row operation.",
+    tabA: "Table", tabB: "Closure", tabC: "Reduce",
+    speed: "Step duration", reset: "Reset triangle", n3: "D₃ triangle", n4: "D₄ square",
+    hintN4: "Complete 8×8 table of D₄ — nothing is pre-filled; check yourself cell by cell.",
+    conv: "ORDER CONVENTION",
+    convTxt: "The rightmost operation acts first: m·c rotates by c, then reflects by m.",
+    qmc: "m · c", qcm: "c · m",
+    clo: "GENERATOR CLOSURE", gC: "only c", gM: "only m", gCM: "{c, m}",
+    cloStep: "One iteration", cloRun: "Auto ▶", cloStop: "Pause ⏸", cloReset: "Reset closure",
+    kSet: "Set obtained", kClo: "Closure",
+    cloNot: "not started", cloGo: "still producing new elements", cloDone: "no new element · closed",
+    lgEc: "right-multiply by c", lgEm: "right-multiply by m",
+    hintClo: "Iteration fills only columns c and m; the rest of the table is still yours to open.",
+    word: "WORD REDUCTION", load: "Load", cur: "CURRENT WORD",
+    rules: "WHICH RELATION NEXT",
+    verify: "Animate & check", wclear: "Clear derivation",
+    hintWord: "The program only judges whether the chosen relation applies right now and rewrites the leftmost such site — it never picks the route for you. When none applies you are at the normal form \\(m^jc^i\\).",
+    msgBad: "Only letters c, m, e and power digits are accepted (c2 / c^2 / c²).",
+    msgLong: "Word too long (24 letters max).",
+    msgNA: "That relation does not apply at this point.",
+    msgNF: "Already in normal form; no relation applies.",
+    msgDone: "Done: normal form = ",
+    msgLoaded: "Loaded — now pick the first step yourself.",
+    msgCap: "Over 200 steps, stopped — please check the input.",
+    stepPre: "① first apply ", stepPost: "② then apply ",
+    stepReset: "↺ reset, now in the opposite order",
+    stepVer: "verify: letters applied right to left — ",
+    same: "identical (this pair commutes)", diff: "different → non-Abelian",
+    verifyOK: "landing matches the normal form ✓", verifyNo: "landing differs (check the derivation)",
+    capPre: "Step 1 (right factor acts first): ", capPost: "Step 2: ", capRes: "settled ⇒ ",
+    capIdle: "tap any table cell"
+  }
+};
+var lang = "zh";
+function T() { return LANG[lang]; }
+
+/* ============================================================
+   3. 取色（canvas 不解析 CSS 变量，必须先读出来）
+   ============================================================ */
+var C = {};
+function cssv(n) { return getComputedStyle(document.body).getPropertyValue(n).trim(); }
+function readColors() {
+  C.text = cssv("--text-main") || "#f8fafc";
+  C.sub = cssv("--text-sub") || "#94a3b8";
+  C.muted = cssv("--text-muted") || "#64748b";
+  C.accent = cssv("--accent") || "#06b6d4";
+  C.rot = cssv("--semantic-b") || "#8b5cf6";
+  C.mir = cssv("--semantic-c") || "#f59e0b";
+  C.ok = cssv("--semantic-a") || "#10b981";
+  C.bad = cssv("--semantic-danger") || "#ef4444";
+  C.border = cssv("--panel-border") || "rgba(255,255,255,0.08)";
+  C.vtx = [C.ok, C.rot, C.mir, C.accent];
+}
+var FONT_UI = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+var FONT_MONO = '"SF Mono", Consolas, "Courier New", monospace';
+
+/* ============================================================
+   4. 画布：正 n 边形 + 可动顶点标签 + 镜面虚线
+   ============================================================ */
+var cv = document.getElementById("cv");
+var ctx = cv.getContext("2d");
+var W = 0, H = 0, DPR = 1;
+var labelPos = [0, 1, 2, 3];     // 标签 k 当前所在的位置编号
+var LAB = ["A", "B", "C", "D"];
+var dirty = true;
+var caption = "";
+var capColor = null;
+
+// 动画队列（预分配，避免每帧新建对象）
+var queue = [];          // 每项 {type:"op"|"reset", el:k, txt:string, col:string}
+var qi = -1, qt = 0, qStart = 0;
+var stepDur = 650;
+var animating = false;
+var onQueueDone = null;
+
+var _p = { x: 0, y: 0 };   // 复用的点缓存
+
+function resize() {
+  var r = cv.parentNode.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(120, Math.round(r.width));
+  H = Math.max(120, Math.round(r.height));
+  const width=Math.round(W*DPR),height=Math.round(H*DPR);
+  if(cv.width!==width)cv.width=width;
+  if(cv.height!==height)cv.height=height;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  dirty = true;
+}
+
+function posPoint(p, R, cx, cy, out) {
+  var a = THETA0 + 2 * Math.PI * p / N;
+  out.x = cx + R * Math.cos(a);
+  out.y = cy - R * Math.sin(a);
+}
+
+/* 把一个点按当前动画进度做部分变换 */
+function applyPartial(x, y, cx, cy, el, t) {
+  var dx = x - cx, dy = y - cy;
+  if (isRot(el)) {
+    var a = rotAngle(el) * t;
+    var ca = Math.cos(a), sa = Math.sin(a);
+    // 屏幕 y 向下，逆时针旋转对应 y 取负
+    _p.x = cx + dx * ca + dy * sa;
+    _p.y = cy - dx * sa + dy * ca;
+  } else {
+    var ph = axisAngle(el);
+    var ux = Math.cos(ph), uy = -Math.sin(ph);       // 轴方向（屏幕坐标）
+    var vx = -uy, vy = ux;                           // 轴法向
+    var du = dx * ux + dy * uy;
+    var dv = (dx * vx + dy * vy) * (1 - 2 * t);      // 法向分量线性翻转
+    _p.x = cx + du * ux + dv * vx;
+    _p.y = cy + du * uy + dv * vy;
+  }
+  return _p;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  var cx = W / 2, cy = H / 2 + 8;
+  var R = Math.min(W, H - 40) * 0.31;
+  if (R < 26) R = 26;
+
+  var el = -1, t = 0;
+  if (animating && qi >= 0 && qi < queue.length && queue[qi].type === "op") { el = queue[qi].el; t = qt; }
+
+  // 镜面虚线
+  ctx.save();
+  ctx.setLineDash([5, 5]);
+  ctx.lineWidth = 1;
+  for (var a = 0; a < N; a++) {
+    var k = N + a;   // m c^a
+    var ph = axisAngle(k);
+    var L = R * 1.42;
+    var hot = (el === k);
+    ctx.strokeStyle = hot ? C.mir : C.border;
+    ctx.globalAlpha = hot ? 0.95 : 0.55;
+    ctx.lineWidth = hot ? 2 : 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - L * Math.cos(ph), cy + L * Math.sin(ph));
+    ctx.lineTo(cx + L * Math.cos(ph), cy - L * Math.sin(ph));
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 固定的多边形轮廓（图形本身不动，动的只是顶点标签）
+  ctx.beginPath();
+  for (var p = 0; p < N; p++) {
+    posPoint(p, R, cx, cy, _p);
+    if (p === 0) ctx.moveTo(_p.x, _p.y); else ctx.lineTo(_p.x, _p.y);
+  }
+  ctx.closePath();
+  ctx.strokeStyle = C.sub;
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.75;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // 位置编号（淡）
+  ctx.font = "600 10px " + FONT_MONO;
+  ctx.fillStyle = C.muted;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (var q = 0; q < N; q++) {
+    posPoint(q, R * 1.30, cx, cy, _p);
+    ctx.fillText("P" + (q + 1), _p.x, _p.y);
+  }
+
+  // 旋转指示弧
+  if (el >= 0 && isRot(el) && ii(el) !== 0) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 0.5, -rotAngle(el) * t, 0);
+    ctx.strokeStyle = C.rot;
+    ctx.lineWidth = 2.5;
+    ctx.globalAlpha = 0.8;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // 顶点标签
+  var rad = Math.min(19, Math.max(13, R * 0.20));
+  ctx.font = "800 " + Math.round(rad * 1.05) + "px " + FONT_UI;
+  for (var k2 = 0; k2 < N; k2++) {
+    posPoint(labelPos[k2], R, cx, cy, _p);
+    var px = _p.x, py = _p.y;
+    if (el >= 0) { var pp = applyPartial(px, py, cx, cy, el, t); px = pp.x; py = pp.y; }
+    ctx.beginPath();
+    ctx.arc(px, py, rad, 0, Math.PI * 2);
+    ctx.fillStyle = C.vtx[k2 % 4];
+    ctx.globalAlpha = 0.92;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = C.text;
+    ctx.globalAlpha = 0.35;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#0a0e1a";
+    ctx.fillText(LAB[k2], px, py + 0.5);
+  }
+
+  // 顶部说明条
+  if (caption) {
+    ctx.font = "700 12px " + FONT_UI;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = capColor || C.sub;
+    ctx.fillText(caption, W / 2, 10);
+  }
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+}
+
+function loop(ts) {
+  if (animating) {
+    if (!qStart) qStart = ts;
+    var it = queue[qi];
+    var dur = (it && it.type === "reset") ? Math.max(180, stepDur * 0.45) : stepDur;
+    qt = Math.min(1, (ts - qStart) / dur);
+    dirty = true;
+    if (qt >= 1) {
+      if (it && it.type === "op") {
+        for (var k = 0; k < N; k++) labelPos[k] = permOf(it.el, labelPos[k]);
+      } else if (it && it.type === "reset") {
+        for (var k2 = 0; k2 < N; k2++) labelPos[k2] = k2;
+      }
+      qi++;
+      qStart = 0; qt = 0;
+      if (qi >= queue.length) {
+        animating = false;
+        setTxt("s-step", T().idle);
+        var cb = onQueueDone; onQueueDone = null;
+        if (cb) { try { cb(); } catch (e) { console.error("[cayley_table]", e); } }
+      } else {
+        caption = queue[qi].txt || "";
+        capColor = queue[qi].col || null;
+      }
+    }
+  }
+  if (dirty) { try { draw(); } catch (e) { console.error("[cayley_table] 渲染异常:", e); } dirty = false; }
+  requestAnimationFrame(loop);
+}
+
+function runQueue(list, done) {
+  queue = list;
+  qi = 0; qt = 0; qStart = 0;
+  animating = list.length > 0;
+  onQueueDone = done || null;
+  if (animating) { caption = list[0].txt || ""; capColor = list[0].col || null; setTxt("s-step", T().running); }
+  dirty = true;
+  if (!animating && done) done();
+}
+function opItem(el, txt, col) { return { type: "op", el: el, txt: txt, col: col }; }
+function resetItem(txt) { return { type: "reset", el: -1, txt: txt, col: null }; }
+
+function resetTriangle() {
+  queue = []; qi = -1; animating = false; onQueueDone = null;
+  for (var k = 0; k < N; k++) labelPos[k] = k;
+  caption = T().capIdle; capColor = null;
+  setTxt("s-step", T().idle);
+  dirty = true;
+}
+
+/* ============================================================
+   5. 凯莱表
+   ============================================================ */
+var tbl = document.getElementById("tbl");
+var cells = [];          // cells[r][c]
+var val = [];            // val[r][c] = 元素编号或 -1
+var optOrder = false, optInv = false, optBlk = false;
+
+function buildTable() {
+  var n = order();
+  while (tbl.firstChild) tbl.removeChild(tbl.firstChild);
+  cells = []; val = [];
+  var thead = document.createElement("tr");
+  var corner = document.createElement("th");
+  corner.className = "corner";
+  corner.textContent = "g₁ \\ g₂";
+  thead.appendChild(corner);
+  for (var c = 0; c < n; c++) {
+    var th = document.createElement("th");
+    th.className = "ch" + (c === N ? " sepv" : "");
+    th.textContent = nameOf(c);
+    thead.appendChild(th);
+  }
+  tbl.appendChild(thead);
+  for (var r = 0; r < n; r++) {
+    var tr = document.createElement("tr");
+    var rh = document.createElement("th");
+    rh.className = "rh" + (r === N ? " seph" : "");
+    rh.textContent = nameOf(r);
+    tr.appendChild(rh);
+    cells[r] = []; val[r] = [];
+    for (var c2 = 0; c2 < n; c2++) {
+      var td = document.createElement("td");
+      td.textContent = "";
+      td.className = (c2 === N ? "sepv " : "") + (r === N ? "seph" : "");
+      td.dataset.r = r; td.dataset.c = c2;
+      td.addEventListener("click", onCellClick);
+      tr.appendChild(td);
+      cells[r][c2] = td; val[r][c2] = -1;
+    }
+    tbl.appendChild(tr);
+  }
+  refreshTable();
+}
+
+function refreshTable() {
+  var n = order(), filled = 0;
+  for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) {
+    var td = cells[r][c], v = val[r][c];
+    var cls = (c === N ? "sepv " : "") + (r === N ? "seph " : "");
+    if (v >= 0) { td.textContent = nameOf(v); cls += "filled "; filled++; }
+    else td.textContent = "";
+    if (optBlk && ((r < N) === (c < N))) cls += "blk ";
+    if (optInv && v >= 0 && v === 0) cls += "inv ";
+    td.className = cls.trim();
+  }
+  setTxt("s-fill", filled + " / " + (n * n));
+}
+
+function markCell(r, c, cls) { if (cells[r] && cells[r][c]) cells[r][c].classList.add(cls); }
+
+function onCellClick(ev) {
+  if (animating) return;
+  var r = +ev.currentTarget.dataset.r, c = +ev.currentTarget.dataset.c;
+  playProduct(r, c);
+}
+
+function playProduct(r, c) {
+  refreshTable();
+  var t = T();
+  var p1 = mul(r, c);
+  var list = [
+    opItem(c, t.capPre + nameOf(c), C.accent),
+    opItem(r, t.capPost + nameOf(r), C.accent)
+  ];
+  var finish = function () {
+    val[r][c] = p1;
+    refreshTable();
+    markCell(r, c, "hi1");
+    setTxt("s-last", nameOf(r) + " · " + nameOf(c) + " = " + nameOf(p1));
+    setTxt("s-geo", geoOf(r) + " · " + geoOf(c) + " = " + geoOf(p1));
+    caption = t.capRes + nameOf(p1) + "  ( = " + geoOf(p1) + " )";
+    capColor = C.accent;
+    dirty = true;
+  };
+  if (!optOrder || r === c) {
+    setTxt("s-swap", "—");
+    runQueue(list, finish);
+    return;
+  }
+  var p2 = mul(c, r);
+  list.push(resetItem(t.stepReset));
+  list.push(opItem(r, t.capPre + nameOf(r), C.bad));
+  list.push(opItem(c, t.capPost + nameOf(c), C.bad));
+  runQueue(list, function () {
+    val[r][c] = p1; val[c][r] = p2;
+    refreshTable();
+    markCell(r, c, "hi1");
+    markCell(c, r, "hi2");
+    setTxt("s-last", nameOf(r) + " · " + nameOf(c) + " = " + nameOf(p1));
+    setTxt("s-geo", geoOf(r) + " · " + geoOf(c) + " = " + geoOf(p1));
+    var el = document.getElementById("s-swap");
+    while (el.firstChild) el.removeChild(el.firstChild);
+    var sp = document.createElement("span");
+    sp.className = "badge " + (p1 === p2 ? "ok" : "no");
+    sp.textContent = nameOf(c) + "·" + nameOf(r) + " = " + nameOf(p2) + " · " + (p1 === p2 ? T().same : T().diff);
+    el.appendChild(sp);
+    caption = nameOf(r) + "·" + nameOf(c) + " = " + nameOf(p1) + "   |   " +
+              nameOf(c) + "·" + nameOf(r) + " = " + nameOf(p2);
+    capColor = (p1 === p2) ? C.ok : C.bad;
+    dirty = true;
+  });
+}
+
+/* ============================================================
+   6. 凯莱图（SVG）
+   ============================================================ */
+var svg = document.getElementById("cayley-graph");
+var SVGNS = "http://www.w3.org/2000/svg";
+var gNodes = [], gTexts = [], gEdgeC = [], gEdgeM = [];
+
+function nodeXY(k) {
+  var i = ii(k), j = jj(k);
+  var R = j ? 108 : 54;
+  var a = -Math.PI / 2 + 2 * Math.PI * i / N;
+  return { x: 140 + R * Math.sin(a + Math.PI / 2) * 0, y: 0, X: 140 + R * Math.cos(a), Y: 140 + R * Math.sin(a) };
+}
+function mk(tag, attrs) {
+  var e = document.createElementNS(SVGNS, tag);
+  for (var a in attrs) if (Object.prototype.hasOwnProperty.call(attrs, a)) e.setAttribute(a, attrs[a]);
+  return e;
+}
+function buildGraph() {
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  gNodes = []; gTexts = []; gEdgeC = []; gEdgeM = [];
+  var n = order(), k, P, Q;
+  // m 边（先画，压在下层）
+  for (k = 0; k < n; k++) {
+    var t = mul(k, N);         // g·m
+    if (t < k) continue;
+    P = nodeXY(k); Q = nodeXY(t);
+    var l = mk("line", { x1: P.X, y1: P.Y, x2: Q.X, y2: Q.Y, "class": "e-m" });
+    svg.appendChild(l);
+    gEdgeM.push({ a: k, b: t, el: l });
+  }
+  // c 边（弧线 + 箭头）
+  for (k = 0; k < n; k++) {
+    var t2 = mul(k, 1);        // g·c
+    P = nodeXY(k); Q = nodeXY(t2);
+    var mx = (P.X + Q.X) / 2, my = (P.Y + Q.Y) / 2;
+    var vx = mx - 140, vy = my - 140, len = Math.sqrt(vx * vx + vy * vy) || 1;
+    var bulge = (jj(k) ? 16 : 10);
+    var qx = mx + vx / len * bulge, qy = my + vy / len * bulge;
+    var pa = mk("path", { d: "M" + P.X + " " + P.Y + " Q" + qx + " " + qy + " " + Q.X + " " + Q.Y, "class": "e-c" });
+    svg.appendChild(pa);
+    // 箭头
+    var ax = Q.X - qx, ay = Q.Y - qy, al = Math.sqrt(ax * ax + ay * ay) || 1;
+    ax /= al; ay /= al;
+    var bx = Q.X - ax * 20, by = Q.Y - ay * 20;
+    var tri = mk("path", {
+      d: "M" + bx + " " + by + " L" + (bx - ay * 4.5 + ax * 8) + " " + (by + ax * 4.5 + ay * 8) +
+         " L" + (bx + ay * 4.5 + ax * 8) + " " + (by - ax * 4.5 + ay * 8) + " Z",
+      "class": "e-c", "stroke-width": 1
+    });
+    tri.style.fill = "var(--semantic-b)";
+    svg.appendChild(tri);
+    gEdgeC.push({ a: k, b: t2, el: pa, tri: tri });
+  }
+  for (k = 0; k < n; k++) {
+    P = nodeXY(k);
+    var ci = mk("circle", { cx: P.X, cy: P.Y, r: 16, "class": "node-c" });
+    svg.appendChild(ci);
+    var tx = mk("text", { x: P.X, y: P.Y + 0.5 });
+    tx.textContent = nameOf(k);
+    svg.appendChild(tx);
+    gNodes.push(ci); gTexts.push(tx);
+  }
+  updateGraph();
+}
+function updateGraph() {
+  var i;
+  for (i = 0; i < gNodes.length; i++) {
+    var on = !!clo.found[i];
+    gNodes[i].classList.toggle("on", on);
+    gTexts[i].classList.toggle("on", on);
+  }
+  for (i = 0; i < gEdgeC.length; i++) {
+    var e = gEdgeC[i], onc = !!clo.edgeC[e.a];
+    e.el.classList.toggle("on", onc);
+    e.tri.classList.toggle("on", onc);
+  }
+  for (i = 0; i < gEdgeM.length; i++) {
+    var f = gEdgeM[i];
+    f.el.classList.toggle("on", !!(clo.edgeM[f.a] || clo.edgeM[f.b]));
+  }
+}
+
+/* ============================================================
+   7. 生成元闭包（BFS：反复右乘生成元，直到不再产生新元素）
+   ============================================================ */
+var clo = { gens: [1, 3], found: [], list: [], edgeC: [], edgeM: [], gi: 0, si: 0, done: false, timer: 0 };
+function cloReset() {
+  clo.found = []; clo.list = [0]; clo.found[0] = true;
+  clo.gi = 0; clo.si = 0; clo.done = false;
+  clo.edgeC = []; clo.edgeM = [];
+  cloStopAuto();
+  cloRefresh();
+}
+function cloStopAuto() {
+  if (clo.timer) { clearInterval(clo.timer); clo.timer = 0; }
+  setTxt("clo-run", T().cloRun);
+  document.getElementById("clo-run").classList.remove("active");
+}
+function cloRefresh() {
+  var names = [];
+  for (var i = 0; i < clo.list.length; i++) names.push(nameOf(clo.list[i]));
+  setTxt("s-set", "{ " + names.join(", ") + " }");
+  setTxt("s-gen", clo.list.length + " / " + order());
+  var el = document.getElementById("s-clostat");
+  while (el.firstChild) el.removeChild(el.firstChild);
+  var sp = document.createElement("span");
+  if (clo.done) { sp.className = "badge ok"; sp.textContent = T().cloDone; }
+  else if (clo.gi === 0 && clo.si === 0) { sp.className = "badge"; sp.textContent = T().cloNot; }
+  else { sp.className = "badge"; sp.textContent = T().cloGo; }
+  el.appendChild(sp);
+  updateGraph();
+  refreshTable();
+}
+function cloStep() {
+  if (clo.done) return false;
+  if (clo.gi >= clo.list.length) { clo.done = true; cloStopAuto(); cloRefresh(); return false; }
+  var g = clo.list[clo.gi];
+  var s = clo.gens[clo.si];
+  var p = mul(g, s);
+  if (s === 1) clo.edgeC[g] = true; else clo.edgeM[g] = true;
+  val[g][s] = p;                       // 迭代只填「列 c」「列 m」两列
+  if (!clo.found[p]) { clo.found[p] = true; clo.list.push(p); }
+  clo.si++;
+  if (clo.si >= clo.gens.length) { clo.si = 0; clo.gi++; }
+  if (clo.gi >= clo.list.length) { clo.done = true; cloStopAuto(); }
+  cloRefresh();
+  return true;
+}
+
+/* ============================================================
+   8. 字串化简：重写规则 c^N = e，m^2 = e，cm = mc^(N-1)
+      终止性：以 μ(w) = Σ_c 3^(该 c 右侧 m 的个数) 为测度，三条规则都严格递减。
+   ============================================================ */
+var word = "", steps = 0;
+function parseWord(raw) {
+  var s = String(raw).toLowerCase();
+  s = s.replace(/²/g, "2").replace(/³/g, "3").replace(/¹/g, "1");
+  s = s.replace(/[\s^*·.]/g, "");
+  var out = "";
+  for (var i = 0; i < s.length; i++) {
+    var ch = s[i];
+    if (ch === "e") continue;
+    if (ch !== "c" && ch !== "m") return null;
+    var rep = 1;
+    if (i + 1 < s.length && s[i + 1] >= "0" && s[i + 1] <= "9") { rep = +s[i + 1]; i++; }
+    if (rep < 0 || rep > 6) return null;
+    for (var r = 0; r < rep; r++) out += ch;
+  }
+  if (out.length > 24) return "TOOLONG";
+  return out;
+}
+function findSite(rule, w) {
+  if (rule === 1) { var pat = ""; for (var i = 0; i < N; i++) pat += "c"; return w.indexOf(pat); }
+  if (rule === 2) return w.indexOf("mm");
+  return w.indexOf("cm");
+}
+function ruleName(rule) {
+  if (rule === 1) return "c" + SUP[N] + " = e";
+  if (rule === 2) return "m² = e";
+  return "c m = m c" + SUP[N - 1];
+}
+function renderWord(container, w, siteA, siteB) {
+  while (container.firstChild) container.removeChild(container.firstChild);
+  if (!w) { var z = document.createElement("span"); z.textContent = "e"; container.appendChild(z); return; }
+  for (var i = 0; i < w.length; i++) {
+    var sp = document.createElement("span");
+    sp.className = (w[i] === "c" ? "c" : "m") + ((siteA >= 0 && i >= siteA && i < siteB) ? " site" : "");
+    sp.textContent = w[i];
+    container.appendChild(sp);
+  }
+}
+function evalWord(w) {
+  var g = 0;
+  for (var i = 0; i < w.length; i++) g = mul(g, w[i] === "c" ? 1 : N);
+  return g;
+}
+function setMsg(txt, cls) {
+  var el = document.getElementById("w-msg");
+  el.textContent = txt;
+  el.className = "msg" + (cls ? " " + cls : "");
+}
+function updateRuleChips() {
+  for (var r = 1; r <= 3; r++) {
+    document.getElementById("r-" + r).classList.toggle("off", findSite(r, word) < 0);
+  }
+}
+function loadWord(raw) {
+  var w = parseWord(raw);
+  if (w === null) { setMsg(T().msgBad, "bad"); return; }
+  if (w === "TOOLONG") { setMsg(T().msgLong, "bad"); return; }
+  word = w; steps = 0;
+  var log = document.getElementById("step-log");
+  while (log.firstChild) log.removeChild(log.firstChild);
+  renderWord(document.getElementById("w-cur"), word, -1, -1);
+  updateRuleChips();
+  setMsg(T().msgLoaded, "");
+}
+function applyRule(rule) {
+  if (steps >= 200) { setMsg(T().msgCap, "bad"); return; }
+  var at = findSite(rule, word);
+  if (at < 0) { setMsg(T().msgNA, "bad"); return; }
+  var oldW = word, len, rep;
+  if (rule === 1) { len = N; rep = ""; }
+  else if (rule === 2) { len = 2; rep = ""; }
+  else { len = 2; rep = "m"; for (var i = 0; i < N - 1; i++) rep += "c"; }
+  word = oldW.slice(0, at) + rep + oldW.slice(at + len);
+  steps++;
+  // 记一条推导流水
+  var log = document.getElementById("step-log");
+  var item = document.createElement("div");
+  item.className = "step-item";
+  var head = document.createElement("div");
+  head.className = "rule";
+  head.textContent = "第 " + steps + " 步 · " + ruleName(rule);
+  item.appendChild(head);
+  var l1 = document.createElement("div");
+  l1.className = "word-line";
+  renderWord(l1, oldW, at, at + len);
+  var arrow = document.createElement("span");
+  arrow.textContent = "  →  ";
+  l1.appendChild(arrow);
+  var l2span = document.createElement("span");
+  renderWord(l2span, word, at, at + rep.length);
+  l1.appendChild(l2span);
+  item.appendChild(l1);
+  log.appendChild(item);
+  log.scrollTop = log.scrollHeight;
+
+  renderWord(document.getElementById("w-cur"), word, -1, -1);
+  updateRuleChips();
+  var nf = (findSite(1, word) < 0 && findSite(2, word) < 0 && findSite(3, word) < 0);
+  if (nf) {
+    var g = evalWord(word);
+    setMsg(T().msgDone + (nameOf(g)) + "  ( = " + geoOf(g) + " )", "good");
+  } else setMsg("", "");
+}
+function verifyWord() {
+  if (animating) return;
+  var raw = parseWord(document.getElementById("word-in").value);
+  if (raw === null || raw === "TOOLONG" || !raw) { setMsg(T().msgBad, "bad"); return; }
+  var target = evalWord(raw);
+  var list = [];
+  for (var i = raw.length - 1; i >= 0; i--) {
+    list.push(opItem(raw[i] === "c" ? 1 : N, T().stepVer + raw[i], C.accent));
+  }
+  resetTriangle();
+  runQueue(list, function () {
+    var ok = true;
+    for (var k = 0; k < N; k++) if (labelPos[k] !== permOf(target, k)) ok = false;
+    caption = (ok ? T().verifyOK : T().verifyNo) + "  ⇒ " + nameOf(target) + " ( = " + geoOf(target) + " )";
+    capColor = ok ? C.ok : C.bad;
+    setMsg((ok ? T().verifyOK : T().verifyNo) + "  " + nameOf(target), ok ? "good" : "bad");
+    dirty = true;
+  });
+}
+
+/* ============================================================
+   9. 界面绑定
+   ============================================================ */
+function setTxt(id, s) { var e = document.getElementById(id); if (e) e.textContent = s; }
+function on(id, fn) { var e = document.getElementById(id); if (e) e.addEventListener("click", fn); }
+
+function switchGroup(n) {
+  setGroup(n);
+  document.getElementById("btn-n3").classList.toggle("active", n === 3);
+  document.getElementById("btn-n4").classList.toggle("active", n === 4);
+  setTxt("s-grp", n === 3 ? T().grp3 : T().grp4);
+  setTxt("s-ord", String(order()));
+  setTxt("s-last", "—"); setTxt("s-geo", "—"); setTxt("s-swap", "—");
+  document.getElementById("r-1").textContent = ruleName(1);
+  document.getElementById("r-3").textContent = ruleName(3);
+  buildTable();
+  buildGraph();
+  cloReset();
+  resetTriangle();
+  loadWord(document.getElementById("word-in").value);
+}
+
+/* 三个模式：a 乘法表 / b 生成元闭包 / c 字串化简。
+   按 class 切换（.mode-a/.mode-b/.mode-c），被 theme.js 搬进抽屉或「更多参数」的元素也照样跟着切 */
+function setMode(m) {
+  ["a", "b", "c"].forEach(function (x) {
+    document.getElementById("tab-" + x).classList.toggle("active", x === m);
+  });
+  var els = document.querySelectorAll(".mode-a, .mode-b, .mode-c");
+  for (var i = 0; i < els.length; i++) els[i].classList.toggle("hidden", !els[i].classList.contains("mode-" + m));
+}
+
+function bind() {
+  on("ck-order", function () { optOrder = !optOrder; this.classList.toggle("active", optOrder); });
+  on("ck-inv", function () {
+    optInv = !optInv; this.classList.toggle("active", optInv);
+    if (optInv) {
+      var n = order(), pairs = [];
+      for (var k = 0; k < n; k++) { val[k][inv(k)] = 0; if (k <= inv(k)) pairs.push(nameOf(k) + "⁻¹ = " + nameOf(inv(k))); }
+      setTxt("s-last", pairs.join("，"));
+      setTxt("s-geo", "—");
+    }
+    refreshTable();
+  });
+  on("ck-blk", function () { optBlk = !optBlk; this.classList.toggle("active", optBlk); refreshTable(); });
+  on("ck-clear", function () {
+    var n = order();
+    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) val[r][c] = -1;
+    refreshTable();
+  });
+  on("tab-a", function () { setMode("a"); });
+  on("tab-b", function () { setMode("b"); });
+  on("tab-c", function () { setMode("c"); });
+  on("btn-reset", resetTriangle);
+  on("btn-n3", function () { if (!animating) switchGroup(3); });
+  on("btn-n4", function () { if (!animating) switchGroup(4); });
+  on("q-mc", function () { if (!animating) playProduct(N, 1); });     // m · c
+  on("q-cm", function () { if (!animating) playProduct(1, N); });     // c · m
+
+  var sp = document.getElementById("sp");
+  sp.addEventListener("input", function () { stepDur = +sp.value; setTxt("sp-v", sp.value + " ms"); });
+
+  on("g-c", function () { clo.gens = [1]; genChips("g-c"); cloReset(); });
+  on("g-m", function () { clo.gens = [N]; genChips("g-m"); cloReset(); });
+  on("g-cm", function () { clo.gens = [1, N]; genChips("g-cm"); cloReset(); });
+  on("clo-step", function () { cloStep(); });
+  on("clo-run", function () {
+    if (clo.timer) { cloStopAuto(); return; }
+    if (clo.done) cloReset();
+    this.classList.add("active");
+    setTxt("clo-run", T().cloStop);
+    clo.timer = setInterval(function () { if (!cloStep()) cloStopAuto(); }, Math.max(220, stepDur * 0.6));
+  });
+  on("clo-reset", cloReset);
+
+  on("w-load", function () { loadWord(document.getElementById("word-in").value); });
+  on("w-eg1", function () { document.getElementById("word-in").value = "c2mcmc"; loadWord("c2mcmc"); });
+  on("w-eg2", function () { document.getElementById("word-in").value = "mcmcm"; loadWord("mcmcm"); });
+  on("r-1", function () { applyRule(1); });
+  on("r-2", function () { applyRule(2); });
+  on("r-3", function () { applyRule(3); });
+  on("w-verify", verifyWord);
+  on("w-clear", function () { loadWord(document.getElementById("word-in").value); });
+  document.getElementById("word-in").addEventListener("change", function () { loadWord(this.value); });
+}
+function genChips(active) {
+  ["g-c", "g-m", "g-cm"].forEach(function (id) {
+    document.getElementById(id).classList.toggle("active", id === active);
+  });
+}
+
+/* ---------- 双语 ---------- */
+function updateTranslations(l) {
+  lang = (l === "en") ? "en" : "zh";
+  var t = T();
+  document.documentElement.lang = (lang === "en") ? "en" : "zh-CN";
+  setTxt("t-title", t.title);
+  var sub = document.getElementById("t-sub");
+  if (sub) sub.textContent = (lang === "en")
+    ? "Fundamentals of Materials Science      C.-W. Nan"
+    : "     ";
+  var ld = document.getElementById("loading"); if (ld) ld.textContent = t.loading;
+  setTxt("t-status", t.status);
+  setTxt("t-teach", t.teach);
+  setTxt("k-grp", t.kGrp); setTxt("k-ord", t.kOrd); setTxt("k-last", t.kLast);
+  setTxt("k-geo", t.kGeo); setTxt("k-swap", t.kSwap); setTxt("k-gen", t.kGen);
+  setTxt("k-fill", t.kFill); setTxt("k-step", t.kStep);
+  setTxt("s-grp", N === 3 ? t.grp3 : t.grp4);
+  setTxt("t-tblctrl", t.tblctrl);
+  setTxt("ck-order", t.ckOrder); setTxt("ck-inv", t.ckInv); setTxt("ck-blk", t.ckBlk); setTxt("ck-clear", t.ckClear);
+  setTxt("lg-row", t.lgRow); setTxt("lg-col", t.lgCol); setTxt("lg-r1", t.lgR1); setTxt("lg-r2", t.lgR2);
+  setTxt("t-hint-tbl", t.hintTbl);
+  setTxt("tab-a", t.tabA); setTxt("tab-b", t.tabB); setTxt("tab-c", t.tabC);
+  setTxt("t-speed", t.speed); setTxt("btn-reset", t.reset);
+  setTxt("btn-n3", t.n3); setTxt("btn-n4", t.n4); setTxt("t-hint-n4", t.hintN4);
+  setTxt("t-conv", t.conv); setTxt("t-conv-txt", t.convTxt);
+  setTxt("q-mc", t.qmc); setTxt("q-cm", t.qcm);
+  setTxt("t-clo", t.clo); setTxt("g-c", t.gC); setTxt("g-m", t.gM); setTxt("g-cm", t.gCM);
+  setTxt("clo-step", t.cloStep); setTxt("clo-run", clo.timer ? t.cloStop : t.cloRun); setTxt("clo-reset", t.cloReset);
+  setTxt("k-set", t.kSet); setTxt("k-clostat", t.kClo);
+  setTxt("lg-ec", t.lgEc); setTxt("lg-em", t.lgEm); setTxt("t-hint-clo", t.hintClo);
+  setTxt("t-word", t.word); setTxt("w-load", t.load); setTxt("t-cur", t.cur);
+  setTxt("t-rules", t.rules); setTxt("w-verify", t.verify); setTxt("w-clear", t.wclear);
+  setTxt("t-hint-word", t.hintWord);
+  setTxt("s-step", animating ? t.running : t.idle);
+  if (!animating && (!caption || caption === LANG.zh.capIdle || caption === LANG.en.capIdle)) caption = t.capIdle;
+  cloRefresh();
+  dirty = true;
+}
+
+/* ---------- 启动 ---------- */
+try {
+  readColors();
+  setGroup(3);
+  bind();
+  buildTable();
+  buildGraph();
+  cloReset();
+  resetTriangle();
+  loadWord("c2mcmc");
+  setTxt("s-ord", String(order()));
+  setTxt("sp-v", stepDur + " ms");
+  resize();
+  window.addEventListener("resize", resize);
+  if (window.ResizeObserver) {
+    let resizeQueued=false;
+    new ResizeObserver(()=>{
+      if(resizeQueued)return;resizeQueued=true;
+      requestAnimationFrame(()=>{resizeQueued=false;resize();});
+    }).observe(cv.parentNode);
+  }
+  MSE3D.onThemeChange = function () { readColors(); dirty = true; };
+  MSE3D.onLangChange = updateTranslations;
+  updateTranslations(MSE3D.lang || "zh");
+  requestAnimationFrame(loop);
+  setTimeout(function () {
+    var el = document.getElementById("loading");
+    if (el) { el.style.opacity = "0"; setTimeout(function () { el.remove(); }, 600); }
+  }, 260);
+} catch (initErr) {
+  var loadingEl = document.getElementById("loading");
+  if (loadingEl) {
+    loadingEl.innerHTML =
+      '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;' +
+      'background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+      '<b>&#128165; 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+      '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+      (initErr.stack || "无堆栈") + '</pre></div>';
+  }
+  console.error("[cayley_table] 启动失败:", initErr);
+}
+
+})();
+</script>
+</body>
+</html>

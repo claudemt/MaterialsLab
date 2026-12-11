@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  
+  
+
+  <style>/* ========================================================
+       晶体的平移对称性 · 模型专属样式
+       --------------------------------------------------------
+       语义色映射：原子 → --color-atom (Cyan)
+       4 按钮单选（0D→3D 维度）+ three.js module + MathJax
+       注：主题类挂在 body 上（theme.js 切换 body.light-theme）
+       ======================================================== */
+
+    :root { --color-atom: #4cc9f0; --color-va: #ff6b81; --color-vb: #2ed573; --color-vc: #8a8aff; }
+.light-theme { --color-atom: #0284c7; --color-va: #dc2626; --color-vb: #16a34a; --color-vc: #4f46e5; }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) calc(max(8px, env(safe-area-inset-bottom)) + 12px) max(8px, env(safe-area-inset-left)); overflow: hidden; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">构建空间点阵中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title-main">晶体的平移对称性</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前物理状态</div>
+      <div class="status-value" id="current-dim-name">0D 零维点阵</div>
+      <div class="status-desc" id="current-dim-desc">格点是平移等价位置的抽象标记；每个格点配置相同基元。</div>
+      <div class="legend-container">
+        <div class="legend-item"><div class="dot atom"></div><span id="t-leg-atom">基元 / 原子</span></div>
+        <div class="legend-item" data-dim="1" style="display:none"><div class="dot va"></div><span id="t-leg-a">平移矢量 \(\mathbf{a}\)</span></div>
+        <div class="legend-item" data-dim="2" style="display:none"><div class="dot vb"></div><span id="t-leg-b">平移矢量 \(\mathbf{b}\)</span></div>
+        <div class="legend-item" data-dim="3" style="display:none"><div class="dot vc"></div><span id="t-leg-c">平移矢量 \(\mathbf{c}\)</span></div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper"></div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="btn-group-container">
+        <button onclick="window.setDimension(0)" class="toggle-btn active" id="btn-0"><span id="t-btn-0">0D 点</span><span class="sub" id="t-sub-0">基元</span></button>
+        <button onclick="window.setDimension(1)" class="toggle-btn" id="btn-1"><span id="t-btn-1">1D 线</span><span class="sub" id="t-sub-1">平移 \(\mathbf{a}\)</span></button>
+        <button onclick="window.setDimension(2)" class="toggle-btn" id="btn-2"><span id="t-btn-2">2D 面</span><span class="sub" id="t-sub-2">平移 \(\mathbf{b}\)</span></button>
+        <button onclick="window.setDimension(3)" class="toggle-btn" id="btn-3"><span id="t-btn-3">3D 体</span><span class="sub" id="t-sub-3">平移 \(\mathbf{c}\)</span></button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function safeSetHTML(id, html) { var el = document.getElementById(id); if (el) el.innerHTML = html; }
+
+    var DIM_INFO = {
+      0: { zh: { name: "0D 零维点阵", desc: "格点是平移等价位置的抽象标记；每个格点配置相同基元。" }, en: { name: "0D Lattice Point", desc: "A lattice point marks a translation-equivalent position; an identical motif is assigned to each point." } },
+      1: { zh: { name: "1D 一维点阵", desc: "基元沿着空间中的某一直线方向（平移矢量 <b class='va'>\\(\\mathbf{a}\\)</b>）进行周期性平移，形成一维点列。" }, en: { name: "1D Lattice Line", desc: "Motif translates periodically along a straight line (vector <b class='va'>\\(\\mathbf{a}\\)</b>) to form a 1D array." } },
+      2: { zh: { name: "2D 二维点阵", desc: "一维点列沿不平行于 a 的另一方向（平移矢量 <b class='vb'>\\(\\mathbf{b}\\)</b>）平移，形成二维平面网格。" }, en: { name: "2D Lattice Plane", desc: "A 1D array translates along another direction (vector <b class='vb'>\\(\\mathbf{b}\\)</b>), forming a 2D net." } },
+      3: { zh: { name: "3D 三维点阵", desc: "二维网格沿不共面的第三个方向（平移矢量 <b class='vc'>\\(\\mathbf{c}\\)</b>）平移，形成真实晶体的三维空间点阵。" }, en: { name: "3D Space Lattice", desc: "A 2D net translates along a non-coplanar third direction (vector <b class='vc'>\\(\\mathbf{c}\\)</b>), forming a real 3D space lattice." } }
+    };
+
+    var LANG_DICT = {
+      zh: { loading: "构建空间点阵中...", title: "晶体的平移对称性",status: "当前物理状态", legAtom: "基元 / 原子", legA: "平移矢量 \\(\\mathbf{a}\\)", legB: "平移矢量 \\(\\mathbf{b}\\)", legC: "平移矢量 \\(\\mathbf{c}\\)", btn0: "0D 点", btn0Sub: "基元", btn1: "1D 线", btn1Sub: "平移 \\(\\mathbf{a}\\)", btn2: "2D 面", btn2Sub: "平移 \\(\\mathbf{b}\\)", btn3: "3D 体", btn3Sub: "平移 \\(\\mathbf{c}\\)" },
+      en: { loading: "Building space lattice...", title: "Translational Symmetry",status: "Physical State", legAtom: "Motif / Atom", legA: "Translation \\(\\mathbf{a}\\)", legB: "Translation \\(\\mathbf{b}\\)", legC: "Translation \\(\\mathbf{c}\\)", btn0: "0D Point", btn0Sub: "Motif", btn1: "1D Line", btn1Sub: "Translate \\(\\mathbf{a}\\)", btn2: "2D Plane", btn2Sub: "Translate \\(\\mathbf{b}\\)", btn3: "3D Space", btn3Sub: "Translate \\(\\mathbf{c}\\)" }
+    };
+
+    window.currentActiveDim = 0;
+    window.isAnimating = false;
+
+    function updateTranslations() {
+      var t = LANG_DICT[MSE3D.lang];
+      var loading = document.getElementById("loading");
+      if (loading && !loading.innerHTML.includes("Error")) loading.innerHTML = t.loading;
+      safeSetHTML("t-title-main", t.title);safeSetHTML("t-status", t.status);
+      safeSetHTML("t-leg-atom", t.legAtom);
+      safeSetHTML("t-leg-a", t.legA); safeSetHTML("t-leg-b", t.legB); safeSetHTML("t-leg-c", t.legC);
+      safeSetHTML("t-btn-0", t.btn0); safeSetHTML("t-sub-0", t.btn0Sub);
+      safeSetHTML("t-btn-1", t.btn1); safeSetHTML("t-sub-1", t.btn1Sub);
+      safeSetHTML("t-btn-2", t.btn2); safeSetHTML("t-sub-2", t.btn2Sub);
+      safeSetHTML("t-btn-3", t.btn3); safeSetHTML("t-sub-3", t.btn3Sub);
+
+      var n = DIM_INFO[window.currentActiveDim][MSE3D.lang];
+      safeSetHTML("current-dim-name", n.name);
+      safeSetHTML("current-dim-desc", n.desc);
+
+      if (window.MathJax && typeof MathJax.typesetPromise === "function") {
+        var els = [document.getElementById("current-dim-desc"), document.getElementById("t-sub-1"), document.getElementById("t-sub-2"), document.getElementById("t-sub-3"), document.getElementById("t-leg-a"), document.getElementById("t-leg-b"), document.getElementById("t-leg-c")].filter(function (x) { return x !== null; });
+        if (els.length > 0) MathJax.typesetPromise(els).catch(function () {});
+      }
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      var c = "var(--color-atom)";
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = c; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = c; panel.style.borderLeftColor = "var(--panel-border)"; }
+    };
+
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function (theme) {
+      window.updatePanelBorder();
+      if (typeof window.updateThreeTheme === "function") window.updateThreeTheme();
+    };
+    window.addEventListener("resize", window.updatePanelBorder);
+
+    window.setDimension = function (dim) {
+      if (dim !== window.currentActiveDim) {
+        MSE3D.vibrate(10);
+        window.currentActiveDim = dim;
+        updateTranslations();
+        document.querySelectorAll(".toggle-btn").forEach(function (btn) { btn.classList.remove("active"); });
+        document.getElementById("btn-" + dim).classList.add("active");
+        document.querySelectorAll(".legend-item[data-dim]").forEach(function (it) {
+          it.style.display = (parseInt(it.getAttribute("data-dim"), 10) <= dim) ? "flex" : "none";
+        });
+        if (typeof window.render3DDim === "function") window.render3DDim(dim);
+        if (typeof window.__resetView === "function") window.__resetView();
+      }
+    };
+  </script>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../../deps/three/three.module.min.js",
+      "three/addons/": "../../deps/three/addons/"
+    }
+  }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<link rel="modulepreload" href="../../deps/three/addons/environments/RoomEnvironment.js">
+
+
+  <script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    var VIEW_CONFIG = {
+      desktop: { targetY: 0, flat: [[0, 0, 2.4], [0, 3.6, 14], [0, 7, 15]], camIso: [11, 11, 11] },
+      mobile: { targetY: 0, flat: [[0, 0, 3], [0, 4.5, 18], [0, 10, 26]], camIso: [22, 18, 30] }
+    };
+
+    var scene, camera, renderer, controls;
+    var container = document.getElementById("graph-wrapper");
+    var width = container.clientWidth, height = container.clientHeight;
+    var mainGroup = new THREE.Group();
+    var SPACING = 2.8;
+    var atomsData = [];
+    var currentCfg, animFrame = 0;
+    var camTargets = { flat: new THREE.Vector3(), iso: new THREE.Vector3() };
+    var camGoal = null, camLerp = false;
+
+    var matAtom = new THREE.MeshPhysicalMaterial({ color: 0x4cc9f0, roughness: 0.15, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1 });
+    var geoAtom = new THREE.SphereGeometry(0.45, 64, 64);
+    var arrowA, arrowB, arrowC, ambientLight, dirLight;
+
+    // 主题切换：刷新背景色 + 灯光强度（读 body.light-theme）
+    function updateThreeTheme() {
+      var isLight = document.body.classList.contains("light-theme");
+      scene.background = new THREE.Color(isLight ? 0xf1f5f9 : 0x0b0c10);
+      if (ambientLight) ambientLight.intensity = isLight ? 0.8 : 0.7;
+      if (dirLight) dirLight.intensity = isLight ? 1.8 : 1.5;
+    }
+    window.updateThreeTheme = updateThreeTheme;
+
+    function init() {
+      var isLight = document.body.classList.contains("light-theme");
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(isLight ? 0xf1f5f9 : 0x0b0c10);
+      camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+      renderer = new ScientificRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.setSize(width, height);
+      container.appendChild(renderer.domElement);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+      controls.maxDistance = 60;
+      controls.minDistance = 5;
+      controls.minPolarAngle = 0.5;
+      controls.maxPolarAngle = Math.PI - 0.5;
+      renderer.domElement.addEventListener("dblclick", resetView);
+
+      var pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+      ambientLight = new THREE.AmbientLight(0xffffff, isLight ? 0.8 : 0.7);
+      scene.add(ambientLight);
+      dirLight = new THREE.DirectionalLight(0xffffff, isLight ? 1.8 : 1.5);
+      dirLight.position.set(10, 20, 15);
+      scene.add(dirLight);
+      scene.add(mainGroup);
+
+      var origin = new THREE.Vector3(0, 0, 0);
+      arrowA = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), origin, 3.36, 0xff4757, 0.6, 0.3);
+      arrowB = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), origin, 3.36, 0x2ed573, 0.6, 0.3);
+      arrowC = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), origin, 3.36, 0x5352ed, 0.6, 0.3);
+      arrowA.visible = false; arrowB.visible = false; arrowC.visible = false;
+      scene.add(arrowA, arrowB, arrowC);
+
+      for (var i = -2; i <= 2; i++) {
+        for (var j = -2; j <= 2; j++) {
+          for (var k = -2; k <= 2; k++) {
+            var mesh = new THREE.Mesh(geoAtom, matAtom);
+            mesh.visible = false;
+            mesh.scale.setScalar(0);
+            mainGroup.add(mesh);
+            atomsData.push({
+              mesh: mesh, i: i, j: j, k: k,
+              finalPos: new THREE.Vector3(SPACING * i, SPACING * j, SPACING * k),
+              startPos: new THREE.Vector3(),
+              targetScale: 0, progress: 0, delay: 0
+            });
+          }
+        }
+      }
+
+      adjustCamera();
+      window.render3DDim(window.currentActiveDim);
+      camera.position.copy(camTargets.flat);
+      controls.update();
+      window.updatePanelBorder();
+
+      new ResizeObserver(function () {
+        if (!container || !container.clientWidth) return;
+        width = container.clientWidth; height = container.clientHeight;
+        if (width === 0 || height === 0) return;
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(width, height);
+        adjustCamera();
+        window.updatePanelBorder();
+      }).observe(container);
+
+      setTimeout(function () {
+        var loading = document.getElementById("loading");
+        if (loading && !loading.innerHTML.includes("Error")) {
+          loading.style.opacity = "0";
+          setTimeout(function () { loading.remove(); }, 600);
+        }
+      }, 600);
+    }
+
+    function setFlatTarget(dim) {
+      var p = currentCfg.flat[Math.max(0, Math.min(2, dim))];
+      camTargets.flat.set(p[0], p[1], p[2]);
+    }
+
+    function adjustCamera() {
+      var mobile = window.innerWidth <= 768;
+      currentCfg = mobile ? VIEW_CONFIG.mobile : VIEW_CONFIG.desktop;
+      camTargets.iso.set(currentCfg.camIso[0], currentCfg.camIso[1], currentCfg.camIso[2]);
+      var dim = window.currentActiveDim || 0;
+      setFlatTarget(dim);
+      controls.target.set(0, currentCfg.targetY, 0);
+      camLerp = false;
+    }
+
+    function resetView() {
+      var dim = window.currentActiveDim || 0;
+      var goal = dim === 3 ? camTargets.iso : camTargets.flat;
+      camera.position.copy(goal);
+      controls.target.set(0, currentCfg.targetY, 0);
+      camLerp = false;
+      controls.update();
+    }
+    window.__resetView = resetView;
+
+    function animate() {
+      if (window.isAnimating) {
+        animFrame++;
+        var allDone = true;
+        atomsData.forEach(function (atom) {
+          if (atom.targetScale > 0) {
+            if (animFrame > atom.delay) {
+              atom.progress += 0.04;
+              if (atom.progress >= 1) atom.progress = 1; else allDone = false;
+              var p = atom.progress;
+              var eased = 1 + 2.70158 * Math.pow(p - 1, 3) + 1.70158 * Math.pow(p - 1, 2);
+              atom.mesh.position.lerpVectors(atom.startPos, atom.finalPos, Math.max(0, Math.min(eased, 1)));
+              atom.mesh.scale.setScalar(Math.max(0, Math.min(eased, 1)));
+            } else allDone = false;
+          } else if (atom.mesh.scale.x > 0) {
+            atom.progress += 0.06;
+            var p2 = 1 - atom.progress;
+            if (p2 <= 0) { p2 = 0; atom.mesh.visible = false; } else allDone = false;
+            atom.mesh.scale.setScalar(p2);
+          }
+        });
+        if (allDone) window.isAnimating = false;
+      }
+      var target = (window.currentActiveDim === 3) ? camTargets.iso : camTargets.flat;
+      if (camLerp) {
+        camera.position.lerp(target, 0.05);
+        if (camera.position.distanceTo(target) < 0.03) camLerp = false;
+      }
+      var cameraChanged = controls.update();
+      renderer.render(scene, camera);
+      return window.isAnimating || camLerp || cameraChanged;
+}
+
+    window.render3DDim = function (dim) {
+      arrowA.visible = dim >= 1;
+      arrowB.visible = dim >= 2;
+      arrowC.visible = dim >= 3;
+
+      atomsData.forEach(function (atom) {
+        var show = false;
+        if (dim === 0) show = (atom.i === 0 && atom.j === 0 && atom.k === 0);
+        else if (dim === 1) show = (atom.j === 0 && atom.k === 0);
+        else if (dim === 2) show = (atom.k === 0);
+        else if (dim === 3) show = true;
+
+        if (show) {
+          atom.targetScale = 1;
+          if (dim === 1) { atom.startPos.set(0, 0, 0); atom.delay = 8 * Math.abs(atom.i); }
+          else if (dim === 2) { atom.startPos.set(SPACING * atom.i, 0, 0); atom.delay = 12 * Math.abs(atom.j); }
+          else if (dim === 3) { atom.startPos.set(SPACING * atom.i, SPACING * atom.j, 0); atom.delay = 12 * Math.abs(atom.k); }
+          else { atom.startPos.copy(atom.finalPos); atom.delay = 0; }
+        } else {
+          atom.targetScale = 0;
+          atom.delay = 0;
+        }
+
+        if (atom.mesh.scale.x > 0.9 && show) {
+          atom.startPos.copy(atom.finalPos);
+          atom.progress = 1;
+        } else {
+          atom.progress = 0;
+          if (show) { atom.mesh.position.copy(atom.startPos); atom.mesh.visible = true; }
+        }
+      });
+
+      animFrame = 0;
+      window.isAnimating = true;
+      var flatZ = currentCfg.flat[Math.max(0, Math.min(2, dim))];
+      camTargets.flat.set(flatZ[0], flatZ[1], flatZ[2]);
+      camGoal = dim === 3 ? camTargets.iso : camTargets.flat;
+      camLerp = true;
+    };
+
+    try {
+      init();
+      window.__mlRenderLoop = window.MLRenderLoop.start({controls:controls,step:animate,active:function(){return window.isAnimating || camLerp;}});
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[translation] 启动失败:", initErr);
+    }
+  </script>
+
+</body>
+</html>

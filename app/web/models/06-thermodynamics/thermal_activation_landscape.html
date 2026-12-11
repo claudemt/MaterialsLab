@@ -1,0 +1,968 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       能量地形与热激活 · 模型专属样式（纯 Canvas 2D）
+       --------------------------------------------------------
+       物理（教材 6.6 节）：
+         Γ = ν₀ exp(−ΔG‡ / k_B T)          式 eq:arrhenius_rate
+         正向垒 ΔG‡ ；逆向垒 ΔG‡ + D        图 fig:force_barrier
+         D = G_实际 − G_平衡 （驱动力，热力学量，定方向）
+         ΔG‡                （激活能，动力学量，定快慢）
+       语义色（沿用书中 force_barrier / thermal_activation 两图）：
+         D        → --c-D    红
+         ΔG‡      → --c-B    紫
+         下凹稳定段 → --c-ok   绿
+         上凸垒段   → --c-hump 琥珀
+         亚稳井小球 → --c-ball 青   已越垒小球 → --c-prod 绿
+       ======================================================== */
+
+    :root {
+      --c-D: #ef4444;
+      --c-B: #a78bfa;
+      --c-ok: #34d399;
+      --c-hump: #f59e0b;
+      --c-ball: #22d3ee;
+      --c-prod: #10b981;
+      --theme-color: var(--c-B);
+    }
+.light-theme {
+      --c-D: #dc2626;
+      --c-B: #7c3aed;
+      --c-ok: #059669;
+      --c-hump: #d97706;
+      --c-ball: #0891b2;
+      --c-prod: #047857;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      /* 状态面板行留 150px 下限：「更多参数」展开后控件区在自己的滚动条里滚，免得把状态面板挤没 */
+      grid-template-rows: min-content minmax(150px, 1fr) minmax(0, auto);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.stage-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--text-main); }
+.stage-badge { padding: 3px 10px; border-radius: var(--radius-sm); font-size: 12px; font-family: var(--font-ui); font-weight: 800; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.3); color: var(--text-main); }
+.stage-badge.frozen { background: rgba(34,211,238,0.12); border-color: var(--c-ball); color: var(--c-ball); }
+.stage-badge.slow { background: rgba(245,158,11,0.12); border-color: var(--c-hump); color: var(--c-hump); }
+.stage-badge.fast { background: rgba(16,185,129,0.12); border-color: var(--c-ok); color: var(--c-ok); }
+.goal-box { font-size: 12px; line-height: 1.55; color: var(--text-main); background: rgba(167,139,250,0.10); border-left: 3px solid var(--c-B); border-radius: var(--radius-sm); padding: 8px 10px; }
+.light-theme .goal-box { background: rgba(124,58,237,0.08); }
+.goal-box b { color: var(--c-B); }
+.clock-box { font-size: 13px; font-weight: 700; color: var(--text-main); background: rgba(34,211,238,0.10); border: 1px dashed rgba(34,211,238,0.45); border-radius: var(--radius-sm); padding: 8px 10px; line-height: 1.5; }
+.light-theme .clock-box { background: rgba(8,145,178,0.08); border-color: rgba(8,145,178,0.4); }
+.clock-box .big { font-family: var(--font-mono); font-size: 15px; font-weight: 800; color: var(--c-ball); }
+.clock-box .sub { font-size: 12.5px; font-weight: 600; margin-top: 3px; color: var(--text-sub); }
+.clock-box .sub:empty { display: none; }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; font-size: 12.5px; color: var(--text-sub); line-height: 1.5; }
+.readout .k { font-weight: 700; white-space: nowrap; }
+.readout .v { font-family: var(--font-mono); font-weight: 700; color: var(--text-main); word-break: break-word; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 2px; padding-top: 9px; border-top: 1px dashed var(--panel-border); }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; touch-action: none; }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+/* 桌面端两个主滑块的组标题并进滑块行、代替左侧符号，省出两行高度给状态面板；
+       手机端组标题隐藏、符号照常（见下方 @media） */
+    .ctrl-section.sl { flex-direction: row; align-items: center; gap: 10px; }
+#slider-d::-moz-range-thumb { background: var(--c-D); }
+#slider-t::-moz-range-thumb { background: var(--c-hump); }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.stage-name { font-size: 16px; }
+.readout { font-size: 12.5px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<script defer src="../../assets/canvas-resize-bridge.js" data-ms-canvas-resize="1"></script>
+
+  
+  
+  
+  
+
+  
+  
+  
+  
+
+  <link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">热激活速率计算中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">能量地形与热激活</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+      <div class="stage-row">
+        <span class="stage-name" id="s-stage">缓慢</span>
+        <span class="stage-badge slow" id="s-badge">亚稳滞留</span>
+      </div>
+
+      <div class="goal-box goal" id="s-goal"></div>
+
+      <div class="clock-box" id="s-clockbox">
+        <span id="t-clock">屏幕 1 秒 = 现实</span>
+        <span class="big" id="s-clock">—</span>
+        <div class="sub" id="s-clock2"></div>
+      </div>
+
+      
+      <div class="readout">
+        <span class="k" id="k-ratio">\(\Gamma\)(T)/\(\Gamma\)(300 K)</span><span class="v" id="s-ratio">—</span>
+        <span class="k" id="k-cnt">跃迁 正/逆/净</span><span class="v" id="s-cnt">0 / 0 / 0</span>
+      </div>
+
+      
+      <div class="legend-row">
+        <div class="legend-item"><div class="dot dOk"></div><span id="t-legOk">下凹·稳定</span></div>
+        <div class="legend-item"><div class="dot dHump"></div><span id="t-legHump">上凸·垒顶</span></div>
+        <div class="legend-item"><div class="dot dBall"></div><span id="t-legBall">亚稳井中</span></div>
+        <div class="legend-item"><div class="dot dProd"></div><span id="t-legProd">已越垒</span></div>
+      </div>
+
+      <div class="readout mp-fold">
+        <span class="k" id="k-gb">\(\Delta G^{\ddagger}\)</span><span class="v" id="s-gb">1.00 eV</span>
+        <span class="k" id="k-dd">D</span><span class="v" id="s-dd">0.20 eV</span>
+        <span class="k" id="k-tt">T</span><span class="v" id="s-tt">300 K</span>
+        <span class="k" id="k-kt">\(k_{BT}\)</span><span class="v" id="s-kt">0.0259 eV</span>
+        <span class="k" id="k-gf">正向 \(\Gamma\)</span><span class="v" id="s-gf" data-no-math="1">—</span>
+        <span class="k" id="k-gr">逆向 \(\Gamma\)′</span><span class="v" id="s-gr" data-no-math="1">—</span>
+        <span class="k" id="k-tau">\(\tau\) = 1/\(\Gamma\)</span><span class="v" id="s-tau">—</span>
+        <span class="k" id="k-slope">ln \(\Gamma\) 斜率</span><span class="v" id="s-slope" data-no-math="1">—</span>
+        <span class="k" id="k-occ">右井小球</span><span class="v" id="s-occ">0 / 40</span>
+        <span class="k" id="k-eqf">平衡右井占比</span><span class="v" id="s-eqf">—</span>
+      </div>
+      <div class="legend-row mp-fold">
+        <div class="legend-item"><div class="dot dD"></div><span id="t-legD">驱动力 D</span></div>
+        <div class="legend-item"><div class="dot dB"></div><span id="t-legB">能垒 \(\Delta G^{\ddagger}\)</span></div>
+      </div>
+
+      <div class="status-desc note" id="s-note"></div><p class="status-fine">同一 ξ 坐标下的场为相对 Boltzmann 权重 exp[−G(ξ)/(kBT)]，以右井 G=0 为参考，未对 ξ 归一化。小球越垒动画使用加速时钟，屏幕时间不是物理时间。</p>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="render-canvas"></canvas>
+    </div>
+
+    
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-section sl">
+        <div class="ctrl-label" id="l-gb">能垒 \(\Delta G^{\ddagger}\)</div>
+        <div class="slider-item">
+          <span class="lab">\(\Delta G^{\ddagger}\)</span>
+          <input type="range" id="slider-gb" min="0.2" max="3" step="0.05" value="1">
+          <span class="val-display" id="val-gb">1.00 eV</span>
+        </div>
+      </div>
+      <div class="ctrl-section sl">
+        <div class="ctrl-label" id="l-tt">温度 T</div>
+        <div class="slider-item">
+          <span class="lab">T</span>
+          <input type="range" id="slider-t" min="250" max="2000" step="5" value="300">
+          <span class="val-display" id="val-t">300 K</span>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-preset">常用预设</div>
+        <div class="chip-row three">
+          <div class="chip preset" id="preset-book" onclick="applyPreset('book')"><span id="p-book">标准算例</span></div>
+          <div class="chip preset" id="preset-carb" onclick="applyPreset('carb')"><span id="p-carb">渗碳</span></div>
+          <div class="chip preset" id="preset-dia" onclick="applyPreset('dia')"><span id="p-dia">金刚石</span></div>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-mode">对照与操作</div>
+        <div class="chip-row three">
+          <div class="chip" id="chip-cmp" onclick="toggleCompare()"><span id="c-cmp">同一时钟对照</span></div>
+          <div class="chip" id="chip-play" onclick="togglePlay()"><span id="c-play">⏸ 暂停</span></div>
+          <div class="chip" id="chip-reset" onclick="resetBalls()"><span id="c-reset">↺ 重置</span></div>
+        </div>
+      </div>
+      
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-dd">驱动力 D</div>
+        <div class="slider-item">
+          <span class="lab">D</span>
+          <input type="range" id="slider-d" min="0" max="1" step="0.02" value="0.2">
+          <span class="val-display" id="val-d">0.20 eV</span>
+        </div>
+        <div class="chip-row">
+          <div class="chip" id="chip-d0" onclick="setD0()"><span id="c-d0">令 D = 0</span></div>
+        </div>
+      </div>
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-ex">更多预设</div>
+        <div class="chip-row">
+          <div class="chip preset" id="preset-ex" onclick="applyPreset('ex')"><span id="p-ex">速率比算例</span></div>
+        </div>
+      </div>
+      
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-view">显示</div>
+        <div class="chip-row">
+          <div class="chip" id="chip-arr" onclick="toggleArr()"><span id="c-arr">阿伦尼乌斯图</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    // ================= 多语言字典 =================
+    var LANG = {
+      zh: {
+        loading: "热激活速率计算中...",
+        title: "能量地形与热激活",status: "当前状态",
+        goal: "升温几乎不改变尝试频率 ν₀，只让每次尝试更容易成功；<b>D 定方向、ΔG‡ 定快慢</b>。",
+        clock: "屏幕 1 秒 = 现实",
+        kGb: "ΔG‡", kDd: "D", kTt: "T", kKt: "k<sub>B</sub>T",
+        kGf: "正向 Γ", kGr: "逆向 Γ′", kTau: "τ = 1/Γ",
+        kRatio: "Γ(T)/Γ(300 K)", kSlope: "ln Γ 斜率", kCnt: "跃迁 正/逆/净",
+        kOcc: "右井小球", kEqf: "平衡右井占比",
+        legD: "驱动力 D", legB: "能垒 ΔG‡", legOk: "下凹·稳定",
+        legHump: "上凸·垒顶", legBall: "亚稳井中", legProd: "已越垒",
+        lGb: "能垒 ΔG‡", lDd: "驱动力 D", lTt: "温度 T",
+        lPreset: "常用预设", lMode: "对照与操作", lEx: "更多预设", lView: "显示",
+        pBook: "标准算例", pEx: "速率比算例", pCarb: "渗碳", pDia: "金刚石",
+        cCmp: "同一时钟对照", cD0: "令 D = 0", cReset: "↺ 重置", cArr: "阿伦尼乌斯图",
+        cPlay: "⏸ 暂停", cPause: "▶ 继续",
+        stFrozen: "实际冻结", stSlow: "缓慢", stMod: "可观测", stFast: "近乎瞬时",
+        bdFrozen: "地质时间尺度", bdSlow: "需保温等待", bdMod: "实验室尺度", bdFast: "垒几乎不挡路",
+        note: "地形形状为示意（余弦拼接），只有垒高 ΔG‡ 与落差 D 按滑块精确取值；井内抖动幅度按能量均分 √(k<sub>B</sub>T/G″) 缩放。ΔG‡ 是<b>单次原子事件</b>的垒，ν₀ = 10¹³ s⁻¹ 是原子尝试频率——金刚石→石墨这类需要协同重构的宏观转变，实际比单原子图像还要慢得多。拖 ΔG‡ 看阿伦尼乌斯直线变陡，拖 T 看工作点滑动。曲率符号与调幅分解见 <a href=\"regular_solution_Gx.html\">规则溶液 G-x 曲线</a>。",
+        axG: "自由能 G", axXi: "反应坐标 ξ", axInvT: "1/T (10⁻³ K⁻¹)", axLnG: "ln Γ",
+        cvMeta: "亚稳态", cvEq: "平衡态", cvTop: "垒顶（活化态）",
+        arrTitle: "阿伦尼乌斯图  ln Γ – 1/T",
+        slopeLbl: "斜率 = −ΔG‡/k_B",
+        oneSec: "Γ = 1 s⁻¹（每秒一次）",
+        cold: "冷", hot: "热", sameClock: "同一真实时钟",
+        waitOn: "冷侧每 ",
+        waitOn2: "（屏幕时间）才跳一次",
+        eqSame: "D = 0：正逆速率相等，净演化停住",
+        cmpNarrow: "窄屏对照模式下已隐藏阿伦尼乌斯图。",
+        perMol: " kJ/mol", years: "年", sec: "秒"
+      },
+      en: {
+        loading: "Computing activation rates...",
+        title: "Energy Landscape & Thermal Activation",status: "Current state",
+        goal: "Heating leaves the attempt frequency &nu;<sub>0</sub> almost unchanged; it only makes each attempt likelier to succeed. <b>D sets direction, &Delta;G&Dagger; sets speed</b>.",
+        clock: "1 s on screen =",
+        kGb: "&Delta;G&Dagger;", kDd: "D", kTt: "T", kKt: "k<sub>B</sub>T",
+        kGf: "Forward &Gamma;", kGr: "Reverse &Gamma;&prime;", kTau: "&tau; = 1/&Gamma;",
+        kRatio: "&Gamma;(T)/&Gamma;(300 K)", kSlope: "ln &Gamma; slope", kCnt: "Jumps fwd/rev/net",
+        kOcc: "Right well", kEqf: "Eq. right fraction",
+        legD: "Driving force D", legB: "Barrier &Delta;G&Dagger;", legOk: "concave up · stable",
+        legHump: "concave down · top", legBall: "in metastable well", legProd: "crossed over",
+        lGb: "Barrier &Delta;G&Dagger;", lDd: "Driving force D", lTt: "Temperature T",
+        lPreset: "Common presets", lMode: "Compare &amp; actions", lEx: "More presets", lView: "Display",
+        pBook: "Standard case", pEx: "Rate-ratio case", pCarb: "Carburizing", pDia: "Diamond",
+        cCmp: "Same-clock compare", cD0: "Set D = 0", cReset: "↺ Reset", cArr: "Arrhenius plot",
+        cPlay: "⏸ Pause", cPause: "▶ Resume",
+        stFrozen: "Frozen", stSlow: "Slow", stMod: "Observable", stFast: "Near-instant",
+        bdFrozen: "geological timescale", bdSlow: "needs a soak", bdMod: "lab timescale", bdFast: "barrier hardly blocks",
+        note: "The landscape shape is schematic (cosine splices); only the barrier &Delta;G&Dagger; and the drop D are exact slider values. In-well jitter is scaled by equipartition &radic;(k<sub>B</sub>T/G&Prime;). &Delta;G&Dagger; is the barrier of a <b>single atomic event</b> and &nu;<sub>0</sub> = 10<sup>13</sup> s<sup>-1</sup> the attempt frequency &mdash; a cooperative macroscopic transformation such as diamond&rarr;graphite is far slower than this single-atom picture. Drag &Delta;G&Dagger; to steepen the Arrhenius line; drag T to slide the working point. For curvature signs and spinodal decomposition see <a href=\"regular_solution_Gx.html\">regular solution G-x</a>.",
+        axG: "Free energy G", axXi: "Reaction coordinate ξ", axInvT: "1/T (10⁻³ K⁻¹)", axLnG: "ln Γ",
+        cvMeta: "metastable", cvEq: "equilibrium", cvTop: "activated state",
+        arrTitle: "Arrhenius plot  ln Γ – 1/T",
+        slopeLbl: "slope = −ΔG‡/k_B",
+        oneSec: "Γ = 1 s⁻¹ (once per second)",
+        cold: "cold", hot: "hot", sameClock: "one shared real clock",
+        waitOn: "Cold side jumps every ",
+        waitOn2: " of screen time",
+        eqSame: "D = 0: equal rates, no net change",
+        cmpNarrow: "Arrhenius plot hidden in narrow compare mode.",
+        perMol: " kJ/mol", years: " yr", sec: " s"
+      }
+    };
+
+    function L() { return LANG[(window.MSE3D && MSE3D.lang) ? MSE3D.lang : "zh"] || LANG.zh; }
+    function isZh() { return !(window.MSE3D && MSE3D.lang === "en"); }
+
+    // ================= 物理常数与状态 =================
+    var KB = 8.617333262145e-5;        // eV/K, 教材 6.6 节给出
+    var NU0 = 1e13;           // s^-1, 尝试频率（教材式 eq:arrhenius_rate 的 ν₀ 量级）
+    var EV2KJ = 96.485;       // 1 eV/事件 = 96.485 kJ/mol
+    var XM = 0.16, XT = 0.50, XE = 0.84;   // 亚稳井 / 垒顶 / 全局极小 的 ξ 位置
+    var WALKT = 0.30;         // 一次跃迁的行走动画时长（屏幕秒）
+    var TARGET = 0.30;        // 自动时间倍率：最快方向每屏幕秒的平均跃迁次数
+
+    var dGb = 1.0, Dd = 0.20, Tk = 300;
+    var compare = false, playing = false, suspended = false;
+    var TS = 1;               // 每屏幕秒推进的真实秒数
+
+    function rateF(T) { return NU0 * Math.exp(-dGb / (KB * T)); }
+    function rateR(T) { return NU0 * Math.exp(-(dGb + Dd) / (KB * T)); }
+
+    // 能量地形 G(ξ)，单位 eV，右井（全局极小）取为 0
+    function wallH() { return 0.55 * dGb + 0.12; }
+    function Gof(x) {
+      var w = wallH(), s;
+      if (x < XM) { s = Math.min((XM - x) / XM, 1); return Dd + w * (1 - Math.cos(Math.PI * s)) / 2; }
+      if (x <= XT) { s = (x - XM) / (XT - XM); return Dd + dGb * (1 - Math.cos(Math.PI * s)) / 2; }
+      if (x <= XE) { s = (x - XT) / (XE - XT); return (dGb + Dd) * (1 + Math.cos(Math.PI * s)) / 2; }
+      s = Math.min((x - XE) / (1 - XE), 1); return w * (1 - Math.cos(Math.PI * s)) / 2;
+    }
+    function gTop() { return Math.max(dGb + Dd, wallH() + Dd, wallH()); }
+
+    // ================= 数字格式化 =================
+    var SUP = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "-": "⁻", "+": "" };
+    function sup(n) { var s = String(n), o = "", i; for (i = 0; i < s.length; i++) o += (SUP[s[i]] !== undefined ? SUP[s[i]] : s[i]); return o; }
+    function sci(v, digits) {
+      if (!isFinite(v)) return "∞";
+      if (v === 0) return "0";
+      var e = Math.floor(Math.log10(Math.abs(v)));
+      var m = v / Math.pow(10, e);
+      if (Math.abs(m) >= 9.995) { m /= 10; e += 1; }
+      return m.toFixed(digits === undefined ? 1 : digits) + "×10" + sup(e);
+    }
+    function num(v) {
+      if (!isFinite(v)) return "∞";
+      var a = Math.abs(v);
+      if (a === 0) return "0";
+      if (a >= 1e-2 && a < 1e5) return (a >= 100 ? v.toFixed(1) : (a >= 1 ? v.toFixed(2) : v.toFixed(3)));
+      return sci(v, 2);
+    }
+    var UZH = [[1e-15, "飞秒"], [1e-12, "皮秒"], [1e-9, "纳秒"], [1e-6, "微秒"], [1e-3, "毫秒"], [1, "秒"], [60, "分钟"], [3600, "小时"], [86400, "天"], [3.1557e7, "年"]];
+    var UEN = [[1e-15, " fs"], [1e-12, " ps"], [1e-9, " ns"], [1e-6, " µs"], [1e-3, " ms"], [1, " s"], [60, " min"], [3600, " h"], [86400, " d"], [3.1557e7, " yr"]];
+    function humanTime(s) {
+      if (!isFinite(s)) return "∞";
+      if (s <= 0) return isZh() ? "0 秒" : "0 s";
+      var zh = isZh(), U = zh ? UZH : UEN, i, k = 0;
+      if (s < U[0][0]) return sci(s, 2) + (zh ? " 秒" : " s");
+      for (i = 0; i < U.length; i++) if (s >= U[i][0]) k = i;
+      var v = s / U[k][0], unit = U[k][1];
+      if (k === U.length - 1) {           // 年
+        if (zh) {
+          if (v >= 1e12) return sci(v, 1) + " 年";
+          if (v >= 1e8) return num(v / 1e8) + " 亿年";
+          if (v >= 1e4) return num(v / 1e4) + " 万年";
+        } else if (v >= 1e5) return sci(v, 1) + " yr";
+      }
+      if (v >= 1e5) return sci(v, 1) + (zh ? " " : "") + unit.replace(/^ /, zh ? "" : " ");
+      return (v >= 100 ? v.toFixed(0) : (v >= 10 ? v.toFixed(1) : v.toFixed(2))) + (zh ? " " : "") + unit;
+    }
+
+    // ================= 小球系统 =================
+    function makeSys(T) { return { T: T, balls: [], nF: 0, nR: 0 }; }
+    var sysA = makeSys(300);   // 主地形（温度 = 滑块 T）
+    var sysB = makeSys(300);   // 对照地形（固定 300 K）
+    var NBALL = 40;
+
+    function fillSys(sys, n) {
+      sys.balls.length = 0;
+      for (var i = 0; i < n; i++) {
+        sys.balls.push({ side: 0, tside: 0, w: -1, j: 0, lane: (((i % 9) - 4) * 0.011) + (Math.random() - 0.5) * 0.006 });
+      }
+      sys.nF = 0; sys.nR = 0;
+    }
+    function resetBalls() {
+      NBALL = (window.innerWidth <= 768) ? 24 : 40;
+      fillSys(sysA, NBALL); fillSys(sysB, NBALL);
+      if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(12);
+    }
+    window.resetBalls = resetBalls;
+
+    function sigma(side, T) {
+      // 简谐井内的均方涨落：⟨δξ²⟩ = k_BT / G″，G″ 由余弦地形解析给出
+      var g2 = (side === 0 ? dGb : (dGb + Dd)) * Math.PI * Math.PI / (2 * (XT - XM) * (XT - XM));
+      if (g2 < 1e-6) g2 = 1e-6;
+      return Math.min(Math.sqrt(KB * T / g2), 0.055);
+    }
+
+    function stepSys(sys, dtSim, dtScr) {
+      var rf = NU0 * Math.exp(-dGb / (KB * sys.T));
+      var rr = NU0 * Math.exp(-(dGb + Dd) / (KB * sys.T));
+      var pF = 1 - Math.exp(-rf * dtSim), pR = 1 - Math.exp(-rr * dtSim);
+      var s0 = sigma(0, sys.T), s1 = sigma(1, sys.T);
+      var b, i, sg, lim;
+      for (i = 0; i < sys.balls.length; i++) {
+        b = sys.balls[i];
+        if (b.w >= 0) {
+          b.w += dtScr / WALKT;
+          if (b.w >= 1) { b.w = -1; b.side = b.tside; b.j = 0; }
+          continue;
+        }
+        sg = (b.side === 0) ? s0 : s1; lim = 2.4 * sg;
+        b.j = b.j * 0.86 + (Math.random() - 0.5) * sg * 0.55;
+        if (b.j > lim) b.j = lim; else if (b.j < -lim) b.j = -lim;
+        if (Math.random() < (b.side === 0 ? pF : pR)) {
+          b.w = 0; b.tside = 1 - b.side;
+          if (b.side === 0) sys.nF++; else sys.nR++;
+        }
+      }
+    }
+    function occRight(sys) { var c = 0, i; for (i = 0; i < sys.balls.length; i++) { var b = sys.balls[i]; if ((b.w >= 0 ? b.tside : b.side) === 1) c++; } return c; }
+
+    // ================= 画布 =================
+    var canvas = document.getElementById("render-canvas");
+    var ctx = canvas.getContext("2d");
+    var CW = 0, CH = 0;
+    var rectA = null, rectB = null, rectArr = null;
+
+    var SCHEME_DARK = {
+      axis: "#cbd5e1", grid: "rgba(255,255,255,0.07)", tmain: "#f8fafc", tsub: "#bbcdd9", D: "#ef4444", B: "#a78bfa", ok: "#34d399", hump: "#f59e0b",
+      ball: "#22d3ee", prod: "#10b981", dash: "rgba(255,255,255,0.22)",
+      arrLine: "#a78bfa", pt: "#ffffff", panel: "rgba(255,255,255,0.035)"
+    };
+    var SCHEME_LIGHT = {
+      axis: "#334155", grid: "rgba(0,0,0,0.07)", tmain: "#1a1a2e", tsub: "#46566a", D: "#dc2626", B: "#7c3aed", ok: "#059669", hump: "#d97706",
+      ball: "#0891b2", prod: "#047857", dash: "rgba(0,0,0,0.22)",
+      arrLine: "#7c3aed", pt: "#1a1a2e", panel: "rgba(0,0,0,0.03)"
+    };
+    var scheme = SCHEME_DARK;
+
+    // canvas 不解析 CSS 变量 —— 字体栈必须写死
+    var FSTACK = '"Inter","Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif';
+    function setFont(w, px) { ctx.font = w + " " + Math.max(14, px) + "px " + FSTACK; }
+
+    function handleResize() {
+      var wrap = document.getElementById("graph-wrapper");
+      if (!wrap) return;
+      var w = wrap.clientWidth, h = wrap.clientHeight;
+      if (!w || !h) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      CW = w; CH = h;
+      layout(w, h);
+    }
+    // 阿伦尼乌斯图开关（「更多参数 · 显示」）：null = 自动——宽画布与地形并排显示；
+    // 手机窄画布只画主图（能量地形），免得两张图上下拼各剩一半高。true / false = 用户点过开关
+    var arrPref = null;
+    function arrOn(narrow) { return arrPref === null ? !narrow : arrPref; }
+    window.toggleArr = function () {
+      arrPref = !arrOn(CW < 700);
+      handleResize();
+      if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(12);
+    };
+
+    function layout(W, H) {
+      var p = 10, narrow = W < 700, showArr = arrOn(narrow);
+      var ca = document.getElementById("chip-arr");
+      if (ca) ca.classList.toggle("active", showArr);
+      if (compare) {
+        if (narrow) {
+          var hh = (H - 3 * p) / 2;
+          rectA = { x: p, y: p, w: W - 2 * p, h: hh };
+          rectB = { x: p, y: p * 2 + hh, w: W - 2 * p, h: hh };
+          rectArr = null;
+        } else {
+          var top = showArr ? Math.max(150, H * 0.60) : H - p, ww = (W - 3 * p) / 2;
+          rectB = { x: p, y: p, w: ww, h: top - p };
+          rectA = { x: 2 * p + ww, y: p, w: ww, h: top - p };
+          rectArr = (showArr && H - top > 110) ? { x: p, y: top + p, w: W - 2 * p, h: H - top - 2 * p } : null;
+        }
+      } else {
+        rectB = null;
+        if (!showArr) {
+          rectA = { x: p, y: p, w: W - 2 * p, h: H - 2 * p };
+          rectArr = null;
+        } else if (narrow) {
+          var hA = H * 0.60;
+          rectA = { x: p, y: p, w: W - 2 * p, h: hA - p };
+          rectArr = { x: p, y: hA + p, w: W - 2 * p, h: H - hA - 2 * p };
+        } else {
+          var wA = (W - 3 * p) * 0.62;
+          rectA = { x: p, y: p, w: wA, h: H - 2 * p };
+          rectArr = { x: 2 * p + wA, y: p, w: W - wA - 3 * p, h: H - 2 * p };
+        }
+      }
+    }
+
+    // 曲线采样缓存（避免每帧新建数组）
+    var NS = 200;
+    var gArr = new Float64Array(NS + 1), pxArr = new Float64Array(NS + 1), pyArr = new Float64Array(NS + 1);
+
+    function landY(r, g, gmin, gmax) { return r.y + r.ih * (1 - (g - gmin) / (gmax - gmin)); }
+
+    function drawLandscape(r, sys, label, showAnnot) {
+      var ml = 46, mr = 14, mt = 42, mb = 24, stripH = Math.max(66, Math.min(116, r.h*.22));
+      var ix = r.x + ml, iy = r.y + mt, iw = Math.max(50, r.w - ml - mr), ih = Math.max(50, r.h - mt - mb - stripH - 30);
+      var R = { x: ix, y: iy, w: iw, ih: ih };
+      var gmax = gTop() * 1.16, gmin = -gmax * 0.06;
+      var i, xi;
+
+      ctx.save();
+      // 背景与坐标框
+      ctx.fillStyle = scheme.panel;
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.strokeStyle = scheme.grid; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(ix, iy); ctx.lineTo(ix, iy + ih); ctx.lineTo(ix + iw, iy + ih); ctx.stroke();
+
+      // 采样
+      for (i = 0; i <= NS; i++) {
+        xi = i / NS; gArr[i] = Gof(xi);
+        pxArr[i] = ix + xi * iw;
+        pyArr[i] = landY(R, gArr[i], gmin, gmax);
+      }
+
+      // 水平参考虚线：G_eq = 0、G_m = D、垒顶
+      ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.strokeStyle = scheme.dash;
+      var yEq = landY(R, 0, gmin, gmax), yM = landY(R, Dd, gmin, gmax), yTop = landY(R, dGb + Dd, gmin, gmax);
+      [yEq, yM, yTop].forEach(function (yy) { ctx.beginPath(); ctx.moveTo(ix, yy); ctx.lineTo(ix + iw, yy); ctx.stroke(); });
+      ctx.setLineDash([]);
+
+      // 曲线：按曲率符号分段着色
+      ctx.lineWidth = 3; ctx.lineJoin = "round"; ctx.lineCap = "round";
+      var curSign = 0, started = false;
+      for (i = 1; i < NS; i++) {
+        var c2 = gArr[i - 1] - 2 * gArr[i] + gArr[i + 1];
+        var s = (c2 < -1e-9) ? -1 : 1;
+        if (s !== curSign) {
+          if (started) ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(pxArr[i - 1], pyArr[i - 1]);
+          ctx.strokeStyle = (s < 0) ? scheme.hump : scheme.ok;
+          curSign = s; started = true;
+        }
+        ctx.lineTo(pxArr[i], pyArr[i]);
+      }
+      if (started) { ctx.lineTo(pxArr[NS], pyArr[NS]); ctx.stroke(); }
+
+      // 标注 D（红）与 ΔG‡（紫）
+      if (showAnnot) {
+        var xD = ix + XE * iw + 0.055 * iw;
+        if (Dd > 1e-6) vArrow(xD, yM, yEq, scheme.D, "D = " + Dd.toFixed(2) + " eV");
+        var xB = ix + XT * iw - 0.10 * iw;
+        vArrow(xB, yTop, yM, scheme.B, "ΔG‡ = " + dGb.toFixed(2) + " eV");
+      }
+
+      // 井/垒位置标签
+      setFont("600", 13); ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillStyle = scheme.tsub;
+      ctx.fillText(L().cvMeta, ix + XM * iw, iy + ih + 5);
+      ctx.fillText(L().cvTop, ix + XT * iw, iy + ih + 5);
+      ctx.fillText(L().cvEq, ix + XE * iw, iy + ih + 5);
+
+      // 轴名
+      ctx.textAlign = "left"; ctx.fillStyle = scheme.tsub; setFont("700", 10.5);
+      ctx.save(); ctx.translate(r.x + 12, iy + ih / 2); ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(L().axG + " (eV)", 0, 0); ctx.restore();
+      ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+      // 窄画布上井名「平衡态」与轴名会叠在一起：相撞时轴名下移一行（仍在面板内）
+      var axW = ctx.measureText(L().axXi).width, eqHalf = ctx.measureText(L().cvEq).width / 2;
+      ctx.fillText(L().axXi, ix + iw, (ix + XE * iw + eqHalf + 4 > ix + iw - axW) ? iy + ih + 30 : iy + ih + 22);
+
+      // Canonical relative weight on the same reaction coordinate. This is
+      // exp[-G/(kBT)] relative to the right minimum, not an animation speed.
+      var sy=iy+ih+31,sh=stripH,base=sy+sh,amp=sh-24;
+      ctx.strokeStyle=scheme.grid;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(ix,base);ctx.lineTo(ix+iw,base);ctx.stroke();
+      ctx.fillStyle=scheme.tsub;setFont("600",13);ctx.textAlign="left";ctx.textBaseline="top";ctx.fillText("exp(−G/kBT)",ix,sy);ctx.textAlign="right";ctx.fillText("1",ix-7,sy+20);ctx.fillText("0",ix-7,base-11);
+      ctx.beginPath();ctx.moveTo(ix,base);for(i=0;i<=NS;i++)ctx.lineTo(pxArr[i],base-amp*Math.exp(-gArr[i]/(KB*sys.T)));ctx.lineTo(ix+iw,base);ctx.closePath();
+      ctx.fillStyle=scheme.prod;ctx.globalAlpha=.18;ctx.fill();ctx.globalAlpha=1;
+      ctx.beginPath();for(i=0;i<=NS;i++){var wy=base-amp*Math.exp(-gArr[i]/(KB*sys.T));if(i)ctx.lineTo(pxArr[i],wy);else ctx.moveTo(pxArr[i],wy);}ctx.strokeStyle=scheme.prod;ctx.lineWidth=2.4;ctx.stroke();
+      ctx.setLineDash([3,4]);ctx.strokeStyle=scheme.dash;ctx.lineWidth=1;[XM,XT,XE].forEach(function(q){ctx.beginPath();ctx.moveTo(ix+q*iw,iy);ctx.lineTo(ix+q*iw,base);ctx.stroke();});ctx.setLineDash([]);
+
+      // 小球
+      var Rb = Math.max(3.2, Math.min(5.6, iw / 90));
+      var k, b, xx, gg, yy;
+      for (k = 0; k < sys.balls.length; k++) {
+        b = sys.balls[k];
+        if (b.w >= 0) {
+          var t = b.w, st = t * t * (3 - 2 * t);
+          var x0 = (b.side === 0 ? XM : XE) + b.lane, x1 = (b.tside === 0 ? XM : XE) + b.lane;
+          // 残影
+          for (var q = 3; q >= 1; q--) {
+            var tp = t - q * 0.17; if (tp <= 0) continue;
+            var sp = tp * tp * (3 - 2 * tp), xp = x0 + (x1 - x0) * sp;
+            ctx.globalAlpha = 0.10 + 0.07 * (3 - q);
+            dot(ix + xp * iw, landY(R, Gof(xp), gmin, gmax) - Rb, Rb * 0.85, b.side === 0 ? scheme.ball : scheme.prod);
+          }
+          ctx.globalAlpha = 1;
+          xx = x0 + (x1 - x0) * st;
+          gg = Gof(xx); yy = landY(R, gg, gmin, gmax) - Rb;
+          dot(ix + xx * iw, yy, Rb, scheme.hump);
+        } else {
+          xx = (b.side === 0 ? XM : XE) + b.lane + b.j;
+          if (xx < 0.02) xx = 0.02; else if (xx > 0.98) xx = 0.98;
+          gg = Gof(xx); yy = landY(R, gg, gmin, gmax) - Rb;
+          dot(ix + xx * iw, yy, Rb, b.side === 0 ? scheme.ball : scheme.prod);
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      if(sys===sysA){var snapshot=JSON.stringify({T:Tk,barrier:dGb,driving:Dd,kBT:KB*Tk,weightLeft:Math.exp(-Dd/(KB*Tk)),weightSaddle:Math.exp(-(dGb+Dd)/(KB*Tk)),rateF:rateF(Tk),rateR:rateR(Tk),playing:playing,jumpsForward:sysA.nF,jumpsReverse:sysA.nR,occupiedRight:occRight(sysA)});if(canvas.dataset.physicalState!==snapshot)canvas.dataset.physicalState=snapshot;}
+      // 面板标题与读数
+      setFont("650", 14); ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillStyle = scheme.tmain;
+      ctx.fillText(label, ix, r.y + 6);
+      var rf = NU0 * Math.exp(-dGb / (KB * sys.T));
+      var labW = ctx.measureText(label).width;
+      setFont("700", 10.5); ctx.fillStyle = scheme.tsub; ctx.textAlign = "right";
+      var hdr = "Γ = " + sci(rf, 2) + " s" + sup(-1);
+      var hdrR = ix + iw;
+      // 窄画布放不下同一行时，读数换到标题下一行（仍在曲线顶之上）
+      var hdrY = (labW + ctx.measureText(hdr).width + 12 > hdrR - ix) ? r.y + 24 : r.y + 7;
+      ctx.fillText(hdr, hdrR, hdrY);
+      ctx.restore();
+
+      function dot(cx, cy, rad, col) {
+        ctx.beginPath(); ctx.arc(cx, cy, rad, 0, 6.2832);
+        ctx.fillStyle = col; ctx.fill();
+      }
+      function vArrow(x, yA, yB, col, txt) {
+        ctx.save();
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(x, yA); ctx.lineTo(x, yB); ctx.stroke();
+        var a = 4.5;
+        ctx.beginPath(); ctx.moveTo(x, yA); ctx.lineTo(x - a, yA + a * 1.5); ctx.lineTo(x + a, yA + a * 1.5); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x, yB); ctx.lineTo(x - a, yB - a * 1.5); ctx.lineTo(x + a, yB - a * 1.5); ctx.closePath(); ctx.fill();
+        setFont("800", 11); ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        var tx = x + 7, tw = ctx.measureText(txt).width;
+        if (tx + tw > ix + iw) { ctx.textAlign = "right"; tx = x - 7; }
+        ctx.fillText(txt, tx, (yA + yB) / 2);
+        ctx.restore();
+      }
+    }
+
+    function drawArrhenius(r) {
+      // One readable physical axis; the current temperature labels its point.
+      var ml = 50, mr = 16, mt = 36, mb = 48;
+      var ix = r.x + ml, iy = r.y + mt, iw = Math.max(60, r.w - ml - mr), ih = Math.max(50, r.h - mt - mb);
+      var X0 = 0.4, X1 = 3.8;                      // 1/T，单位 10⁻³ K⁻¹
+      var slope = -dGb / KB;                        // K
+      function lnG(u) { return Math.log(NU0) + slope * (u / 1000); }
+      var yHi = Math.log(NU0) + 2.5;
+      var yLo = Math.min(lnG(X1) - 3, -4);
+      var mapX = function (u) { return ix + (u - X0) / (X1 - X0) * iw; };
+      var mapY = function (v) { return iy + ih * (1 - (v - yLo) / (yHi - yLo)); };
+
+      ctx.save();
+      ctx.fillStyle = scheme.panel; ctx.fillRect(r.x, r.y, r.w, r.h);
+      setFont("800", 12); ctx.fillStyle = scheme.tmain; ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText("ln(Γ / s⁻¹)", ix, r.y + 7);
+
+      // 网格与刻度
+      ctx.strokeStyle = scheme.grid; ctx.lineWidth = 1;
+      var tks = [0.5, 1.5, 2.5, 3.5], i;
+      setFont("600", 10); ctx.fillStyle = scheme.tsub; ctx.textAlign = "center"; ctx.textBaseline = "top";
+      for (i = 0; i < tks.length; i++) {
+        var xx = mapX(tks[i]);
+        ctx.beginPath(); ctx.moveTo(xx, iy); ctx.lineTo(xx, iy + ih); ctx.stroke();
+        ctx.fillText(tks[i].toFixed(1), xx, iy + ih + 4);
+      }
+      ctx.strokeStyle = scheme.axis; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(ix, iy); ctx.lineTo(ix, iy + ih); ctx.lineTo(ix + iw, iy + ih); ctx.stroke();
+
+      // y 刻度
+      var span = yHi - yLo, stepY = Math.pow(10, Math.floor(Math.log10(span / 4)));
+      var cands = [1, 2, 5, 10, 20, 50], j;
+      for (j = 0; j < cands.length; j++) { if (span / (stepY * cands[j]) <= 5) { stepY = stepY * cands[j]; break; } }
+      setFont("600", 10); ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      var v0 = Math.ceil(yLo / stepY) * stepY;
+      for (var v = v0; v <= yHi; v += stepY) {
+        var yy = mapY(v);
+        ctx.strokeStyle = scheme.grid; ctx.beginPath(); ctx.moveTo(ix, yy); ctx.lineTo(ix + iw, yy); ctx.stroke();
+        ctx.fillStyle = scheme.tsub; ctx.fillText(String(Math.round(v)), ix - 6, yy);
+      }
+
+      // Γ = 1 s⁻¹ 参考线
+      if (0 > yLo && 0 < yHi) {
+        ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = scheme.hump; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(ix, mapY(0)); ctx.lineTo(ix + iw, mapY(0)); ctx.stroke();
+        setFont("700", 10); ctx.fillStyle = scheme.hump; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+        ctx.fillText(L().oneSec, ix + 4, mapY(0) - 2); ctx.restore();
+      }
+
+      // 阿伦尼乌斯直线
+      ctx.strokeStyle = scheme.arrLine; ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      var yA = lnG(X0), yB = lnG(X1);
+      var ya = Math.max(Math.min(yA, yHi), yLo), yb = Math.max(Math.min(yB, yHi), yLo);
+      var ua = X0 + (ya - yA) / (yB - yA) * (X1 - X0);
+      var ub = X0 + (yb - yA) / (yB - yA) * (X1 - X0);
+      ctx.moveTo(mapX(ua), mapY(ya)); ctx.lineTo(mapX(ub), mapY(yb)); ctx.stroke();
+
+      // 工作点
+      function pt(T, col, lbl) {
+        var u = 1000 / T; if (u < X0 || u > X1) return;
+        var v = lnG(u); if (v < yLo || v > yHi) return;
+        var px = mapX(u), py = mapY(v);
+        ctx.beginPath(); ctx.arc(px, py, 5.2, 0, 6.2832); ctx.fillStyle = col; ctx.fill();
+        ctx.strokeStyle = scheme.pt; ctx.lineWidth = 1.5; ctx.stroke();
+        setFont("800", 10.5); ctx.fillStyle = scheme.tmain; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+        var rightFits = px + 8 + ctx.measureText(lbl).width < ix + iw;
+        ctx.textAlign = rightFits ? "left" : "right";
+        ctx.fillText(lbl, px + (rightFits ? 8 : -8), py - 7);
+      }
+      if (compare) { pt(300, scheme.ball, "300 K"); pt(Tk, scheme.D, Math.round(Tk) + " K"); }
+      else pt(Tk, scheme.D, Math.round(Tk) + " K");
+
+      // 轴名
+      setFont("700", 10.5); ctx.fillStyle = scheme.tsub; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+      ctx.fillText(L().axInvT, ix + iw, iy + ih + mb - 2);
+      ctx.restore();
+    }
+
+    function drawFrame() {
+      ctx.clearRect(0, 0, CW, CH);
+      if (!rectA) return;
+      if (compare) {
+        drawLandscape(rectB, sysB, "T = 300 K · " + L().cold, false);
+        drawLandscape(rectA, sysA, "T = " + Math.round(Tk) + " K · " + L().hot, true);
+        // 同一时钟徽标
+        setFont("800", 11); ctx.fillStyle = scheme.tsub; ctx.textAlign = "center"; ctx.textBaseline = "top";
+        ctx.fillText("⏱ " + L().sameClock, CW / 2, 2);
+      } else {
+        drawLandscape(rectA, sysA, "T = " + Math.round(Tk) + " K", true);
+      }
+      if (rectArr) drawArrhenius(rectArr);
+      else if (compare && arrOn(CW < 700)) {   // 只在用户要看阿伦尼乌斯图、对照模式又放不下时提示
+        setFont("600", 10.5); ctx.fillStyle = scheme.tsub; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+        ctx.fillText(L().cmpNarrow, CW / 2, CH - 3);
+      }
+    }
+
+    // ================= 状态面板 =================
+    function txt(id, s) { var e = document.getElementById(id); if (e) e.textContent = s; }
+    function html(id, s) { var e = document.getElementById(id); if (e) e.innerHTML = s; }
+
+    function updateStatus() {
+      var t = L();
+      var rf = rateF(Tk), rr = rateR(Tk), tau = 1 / rf;
+      var r300 = rateF(300);
+
+      // 阶段徽标
+      var stage, badge, cls;
+      if (tau > 3.156e9) { stage = t.stFrozen; badge = t.bdFrozen; cls = "frozen"; }
+      else if (tau > 60) { stage = t.stSlow; badge = t.bdSlow; cls = "slow"; }
+      else if (tau > 1e-4) { stage = t.stMod; badge = t.bdMod; cls = "fast"; }
+      else { stage = t.stFast; badge = t.bdFast; cls = "fast"; }
+      txt("s-stage", stage);
+      var be = document.getElementById("s-badge");
+      be.textContent = badge; be.className = "stage-badge " + cls;
+
+      // 时间倍率
+      txt("s-clock", humanTime(TS));
+      var c2 = document.getElementById("s-clock2");
+      if (compare) {
+        var rfc = rateF(300);
+        var waitScreen = 1 / (rfc * TS);
+        c2.textContent = t.waitOn + humanTime(waitScreen) + t.waitOn2;
+      } else if (Dd < 1e-9) {
+        c2.textContent = t.eqSame;
+      } else {
+        c2.textContent = "";
+      }
+
+      txt("s-gb", dGb.toFixed(2) + " eV (" + (dGb * EV2KJ).toFixed(0) + t.perMol + ")");
+      txt("s-dd", Dd.toFixed(2) + " eV (" + (Dd * EV2KJ).toFixed(1) + t.perMol + ")");
+      txt("s-tt", Math.round(Tk) + " K (" + Math.round(Tk - 273.15) + " °C)");
+      txt("s-kt", (KB * Tk).toFixed(4) + " eV");
+      txt("s-gf", sci(rf, 2) + " s" + sup(-1));
+      txt("s-gr", sci(rr, 2) + " s" + sup(-1));
+      txt("s-tau", humanTime(tau));
+      txt("s-ratio", (rf / r300 >= 1 ? sci(rf / r300, 1) : sci(rf / r300, 2)));
+      txt("s-slope", sci(-dGb / KB, 2) + " K");
+      var net = sysA.nF - sysA.nR;
+      txt("s-cnt", sysA.nF + " / " + sysA.nR + " / " + net);
+      txt("s-occ", occRight(sysA) + " / " + sysA.balls.length);
+      var fr = 1 / (1 + Math.exp(-Dd / (KB * Tk)));
+      txt("s-eqf", (fr * 100).toFixed(1) + " %");
+    }
+
+    function updateTranslations() {
+      var t = L();
+      txt("loading", t.loading);
+      html("t-title", t.title); html("t-sub", t.sub); html("t-status", t.status);
+      html("s-goal", t.goal); html("t-clock", t.clock); html("s-note", t.note);
+      html("k-gb", t.kGb); html("k-dd", t.kDd); html("k-tt", t.kTt); html("k-kt", t.kKt);
+      html("k-gf", t.kGf); html("k-gr", t.kGr); html("k-tau", t.kTau);
+      html("k-ratio", t.kRatio); html("k-slope", t.kSlope); html("k-cnt", t.kCnt);
+      html("k-occ", t.kOcc); html("k-eqf", t.kEqf);
+      html("t-legD", t.legD); html("t-legB", t.legB); html("t-legOk", t.legOk);
+      html("t-legHump", t.legHump); html("t-legBall", t.legBall); html("t-legProd", t.legProd);
+      html("l-gb", t.lGb); html("l-dd", t.lDd); html("l-tt", t.lTt);
+      html("l-preset", t.lPreset); html("l-mode", t.lMode); html("l-ex", t.lEx); html("l-view", t.lView);
+      html("p-book", t.pBook); html("p-ex", t.pEx); html("p-carb", t.pCarb); html("p-dia", t.pDia);
+      html("c-cmp", t.cCmp); html("c-d0", t.cD0); html("c-reset", t.cReset); html("c-arr", t.cArr);
+      html("c-play", playing ? t.cPlay : t.cPause);
+      updateStatus();
+    }
+
+    // ================= 控件 =================
+    var sGb = document.getElementById("slider-gb"),
+        sDd = document.getElementById("slider-d"),
+        sTt = document.getElementById("slider-t");
+
+    function syncLabels() {
+      txt("val-gb", dGb.toFixed(2) + " eV");
+      txt("val-d", Dd.toFixed(2) + " eV");
+      txt("val-t", Math.round(Tk) + " K");
+    }
+    sGb.addEventListener("input", function () { dGb = parseFloat(sGb.value); clearPreset(); syncLabels(); updateStatus(); });
+    sDd.addEventListener("input", function () { Dd = parseFloat(sDd.value); clearPreset(); syncLabels(); updateStatus(); });
+    sTt.addEventListener("input", function () { Tk = parseFloat(sTt.value); sysA.T = Tk; clearPreset(); syncLabels(); updateStatus(); });
+
+    var PRESETS = {
+      // 教材 6.6 节式 eq:arrhenius_ratio：ΔG‡ = 1 eV，300 K → 1000 K，速率比 e^27.1 ≈ 6×10¹¹
+      book: { gb: 1.00, d: 0.20, T: 1000 },
+      // 习题 6.13：ΔG‡ = 0.8 eV，Γ600/Γ300 ≈ 5.2×10⁶（D 无教材数值，取示意值 0.20 eV）
+      ex: { gb: 0.80, d: 0.20, T: 600 },
+      // 渗碳：垒取 1.5 eV（示意量级），300 K 数万年 vs 1000 K 微秒
+      carb: { gb: 1.50, d: 0.30, T: 1000 },
+      // 金刚石→石墨：D = 2.9 kJ/mol = 0.030 eV（习题 6.14），垒取 2.5 eV（示意量级）
+      dia: { gb: 2.50, d: 0.03, T: 300 }
+    };
+    var curPreset = "";
+    function clearPreset() {
+      curPreset = "";
+      ["book", "ex", "carb", "dia"].forEach(function (k) {
+        var e = document.getElementById("preset-" + k); if (e) e.classList.remove("active");
+      });
+    }
+    window.applyPreset = function (k) {
+      var p = PRESETS[k]; if (!p) return;
+      dGb = p.gb; Dd = p.d; Tk = p.T; sysA.T = Tk;
+      sGb.value = dGb; sDd.value = Dd; sTt.value = Tk;
+      clearPreset(); curPreset = k;
+      var e = document.getElementById("preset-" + k); if (e) e.classList.add("active");
+      syncLabels(); resetBalls(); updateStatus();
+      if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(12);
+    };
+    window.setD0 = function () {
+      Dd = 0; sDd.value = 0; clearPreset(); syncLabels(); resetBalls(); updateStatus();
+      if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(12);
+    };
+    window.toggleCompare = function () {
+      compare = !compare;
+      var e = document.getElementById("chip-cmp");
+      if (e) e.classList.toggle("active", compare);
+      sysB.T = 300;
+      handleResize(); updateStatus();
+      if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(12);
+    };
+    window.togglePlay = function () {
+      playing = !playing;
+      var e = document.getElementById("chip-play");
+      if (e) e.classList.toggle("active", playing);
+      html("c-play", playing ? L().cPlay : L().cPause);
+      if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(12);
+    };
+
+    // 面板边框（移动/桌面切换）
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = "var(--theme-color)"; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = "var(--theme-color)"; panel.style.borderLeftColor = "var(--panel-border)"; }
+    };
+
+    // ================= 回调注册 =================
+    if (window.MSE3D) {
+      MSE3D.onLangChange = updateTranslations;
+      MSE3D.onThemeChange = function (theme) {
+        scheme = (theme === "light") ? SCHEME_LIGHT : SCHEME_DARK;
+        window.updatePanelBorder();
+        drawFrame();
+      };
+    }
+    window.addEventListener("resize", function () { handleResize(); window.updatePanelBorder(); });
+
+    // ================= 主循环 =================
+    var last = 0, accUI = 0, drawErr = 0;
+    window.addEventListener('ml:pause',function(){suspended=true;last=0;});
+    window.addEventListener('ml:resume',function(){suspended=false;last=0;});
+    function loop(ts) {
+      if(suspended||document.hidden){last=0;requestAnimationFrame(loop);return;}
+      var dt = last ? Math.min((ts - last) / 1000, 0.05) : 0.016;
+      last = ts;
+
+      // 自动时间倍率：由当前最快方向反推步长
+      var rMax = Math.max(rateF(Tk), compare ? rateF(300) : 0, 1e-300);
+      TS = TARGET / rMax;
+
+      if (playing) {
+        var dtSim = TS * dt;
+        stepSys(sysA, dtSim, dt);
+        if (compare) stepSys(sysB, dtSim, dt);
+      }
+
+      try { drawFrame(); }
+      catch (e) {
+        drawErr++;
+        if (drawErr <= 3) console.error("[thermal_activation_landscape] 渲染异常:", e);
+        if (drawErr === 1) {
+          ctx.clearRect(0, 0, CW, CH);
+          ctx.fillStyle = "#ff0054"; setFont("600", 13);
+          ctx.textAlign = "left"; ctx.textBaseline = "top";
+          ctx.fillText("渲染异常: " + (e.message || e), 16, 16);
+        }
+      }
+
+      accUI += dt;
+      if (accUI > 0.12) { accUI = 0; updateStatus(); }
+      requestAnimationFrame(loop);
+    }
+
+    // ================= 启动 =================
+    try {
+      scheme = (document.body.classList.contains("light-theme")) ? SCHEME_LIGHT : SCHEME_DARK;
+      resetBalls();
+      sysA.T = Tk; sysB.T = 300;
+      syncLabels();
+      updateTranslations();
+      window.updatePanelBorder();
+      handleResize();
+      requestAnimationFrame(loop);
+      setTimeout(function () {
+        var ld = document.getElementById("loading");
+        if (ld) { ld.style.opacity = "0"; setTimeout(function () { if (ld.parentNode) ld.remove(); }, 600); }
+      }, 300);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[thermal_activation_landscape] 启动失败:", initErr);
+    }
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MaterialsLab</title>
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css"><link rel="stylesheet" href="../../assets/labs.css"><link rel="stylesheet" href="../../assets/math-ui.css">
+<script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+<script defer src="../../deps/mathjax/tex-svg.js"></script>
+<script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head><body class="page lab-page lab-release"><main class="page-shell lab-shell">
+<div class="lab-grid">
+  <section class="lab-chart-panel" aria-label="实时数值可视化">
+    <div class="lab-studybar" aria-label="可视化控制">
+      <div class="lab-tabs" id="lab-tabs" role="tablist" aria-label="物理量" hidden></div>
+      <div class="lab-view-tabs" role="tablist" aria-label="版面">
+        <button type="button" class="lab-tab" data-lab-view="coupled" role="tab" aria-selected="true">联动</button>
+        <button type="button" class="lab-tab" data-lab-view="plot" role="tab" aria-selected="false" tabindex="-1">图线</button>
+        <button type="button" class="lab-tab" data-lab-view="scene" role="tab" aria-selected="false" tabindex="-1">场景</button>
+      </div>
+      <div class="lab-study-actions">
+        <button type="button" class="lab-tool" id="lab-reference" aria-label="记录参考" title="记录当前参数作为比较参考">◎</button>
+        <button type="button" class="lab-tool" id="lab-reset" aria-label="重置" title="重置">↺</button>
+      </div>
+    </div>
+    <div class="lab-chart-inner lab-coupled" data-view="coupled">
+      <div id="lab-figure" class="lab-figure" hidden></div>
+      <div class="lab-chart-frame"><svg id="lab-chart" viewBox="0 0 880 455" role="img" aria-label="交互数值曲线"></svg></div>
+    </div>
+    <div class="lab-chart-foot"><p class="lab-model-note" id="lab-model-note"></p></div>
+    <div id="lab-warning" class="lab-warning" role="alert" hidden></div>
+  </section>
+  <aside class="lab-control-panel" aria-label="交互参数">
+    <div class="lab-panel-head lab-compact-heading"><h1>化学键势阱与键刚度</h1></div>
+    <div class="lab-controls-list" id="lab-controls"></div>
+    <div class="lab-metrics" id="lab-metrics" aria-live="polite"></div>
+    <div class="lab-effects" id="lab-effects" hidden><p class="lab-effects-title">参数影响</p><div id="lab-effects-list"></div></div>
+    <div class="lab-relation" id="lab-relation" hidden></div>
+    <a class="lab-lecture-link" href="../../docs/materials-crystal-chemistry.html">对应讲义</a>
+  </aside>
+</div>
+<details class="lab-reading" aria-label="推导与材料算例">
+  <summary>公式与材料算例</summary>
+  <div class="lab-reading-inner">
+    <article class="lab-theory"><h2>理论关系</h2><div class="lab-eq">\[U(r)=D_e[1-\mathrm e^{-a(r-r_e)}]^2-D_e,\qquad k=U&#x27;&#x27;(r_e)=2D_ea^2\]</div><p>Morse 势同时描述压缩排斥、伸长软化与远距解离。平衡点曲率给出小振幅振动的弹簧常数。</p></article>
+    <article class="lab-case"><h2>材料实例</h2><p>\(D_e=4.5\,\mathrm{eV}\)、\(a=2\,\mathrm{\mathring A}^{-1}\) 时 \(k=2D_ea^2\approx 577\,\mathrm{N/m}\)。</p><div class="lab-rel"><a href="../01-bonding/interatomic_potential.html">原子间相互作用 · 三维模型</a></div></article>
+  </div>
+</details>
+</main>
+<script>window.LAB_SPEC={"id": "morse", "title": "化学键势阱与键刚度", "params": [{"key": "D", "name": "解离能 Dₑ", "min": 1, "max": 9, "step": 0.05, "value": 4.5, "unit": "eV", "caption": "", "log": false, "modes": null}, {"key": "a", "name": "势阱宽度参数 a", "min": 0.6, "max": 4, "step": 0.05, "value": 2, "unit": "Å⁻¹", "caption": "", "log": false, "modes": null}, {"key": "r0", "name": "平衡键长 rₑ", "min": 0.8, "max": 2.5, "step": 0.01, "value": 1.45, "unit": "Å", "caption": "", "log": false, "modes": null}], "series": ["势能 U(r)"], "effects": ["解离能 Dₑ ↑ → 势阱加深，键刚度线性增大", "宽度参数 a ↑ → 势阱收窄，曲率按 a² 增大", "平衡键长 rₑ ↑ → 整条曲线右移"]};</script><script src="../../assets/theme.js"></script>
+<script src="../../assets/lab_physics.js"></script><script src="../../assets/lab-observables.js"></script><script src="../../assets/lab_diagrams.js"></script><script src="../../assets/math-svg.js"></script><script defer src="../../assets/labs_ui.js"></script>
+</body></html>

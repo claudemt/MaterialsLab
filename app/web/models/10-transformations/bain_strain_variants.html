@@ -1,0 +1,1006 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "../../deps/three/three.module.min.js",
+    "three/addons/": "../../deps/three/addons/"
+  }
+}
+</script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<style>/* ========================================================
+       贝茵应变与马氏体变体 · 模型专属样式
+       对应教材 §11.9.2「马氏体的晶体学：贝茵应变与 WLR 理论」
+       语义色：
+         --c-gamma  γ 基体铁原子 / 幽灵 γ 框
+         --c-v1/2/3 三个贝茵变体（c 轴分别沿 [100]/[010]/[001]γ）
+         --c-carb   碳（c 轴向八面体间隙）
+         --c-cone   无畸变锥
+       ======================================================== */
+    :root {
+      --c-gamma: #8fa3bd;
+      --c-v1: #10b981;
+      --c-v2: #a78bfa;
+      --c-v3: #f59e0b;
+      --c-carb: #ff5c8a;
+      --c-cone: #22d3ee;
+      --theme-color: var(--c-v3);
+    }
+.light-theme {
+      --c-gamma: #56708f;
+      --c-v1: #047857;
+      --c-v2: #6d28d9;
+      --c-v3: #b45309;
+      --c-carb: #be185d;
+      --c-cone: #0e7490;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(302px, 1fr);
+      /* 状态面板只放状态行 + 三行读数 + 图例，行高按内容走（抽屉展开时最多占 48%，面板内滚动），
+         其余高度留给控件区——阶段 ③ 的控件（变体、开关、滑块、复位）在 768px 高的桌面上不用滚 */
+      grid-template-rows: min-content fit-content(48%) minmax(0, 1fr);
+      gap: 14px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+#axis-hint {
+      position: absolute; left: 12px; bottom: 10px; z-index: 5; pointer-events: none;
+      font-family: var(--font-mono); font-size: 12px; line-height: 1.5;
+      color: var(--text-muted); letter-spacing: .4px;
+    }
+.stage-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 17px; font-weight: 700; color: var(--text-main); }
+.badge { padding: 3px 8px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 800; white-space: nowrap;
+             background: rgba(128,128,128,.15); border: 1px solid rgba(128,128,128,.32); color: var(--text-main); }
+.badge.ok { background: rgba(16,185,129,.15); border-color: rgba(16,185,129,.45); color: #34d399; }
+.light-theme .badge.ok { color: #047857; }
+.badge.warn { background: rgba(245,158,11,.15); border-color: rgba(245,158,11,.45); color: #fbbf24; }
+.light-theme .badge.warn { color: #b45309; }
+.badge.quant { background: rgba(6,182,212,.14); border-color: rgba(6,182,212,.4); color: #22d3ee; }
+.light-theme .badge.quant { color: #0e7490; }
+/* 键列可换行、值列绝不换行——英文界面在 302px 最窄栏下也要读得出 */
+    .readout { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 9px; row-gap: 3px; font-size: 12px; color: var(--text-sub); line-height: 1.5; align-items: baseline; }
+.readout .k { font-weight: 700; color: var(--text-sub); min-width: 0; }
+.readout .v { font-family: var(--font-serif); font-weight: 700; color: var(--text-main); text-align: right; white-space: nowrap; }
+.readout .v.hi { color: var(--theme-color); font-size: 14px; }
+.readout .v.dim { color: var(--text-muted); font-weight: 600; }
+.ro-sep { grid-column: 1 / 3; height: 1px; background: var(--panel-border); margin: 4px 0 2px; }
+i.sym { font-family: var(--font-serif); font-style: italic; }
+.note-warn { font-size: 12px; line-height: 1.5; color: var(--c-v3); font-weight: 700; }
+.note-warn.hidden, .hidden { display: none !important; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 8px 11px; margin-top: 3px; padding-top: 8px; border-top: 1px dashed var(--panel-border); }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 7px; flex-shrink: 0; }
+@media (max-width: 768px){#app-layout {
+        display: flex; flex-direction: column; gap: 8px;
+        padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+                 calc(max(8px, env(safe-area-inset-bottom)) + 10px) max(8px, env(safe-area-inset-left));
+      }
+.stage-name { font-size: 15px; }
+.readout { font-size: 12.5px; }
+#axis-hint { font-size: 12px; }
+.stage-only { border-top: 1px dashed var(--panel-border); padding-top: 9px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">贝茵胞装配中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">贝茵应变与马氏体变体</h1>
+    </div>
+
+    <div id="graph-wrapper">
+      <div id="axis-hint"><span id="t-axis">x = [100]\(\gamma\) &nbsp; y = [010]\(\gamma\) &nbsp; z = [001]\(\gamma\)</span></div>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      
+      <div class="status-title" id="t-status">实时读数</div>
+
+      <div class="stage-row">
+        <span class="stage-name" id="s-stage">fcc 里内嵌的四方胞</span>
+        <span class="badge" id="s-phase">\(\gamma\) 奥氏体 fcc</span>
+      </div>
+
+      <div class="readout">
+        <span class="k" id="k-ca">四方度 <i class="sym">c</i>/<i class="sym">a</i></span><span class="v hi" id="v-ca">1.414</span>
+        <span class="k" id="k-ec">沿 <i class="sym">c</i> 应变</span><span class="v" id="v-ec">0.0 %</span>
+        <span class="k" id="k-ea">沿 <i class="sym">a</i> 应变</span><span class="v" id="v-ea">0.0 %</span>
+      </div>
+
+      
+      <div class="goal" id="s-goal"><b>看懂什么：</b>fcc 里本就藏着 <i class="sym">c</i>/<i class="sym">a</i>=\(\sqrt{2}\) 的四方胞，贝茵应变只是压 <i class="sym">c</i> 胀 <i class="sym">a</i>，不换邻居。</div>
+      <div class="status-desc" id="s-note">贝茵胞的 <i class="sym">a</i> 轴沿 ⟨110⟩\(\gamma\)、<i class="sym">c</i> 轴沿 [001]\(\gamma\)；把它单独抽出，就是一个 <i class="sym">c</i>/<i class="sym">a</i> = \(\sqrt{2}\) 的四方胞。</div>
+      <div class="readout mp-fold" id="ro-more">
+        <span class="k" id="k-disp">最大原子位移</span><span class="v" id="v-disp">0.000 nm</span>
+        <span class="k" id="k-nn">最近邻距离</span><span class="v" id="v-nn">0.2578 nm</span>
+        <span class="k" id="k-cell">贝茵胞 <i class="sym">a</i> × <i class="sym">c</i></span><span class="v" id="v-cell">0.2578 × 0.3646 nm</span>
+        <div class="ro-sep"></div>
+        <span class="k" id="k-c1">碳 <i class="sym">w</i><sub>C</sub> / <i class="sym">x</i><sub>C</sub></span><span class="v" id="v-c1">0 % / 0 %</span>
+        <span class="k" id="k-c2">几胞含 1 碳</span><span class="v dim" id="v-c2">—</span>
+        <div class="ro-sep"></div>
+        <span class="k" id="k-var">变体 <i class="sym">c</i> 轴</span><span class="v" id="v-var">[001]\(\gamma\)</span>
+        <span class="k" id="k-cone">无畸变锥 \(\theta\) → \(\theta\)′</span><span class="v dim" id="v-cone">—</span>
+      </div>
+      <div class="note note-warn hidden" id="s-schem">每胞画 1 个碳仅为示意，真实比例见「几胞含 1 碳」。</div>
+      <div class="mp-fold"><span class="badge quant" id="s-mode">几何定量</span></div>
+      <div class="note-small" id="s-src">长度换算取 912 ℃ 时两相的点阵常数：<i class="sym">a</i><sub>\(\gamma\)</sub> = 0.3646 nm、<i class="sym">a</i><sub>\(\alpha\)</sub> = 0.2900 nm。</div>
+
+      
+      <div class="legend-row">
+        <div class="legend-item"><div class="dot gm"></div><span id="t-lg1">\(\gamma\) 铁原子</span></div>
+        <div class="legend-item"><div class="dot bn"></div><span id="t-lg2">贝茵胞原子</span></div>
+        <div class="legend-item hidden"><div class="dot cb"></div><span id="t-lg3">碳（示意）</span></div>
+        <div class="legend-item"><div class="dot gh"></div><span id="t-lg4">\(\gamma\) 幽灵框</span></div>
+        <div class="legend-item hidden"><div class="dot cn"></div><span id="t-lg5">无畸变锥</span></div>
+      </div>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-stage">三段闸门</div>
+        <div class="chip-row">
+          <div class="chip stg active" id="stg-1" data-stage="1">① 找到胞</div>
+          <div class="chip stg" id="stg-2" data-stage="2">② 贝茵应变</div>
+          <div class="chip stg" id="stg-3" data-stage="3">③ 变体</div>
+        </div>
+      </div>
+
+      
+      <div class="ctrl-section stage-only" data-only="1" id="ctrl-s1">
+        <div class="ctrl-label" id="l-s1">内嵌贝茵胞</div>
+        <div class="chip-row">
+          <div class="chip active" id="c-hl">高亮内嵌胞</div>
+          <div class="chip" id="c-ex">抽出单独看</div>
+          <div class="chip" id="c-big">2×2×2 胞</div>
+        </div>
+      </div>
+
+      
+      <div class="ctrl-section stage-only hidden" data-only="2" id="ctrl-s2">
+        <div class="ctrl-label" id="l-s2">连续畸变</div>
+        <div class="slider-item">
+          <span class="lab" id="l-lam">应变进度</span>
+          <input type="range" id="sl-lam" min="0" max="100" step="0.5" value="0" aria-label="Bain strain progress">
+          <span class="val-display" id="vd-lam">0 %</span>
+        </div>
+        <div class="slider-item">
+          <span class="lab" id="l-wc">含碳量 <i class="sym">w</i><sub>C</sub></span>
+          <input type="range" id="sl-wc" min="0" max="1.2" step="0.01" value="0.8" aria-label="carbon content">
+          <span class="val-display" id="vd-wc">0.80 wt%</span>
+        </div>
+        <div class="chip-row">
+          <div class="chip" id="c-play">▶ 播放</div>
+          <div class="chip active" id="c-ghost">\(\gamma\) 幽灵框</div>
+        </div>
+      </div>
+
+      
+      <div class="ctrl-section stage-only hidden" data-only="3" id="ctrl-s3">
+        <div class="ctrl-label" id="l-s3">贝茵变体（进阶）</div>
+        <div class="chip-row">
+          <div class="chip var1" id="c-v1">变体 1<sub>[100]\(\gamma\)</sub></div>
+          <div class="chip var2" id="c-v2">变体 2<sub>[010]\(\gamma\)</sub></div>
+          <div class="chip var3 active" id="c-v3">变体 3<sub>[001]\(\gamma\)</sub></div>
+        </div>
+        <div class="chip-row">
+          <div class="chip" id="c-vghost">上一变体幽灵</div>
+          <div class="chip" id="c-cone">无畸变锥</div>
+        </div>
+        <div class="slider-item">
+          <span class="lab" id="l-lam3">应变进度</span>
+          <input type="range" id="sl-lam3" min="0" max="100" step="0.5" value="100" aria-label="Bain strain progress">
+          <span class="val-display" id="vd-lam3">100 %</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="chip-row"><div class="chip wide" id="c-reset">↺ 复位</div></div>
+      </div>
+    </div>
+  </div>
+
+<script type="module">
+import * as THREE from 'three';
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+/* =====================================================================
+   贝茵应变与马氏体变体  ——  教材 §11.9.2 / 图 11.11
+   ---------------------------------------------------------------------
+   物理口径（全部对齐教材，不另立记号）：
+   · 长度基准取教材例题「铁的密度与体积的变化」的 912 ℃ 数据：
+       a_γ (fcc γ-Fe)  = 0.3646 nm
+       a_α (bcc α-Fe)  = 0.2900 nm
+   · 内嵌贝茵胞：a 轴沿 ⟨110⟩γ、c 轴沿 [001]γ，
+       a_B = a_γ/√2 = 0.2578 nm，c_B = a_γ = 0.3646 nm，c/a = √2。
+   · 四方度（教材图 11.11 题注）：c/a = 1 + 0.045 w_C（w_C 以 wt% 计）。
+   · 本模型的唯一简化假设：碳只把 c 撑住，a 轴一压到底不随碳变化
+       ——即 a_α' ≡ a_α = 0.2900 nm，c_α' = a_α (1 + 0.045 w_C)。
+       由此得 ε_a = a_α/(a_γ/√2) − 1 = +12.5 %（与题注「沿 a 胀约 12 %」一致），
+       ε_c(w=0) = a_α/a_γ − 1 = −20.5 %（与题注「压到 −20 %，c/a=1」一致），
+       ε_c(c/a≈1.05) = −16.6 %（与题注「沿 c 压约 17 %」一致）。
+       真实 α′ 的 a 随碳略有收缩，此处从略，界面已注明。
+   · 原子位移按「相对本贝茵胞胞心」计算，绝不按离画面原点的距离累加。
+   · 无畸变锥（阶段 ③）为精确解：(s_a²−1)ρ² = (1−s_c²)z²，
+       θ = arctan√[(1−s_c²)/(s_a²−1)]，应变后 tanθ′ = (s_a/s_c)·tanθ。
+   ===================================================================== */
+
+var A_G   = 0.3646;                 // nm，教材 912 ℃ γ-Fe
+var A_BCC = 0.2900;                 // nm，教材 912 ℃ α-Fe
+var A_B0  = A_G / Math.SQRT2;       // 0.257812 nm，贝茵胞 a
+var S_A   = A_BCC / A_B0;           // 1.124862  → ε_a = +12.49 %
+var S_C0  = A_BCC / A_G;            // 0.795392  → ε_c(w=0) = −20.46 %
+var M_C = 12.011, M_FE = 55.845;
+
+function caFinal(w) { return 1 + 0.045 * w; }          // 教材题注
+function scFinal(w) { return S_C0 * caFinal(w); }
+function sA(lam) { return 1 + lam * (S_A - 1); }
+function sC(lam, w) { return 1 + lam * (scFinal(w) - 1); }
+
+/* ------------------------- 双语字典 ------------------------- */
+var LANG = {
+  zh: {
+    loading: "贝茵胞装配中...",
+    title: "贝茵应变与马氏体变体",axis: "x = [100]γ &nbsp; y = [010]γ &nbsp; z = [001]γ",
+    status: "实时读数",
+    stName: ["fcc 里内嵌的四方胞", "fcc → bct 的连续畸变", "三个贝茵变体与不变性"],
+    phGamma: "γ 奥氏体 fcc", phMid: "贝茵应变中", phMart: "α′ 马氏体 bct", phFerr: "α 铁素体 bcc",
+    mQuant: "几何定量",
+    kCa: '四方度 <i class="sym">c</i>/<i class="sym">a</i>',
+    kEc: '沿 <i class="sym">c</i> 应变', kEa: '沿 <i class="sym">a</i> 应变',
+    kDisp: "最大原子位移", kNn: "最近邻距离",
+    kCell: '贝茵胞 <i class="sym">a</i> × <i class="sym">c</i>',
+    kC1: '碳 <i class="sym">w</i><sub>C</sub> / <i class="sym">x</i><sub>C</sub>',
+    kC2: "几胞含 1 碳",
+    kVar: '变体 <i class="sym">c</i> 轴', kCone: "无畸变锥 θ → θ′",
+    schem: "每胞画 1 个碳仅为示意，真实比例见「几胞含 1 碳」。",
+    src: '长度换算取 912 ℃ 时两相的点阵常数：<i class="sym">a</i><sub>γ</sub> = 0.3646 nm、<i class="sym">a</i><sub>α</sub> = 0.2900 nm。本模型设 <i class="sym">a</i> 轴压到底不随碳变化，碳只把 <i class="sym">c</i> 撑起来。',
+    goal: '<b>看懂什么：</b>fcc 里本就藏着 <i class="sym">c</i>/<i class="sym">a</i>=√2 的四方胞，贝茵应变只是压 <i class="sym">c</i> 胀 <i class="sym">a</i>，不换邻居。',
+    note1: '贝茵胞的 <i class="sym">a</i> 轴沿 ⟨110⟩γ、<i class="sym">c</i> 轴沿 [001]γ，横跨相邻两个 fcc 胞；把它单独抽出，就是一个 <i class="sym">c</i>/<i class="sym">a</i> = √2 的四方胞。取向关系（WLR 取向关系表的贝茵行）：[001]γ ∥ [001]α′，[110]γ ∥ [100]α′。',
+    note2a: '拖动进度条：<b>幽灵框不动、原子在动</b>——没有任何原子换邻居，最大位移始终不到 0.1 nm，这就是「最小位移路径」。',
+    note2b: '碳强占 <i class="sym">c</i> 轴向的八面体间隙、把两侧铁原子撑开，<i class="sym">c</i> 压不到底：<i class="sym">c</i>/<i class="sym">a</i> = 1 + 0.045 <i class="sym">w</i><sub>C</sub>。把 <i class="sym">w</i><sub>C</sub> 拖到 0，<i class="sym">c</i> 一直压到 −20 %，得 <i class="sym">c</i>/<i class="sym">a</i> = 1 的 bcc 铁素体 α。',
+    note3: '母相立方对称：<i class="sym">c</i> 轴可取三个 ⟨001⟩γ 中的任一个，故有 3 个贝茵变体，<i class="sym">c</i> 轴两两相差 90°。<b>无畸变锥</b>上的方向长度不变，却被整体转了一个角——三个主应变（+12.5 %、+12.5 %、−20.5 %）没有一个为零，所以不存在既不畸变又不转动的平面。贝茵应变因此会使惯习面旋转、畸变，必须再叠加<b>刚体转动</b>与<b>晶格不变切变</b>（WLR 三步），配以不同方案共得 24 个变体。',
+    lStage: "三段闸门", lS1: "内嵌贝茵胞", lS2: "连续畸变", lS3: "贝茵变体（进阶）",
+    lLam: "应变进度", lWc: '含碳量 <i class="sym">w</i><sub>C</sub>',
+    stg: ["① 找到胞", "② 贝茵应变", "③ 变体"],
+    cHl: "高亮内嵌胞", cEx: "抽出单独看", cExBack: "放回基体",
+    cBig: "2×2×2 胞",
+    cPlay: "▶ 播放", cPause: "⏸ 暂停",
+    cGhost: "γ 幽灵框",
+    cV: ["变体 1<sub>[100]γ</sub>", "变体 2<sub>[010]γ</sub>", "变体 3<sub>[001]γ</sub>"],
+    cVg: "上一变体幽灵", cCone: "无畸变锥",
+    cReset: "↺ 复位",
+    lg: ["γ 铁原子", "贝茵胞原子", "碳（示意）", "γ 幽灵框", "无畸变锥"],
+    axes: ["[100]γ", "[010]γ", "[001]γ"],
+    none: "—", noCone: "— （需先施加应变）"
+  },
+  en: {
+    loading: "Assembling Bain cell...",
+    title: "Bain Strain & Martensite Variants",axis: "x = [100]γ &nbsp; y = [010]γ &nbsp; z = [001]γ",
+    status: "Live readout",
+    stName: ["The tetragonal cell already inside fcc", "fcc → bct continuous distortion", "Three Bain variants & invariance"],
+    phGamma: "γ austenite fcc", phMid: "straining", phMart: "α′ martensite bct", phFerr: "α ferrite bcc",
+    mQuant: "quantitative",
+    kCa: 'Tetragonality <i class="sym">c</i>/<i class="sym">a</i>',
+    kEc: 'Strain along <i class="sym">c</i>', kEa: 'Strain along <i class="sym">a</i>',
+    kDisp: "Max atom displacement", kNn: "Nearest-neighbour distance",
+    kCell: 'Bain cell <i class="sym">a</i> × <i class="sym">c</i>',
+    kC1: 'Carbon <i class="sym">w</i><sub>C</sub> / <i class="sym">x</i><sub>C</sub>',
+    kC2: "Cells per C",
+    kVar: 'Variant <i class="sym">c</i> axis', kCone: "Unextended cone θ → θ′",
+    schem: "One C atom per cell is schematic only; the real ratio is the Cells-per-C readout.",
+    src: 'Lengths use the lattice parameters of the two phases at 912 °C: <i class="sym">a</i><sub>γ</sub> = 0.3646 nm, <i class="sym">a</i><sub>α</sub> = 0.2900 nm. The model assumes <i class="sym">a</i> contracts fully regardless of carbon; carbon only props <i class="sym">c</i> open.',
+    goal: '<b>Take-away:</b> a <i class="sym">c</i>/<i class="sym">a</i>=√2 tetragonal cell is already inside fcc; the Bain strain only squeezes <i class="sym">c</i> and stretches <i class="sym">a</i> — no atom changes neighbours.',
+    note1: 'The Bain cell has <i class="sym">a</i> along ⟨110⟩γ and <i class="sym">c</i> along [001]γ, straddling two adjacent fcc cells. Pull it out on its own and it is a tetragonal cell with <i class="sym">c</i>/<i class="sym">a</i> = √2. Orientation relationship (Bain row of the WLR orientation-relationship table): [001]γ ∥ [001]α′, [110]γ ∥ [100]α′.',
+    note2a: 'Drag the slider: <b>the ghost frame stays put while the atoms move</b> — no atom changes neighbours and the largest displacement never reaches 0.1 nm. That is the "minimum-displacement path".',
+    note2b: 'Carbon occupies the <i class="sym">c</i>-axis octahedral holes and props the two iron atoms apart, so <i class="sym">c</i> cannot contract fully: <i class="sym">c</i>/<i class="sym">a</i> = 1 + 0.045 <i class="sym">w</i><sub>C</sub>. Set <i class="sym">w</i><sub>C</sub> to 0 and <i class="sym">c</i> contracts all the way to −20 %, giving <i class="sym">c</i>/<i class="sym">a</i> = 1, i.e. bcc ferrite α.',
+    note3: 'Cubic symmetry of the parent: <i class="sym">c</i> may be taken along any of the three ⟨001⟩γ, giving 3 Bain variants whose <i class="sym">c</i> axes differ by 90°. Directions on the <b>unextended cone</b> keep their length but are rotated as a whole — none of the three principal strains (+12.5 %, +12.5 %, −20.5 %) is zero, so no plane is left both undistorted and unrotated. The Bain strain therefore rotates and distorts the habit plane; a <b>rigid-body rotation</b> plus a <b>lattice-invariant shear</b> (the three WLR steps) must be added, and the different choices give 24 variants in all.',
+    lStage: "Three gates", lS1: "Embedded Bain cell", lS2: "Continuous path", lS3: "Bain variants (adv.)",
+    lLam: "Progress", lWc: 'Carbon <i class="sym">w</i><sub>C</sub>',
+    stg: ["① Find cell", "② Bain strain", "③ Variants"],
+    cHl: "Highlight cell", cEx: "Pull it out", cExBack: "Put it back",
+    cBig: "2×2×2 cells",
+    cPlay: "▶ Play", cPause: "⏸ Pause",
+    cGhost: "γ ghost frame",
+    cV: ["Variant 1<sub>[100]γ</sub>", "Variant 2<sub>[010]γ</sub>", "Variant 3<sub>[001]γ</sub>"],
+    cVg: "Prev. ghost", cCone: "Unextended cone",
+    cReset: "↺ Reset",
+    lg: ["γ iron atom", "Bain-cell atom", "Carbon (schematic)", "γ ghost frame", "Unextended cone"],
+    axes: ["[100]γ", "[010]γ", "[001]γ"],
+    none: "—", noCone: "— (apply some strain first)"
+  }
+};
+
+/* ------------------------- 状态 ------------------------- */
+var S = {
+  stage: 1, lam: 0, wc: 0.8, variant: 2,   // variant: 0=[100] 1=[010] 2=[001]
+  prevVariant: -1,
+  highlight: true, extract: false, big: false,
+  ghost: true, playing: false, vghost: false, cone: false,
+  extractT: 0, playDir: 1
+};
+
+var COL = {
+  dark:  { gamma: 0x8fa3bd, v: [0x10b981, 0xa78bfa, 0xf59e0b], carb: 0xff5c8a, cone: 0x22d3ee, ghost: 0x8595ab, dim: 0x5a6a7f },
+  /* 浅色主题下线框必须压暗，否则白底上看不清 */
+  light: { gamma: 0x56708f, v: [0x047857, 0x6d28d9, 0xb45309], carb: 0xbe185d, cone: 0x0e7490, ghost: 0x475569, dim: 0x9aa8bb }
+};
+function pal() { return (MSE3D.theme === "light") ? COL.light : COL.dark; }
+function varColor() { return pal().v[S.variant]; }
+
+/* ------------------------- 几何 ------------------------- */
+/* 坐标原点取在贝茵胞的胞心（同时是一个 fcc 阵点），单位 = a_γ。
+   fcc 点阵 = { (u/2,v/2,w/2) : u,v,w ∈ Z, u+v+w 为偶数 } */
+function key(p) { return Math.round(p[0] * 4) + "," + Math.round(p[1] * 4) + "," + Math.round(p[2] * 4); }
+
+function latticePoints(big) {
+  var xr = big ? 2 : 2, yr = big ? 2 : 1, zr = big ? 2 : 1;   // 半格数（以 1/2 为单位）
+  var out = [];
+  for (var u = -xr; u <= xr; u++)
+    for (var v = -yr; v <= yr; v++)
+      for (var w = -zr; w <= zr; w++)
+        if (((u + v + w) % 2 + 2) % 2 === 0) out.push([u / 2, v / 2, w / 2]);
+  return out;
+}
+
+/* 规范贝茵胞（c ∥ z）：8 个角 + 1 个胞心；单位 a_γ */
+var BAIN_CANON = [
+  [0, -0.5, -0.5], [0.5, 0, -0.5], [0, 0.5, -0.5], [-0.5, 0, -0.5],
+  [0, -0.5,  0.5], [0.5, 0,  0.5], [0, 0.5,  0.5], [-0.5, 0,  0.5],
+  [0, 0, 0]
+];
+/* 规范贝茵胞的 12 条棱（顶点下标对） */
+var BAIN_EDGES = [0,1, 1,2, 2,3, 3,0, 4,5, 5,6, 6,7, 7,4, 0,4, 1,5, 2,6, 3,7];
+/* 碳：c 轴向八面体间隙，取一条 c 棱的中点（撑开沿 c 相邻的两个铁原子） */
+var CARBON_CANON = [0, -0.5, 0];
+
+/* 变体旋转：把规范 c(∥z) 转到 [100] / [010] / [001] */
+function rotVariant(p, v) {
+  if (v === 0) return [ p[2],  p[1], -p[0]];   // z → x
+  if (v === 1) return [ p[0],  p[2], -p[1]];   // z → y
+  return [p[0], p[1], p[2]];
+}
+function bainAtoms(v) { return BAIN_CANON.map(function (p) { return rotVariant(p, v); }); }
+function carbonPos(v) { return rotVariant(CARBON_CANON, v); }
+
+/* 形变梯度（对角）：变体的 c 轴分量取 s_c，其余取 s_a */
+function defScale(lam, w, v) {
+  var a = sA(lam), c = sC(lam, w);
+  if (v === 0) return [c, a, a];
+  if (v === 1) return [a, c, a];
+  return [a, a, c];
+}
+
+/* fcc 的 12 个最近邻矢量（单位 a_γ） */
+var NN12 = [];
+(function () {
+  var s = [-0.5, 0.5];
+  for (var i = 0; i < 2; i++) for (var j = 0; j < 2; j++) {
+    NN12.push([s[i], s[j], 0]); NN12.push([s[i], 0, s[j]]); NN12.push([0, s[i], s[j]]);
+  }
+})();
+
+/* ------------------------- three.js 场景 ------------------------- */
+var container = document.getElementById("graph-wrapper");
+var scene = new THREE.Scene();
+var camera = new THREE.PerspectiveCamera(45, 1.6, 0.1, 200);
+/* c 轴（变体 3 的 [001]γ）朝上，「沿 c 压缩」才读得出是竖直方向被压扁 */
+camera.up.set(0, 0, 1);
+camera.position.set(3.15, -2.55, 2.35);
+
+var renderer = new ScientificRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+container.appendChild(renderer.domElement);
+
+var controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.autoRotate = false;
+window.__mse3dSpin = controls;
+controls.autoRotateSpeed = 0.75;
+controls.minDistance = 2.2;
+controls.maxDistance = 14;
+
+var ambient = new THREE.AmbientLight(0xffffff, 0.78);
+scene.add(ambient);
+var key1 = new THREE.DirectionalLight(0xffffff, 1.45); key1.position.set(5, 8, 6); scene.add(key1);
+var key2 = new THREE.DirectionalLight(0xffffff, 0.45); key2.position.set(-6, -4, -5); scene.add(key2);
+
+var matrixGroup = new THREE.Group();
+var bainGroup = new THREE.Group();
+var ghostGroup = new THREE.Group();
+var vghostGroup = new THREE.Group();
+var coneGroup = new THREE.Group();
+scene.add(matrixGroup, bainGroup, ghostGroup, vghostGroup, coneGroup);
+
+var solid = { roughness: 0.28, metalness: 0.14, clearcoat: 1, clearcoatRoughness: 0.12 };
+var matGamma = new THREE.MeshPhysicalMaterial(Object.assign({ color: COL.dark.gamma }, solid));
+var matGammaDim = new THREE.MeshPhysicalMaterial(Object.assign({ color: COL.dark.dim, transparent: true, opacity: 0.20, depthWrite: false }, solid));
+var matBain = new THREE.MeshPhysicalMaterial(Object.assign({ color: COL.dark.v[2] }, solid));
+var matCarb = new THREE.MeshPhysicalMaterial(Object.assign({ color: COL.dark.carb }, solid));
+var matGhostLine = new THREE.LineBasicMaterial({ color: COL.dark.ghost, transparent: true, opacity: 0.5 });
+var matBainRod = new THREE.MeshBasicMaterial({ color: COL.dark.v[2] });
+var matVGhostLine = new THREE.LineBasicMaterial({ color: COL.dark.v[1], transparent: true, opacity: 0.6 });
+var matConeA = new THREE.LineBasicMaterial({ color: COL.dark.ghost, transparent: true, opacity: 0.5 });
+var matConeB = new THREE.LineBasicMaterial({ color: COL.dark.cone, transparent: true, opacity: 0.9 });
+
+var R_MATRIX = 0.125, R_BAIN = 0.175, R_CARB = 0.058, R_ROD = 0.013;
+var geoAtom = new THREE.SphereGeometry(1, 32, 24);
+var geoCarb = new THREE.SphereGeometry(1, 20, 14);
+var geoRod = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true);
+
+/* 把一根单位圆柱摆到 p1→p2 上（棱框用，LineBasicMaterial 的 linewidth 在 WebGL 里无效） */
+var _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _vd = new THREE.Vector3();
+var _up = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion();
+function placeRod(mesh, p1, p2, r) {
+  _v1.set(p1[0], p1[1], p1[2]); _v2.set(p2[0], p2[1], p2[2]);
+  _vd.subVectors(_v2, _v1);
+  var len = _vd.length();
+  mesh.position.addVectors(_v1, _v2).multiplyScalar(0.5);
+  if (len > 1e-6) {
+    _q.setFromUnitVectors(_up, _vd.clone().normalize());
+    mesh.quaternion.copy(_q);
+  }
+  mesh.scale.set(r, len, r);
+}
+
+var atomMeshes = [];
+var carbMeshes = [];
+var rodMeshes = [];
+
+function clearGroup(g) {
+  while (g.children.length) {
+    var c = g.children.pop();
+    if (c.geometry && c.geometry !== geoAtom && c.geometry !== geoCarb && c.geometry !== geoRod) c.geometry.dispose();
+  }
+}
+
+/* --- 建 / 重建 原子块 --- */
+function buildBlock() {
+  clearGroup(matrixGroup); clearGroup(bainGroup); clearGroup(ghostGroup);
+  atomMeshes = []; carbMeshes = []; rodMeshes = [];
+
+  var pts = latticePoints(S.big);
+  for (var i = 0; i < pts.length; i++) {
+    var m = new THREE.Mesh(geoAtom, matGamma);
+    m.scale.setScalar(R_MATRIX);
+    m.userData.ref = pts[i];
+    matrixGroup.add(m);
+    atomMeshes.push(m);
+  }
+
+  /* 贝茵胞棱框：12 根细圆柱（WebGL 下 line 粗细不可调，用圆柱才看得见） */
+  for (var e = 0; e < BAIN_EDGES.length / 2; e++) {
+    var rod = new THREE.Mesh(geoRod, matBainRod);
+    bainGroup.add(rod);
+    rodMeshes.push(rod);
+  }
+
+  /* 碳原子（示意，1 个 / 胞） */
+  var cm = new THREE.Mesh(geoCarb, matCarb);
+  cm.scale.setScalar(R_CARB);
+  bainGroup.add(cm);
+  carbMeshes.push(cm);
+
+  /* 幽灵 γ 胞框：始终不随应变变形（教材「没有原子换邻居」的参照） */
+  buildGhost();
+}
+
+function buildGhost() {
+  clearGroup(ghostGroup);
+  var cells = [];
+  if (S.big) {
+    for (var i = -1; i <= 0; i++) for (var j = -1; j <= 0; j++) for (var k = -1; k <= 0; k++) cells.push([i, j, k]);
+  } else {
+    cells.push([-1, -0.5, -0.5]); cells.push([0, -0.5, -0.5]);
+  }
+  var pos = [];
+  for (var n = 0; n < cells.length; n++) {
+    var o = cells[n];
+    var c = [[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]].map(function (d) {
+      return [o[0] + d[0], o[1] + d[1], o[2] + d[2]];
+    });
+    var E = [0,1, 1,2, 2,3, 3,0, 4,5, 5,6, 6,7, 7,4, 0,4, 1,5, 2,6, 3,7];
+    for (var e = 0; e < E.length; e++) { pos.push(c[E[e]][0], c[E[e]][1], c[E[e]][2]); }
+  }
+  var g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pos), 3));
+  var ls = new THREE.LineSegments(g, matGhostLine);
+  ghostGroup.add(ls);
+}
+
+/* --- 变体幽灵框（上一变体，未应变位形） --- */
+function buildVGhost() {
+  clearGroup(vghostGroup);
+  if (S.prevVariant < 0 || S.prevVariant === S.variant) return;
+  var pts = bainAtoms(S.prevVariant);
+  var pos = [];
+  for (var e = 0; e < BAIN_EDGES.length; e++) {
+    var p = pts[BAIN_EDGES[e]];
+    pos.push(p[0], p[1], p[2]);
+  }
+  var g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pos), 3));
+  matVGhostLine.color.setHex(pal().v[S.prevVariant]);
+  vghostGroup.add(new THREE.LineSegments(g, matVGhostLine));
+}
+
+/* --- 无畸变锥：应变前(θ) 与应变后(θ′) 两个线框锥 --- */
+function coneAngles() {
+  var sa = sA(S.lam), sc = sC(S.lam, S.wc);
+  var num = 1 - sc * sc, den = sa * sa - 1;
+  if (den <= 1e-6 || num <= 1e-6) return null;
+  var t = Math.sqrt(num / den);
+  var th = Math.atan(t);
+  var th2 = Math.atan((sa / sc) * t);
+  return { th: th, th2: th2 };
+}
+function buildCone() {
+  clearGroup(coneGroup);
+  if (!S.cone || S.stage !== 3) return;
+  var A = coneAngles();
+  if (!A) return;
+  var L = 1.05, N = 12;
+  function mk(theta, mat) {
+    var pos = [], ring1 = [], ring2 = [];
+    for (var i = 0; i < N; i++) {
+      var ph = i * 2 * Math.PI / N;
+      var d = [Math.sin(theta) * Math.cos(ph), Math.sin(theta) * Math.sin(ph), Math.cos(theta)];
+      var up = [d[0] * L, d[1] * L, d[2] * L];
+      var dn = [d[0] * L, d[1] * L, -d[2] * L];
+      pos.push(0, 0, 0, up[0], up[1], up[2]);
+      pos.push(0, 0, 0, dn[0], dn[1], dn[2]);
+      ring1.push(up); ring2.push(dn);
+    }
+    for (var j = 0; j < N; j++) {
+      var a1 = ring1[j], b1 = ring1[(j + 1) % N];
+      pos.push(a1[0], a1[1], a1[2], b1[0], b1[1], b1[2]);
+      var a2 = ring2[j], b2 = ring2[(j + 1) % N];
+      pos.push(a2[0], a2[1], a2[2], b2[0], b2[1], b2[2]);
+    }
+    var arr = new Float32Array(pos.length);
+    for (var k = 0; k < pos.length; k += 3) {
+      var r = rotVariant([pos[k], pos[k + 1], pos[k + 2]], S.variant);
+      arr[k] = r[0]; arr[k + 1] = r[1]; arr[k + 2] = r[2];
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(arr, 3));
+    coneGroup.add(new THREE.LineSegments(g, mat));
+  }
+  mk(A.th, matConeA);
+  mk(A.th2, matConeB);
+}
+
+/* ------------------------- 每次交互后的重算 ------------------------- */
+function applyGeometry() {
+  var sc3 = defScale(S.lam, S.wc, S.variant);
+  var bset = {}, batoms = bainAtoms(S.variant);
+  for (var i = 0; i < batoms.length; i++) bset[key(batoms[i])] = true;
+
+  var off = S.extractT * 1.75;            // 抽出位移（沿 +x）
+  var hl = S.highlight || S.stage !== 1;  // 阶段 ②③ 恒高亮贝茵胞
+
+  matBain.color.setHex(varColor());
+  matBainRod.color.setHex(varColor());
+
+  for (var n = 0; n < atomMeshes.length; n++) {
+    var m = atomMeshes[n], r = m.userData.ref;
+    var isB = hl && bset[key(r)];
+    m.material = isB ? matBain : (S.extractT > 0.02 ? matGammaDim : matGamma);
+    m.scale.setScalar(isB ? R_BAIN : R_MATRIX);
+    m.position.set(r[0] * sc3[0] + (isB ? off : 0), r[1] * sc3[1], r[2] * sc3[2]);
+    m.renderOrder = isB ? 2 : 1;
+  }
+
+  /* 贝茵胞棱框 */
+  for (var e = 0; e < rodMeshes.length; e++) {
+    var pa = batoms[BAIN_EDGES[2 * e]], pb = batoms[BAIN_EDGES[2 * e + 1]];
+    placeRod(rodMeshes[e],
+      [pa[0] * sc3[0] + off, pa[1] * sc3[1], pa[2] * sc3[2]],
+      [pb[0] * sc3[0] + off, pb[1] * sc3[1], pb[2] * sc3[2]], R_ROD);
+    rodMeshes[e].visible = hl;
+  }
+
+  /* 碳 */
+  var cp = carbonPos(S.variant);
+  for (var c = 0; c < carbMeshes.length; c++) {
+    carbMeshes[c].position.set(cp[0] * sc3[0] + off, cp[1] * sc3[1], cp[2] * sc3[2]);
+    carbMeshes[c].visible = (S.wc > 0.001) && hl && S.stage !== 1;
+  }
+
+  ghostGroup.visible = S.ghost && !(S.stage === 3);
+  vghostGroup.visible = S.vghost && S.stage === 3;
+  coneGroup.visible = S.cone && S.stage === 3;
+}
+
+/* ------------------------- 读数 ------------------------- */
+function setHTML(id, s) { var el = document.getElementById(id); if (el) el.innerHTML = s; }
+function setTxt(id, s) { var el = document.getElementById(id); if (el) el.textContent = s; }
+/* 排版用真正的减号 U+2212，不用连字符 */
+function fmtPct(x) {
+  if (Math.abs(x) < 0.05) return "0.0 %";
+  return (x < 0 ? "−" : "+") + Math.abs(x).toFixed(1) + " %";
+}
+
+function maxDisplacementNm() {
+  /* 相对「本贝茵胞胞心」的位移（胞心即坐标原点），绝不按离画面原点的距离累加 */
+  var sc3 = defScale(S.lam, S.wc, S.variant), best = 0;
+  var pts = bainAtoms(S.variant);
+  for (var i = 0; i < pts.length; i++) {
+    var p = pts[i];
+    var dx = p[0] * (sc3[0] - 1), dy = p[1] * (sc3[1] - 1), dz = p[2] * (sc3[2] - 1);
+    var d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (d > best) best = d;
+  }
+  return best * A_G;
+}
+function nnDistanceNm() {
+  var sc3 = defScale(S.lam, S.wc, S.variant), best = 1e9;
+  for (var i = 0; i < NN12.length; i++) {
+    var v = NN12[i];
+    var x = v[0] * sc3[0], y = v[1] * sc3[1], z = v[2] * sc3[2];
+    var d = Math.sqrt(x * x + y * y + z * z);
+    if (d < best) best = d;
+  }
+  return best * A_G;
+}
+function carbonStats(w) {
+  if (w <= 0.0005) return null;
+  var x = (w / M_C) / ((w / M_C) + (100 - w) / M_FE);
+  return { at: x * 100, fePerC: (1 - x) / x, cellsPerC: (1 - x) / x / 2 };
+}
+
+var LG_STAGES = { "t-lg3": [2, 3], "t-lg4": [1, 2], "t-lg5": [3] };   // 图例项 → 出现的阶段
+
+function updateReadout() {
+  var t = LANG[MSE3D.lang];
+  var sa = sA(S.lam), sc = sC(S.lam, S.wc);
+  var ca = Math.SQRT2 * sc / sa;
+
+  setTxt("v-ca", ca.toFixed(3));
+  setTxt("v-ec", fmtPct((sc - 1) * 100));
+  setTxt("v-ea", fmtPct((sa - 1) * 100));
+
+  var disp = maxDisplacementNm();
+  setTxt("v-disp", disp.toFixed(3) + " nm (< 0.1 ✓)");
+  setTxt("v-nn", nnDistanceNm().toFixed(4) + " nm");
+  setTxt("v-cell", (A_B0 * sa).toFixed(4) + " × " + (A_G * sc).toFixed(4) + " nm");
+
+  var cs = carbonStats(S.wc);
+  setTxt("v-c1", S.wc.toFixed(2) + " wt% / " + (cs ? cs.at.toFixed(2) + " at%" : "0 at%"));
+  var el2 = document.getElementById("v-c2");
+  if (el2) {
+    el2.textContent = cs
+      ? ("≈ " + Math.round(cs.cellsPerC) + (MSE3D.lang === "en" ? " cells / C" : " 胞 / 1 C"))
+      : t.none;
+    el2.className = cs ? "v" : "v dim";
+  }
+
+  setTxt("v-var", t.axes[S.variant]);
+
+  var cel = document.getElementById("v-cone");
+  if (cel) {
+    if (S.stage === 3) {
+      var A = coneAngles();
+      if (A) {
+        cel.textContent = (A.th * 180 / Math.PI).toFixed(1) + "° → " + (A.th2 * 180 / Math.PI).toFixed(1) +
+                          "°  (Δ " + ((A.th2 - A.th) * 180 / Math.PI).toFixed(1) + "°)";
+        cel.className = "v";
+      } else { cel.textContent = t.noCone; cel.className = "v dim"; }
+    } else { cel.textContent = t.none; cel.className = "v dim"; }
+  }
+
+  /* 相徽标 */
+  var badge = document.getElementById("s-phase");
+  if (badge) {
+    if (S.lam < 0.005) { badge.textContent = t.phGamma; badge.className = "badge"; }
+    else if (S.lam > 0.995) {
+      if (S.wc < 0.0005) { badge.textContent = t.phFerr; badge.className = "badge ok"; }
+      else { badge.textContent = t.phMart; badge.className = "badge ok"; }
+    } else { badge.textContent = t.phMid; badge.className = "badge warn"; }
+  }
+
+  /* 碳「示意」提示 */
+  var sw = document.getElementById("s-schem");
+  if (sw) sw.classList.toggle("hidden", !(S.wc > 0.001 && S.stage !== 1));
+
+  /* 图例只列当前阶段画得出的（与 applyGeometry 的可见性一致）：
+     碳只在 ②③ 画、γ 幽灵框在 ③ 不画、无畸变锥只在 ③ 画 */
+  for (var lid in LG_STAGES) {
+    var lgEl = document.getElementById(lid);
+    if (lgEl && lgEl.parentNode) lgEl.parentNode.classList.toggle("hidden", LG_STAGES[lid].indexOf(S.stage) < 0);
+  }
+
+  /* 滑块读数 */
+  setTxt("vd-lam", Math.round(S.lam * 100) + " %");
+  setTxt("vd-lam3", Math.round(S.lam * 100) + " %");
+  setTxt("vd-wc", S.wc.toFixed(2) + " wt%");
+}
+
+/* ------------------------- 界面文字 ------------------------- */
+function updateTranslations() {
+  var t = LANG[MSE3D.lang];
+  var ld = document.getElementById("loading");
+  if (ld) ld.textContent = t.loading;
+  setHTML("t-title", t.title); setHTML("t-sub", t.sub);
+  setHTML("t-axis", t.axis); setHTML("t-status", t.status);
+  setHTML("s-stage", t.stName[S.stage - 1]);
+  setHTML("s-mode", t.mQuant);
+  setHTML("k-ca", t.kCa); setHTML("k-ec", t.kEc); setHTML("k-ea", t.kEa);
+  setHTML("k-disp", t.kDisp); setHTML("k-nn", t.kNn); setHTML("k-cell", t.kCell);
+  setHTML("k-c1", t.kC1); setHTML("k-c2", t.kC2);
+  setHTML("k-var", t.kVar); setHTML("k-cone", t.kCone);
+  setHTML("s-schem", t.schem);
+  setHTML("s-goal", t.goal); setHTML("s-src", t.src);
+  setHTML("s-note", S.stage === 1 ? t.note1 : (S.stage === 2 ? (t.note2a + " " + t.note2b) : t.note3));
+  setHTML("l-stage", t.lStage); setHTML("l-s1", t.lS1); setHTML("l-s2", t.lS2); setHTML("l-s3", t.lS3);
+  setHTML("l-lam", t.lLam); setHTML("l-lam3", t.lLam); setHTML("l-wc", t.lWc);
+  for (var i = 0; i < 3; i++) {
+    setHTML("stg-" + (i + 1), t.stg[i]);
+    setHTML("c-v" + (i + 1), t.cV[i]);
+    setHTML("t-lg" + (i + 1), t.lg[i]);
+  }
+  setHTML("t-lg4", t.lg[3]); setHTML("t-lg5", t.lg[4]);
+  setHTML("c-hl", t.cHl);
+  setHTML("c-ex", S.extract ? t.cExBack : t.cEx);
+  setHTML("c-big", t.cBig);
+  setHTML("c-play", S.playing ? t.cPause : t.cPlay);
+  setHTML("c-ghost", t.cGhost);
+  setHTML("c-vghost", t.cVg); setHTML("c-cone", t.cCone);
+  setHTML("c-reset", t.cReset);
+  updateReadout();
+}
+
+/* ------------------------- 主题 ------------------------- */
+function applyTheme() {
+  var p = pal();
+  matGamma.color.setHex(p.gamma);
+  matGammaDim.color.setHex(p.dim);
+  matCarb.color.setHex(p.carb);
+  matGhostLine.color.setHex(p.ghost);
+  matConeA.color.setHex(p.ghost);
+  matConeB.color.setHex(p.cone);
+  matBain.color.setHex(varColor());
+  matBainRod.color.setHex(varColor());
+  if (S.prevVariant >= 0) matVGhostLine.color.setHex(p.v[S.prevVariant]);
+  var light = (MSE3D.theme === "light");
+  ambient.intensity = light ? 0.95 : 0.78;
+  key1.intensity = light ? 1.15 : 1.45;
+  matGhostLine.opacity = light ? 0.75 : 0.55;
+  matConeA.opacity = light ? 0.7 : 0.5;
+  matVGhostLine.opacity = light ? 0.65 : 0.45;
+  /* 必须挂在 body 上：.light-theme 在 body，挂到 :root 会解析成深色主题的值 */
+  document.body.style.setProperty("--theme-color", "var(--c-v" + (S.variant + 1) + ")");
+  updatePanelBorder();
+}
+function updatePanelBorder() {
+  var panel = document.getElementById("status-panel");
+  if (!panel) return;
+  if (window.innerWidth <= 768) {
+    panel.style.borderLeftColor = "var(--theme-color)";
+    panel.style.borderTopColor = "var(--panel-border)";
+  } else {
+    panel.style.borderTopColor = "var(--theme-color)";
+    panel.style.borderLeftColor = "var(--panel-border)";
+  }
+}
+
+/* ------------------------- 交互 ------------------------- */
+function refresh(rebuildCone) {
+  if (rebuildCone) buildCone();
+  applyGeometry();
+  updateReadout();
+}
+
+function setStage(n) {
+  S.stage = n;
+  for (var i = 1; i <= 3; i++) {
+    var chip = document.getElementById("stg-" + i);
+    if (chip) chip.classList.toggle("active", i === n);
+    var sec = document.querySelector('.stage-only[data-only="' + i + '"]');
+    if (sec) sec.classList.toggle("hidden", i !== n);
+  }
+  if (n === 1) {
+    S.lam = 0; S.playing = false; S.variant = 2; S.prevVariant = -1;
+    S.cone = false; S.vghost = false;
+    syncChip("c-cone", false); syncChip("c-vghost", false); syncChip("c-play", false);
+    setVariantChips();
+  } else if (n === 2) {
+    S.extract = false; S.extractT = 0; S.cone = false; S.vghost = false;
+    syncChip("c-ex", false); syncChip("c-cone", false); syncChip("c-vghost", false);
+  } else {
+    S.extract = false; S.extractT = 0; S.playing = false;
+    syncChip("c-ex", false); syncChip("c-play", false);
+    if (S.lam < 0.05) S.lam = 1;   /* 无畸变锥需要非零应变 */
+  }
+  var s1 = document.getElementById("sl-lam"), s3 = document.getElementById("sl-lam3");
+  if (s1) s1.value = String(S.lam * 100);
+  if (s3) s3.value = String(S.lam * 100);
+  buildVGhost(); buildCone();
+  applyTheme();
+  updateTranslations();
+  refresh(false);
+}
+
+function syncChip(id, on) { var e = document.getElementById(id); if (e) e.classList.toggle("active", !!on); }
+function setVariantChips() {
+  for (var i = 0; i < 3; i++) syncChip("c-v" + (i + 1), i === S.variant);
+}
+
+function bind(id, fn) {
+  var el = document.getElementById(id);
+  if (el) el.addEventListener("click", function () { MSE3D.vibrate(10); fn(); });
+}
+
+bind("stg-1", function () { setStage(1); });
+bind("stg-2", function () { setStage(2); });
+bind("stg-3", function () { setStage(3); });
+
+bind("c-hl", function () { S.highlight = !S.highlight; syncChip("c-hl", S.highlight); refresh(false); });
+bind("c-ex", function () {
+  S.extract = !S.extract; syncChip("c-ex", S.extract);
+  setHTML("c-ex", S.extract ? LANG[MSE3D.lang].cExBack : LANG[MSE3D.lang].cEx);
+  if (S.extract) { S.highlight = true; syncChip("c-hl", true); }
+});
+bind("c-big", function () { S.big = !S.big; syncChip("c-big", S.big); buildBlock(); refresh(false); });
+
+bind("c-play", function () {
+  S.playing = !S.playing; syncChip("c-play", S.playing);
+  setHTML("c-play", S.playing ? LANG[MSE3D.lang].cPause : LANG[MSE3D.lang].cPlay);
+});
+bind("c-ghost", function () { S.ghost = !S.ghost; syncChip("c-ghost", S.ghost); refresh(false); });
+
+for (var vi = 0; vi < 3; vi++) {
+  (function (v) {
+    bind("c-v" + (v + 1), function () {
+      if (S.variant === v) return;
+      S.prevVariant = S.variant; S.variant = v;
+      setVariantChips(); buildVGhost(); applyTheme(); refresh(true);
+    });
+  })(vi);
+}
+bind("c-vghost", function () { S.vghost = !S.vghost; syncChip("c-vghost", S.vghost); buildVGhost(); refresh(false); });
+bind("c-cone", function () { S.cone = !S.cone; syncChip("c-cone", S.cone); refresh(true); });
+
+bind("c-reset", function () {
+  S.lam = 0; S.wc = 0.8; S.playing = false; S.extract = false; S.extractT = 0;
+  S.highlight = true; S.big = false; S.ghost = true; S.cone = false; S.vghost = false;
+  S.variant = 2; S.prevVariant = -1;
+  syncChip("c-play", false); syncChip("c-ex", false); syncChip("c-big", false);
+  syncChip("c-hl", true); syncChip("c-ghost", true); syncChip("c-cone", false); syncChip("c-vghost", false);
+  setVariantChips();
+  document.getElementById("sl-wc").value = "0.8";
+  buildBlock(); setStage(1);
+});
+
+function onLam(v) {
+  S.lam = Math.max(0, Math.min(1, v / 100));
+  document.getElementById("sl-lam").value = String(S.lam * 100);
+  document.getElementById("sl-lam3").value = String(S.lam * 100);
+  refresh(S.stage === 3 && S.cone);
+}
+document.getElementById("sl-lam").addEventListener("input", function () { S.playing = false; syncChip("c-play", false); setHTML("c-play", LANG[MSE3D.lang].cPlay); onLam(parseFloat(this.value)); });
+document.getElementById("sl-lam3").addEventListener("input", function () { onLam(parseFloat(this.value)); });
+document.getElementById("sl-wc").addEventListener("input", function () {
+  S.wc = parseFloat(this.value); refresh(S.stage === 3 && S.cone);
+});
+
+/* ------------------------- 渲染循环 ------------------------- */
+var clock = new THREE.Clock();
+var accum = 0;
+function animate() {
+  var dt = Math.min(clock.getDelta(), 0.05);
+  var target = S.extract ? 1 : 0;
+  if (Math.abs(S.extractT - target) > 1e-3) {
+    S.extractT += (target - S.extractT) * Math.min(1, dt * 4.5);
+    applyGeometry();
+  } else if (S.extractT !== target) { S.extractT = target; applyGeometry(); }
+  if (S.playing) {
+    S.lam += S.playDir * dt / 3.0;
+    if (S.lam >= 1) { S.lam = 1; S.playDir = -1; }
+    if (S.lam <= 0) { S.lam = 0; S.playDir = 1; }
+    document.getElementById("sl-lam").value = String(S.lam * 100);
+    document.getElementById("sl-lam3").value = String(S.lam * 100);
+    applyGeometry();
+    accum += dt;
+    if (accum > 0.06) { accum = 0; updateReadout(); }
+  }
+  var cameraChanged = controls.update();
+  renderer.render(scene, camera);
+  return S.playing || Math.abs(S.extractT - target) > 1e-3 || cameraChanged;
+}
+
+function handleResize() {
+  var w = container.clientWidth, h = container.clientHeight;
+  if (!w || !h) return;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  updatePanelBorder();
+}
+var ro = new ResizeObserver(handleResize);
+window.addEventListener("resize", handleResize);
+
+/* ------------------------- 启动 ------------------------- */
+try {
+  buildBlock();
+  applyGeometry();
+
+  MSE3D.onThemeChange = function () { applyTheme(); };
+  MSE3D.onLangChange = function () { updateTranslations(); };
+
+  applyTheme();
+  updateTranslations();
+  setVariantChips();
+  refresh(false);
+
+  ro.observe(container);
+  handleResize();
+  window.__mlRenderLoop = window.MLRenderLoop.start({controls:controls,step:animate,active:function(){return S.playing || Math.abs(S.extractT-(S.extract?1:0))>1e-3;}});
+
+  setTimeout(function () {
+    handleResize();
+    var loading = document.getElementById("loading");
+    if (loading) {
+      loading.style.opacity = "0";
+      setTimeout(function () { if (loading.parentNode) loading.remove(); }, 600);
+    }
+  }, 120);
+} catch (initErr) {
+  var le = document.getElementById("loading");
+  if (le) {
+    le.innerHTML =
+      '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;' +
+      'background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+      '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+      '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+      (initErr.stack || "无堆栈") + '</pre></div>';
+  }
+  console.error("[bain_strain_variants] 启动失败:", initErr);
+}
+</script>
+</body>
+</html>

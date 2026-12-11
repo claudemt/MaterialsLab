@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']]},svg:{fontCache:'global'}};</script>
+  <script async src="../deps/mathjax/tex-svg.js"></script>
+<link rel="stylesheet" href="../assets/math-ui.css">
+<script defer src="../assets/math-ui.js"></script>
+
+
+
+<link rel="stylesheet" href="../assets/model-ui.css">
+</head>
+<body class="page">
+  <main class="page-shell doc-body">
+<h1 id="sec-8b97ddc88ebe">晶体点群与张量表示专题</h1>
+<p>在晶体中，所谓“对称性”首先是一个关于物理对象的陈述，而不是关于符号的陈述：一次操作若把所有带物种标签的原子位置映回原来的集合，才可能是该晶体的对称操作。用一组矩阵表示这些操作以后，群论的计算可以从空间坐标推到轨道、振动、应力与光学跃迁。下文保持列向量约定，讨论<strong>单值复表示</strong>；对半整数自旋与自旋轨道耦合导致的双群表示，须另外处理。</p>
+<p>若想比较晶体与分子点群，可先阅读<a href="molecular-point-groups.html">分子点群与晶体点群</a>，并在<a href="../molecules/index.html">三维分子对称实验</a>中观察非晶体学五重轴。若想在阅读时随时查看 32 个群的完整群元和矩阵，可打开<a href="../atlas/index.html">交互式点群表示图谱</a>，并结合<a href="crystallography-point-groups.html">晶体点群</a>讲义核对生成元、投影与记号。</p>
+<h2 id="sec-586bd91b9ef0">从几何对称到有限群</h2>
+<p>取正交笛卡尔坐标，点群是有限子群 \(G\subset O(3)\)，每个元素由实正交矩阵 \(Q(g)\) 实现。定义</p>
+<div class="math-display">\[Q(g)^TQ(g)=I_3,\qquad Q(gh)=Q(g)Q(h),\qquad \det Q(g)=\pm1.\]</div>
+<p>正旋转群 \(G^+=G\cap SO(3)\) 是正规子群。当存在反演、镜面或旋转反演时，\(G/G^+\cong C_2\)；这个事实只给出商群，<strong>不能直接推出</strong> \(G\cong G^+\times C_2\)。必须进一步检查是否存在补子群，以及其对 \(G^+\) 的共轭作用。一个空间群的操作另需带平移，写成 \(\{Q\mid \boldsymbol\tau\}\)；切勿把所有空间群都简化为点群和点阵的直积。</p>
+<p>由生成元求群并不需要先画完整群图。例如令</p>
+<div class="math-display">\[R=\begin{pmatrix}0&amp;-1&amp;0\\1&amp;0&amp;0\\0&amp;0&amp;1\end{pmatrix},\qquad
+H=\begin{pmatrix}1&amp;0&amp;0\\0&amp;-1&amp;0\\0&amp;0&amp;1\end{pmatrix}.\]</div>
+<p>直接相乘得到 \(R^4=H^2=I\) 及 \(HRH=R^{-1}\)。于是生成的群 \(C_{4v}=\langle R,H\rangle\) 包含 \(R^j\) 与 \(R^jH\) 两类群元，各有四个，并满足</p>
+<div class="math-display">\[G=\{I,R,R^2,R^3,H,RH,R^2H,R^3H\},\qquad |G|=8.\]</div>
+<p>这一步的作用不只是数出阶数。等式 \(HRH=R^{-1}\) 让所有任意长的字都可以化成一个标准形式；检查八个三维矩阵互不相同，才证明这八个标准形式确实构成八阶群。若生成元不是空间的忠实表示，单靠关系式至多确定一个商群，不能由形式数量直接断定阶数。</p>
+<h2 id="sec-d01707107904">从群元到共轭类</h2>
+<p>给定 \(g\in G\)，其共轭类和中心化子分别是</p>
+<div class="math-display">\[[g]=\{hgh^{-1}:h\in G\},\qquad C_G(g)=\{h\in G:hg=gh\}.\]</div>
+<p>映射 \(h\mapsto hgh^{-1}\) 的纤维恰为中心化子的陪集，因此</p>
+<div class="math-display">\[|[g]|=\frac{|G|}{|C_G(g)|}.\]</div>
+<p>对于刚才的 \(C_{4v}\)，利用 \(HR^jH=R^{-j}\) 及 \(R^a(R^jH)R^{-a}=R^{j+2a}H\)，可得五个共轭类：</p>
+<div class="math-display">\[\{I\},\quad \{R^2\},\quad \{R,R^3\},\quad
+\{H,R^2H\},\quad \{RH,R^3H\}.\]</div>
+<p>它们的大小依次为 \(1,1,2,2,2\)，和为八。群的共轭类决定特征标表的列数；不能把共轭类里有两个元素误写成特征标乘以二。</p>
+<h2 id="sec-9cb919f4026e">从矩阵到复不可约特征标</h2>
+<p>表示是满足 \(D(gh)=D(g)D(h)\) 的矩阵映射。任意有限维复表示都可通过群平均内积变成酉表示；Maschke 定理又保证表示分解为不可约直和。设 \(D_\alpha\) 是一组两两不等价的复不可约表示，定义 \(\chi_\alpha(g)=\operatorname{tr}D_\alpha(g)\)。由迹的循环不变性，\(\chi_\alpha\) 在一个共轭类上恒定。Schur 引理与群平均得到行正交关系</p>
+<div class="math-display">\[\frac{1}{|G|}\sum_{g\in G}\chi_\alpha(g)\overline{\chi_\beta(g)}
+=\frac1{|G|}\sum_C|C|\chi_\alpha(C)\overline{\chi_\beta(C)}
+=\delta_{\alpha\beta}.\]</div>
+<p>若 \(D\) 的特征标为 \(\chi_D\)，则它可分解为 \(D=\bigoplus_\alpha m_\alpha D_\alpha\)。对两边取迹，\(\chi_D=\sum_\alpha m_\alpha\chi_\alpha\)。把它与 \(\overline{\chi_\beta}\) 相乘并按群平均，立即得到<strong>不靠猜测的重数公式</strong></p>
+<div class="math-display">\[\boxed{m_\beta=\frac1{|G|}\sum_C|C|\chi_D(C)\overline{\chi_\beta(C)}}.\]</div>
+<p>这里允许复特征标，故共轭符号不能省。另一方面，正则表示的分解 \(\mathbb C[G]=\bigoplus_\alpha d_\alpha D_\alpha\) 给出 \(\sum_\alpha d_\alpha^2=|G|\)；复不可约表示个数等于共轭类个数。将这三条关系联合使用，就能检验一张特征标表有没有缺行、漏列或错误的重数。</p>
+<p>对于 \(C_{4v}\)，在一维表示中写 \(D(R)=a\)、\(D(H)=b\)。由生成关系得到 \(a^4=b^2=1\) 和 \(a=a^{-1}\)，故 \(a,b=\pm1\)，共有四个互不等价的一维表示。另取 \(xy\) 平面上的二维几何作用</p>
+<div class="math-display">\[D_E(R)=\begin{pmatrix}0&amp;-1\\1&amp;0\end{pmatrix},\qquad
+D_E(H)=\begin{pmatrix}1&amp;0\\0&amp;-1\end{pmatrix}.\]</div>
+<p>它的特征标依前述五类为 \((2,-2,0,0,0)\)。维数平方和 \(4\times1^2+2^2=8\)，恰为群阶，故已完备。五个共轭类的事实又独立确认存在恰好五个不可约表示。现在读者已经能够从实际三维操作矩阵出发，而不是靠背诵，复原这个常见点群的完整特征标表。</p>
+<h2 id="sec-a9633ac41017">从空间操作到物理张量</h2>
+<p>“一个抽象群有相同的特征标表”并不意味着它们具有相同的几何作用。若 \(Q\) 的行列式为 \(\pm1\)，极向量、轴向量分别满足</p>
+<div class="math-display">\[\mathbf v&#x27;=Q\mathbf v,\qquad
+\boldsymbol\omega&#x27;=(\det Q)Q\boldsymbol\omega.\]</div>
+<p>后一个公式可直接由叉积推出：\((Q\mathbf a)\times(Q\mathbf b)=(\det Q)Q(\mathbf a\times\mathbf b)\)。取反演 \(Q=-I_3\)，则 \(\mathbf v&#x27;=-\mathbf v\)，却有 \(\boldsymbol\omega&#x27;=\boldsymbol\omega\)，所以极向量和轴向量的反演宇称不同。三维极向量与轴向量的特征标于是分别是</p>
+<div class="math-display">\[\chi_{\mathrm{polar}}(g)=\operatorname{tr}Q(g),\qquad
+\chi_{\mathrm{axial}}(g)=(\det Q(g))\operatorname{tr}Q(g).\]</div>
+<p>对于对称二阶张量 \(T=T^T\)，操作规律是 \(T&#x27;=QTQ^T\)。把它在基 \((x^2,y^2,z^2,2yz,2zx,2xy)\) 上展开，得到六维表示 \(\operatorname{Sym}^2Q\)。如果 \(Q\) 的复特征值是 \(\lambda_1,\lambda_2,\lambda_3\)，此表示的特征值是 \(\lambda_i\lambda_j\)（\(i\le j\)）。因此</p>
+<div class="math-display">\[\chi_{\operatorname{Sym}^2Q}(g)
+=\sum_{i\le j}\lambda_i\lambda_j
+=\frac{(\operatorname{tr}Q(g))^2+\operatorname{tr}(Q(g)^2)}2.\]</div>
+<p>这个恒等式非常实用：无需先写出整个六阶矩阵，便能用三阶空间矩阵计算对称二次基的特征标，再通过正交重数公式将应变、电极化率或惯性张量分解成不可约表示。网页图谱仍保留完整六阶矩阵，方便逐项检查基的变换。</p>
+<p>以 \(C_{4v}\) 为例，\(z\) 在所有八个群元下不变，因此它属于 \(A_1\)；\((x,y)\) 属于 \(E\)，所以 \(\Gamma_{\rm polar}=A_1\oplus E\)。角动量的 \(R_z\) 在竖直镜面下变号，故属于 \(A_2\)，而 \((R_x,R_y)\) 属于 \(E\)，所以 \(\Gamma_{\rm axial}=A_2\oplus E\)。二阶基的分解进一步给出</p>
+<div class="math-display">\[\Gamma_{\rm quadratic}=2A_1\oplus B_1\oplus B_2\oplus E.\]</div>
+<p>对应的基可以取 \(x^2+y^2,z^2\)（两个 \(A_1\)），\(x^2-y^2\)（\(B_1\)），\(xy\)（\(B_2\)），\((xz,yz)\)（\(E\)）。检查维数 \(2+1+1+2=6\) 正好闭合。这里 \(xy\) 与 \(2xy\) 仅差归一化，不改变所归属的不可约表示。</p>
+<h2 id="sec-11d699549751">从表示直积到物理选择定则</h2>
+<p>如果两个对象分别按 \(D_\alpha\)、\(D_\beta\) 变换，它们的张量积按 \(D_\alpha(g)\otimes D_\beta(g)\) 变换；矩阵迹的乘法性质给出</p>
+<div class="math-display">\[\chi_{\alpha\otimes\beta}(g)=\chi_\alpha(g)\chi_\beta(g).\]</div>
+<p>代入正交重数公式，得到所有直积分解 \(D_\alpha\otimes D_\beta=\bigoplus_\gamma N_{\alpha\beta}^{\ \gamma}D_\gamma\)。网页允许任选两行特征标即刻计算这些整数 \(N_{\alpha\beta}^{\ \gamma}\)，因此不需要为每一对表示单独记一套乘法表。</p>
+<p>现在考虑跃迁矩阵元 \(\langle f|\hat O|i\rangle\)。如果哈密顿量具有点群 \(G\) 对称性，初态、末态和算符分别属于 \(\Gamma_i,\Gamma_f,\Gamma_O\)，<strong>群论的必要条件</strong>是</p>
+<div class="math-display">\[\Gamma_f^*\otimes\Gamma_O\otimes\Gamma_i
+\quad\text{含有平凡表示}\quad A_1.\]</div>
+<p>对电偶极跃迁，\(\Gamma_O\) 是极向量表示；对磁偶极跃迁，\(\Gamma_O\) 是轴向量表示。这解释了为什么不能因为 \(D_4\)、\(C_{4v}\)、\(D_{2d}\) 抽象同构便直接照搬偏振选择定则：即便特征标表的行、列可以重标，它们的空间操作 \(Q(g)\) 和实际物理基函数仍然不同。群论只判定是否“可能非零”，并不保证矩阵元的数值大小，也不能代替动力学的计算。</p>
+<p>对 Bloch 态，还需引入波矢 \(\mathbf k\) 的 little group。某个点操作只有满足 \(Q\mathbf k=\mathbf k+\mathbf G\)（\(\mathbf G\) 为倒格矢）才保留同一个 Bloch 波矢类。在非共形空间群的布里渊区边界，操作的分数平移还产生 \(e^{-i\mathbf k\cdot\boldsymbol\tau}\) 相位，可能需要投影表示；仅用 32 个点群的普通特征标表不足以确定全部能带简并。若涉及自旋半整数，还必须改用双群表示。</p>
+<h2 id="sec-301176eee4d1">群元乘法、中心化子和群的非交换性</h2>
+<p>仅列出一个群的所有矩阵，还不能理解不同操作的组合关系。采用主动变换和列向量，先对一个空间点作用 \(h\)，再作用 \(g\)，则最终坐标是 \(Q(g)Q(h)\mathbf r\)。这决定了乘法次序，不允许为了显示方便任意交换两矩阵。若 \(Q(g)Q(h)\ne Q(h)Q(g)\)，群是非交换的；但这并不意味着任意两个非单位群元都不交换。</p>
+<p>把同一个元素 \(g\) 与所有群元逐一相乘，就能直接求其中心化子 \(C_G(g)\)。这是一个子群，因为若 \(a,b\) 均与 \(g\) 交换，则 \(ab^{-1}\) 也与 \(g\) 交换。对任意 \(g\)，共轭作用在 \(G\) 上的轨道—稳定子公式给出</p>
+<div class="math-display">\[|[g]|=\frac{|G|}{|C_G(g)|}.\]</div>
+<p>在 \(C_{4v}=\langle R,H\rangle\) 中，以四分之一转动 \(R\) 为例。满足 \(HR=R^{-1}H\)，所以 \(R\) 不与 \(H\) 交换。与 \(R\) 交换的恰是四个旋转 \(I,R,R^2,R^3\)，因此 \(|C_G(R)|=4\)，而其共轭类 \([R]=\{R,R^3\}\) 大小为 \(8/4=2\)。对中心元 \(R^2\)，任意群元均与之交换，故 \(|[R^2]|=1\)。同样的方法也可以定义群元的阶：\(\operatorname{ord}(g)\) 是使 \(g^n=e\) 成立的最小正整数 \(n\)。</p>
+<p>在交互图谱中，乘积、逆元、元素阶与中心化子均由所选群的正交矩阵乘积计算，而不是由一个预设的口头规则推断。对于相同的抽象群，这些代数性质不依赖坐标选择；对于极向量与轴向量之别，则必须重新使用相应的空间表示。</p>
+<h2 id="sec-297a36a70696">复表示与真实位移的关系</h2>
+<p>即使几何矩阵 \(Q(g)\) 的元素全为实数，复不可约表示的特征标也未必为实数。这不是物理位移变成复数，而是把一个实向量空间复化后可以使用更方便的一维复本征基。以 \(C_3=\langle R\mid R^3=e\rangle\) 为例，令 \(\omega=\mathrm e^{2\pi i/3}\)，则三个复一维不可约表示为</p>
+<div class="math-display">\[\chi_0(R)=1,\qquad\chi_+(R)=\omega,\qquad\chi_-(R)=\omega^2=\overline{\omega}.\]</div>
+<p>垂直于三重轴的实平面上的二维旋转作用是</p>
+<div class="math-display">\[Q_{xy}(R)=\begin{pmatrix}-\tfrac12&amp;-\tfrac{\sqrt3}{2}\\
+\tfrac{\sqrt3}{2}&amp;-\tfrac12\end{pmatrix},\qquad
+\operatorname{tr}Q_{xy}(R)=-1=\omega+\omega^2.\]</div>
+<p>因此复化后的平面表示分解为 \(\chi_+\oplus\chi_-\)，但它们共同对应同一个二维实平面；不能把一对共轭的一维复表示当成两个彼此独立的一维实位移模式。一般地，若一个物理实表示的复特征标满足 \(\chi(g)\in\mathbb R\)，则共轭不可约表示出现的重数相等。实表示的进一步分类还须区分实型、复型与四元数型，而不是只按特征标是否实来判断。</p>
+<h2 id="sec-37e8e00dc3ec">纽曼原理与不变物性张量</h2>
+<p>晶体点群的直接材料学用途，是约束宏观线性响应的独立参数。设电极化 \(\mathbf P=\varepsilon_0\boldsymbol\chi_e\mathbf E\)。忽略耗散和磁光效应、且只考虑对称的实静态介电极化率时，\(\boldsymbol\chi_e\) 是对称二阶极张量。晶体对称性要求对所有 \(g\in G\)，</p>
+<div class="math-display">\[Q(g)\boldsymbol\chi_e Q(g)^T=\boldsymbol\chi_e.\]</div>
+<p>这是纽曼原理在二阶物性上的表达：物性张量至少具有晶体点群的对称性。把矩阵作用定义为 \(\rho(g)T=Q(g)TQ(g)^T\)，则平均算符</p>
+<div class="math-display">\[\mathcal P_G(T)=\frac1{|G|}\sum_{g\in G}Q(g)TQ(g)^T\]</div>
+<p>满足 \(\mathcal P_G^2=\mathcal P_G\)，并且其像空间恰好是所有不变对称张量。证明并不需要假设群交换：对任意 \(h\in G\)，左乘重排 \(g\mapsto hg\) 立即给出 \(\rho(h)\mathcal P_G(T)=\mathcal P_G(T)\)；反之若 \(T\) 对所有操作不变，则 \(\mathcal P_G(T)=T\)。由于 \(\mathcal P_G\) 是投影，\(\operatorname{rank}\mathcal P_G=\operatorname{tr}\mathcal P_G\)，又由表示的迹公式可得</p>
+<div class="math-display">\[\boxed{\dim\mathrm{Fix}_G(\operatorname{Sym}^2\mathbb R^3)
+=\frac{1}{|G|}\sum_{g\in G}\chi_{\operatorname{Sym}^2Q}(g)
+=m_{\mathrm{triv}}.}\]</div>
+<p>这就是图谱展示的“不变对称二次型维数”。它比只记住“立方晶体各向同性”等口号严格得多。例如对 \(C_{4v}\)，先由四重轴约束 \(T_{xx}=T_{yy}\)、\(T_{xy}=T_{xz}=T_{yz}=0\)，得到</p>
+<div class="math-display">\[T_{C_{4v}}=\begin{pmatrix}a&amp;0&amp;0\\0&amp;a&amp;0\\0&amp;0&amp;b\end{pmatrix}.\]</div>
+<p>这有两个独立参数，恰与 \(\operatorname{Sym}^2Q=2A_1\oplus B_1\oplus B_2\oplus E\) 的平凡表示重数一致。对于 \(O_h\)，不同坐标轴之间的立方旋转还迫使 \(a=b\)，所以 \(T_{O_h}=a I_3\)，只剩一个参数；对于仅含反演的 \(C_i\)，\(Q(i)=-I_3\) 对二阶极张量没有附加约束，全部六个对称独立分量仍然允许。这些结论只对所述二阶对称极张量成立：四阶弹性张量仍可在立方晶体中拥有三个独立弹性常数，不能误说立方对称使所有物性都完全各向同性。</p>
+<h2 id="sec-c5e398852a61">具体选择定则与对称性零元</h2>
+<p>在实际光谱学中，特征标正交性可以将“跃迁被禁止”变成可验算的整数结论。设初末态分别变换为 \(\Gamma_i,\Gamma_f\)，而外场耦合算符按 \(\Gamma_O\) 变换，则</p>
+<div class="math-display">\[\begin{aligned}
+\Gamma_f^*\otimes\Gamma_O\otimes\Gamma_i
+&amp;\supset\Gamma_{\mathrm{triv}}\\
+\Longleftrightarrow\quad
+m_{fi,O}&amp;=\frac1{|G|}\sum_{C}|C|\,\overline{\chi_f(C)}\chi_O(C)\chi_i(C)&gt;0.
+\end{aligned}\]</div>
+<p>如果该重数为零，且对称性假设确实成立，矩阵元必为零。若大于零，群论只证明“未被这种对称性禁止”，不保证所有偏振几何、量子数或具体动力学条件下均有非零矩阵元。</p>
+<p>以 \(C_{4v}\) 为例，初态取 \(A_1\)。极向量 \(\Gamma_{E1}=A_1\oplus E\)，轴向量 \(\Gamma_{M1}=A_2\oplus E\)，对称二次基 \(\Gamma_{\mathrm{sym}^2}=2A_1\oplus B_1\oplus B_2\oplus E\)。因此从 \(A_1\) 出发，末态为 \(A_2\) 时，电偶极重数为零，磁偶极重数为一；末态为 \(B_1\) 时，电偶极重数为零，而对称二次张量重数为一。这里所有重数均是由公式得出的非负整数，而不是根据表示名称的外观猜测。</p>
+<p>对一阶红外活性声子，\(\Gamma_O\) 取极向量表示；对通常的非共振一阶拉曼活性讨论，相关变换性质来自极化率的对称二阶张量。中心对称晶体中，前者具有奇宇称，后者具有偶宇称，故在这些近似下出现著名的互斥规律；实际晶体中的非谐效应、缺陷、表面、共振过程及多声子散射都可能超出这种最基本的选择定则。网页中的“对称二次张量”选项表示该张量<strong>整体</strong>的对称允许性，并不等于已指定的单一入射/出射光偏振分量。</p>
+<h2 id="sec-f4b9ce77e96e">如何独立验算每一个点群</h2>
+<p>给定某点群的完整操作矩阵列表，先检验每个矩阵的正交性及乘法闭包，再构造共轭类，按类对各不可约表示矩阵求迹。对特征标表同时检查行正交、\(\sum d_\alpha^2=|G|\) 和每种物理基的维数守恒。与经验性识别群符号不同，这条链条完全由具体矩阵决定。</p>
+<p><a href="../atlas/index.html">交互式 32 点群表示图谱</a> 中的 332 个群元采用独立的精确矩阵数据。本地数据位于 <code>web/data/pointgroups.json</code>，包含操作矩阵、乘法表、共轭类、特征标及物理基分解。在工程根目录运行 <code>node --test tests/symmetry.test.mjs</code>，可核对全部群元的矩阵乘积与乘法表一致性，以及分子操作的原子置换；特征标正交性与物理基分解的独立验算仍按上面的步骤进行。数据对应单值复不可约表示和该讲义约定的空间轴设置；不同晶体学 setting 的基变换，必须另外显式进行。</p>
+  </main>
+  <script src="../assets/theme.js"></script>
+</body>
+</html>

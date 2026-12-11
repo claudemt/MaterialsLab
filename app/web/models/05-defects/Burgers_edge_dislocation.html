@@ -1,0 +1,729 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       柏格斯回路与矢量（刃型位错）· 模型专属样式
+       --------------------------------------------------------
+       语义色映射：
+         完美晶体原子 → --color-perf (Cyan)
+         位错晶体原子 → --color-disl (Blue)
+         额外半原子面 → --color-extra (Red)
+         柏格斯回路   → --color-circuit (Amber)
+       单滑块（回路绘制进度）+ Line2 + CSS2D + update3DColors
+       ======================================================== */
+
+    :root {
+      --color-perf: #00f5d4;
+      --color-disl: #3a86ff;
+      --color-extra: #ff0054;
+      --color-circuit: #fca311;
+    }
+.light-theme {
+      --color-perf: #0d9488;
+      --color-disl: #1d4ed8;
+      --color-extra: #be185d;
+      --color-circuit: #d97706;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.status-text {
+      font-size: 18px;
+      color: var(--color-circuit);
+      font-weight: 800;
+      white-space: normal;
+      font-family: var(--font-mono);
+    }
+.math-alert-box { margin-top: 8px; width: 100%; }
+    .circuit-steps {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 9px;
+    }
+    .circuit-steps .cs {
+      font-size: 11.5px; line-height: 1.15; padding: 5px 2px; border-radius: 4px;
+      text-align: center; white-space: nowrap; color: var(--text-2);
+      background: color-mix(in srgb, var(--text-2) 7%, transparent);
+      border: 1px solid transparent;
+      transition: color .2s, border-color .2s, background .2s;
+    }
+    .circuit-steps .cs.done { color: var(--text-main); }
+    .circuit-steps .cs.on {
+      color: var(--color-circuit); font-weight: 700;
+      border-color: color-mix(in srgb, var(--color-circuit) 50%, transparent);
+      background: color-mix(in srgb, var(--color-circuit) 14%, transparent);
+    }
+.math-alert {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: color-mix(in srgb, var(--color-circuit) 9%, transparent);
+      border: 1px solid color-mix(in srgb, var(--color-circuit) 40%, transparent);
+      color: var(--text-main);
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      line-height: 1.5;
+      white-space: normal;
+      text-align: left;
+      width: 100%;
+      box-sizing: border-box;
+    }
+.math-alert .ratio-tag {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-2);
+    }
+    .stage-legend {
+      display: flex; flex-wrap: wrap; gap: 6px 14px;
+      padding: 9px 2px 1px; border-top: 1px solid var(--line); margin-top: 2px;
+    }
+    .stage-legend .lg {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12.5px; color: var(--text-2); white-space: nowrap;
+    }
+    .stage-legend .sw { width: 9px; height: 9px; border-radius: 2px; flex: 0 0 auto; }
+    .anno-title { font-size: 13px; font-weight: 600; color: var(--text-main); white-space: nowrap; }
+    .anno-plane {
+      font-size: 12px; color: var(--color-extra); white-space: nowrap;
+      border-left: 2px solid var(--color-extra); padding-left: 6px;
+    }
+    .anno-b {
+      font-size: 13px; color: var(--color-circuit); white-space: nowrap;
+      background: color-mix(in srgb, var(--color-circuit) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--color-circuit) 45%, transparent);
+      padding: 2px 7px; border-radius: 4px;
+    }
+    .anno-success { font-size: 12px; color: var(--text-2); white-space: nowrap; }
+@media (max-width: 768px){#app-layout {
+        display: flex; flex-direction: column; gap: 8px;
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          calc(max(8px, env(safe-area-inset-bottom)) + 12px)
+          max(8px, env(safe-area-inset-left));
+        overflow: hidden;
+      }
+.status-text { font-size: 14px; }
+.math-alert-box { margin-top: 6px; }
+.math-alert { font-size: 13px; padding: 5px 10px; justify-content: flex-start; text-align: left; }
+.math-alert .ratio-tag { font-size: 12px; }
+.anno-title { font-size: 13px; padding: 4px 12px; }
+.anno-plane { font-size: 12px; padding: 4px 8px; }
+.anno-b, .anno-success { font-size: 13px; padding: 4px 10px; }
+}
+@media (min-width: 769px){
+  /* 本页仅一个滑块：右栏改放页面自带的回路状态卡，避免大面积留白并去掉底部镜像重复 */
+  body.ms-minimal-layout #app-layout:has(> #graph-wrapper) > #status-panel {
+    display: flex !important; flex-direction: column !important;
+    grid-column: 2 !important; grid-row: 2 !important;
+    align-self: start !important; margin: 0 !important;
+    height: auto !important; max-height: none !important; overflow: visible !important;
+  }
+  body.ms-minimal-layout #app-layout:has(> #graph-wrapper) > #controls-bottom {
+    grid-row: 3 !important; align-self: start !important;
+  }
+  body.ms-minimal-layout #app-layout:has(> #graph-wrapper) > .ms-minimal-status {
+    display: none !important;
+  }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+<link rel="stylesheet" href="defects-polish.css" data-defects-polish="1">
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">加载晶格矢量数据...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">柏格斯回路与矢量 <span style="font-size:16px;color:var(--color-extra)" id="t-title-sub">(刃型位错)</span></h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-info-title">回路演算状态</div>
+      <div class="status-text" id="step-indicator">准备出发...</div>
+      <div class="math-alert-box">
+        <div class="math-alert" id="math-b">\(|\mathbf{b}| = a\)<span class="ratio-tag" id="t-b-tag">刃型位错 · \(\mathbf{b}\perp\mathbf{l}\)</span></div>
+        <div class="circuit-steps" id="circuit-steps">
+          <span class="cs" data-seg="0">↑ 向上</span>
+          <span class="cs" data-seg="1">→ 向右</span>
+          <span class="cs" data-seg="2">↓ 向下</span>
+          <span class="cs" data-seg="3">← 向左</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper"></div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-row">
+        <div class="ctrl-label" id="t-control">回路进度</div>
+        <div class="slider-group-container">
+          <div class="slider-item">
+            <span class="math-label" id="t-prog">绘制回路</span>
+            <input type="range" id="anim-slider" min="0" max="1" step="0.001" value="0">
+            <span class="val-display" id="prog-val">0%</span>
+          </div>
+        </div>
+      </div>
+      <div class="stage-legend">
+        <span class="lg"><i class="sw" style="background:var(--color-perf)"></i>完美晶体</span>
+        <span class="lg"><i class="sw" style="background:var(--color-disl)"></i>位错晶体</span>
+        <span class="lg"><i class="sw" style="background:var(--color-extra)"></i>额外半原子面</span>
+        <span class="lg"><i class="sw" style="background:var(--color-circuit)"></i>柏格斯回路</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var LANG_DICT = {
+      zh: {
+        title: "柏格斯回路与矢量", titleSub: "刃型位错",infoTitle: "回路状态", control: "回路进度", prog: "绘制回路",
+        statusReady: "拖动滑块，沿晶格逐段绘制回路",
+        statusStep1: function (t) { return "第 1/4 段 · 向上 (" + t + "/4)"; },
+        statusStep2: function (t) { return "第 2/4 段 · 向右 (" + t + "/4)"; },
+        statusStep3: function (t) { return "第 3/4 段 · 向下 (" + t + "/4)"; },
+        statusStep4: function (t) { return "第 4/4 段 · 向左 (" + t + "/4)"; },
+        statusDone: "回路首尾不闭合，闭合差即柏格斯矢量 b",
+        steps: ["↑ 向上", "→ 向右", "↓ 向下", "← 向左"],
+        lblPerf: "完美晶体", lblDisl: "刃型位错晶体", lblPlane: "额外半原子面",
+        lblB: "闭合差 b", lblSuccess: "回路闭合",
+        bTag: "刃型位错 · b ⊥ l"
+      },
+      en: {
+        title: "Burgers Circuit & Vector", titleSub: "Edge Dislocation",infoTitle: "Circuit Status", control: "Trace", prog: "Trace circuit",
+        statusReady: "Drag the slider to trace the circuit",
+        statusStep1: function (t) { return "Step 1/4 · up (" + t + "/4)"; },
+        statusStep2: function (t) { return "Step 2/4 · right (" + t + "/4)"; },
+        statusStep3: function (t) { return "Step 3/4 · down (" + t + "/4)"; },
+        statusStep4: function (t) { return "Step 4/4 · left (" + t + "/4)"; },
+        statusDone: "Circuit fails to close; the gap is the Burgers vector b",
+        steps: ["↑ up", "→ right", "↓ down", "← left"],
+        lblPerf: "Perfect crystal", lblDisl: "Edge dislocation", lblPlane: "Extra half-plane",
+        lblB: "Closure gap b", lblSuccess: "Closed",
+        bTag: "Edge dislocation · b ⊥ l"
+      }
+    };
+
+    window.currentProgress = 0;
+
+    function updateTranslations() {
+      var t = LANG_DICT[MSE3D.lang];
+      document.getElementById("t-title").childNodes[0].nodeValue = t.title + " ";
+      document.getElementById("t-title-sub").innerText = t.titleSub;
+      
+      document.getElementById("t-info-title").innerHTML = t.infoTitle;
+      document.getElementById("t-control").innerHTML = t.control;
+      document.getElementById("t-prog").innerHTML = t.prog;
+      document.getElementById("t-b-tag").innerHTML = t.bTag;
+      var chips = document.querySelectorAll("#circuit-steps .cs");
+      chips.forEach(function (chip, i) { if (t.steps[i]) chip.innerText = t.steps[i]; });
+      if (window.forceUpdateStatusText) window.forceUpdateStatusText();
+      if (window.update3DLabels) window.update3DLabels();
+    }
+
+    window.forceUpdateStatusText = function () {
+      var t = window.currentProgress;
+      var e = LANG_DICT[MSE3D.lang];
+      var n = document.getElementById("step-indicator");
+      var o = document.getElementById("status-panel");
+      if (!n || !o) return;
+      var r = 16 * t;
+      var s = Math.floor(r);
+      if (t === 0) n.innerText = e.statusReady;
+      else if (s < 4) n.innerText = e.statusStep1(s + 1);
+      else if (s < 8) n.innerText = e.statusStep2(s - 3);
+      else if (s < 12) n.innerText = e.statusStep3(s - 7);
+      else if (s < 16) n.innerText = e.statusStep4(s - 11);
+      else n.innerText = e.statusDone;
+      var mEl = document.getElementById("math-b");
+      if (mEl) mEl.classList.toggle("done", t >= 1);
+      var seg = s < 4 ? 0 : s < 8 ? 1 : s < 12 ? 2 : s < 16 ? 3 : -1;
+      var chips = document.querySelectorAll("#circuit-steps .cs");
+      chips.forEach(function (chip, i) {
+        chip.classList.toggle("on", i === seg && t > 0);
+        chip.classList.toggle("done", (seg === -1 && t >= 1) || (seg > i));
+      });
+      if (t >= 1) o.classList.add("done"); else o.classList.remove("done");
+    };
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      if (window.innerWidth <= 768) {
+        panel.style.borderLeftColor = "var(--color-circuit)";
+        panel.style.borderTopColor = "var(--panel-border)";
+      } else {
+        panel.style.borderTopColor = "var(--color-circuit)";
+        panel.style.borderLeftColor = "var(--panel-border)";
+      }
+    };
+
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function (theme) {
+      window.updatePanelBorder();
+      if (window.update3DColors) window.update3DColors(theme);
+    };
+    window.addEventListener("resize", window.updatePanelBorder);
+  </script>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../../deps/three/three.module.min.js",
+      "three/addons/": "../../deps/three/addons/"
+    }
+  }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<link rel="modulepreload" href="../../deps/three/addons/environments/RoomEnvironment.js">
+<link rel="modulepreload" href="../../deps/three/addons/lines/Line2.js">
+<link rel="modulepreload" href="../../deps/three/addons/lines/LineGeometry.js">
+<link rel="modulepreload" href="../../deps/three/addons/lines/LineMaterial.js">
+<link rel="modulepreload" href="../../deps/three/addons/lines/LineSegments2.js">
+<link rel="modulepreload" href="../../deps/three/addons/lines/LineSegmentsGeometry.js">
+<link rel="modulepreload" href="../../deps/three/addons/renderers/CSS2DRenderer.js">
+
+
+  <script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+    import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+    import { LineGeometry } from "three/addons/lines/LineGeometry.js";
+    import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
+    import { Line2 } from "three/addons/lines/Line2.js";
+    import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+    import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    var DARK_MAT_COLORS = { atomPerf: 0x00f5d4, atomDisl: 0x3ab0ff, atomRed: 0xff0054, bond: 0x64748b, circuit: 0xfca311, arrow: 0xff0054, plane: 0xff0054, bg: 0x0b0c10 };
+    var LIGHT_MAT_COLORS = { atomPerf: 0x0d9488, atomDisl: 0x2563eb, atomRed: 0xbe185d, bond: 0x334155, circuit: 0xd97706, arrow: 0xbe185d, plane: 0xbe185d, bg: 0xf1f5f9 };
+    var currentMatColors = DARK_MAT_COLORS;
+
+    var CONFIG = { metalness: 0.15, roughness: 0.25, clearcoat: 1, frustumSizeDesktop: 26, frustumSizeMobile: 40, a: 2, atomRadius: 0.4 };
+
+    var scene = new THREE.Scene();
+    var wrapper = document.getElementById("graph-wrapper");
+    var width = wrapper.clientWidth, height = wrapper.clientHeight;
+    var aspect = width / height;
+
+    var renderer = new ScientificRenderer({ antialias: true, alpha: false });
+    renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.setSize(width, height);
+    renderer.setClearColor(currentMatColors.bg, 1);
+    wrapper.appendChild(renderer.domElement);
+
+    var labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(width, height);
+    labelRenderer.domElement.style.position = "absolute";
+    labelRenderer.domElement.style.top = "0px";
+    labelRenderer.domElement.style.left = "0px";
+    labelRenderer.domElement.style.pointerEvents = "none";
+    wrapper.appendChild(labelRenderer.domElement);
+
+    // 两台晶格并排占据约 30 个世界单位；窄幅桌面（1024 等）按纵横比自动放宽视锥，
+    // 避免左右两列原子被画布边缘裁掉。
+    function fitFrustumSize(asp) {
+      if (isMobile()) return CONFIG.frustumSizeMobile;
+      return Math.max(CONFIG.frustumSizeDesktop, 30.6 / Math.max(asp, 0.6));
+    }
+    var frustumSize = fitFrustumSize(aspect);
+    var camera = new THREE.OrthographicCamera(-frustumSize * aspect / 2, frustumSize * aspect / 2, frustumSize / 2, -frustumSize / 2, 0.1, 100);
+    camera.position.set(0, 3, 40);
+
+    var controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.minZoom = 0.4;
+    controls.maxZoom = 3;
+
+    var pmremGenerator = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+    var dirL = new THREE.DirectionalLight(0xffffff, 1.5);
+    dirL.position.set(10, 20, 30);
+    scene.add(dirL);
+
+    var solidProps = { roughness: CONFIG.roughness, metalness: CONFIG.metalness, clearcoat: CONFIG.clearcoat, clearcoatRoughness: 0.1 };
+    var atomMatPerf = new THREE.MeshPhysicalMaterial({ color: currentMatColors.atomPerf, ...solidProps });
+    var atomMatDisl = new THREE.MeshPhysicalMaterial({ color: currentMatColors.atomDisl, ...solidProps });
+    var atomMatRed = new THREE.MeshPhysicalMaterial({ color: currentMatColors.atomRed, ...solidProps });
+    var arrowMat = new THREE.MeshPhysicalMaterial({ color: currentMatColors.arrow, metalness: 0.2, roughness: 0.2, emissive: 0x441100 });
+    var bondMat = new LineMaterial({ color: currentMatColors.bond, linewidth: 2.5, transparent: true, opacity: 0.5, resolution: new THREE.Vector2(width, height) });
+    var circuitMat = new LineMaterial({ color: currentMatColors.circuit, linewidth: 6, transparent: true, opacity: 0.9, resolution: new THREE.Vector2(width, height) });
+    var sphereGeo = new THREE.SphereGeometry(CONFIG.atomRadius, 32, 32);
+    var planeMat = new THREE.MeshBasicMaterial({ color: currentMatColors.plane, transparent: true, opacity: 0.1, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+
+    function isMobile() { return window.innerWidth <= 768; }
+
+    window.update3DColors = function (theme) {
+      var c = (theme === "light") ? LIGHT_MAT_COLORS : DARK_MAT_COLORS;
+      currentMatColors = c;
+      atomMatPerf.color.set(c.atomPerf);
+      atomMatDisl.color.set(c.atomDisl);
+      atomMatRed.color.set(c.atomRed);
+      arrowMat.color.set(c.arrow);
+      planeMat.color.set(c.plane);
+      bondMat.color.set(c.bond);
+      circuitMat.color.set(c.circuit);
+      if (window.hpMesh) window.hpMesh.material.color.set(c.plane);
+      renderer.setClearColor(c.bg, 1);
+    };
+
+    var perfGroupOffset = new THREE.Vector3();
+    var dislGroupOffset = new THREE.Vector3();
+
+    function computeOffsets() {
+      if (isMobile()) { perfGroupOffset.set(0, 9, 0); dislGroupOffset.set(0, -9, 0); }
+      else { perfGroupOffset.set(-8.6, 0, 0); dislGroupOffset.set(8.6, 0, 0); }
+      frustumSize = fitFrustumSize(aspect);
+    }
+
+    function createLabel(html, cls, pos) {
+      var div = document.createElement("div");
+      div.className = cls;
+      div.innerHTML = html;
+      var obj = new CSS2DObject(div);
+      obj.position.copy(pos);
+      scene.add(obj);
+      return obj;
+    }
+
+    function buildPerfectCrystal(offset) {
+      var group = new THREE.Group();
+      group.position.copy(offset);
+      scene.add(group);
+      var map = new Map();
+      var bonds = [];
+      for (var row = -3; row <= 2; row++) {
+        for (var col = -3; col <= 3; col++) {
+          var pos = new THREE.Vector3(col * CONFIG.a, row * CONFIG.a + 0.5 * CONFIG.a, 0);
+          map.set(row + "_" + col, pos.clone());
+          var atom = new THREE.Mesh(sphereGeo, atomMatPerf);
+          atom.position.copy(pos);
+          group.add(atom);
+        }
+      }
+      for (var r = -3; r <= 2; r++) for (var c = -3; c <= 2; c++) bonds.push(map.get(r + "_" + c), map.get(r + "_" + (c + 1)));
+      for (var r2 = -3; r2 <= 3; r2++) for (var c2 = -3; c2 <= 1; c2++) bonds.push(map.get(c2 + "_" + r2), map.get((c2 + 1) + "_" + r2));
+      var flat = [];
+      bonds.forEach(function (p) { flat.push(p.x, p.y, p.z); });
+      group.add(new LineSegments2(new LineSegmentsGeometry().setPositions(flat), bondMat));
+      return { group: group, map: map };
+    }
+
+    function buildDislocCrystal(offset) {
+      var group = new THREE.Group();
+      group.position.copy(offset);
+      scene.add(group);
+      var map = new Map();
+      var bonds = [];
+      var n = CONFIG.a;
+      for (var row = -3; row <= 2; row++) {
+        var isUpper = row >= 0;
+        var cols = isUpper ? [-3, -2, -1, 0, 1, 2, 3] : [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5];
+        cols.forEach(function (col) {
+          var y = row * n + 0.5 * n;
+          var baseX = col * n;
+          var dist = Math.abs(y) + 0.5 * n;
+          var off = n / 4 * (2 / Math.PI) * Math.atan(Math.abs(baseX) / dist) * Math.sign(baseX);
+          var x = isUpper ? baseX - off : baseX + off;
+          var pos = new THREE.Vector3(x, y, 0);
+          map.set(row + "_" + col, pos.clone());
+          var isRed = (isUpper && col === 0);
+          var atom = new THREE.Mesh(sphereGeo, isRed ? atomMatRed : atomMatDisl);
+          atom.position.copy(pos);
+          group.add(atom);
+        });
+      }
+      for (var r = -3; r <= 2; r++) {
+        var cs = r >= 0 ? [-3, -2, -1, 0, 1, 2, 3] : [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5];
+        for (var i = 0; i < cs.length - 1; i++) bonds.push(map.get(r + "_" + cs[i]), map.get(r + "_" + cs[i + 1]));
+      }
+      for (var r2 = -3; r2 <= -2; r2++) [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5].forEach(function (c) { bonds.push(map.get(r2 + "_" + c), map.get((r2 + 1) + "_" + c)); });
+      for (var r3 = 0; r3 <= 1; r3++) [-3, -2, -1, 0, 1, 2, 3].forEach(function (c) { bonds.push(map.get(r3 + "_" + c), map.get((r3 + 1) + "_" + c)); });
+      [["-1_-2.5", "0_-3"], ["-1_-1.5", "0_-2"], ["-1_-0.5", "0_-1"], ["-1_-0.5", "0_0"], ["-1_0.5", "0_0"], ["-1_0.5", "0_1"], ["-1_1.5", "0_2"], ["-1_2.5", "0_3"]].forEach(function (pair) {
+        if (map.has(pair[0]) && map.has(pair[1])) bonds.push(map.get(pair[0]), map.get(pair[1]));
+      });
+      var flat2 = [];
+      bonds.forEach(function (p) { flat2.push(p.x, p.y, p.z); });
+      group.add(new LineSegments2(new LineSegmentsGeometry().setPositions(flat2), bondMat));
+
+      var hp = new THREE.Mesh(new THREE.PlaneGeometry(1.2 * n, 3.2 * n), planeMat);
+      hp.position.set(0, 1.5 * n, -n);
+      group.add(hp);
+      return { group: group, map: map, hpMesh: hp };
+    }
+
+    computeOffsets();
+    var perf = buildPerfectCrystal(perfGroupOffset);
+    var disl = buildDislocCrystal(dislGroupOffset);
+    window.hpMesh = disl.hpMesh;
+
+    var lblPerfTitle = createLabel("完美晶体 (对照组)", "anno-title", new THREE.Vector3());
+    var lblDislTitle = createLabel("刃型位错晶体", "anno-title", new THREE.Vector3());
+    var lblHalfPlane = createLabel("额外半原子面", "anno-plane", new THREE.Vector3());
+    var lblBurgers = createLabel("闭合差 <i><b>b</b></i>", "anno-b", new THREE.Vector3());
+    var lblPerfect = createLabel("✅ 完美闭合", "anno-success", new THREE.Vector3());
+
+    window.update3DLabels = function () {
+      var e = LANG_DICT[MSE3D.lang];
+      lblPerfTitle.element.innerHTML = e.lblPerf;
+      lblDislTitle.element.innerHTML = e.lblDisl;
+      lblHalfPlane.element.innerHTML = e.lblPlane;
+      lblBurgers.element.innerHTML = e.lblB;
+      lblPerfect.element.innerHTML = e.lblSuccess;
+    };
+    window.update3DLabels();
+
+    var zOffset = 0.8 * CONFIG.a;
+    var pKeys = ["-2_-2", "-1_-2", "0_-2", "1_-2", "2_-2", "2_-1", "2_0", "2_1", "2_2", "1_2", "0_2", "-1_2", "-2_2", "-2_1", "-2_0", "-2_-1", "-2_-2"];
+    var dKeys = ["-2_-1.5", "-1_-1.5", "0_-2", "1_-2", "2_-2", "2_-1", "2_0", "2_1", "2_2", "1_2", "0_2", "-1_1.5", "-2_1.5", "-2_0.5", "-2_-0.5", "-2_-1.5", "-2_-2.5"];
+
+    function getPPts() { return pKeys.map(function (k) { return (perf.map.get(k) || new THREE.Vector3()).clone().add(perfGroupOffset).add(new THREE.Vector3(0, 0, zOffset)); }); }
+    function getDPts() { return dKeys.map(function (k) { return (disl.map.get(k) || new THREE.Vector3()).clone().add(dislGroupOffset).add(new THREE.Vector3(0, 0, zOffset)); }); }
+
+    var dummyArr = new Array(51).fill(0);
+    var pLine = new Line2(new LineGeometry().setPositions(dummyArr), circuitMat);
+    scene.add(pLine);
+    var dLine = new Line2(new LineGeometry().setPositions(dummyArr), circuitMat);
+    scene.add(dLine);
+    var ghostMat = new THREE.LineBasicMaterial({ color: currentMatColors.circuit, transparent: true, opacity: 0.55 });
+    function ghostLine(pts) {
+      return new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), ghostMat);
+    }
+    var pGhost = ghostLine(getPPts()); scene.add(pGhost);
+    var dGhost = ghostLine(getDPts()); scene.add(dGhost);
+
+    var pTracer = new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 32), new THREE.MeshBasicMaterial({ color: currentMatColors.circuit }));
+    var dTracer = new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 32), new THREE.MeshBasicMaterial({ color: currentMatColors.circuit }));
+    scene.add(pTracer, dTracer);
+
+    var bArrowGroup = new THREE.Group();
+
+    function buildArrowGeometry(start, end) {
+      while (bArrowGroup.children.length > 0) bArrowGroup.remove(bArrowGroup.children[0]);
+      var dir = new THREE.Vector3().subVectors(end, start);
+      var len = dir.length();
+      if (len < 0.01) return;
+      var headLen = 0.5 * CONFIG.a;
+      var shaftLen = Math.max(len - headLen, 0.01);
+      var shaftGeo = new THREE.CylinderGeometry(0.12 * CONFIG.a, 0.12 * CONFIG.a, shaftLen, 16);
+      shaftGeo.translate(0, shaftLen / 2, 0);
+      bArrowGroup.add(new THREE.Mesh(shaftGeo, arrowMat));
+      var coneGeo = new THREE.ConeGeometry(0.3 * CONFIG.a, headLen, 16);
+      coneGeo.translate(0, shaftLen + headLen / 2, 0);
+      bArrowGroup.add(new THREE.Mesh(coneGeo, arrowMat));
+      bArrowGroup.position.copy(start);
+      bArrowGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    }
+
+    function getLinePoints(pts, t) {
+      var r = 16 * t;
+      var o = Math.floor(r);
+      var frac = r - o;
+      var arr = [];
+      if (t === 0) return arr;
+      for (var i = 0; i <= Math.min(o, 16); i++) arr.push(pts[i].x, pts[i].y, pts[i].z);
+      if (o < 16 && frac > 0 && o + 1 < pts.length) {
+        var p = pts[o].clone().lerp(pts[o + 1], frac);
+        arr.push(p.x, p.y, p.z);
+      }
+      return arr;
+    }
+
+    function updateFatLine(line, arr) {
+      if (arr.length < 6) { line.visible = false; return; }
+      line.visible = true;
+      var start = line.geometry.attributes.instanceStart;
+      var end = line.geometry.attributes.instanceEnd;
+      var n = arr.length / 3;
+      var s = n - 1;
+      for (var i = 0; i < 16; i++) {
+        if (i < s) { start.setXYZ(i, arr[3 * i], arr[3 * i + 1], arr[3 * i + 2]); end.setXYZ(i, arr[3 * i + 3], arr[3 * i + 4], arr[3 * i + 5]); }
+        else { var lx = arr[3 * (n - 1)], ly = arr[3 * (n - 1) + 1], lz = arr[3 * (n - 1) + 2]; start.setXYZ(i, lx, ly, lz); end.setXYZ(i, lx, ly, lz); }
+      }
+      start.needsUpdate = true;
+      end.needsUpdate = true;
+    }
+
+    function updateCircuit(t) {
+      window.currentProgress = t;
+      if (window.forceUpdateStatusText) window.forceUpdateStatusText();
+      document.getElementById("prog-val").innerText = Math.round(100 * t) + "%";
+
+      var pPts = getPPts();
+      var dPts = getDPts();
+      updateFatLine(pLine, getLinePoints(pPts, t));
+      updateFatLine(dLine, getLinePoints(dPts, t));
+
+      var r = 16 * t;
+      var o = Math.floor(r);
+      var frac = r - o;
+      if (t > 0 && t < 1 && o + 1 < pPts.length) {
+        pTracer.visible = dTracer.visible = true;
+        pTracer.position.copy(pPts[o]).lerp(pPts[o + 1], frac);
+        dTracer.position.copy(dPts[o]).lerp(dPts[o + 1], frac);
+      } else if (t >= 1) {
+        pTracer.visible = dTracer.visible = true;
+        pTracer.position.copy(pPts[16]);
+        dTracer.position.copy(dPts[16]);
+      } else {
+        pTracer.visible = dTracer.visible = false;
+      }
+
+      var done = t > 0.999;
+      bArrowGroup.visible = done;
+      lblBurgers.element.style.opacity = lblPerfect.element.style.opacity = done ? "1" : "0";
+      if (done) {
+        lblBurgers.position.copy(dPts[0].clone().lerp(dPts[16], 0.5).add(new THREE.Vector3(0, -1.5 * CONFIG.a, 0)));
+        lblPerfect.position.set(perfGroupOffset.x, -6.9, 0);
+      }
+    }
+
+    scene.add(bArrowGroup);
+
+    var prevWasMobile = isMobile();
+
+    function updateLayout() {
+      var mobile = isMobile();
+      computeOffsets();
+      perf.group.position.copy(perfGroupOffset);
+      disl.group.position.copy(dislGroupOffset);
+      lblPerfTitle.position.set(perfGroupOffset.x, perfGroupOffset.y + 8.6, 0);
+      lblDislTitle.position.set(dislGroupOffset.x + 1.8, dislGroupOffset.y + 8.6, 0);
+      lblHalfPlane.position.set(dislGroupOffset.x, dislGroupOffset.y + 10.9, 0);
+      var dPts = getDPts();
+      buildArrowGeometry(dPts[16], dPts[0]);
+      lblBurgers.position.copy(dPts[0].clone().lerp(dPts[16], 0.5).add(new THREE.Vector3(0, -1.5 * CONFIG.a, 0)));
+      lblPerfect.position.set(perfGroupOffset.x, -6.9, 0);
+      pGhost.geometry.setFromPoints(getPPts());
+      dGhost.geometry.setFromPoints(getDPts());
+      ghostMat.color.set(currentMatColors.circuit);
+      if (mobile !== prevWasMobile) { prevWasMobile = mobile; updateCircuit(window.currentProgress); }
+      bondMat.resolution.set(width, height);
+      circuitMat.resolution.set(width, height);
+    }
+
+    var resizeObserver = new ResizeObserver(function () {
+      if (!wrapper || !wrapper.clientWidth) return;
+      width = wrapper.clientWidth; height = wrapper.clientHeight;
+      if (width === 0 || height === 0) return;
+      aspect = width / height;
+      frustumSize = fitFrustumSize(aspect);
+      camera.left = -frustumSize * aspect / 2;
+      camera.right = frustumSize * aspect / 2;
+      camera.top = frustumSize / 2;
+      camera.bottom = -frustumSize / 2;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+      labelRenderer.setSize(width, height);
+      updateLayout();
+    });
+
+    
+    // Render only while the user manipulates the scene or the camera damps.
+    // Original geometry updates remain managed by the model's own handlers.
+    let sceneFramePending = false;
+    function requestSceneRender() {
+      if (sceneFramePending || document.hidden) return;
+      sceneFramePending = true;
+      requestAnimationFrame(() => { sceneFramePending = false; animate(); });
+    }
+    function wakeScene() {
+      requestSceneRender();
+      setTimeout(requestSceneRender, 90);
+      setTimeout(requestSceneRender, 240);
+    }
+    window.__msRequestSceneRender = requestSceneRender;
+    controls.addEventListener('change', requestSceneRender);
+    document.addEventListener('input', wakeScene, { passive: true });
+    document.addEventListener('change', wakeScene, { passive: true });
+    document.addEventListener('click', wakeScene, { passive: true });
+    window.addEventListener('resize', requestSceneRender, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) requestSceneRender(); });
+function animate() {
+      
+      controls.update();
+      renderer.render(scene, camera);
+      labelRenderer.render(scene, camera);
+    
+      if (controls.autoRotate) requestSceneRender();
+    }
+
+    try {
+      resizeObserver.observe(wrapper);
+      var slider = document.getElementById("anim-slider");
+      slider.addEventListener("input", function (e) {
+        var v = e.target.value;
+        if (v === "0" || v === "1" || parseFloat(v) % 0.25 === 0) MSE3D.vibrate(10);
+        updateCircuit(parseFloat(v));
+      });
+      setTimeout(function () {
+        updateCircuit(0);
+        animate();
+      }, 150);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[Burgers_edge_dislocation] 启动失败:", initErr);
+    }
+
+    setTimeout(function () {
+      var loading = document.getElementById("loading");
+      if (loading) {
+        loading.style.opacity = "0";
+        setTimeout(function () { loading.remove(); }, 600);
+      }
+    }, 150);
+  </script>
+</body>
+</html>

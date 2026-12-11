@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "../../deps/three/three.module.min.js",
+    "three/addons/": "../../deps/three/addons/"
+  }
+}
+</script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<style>/* ========================================================
+       4mm 点群矩阵演化 · 模型专属样式
+       --------------------------------------------------------
+       语义色映射：
+         主色 → --c-primary (Cyan)
+         强调 → --c-accent (Red)
+       9 chip（8操作+重置）+ update3DColors
+       ======================================================== */
+
+    :root {
+      --c-primary: #00f5d4;
+      --c-accent: #ff0054;
+    }
+.light-theme {
+      --c-primary: #0d9488;
+      --c-accent: #be185d;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.step-badge { background: color-mix(in srgb, var(--c-primary) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c-primary) 45%, transparent); padding: 4px 10px; border-radius: var(--radius-sm); font-size: 13px; font-family: var(--font-ui); font-weight: 800; color: var(--c-primary); font-style: normal; }
+.math-alert-box { display: flex; flex-direction: column; gap: 4px; align-items: center; width: 100%; margin-top: 4px; }
+#current-geo { color: var(--text-main); font-weight: 700; margin-top: 4px; }
+.legend-row { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 12px; border-top: 1px dashed var(--panel-border); justify-content: flex-start; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) calc(max(8px, env(safe-area-inset-bottom)) + 12px) max(8px, env(safe-area-inset-left)); overflow: hidden; }
+.math-alert-box { align-items: stretch; margin-top: 4px; }
+.math-alert { font-size: 14px; padding: 6px 10px; text-align: left; }
+.legend-row { flex-direction: row; flex-wrap: wrap; padding-top: 8px; margin-top: 6px; gap: 6px 12px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">群论引擎启动中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">4mm 点群对角线与矩阵演化</h1>
+      <p class="status-desc" id="t-desc">通过生成元集合 {c, m} 穷举出的 8 个对称矩阵变换。</p>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前操作矩阵与几何解</div>
+      <div class="status-value">
+        <span id="current-alg" style="color:var(--c-primary)">e</span>
+        <span class="step-badge" id="current-step">Step 1/8</span>
+      </div>
+      <div class="math-alert-box">
+        <div class="math-alert" id="current-mat">[ 1, 0 ]<br>[ 0, 1 ]</div>
+      </div>
+      <div class="status-desc" id="current-geo">恒等 (初始状态)</div>
+      <div class="legend-row">
+        <div class="legend-item"><span class="dot-line" style="background:#8a9bb4"></span><span id="t-leg-1">x, y 轴 (反射面 m)</span></div>
+        <div class="legend-item"><span class="dot-line" style="background:#00f5d4"></span><span id="t-leg-2">直线 y=x</span></div>
+        <div class="legend-item"><span class="dot-line" style="background:#ff0054"></span><span id="t-leg-3">直线 y=-x (\(mc^{3}\))</span></div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper"></div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-row">
+        <div class="ctrl-label" id="l-op">矩阵变换生成元：</div>
+        <div class="chip-group">
+          <div class="chip active" id="chip-0" onclick="triggerAction(0)">e</div>
+          <div class="chip" id="chip-1" onclick="triggerAction(1)">c</div>
+          <div class="chip" id="chip-2" onclick="triggerAction(2)">\(c^{2}\)</div>
+          <div class="chip" id="chip-3" onclick="triggerAction(3)">\(c^{3}\)</div>
+          <div class="chip" id="chip-4" onclick="triggerAction(4)">m</div>
+          <div class="chip" id="chip-5" onclick="triggerAction(5)">mc</div>
+          <div class="chip" id="chip-6" onclick="triggerAction(6)">\(mc^{2}\)</div>
+          <div class="chip" id="chip-7" onclick="triggerAction(7)">\(mc^{3}\)</div>
+          <div class="chip" id="btn-reset" onclick="resetToOrigin()" style="background:rgba(255,0,84,0.1);border-color:rgba(255,0,84,0.4);color:#ff0054">↺ E</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+import * as THREE from 'three';
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+var CONFIG = {
+      view: { desktop: { pos: [0.9, 0.55, 11], target: [0, -0.5, 0] }, mobile: { pos: [0.8, 0.5, 13.5], target: [0, -0.5, 0] } },
+      models: { squareSize: 2.8, atomRadius: 0.55, bondRadius: 0.12, color1: 0xff0054, color2: 0x00f5d4, color3: 0x3ab0ff, color4: 0xfca311, metalness: 0.15, roughness: 0.25, clearcoat: 1 }
+    };
+
+    var OP_DICT = [
+      { alg: "e", matStr: "[ 1, &nbsp;0 ]<br>[ 0, &nbsp;1 ]", mat: [1, 0, 0, 1], zh: "恒等 (初始状态)", en: "Identity (Initial State)" },
+      { alg: "c", matStr: "[ 0,-1 ]<br>[ 1, &nbsp;0 ]", mat: [0, -1, 1, 0], zh: "C₄ 逆时针旋转 90°", en: "C₄ Rotate 90° CCW" },
+      { alg: "c²", matStr: "[-1, &nbsp;0 ]<br>[ 0,-1 ]", mat: [-1, 0, 0, -1], zh: "C₂ 旋转 180°", en: "C₂ Rotate 180°" },
+      { alg: "c³", matStr: "[ 0, &nbsp;1 ]<br>[-1, &nbsp;0 ]", mat: [0, 1, -1, 0], zh: "C₄⁻¹ 顺时针旋转 90°", en: "C₄⁻¹ Rotate 90° CW" },
+      { alg: "m", matStr: "[-1, &nbsp;0 ]<br>[ 0, &nbsp;1 ]", mat: [-1, 0, 0, 1], zh: "关于 y 轴的镜面 m₁", en: "Mirror m₁ (y-axis)" },
+      { alg: "mc", matStr: "[ 0, &nbsp;1 ]<br>[ 1, &nbsp;0 ]", mat: [0, 1, 1, 0], zh: "关于直线 y=x 的镜面 m₂", en: "Mirror m₂ (y=x)" },
+      { alg: "mc²", matStr: "[ 1, &nbsp;0 ]<br>[ 0,-1 ]", mat: [1, 0, 0, -1], zh: "关于 x 轴的镜面 m₃", en: "Mirror m₃ (x-axis)" },
+      { alg: "mc³", matStr: "[ 0,-1 ]<br>[-1, &nbsp;0 ]", mat: [0, -1, -1, 0], zh: "关于直线 y=-x 的镜面 m₄", en: "Mirror m₄ (y=-x)" }
+    ];
+
+    var LANG_UI = {
+      zh: { t: "4mm 点群对角线与矩阵演化",desc: "通过生成元集合 {c, m} 穷举出的 8 个对称矩阵变换。", stat: "当前操作矩阵与几何解", lOp: "矩阵变换生成元：", leg1: "x, y 轴 (反射面 m)", leg2: "直线 y=x (mc)", leg3: "直线 y=-x (mc³)" },
+      en: { t: "4mm Point Group Matrix Evolution",desc: "8 symmetry matrices generated from the set {c, m}.", stat: "Matrix & Geometric Solution", lOp: "Transform Generators:", leg1: "x, y axes (m)", leg2: "Line y=x (mc)", leg3: "Line y=-x (mc³)" }
+    };
+
+    var currentOpIndex = 0;
+
+    function updateUIDescription(idx) {
+      var op = OP_DICT[idx];
+      document.getElementById("current-alg").innerHTML = op.alg;
+      document.getElementById("current-step").innerHTML = "Step " + (idx + 1) + "/8";
+      document.getElementById("current-mat").innerHTML = op.matStr;
+      document.getElementById("current-geo").innerHTML = op[MSE3D.lang];
+      document.querySelectorAll(".chip").forEach(function (c) { c.classList.remove("active"); });
+      var chip = document.getElementById("chip-" + idx);
+      if (chip) chip.classList.add("active");
+    }
+
+    function updateTranslations() {
+      var e = LANG_UI[MSE3D.lang];
+      var loading = document.getElementById("loading");
+      if (loading) loading.innerHTML = MSE3D.lang === "zh" ? "群论引擎启动中..." : "Group Theory Engine...";
+      document.getElementById("t-title").innerHTML = e.t;
+      
+      document.getElementById("t-desc").innerHTML = e.desc;
+      document.getElementById("t-status").innerHTML = e.stat;
+      document.getElementById("l-op").innerHTML = e.lOp;
+      document.getElementById("t-leg-1").innerHTML = e.leg1;
+      document.getElementById("t-leg-2").innerHTML = e.leg2;
+      document.getElementById("t-leg-3").innerHTML = e.leg3;
+      updateUIDescription(currentOpIndex);
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = "var(--c-primary)"; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = "var(--c-primary)"; panel.style.borderLeftColor = "var(--panel-border)"; }
+    };
+
+    // 主题切换：刷新轴线材质颜色（读 body.light-theme）
+    function update3DColors(isLight) {
+      if (window.axisMatGray) window.axisMatGray.color.set(isLight ? 0x333333 : 0x8a9bb4);
+      if (window.axisMatCyan) window.axisMatCyan.color.set(isLight ? 0x0d9488 : 0x00f5d4);
+      if (window.axisMatPink) window.axisMatPink.color.set(isLight ? 0xbe185d : 0xff0054);
+    }
+    window.update3DColors = update3DColors;
+
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function (theme) {
+      window.updatePanelBorder();
+      update3DColors(theme === "light");
+    };
+    window.addEventListener("resize", window.updatePanelBorder);
+
+    // Three.js scene
+    var container = document.getElementById("graph-wrapper");
+    var isMobileInit = window.innerWidth <= 768;
+    var curCfg = isMobileInit ? CONFIG.view.mobile : CONFIG.view.desktop;
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(45, container.clientWidth / (container.clientHeight || 1), 0.1, 100);
+    camera.position.set(curCfg.pos[0], curCfg.pos[1], curCfg.pos[2]);
+
+    var renderer = new ScientificRenderer({ alpha: true, antialias: true });
+    renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.domElement.style.position = "absolute";
+    renderer.domElement.style.top = "0";
+    renderer.domElement.style.left = "0";
+    container.appendChild(renderer.domElement);
+
+    var controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.enableRotate = true;
+    controls.enablePan = false;
+    controls.minPolarAngle = 0.5;
+    controls.maxPolarAngle = Math.PI - 0.5;
+    controls.target.set(curCfg.target[0], curCfg.target[1], curCfg.target[2]);
+    controls.update();
+    function resetView() {
+      curCfg = window.innerWidth <= 768 ? CONFIG.view.mobile : CONFIG.view.desktop;
+      camera.position.set(curCfg.pos[0], curCfg.pos[1], curCfg.pos[2]);
+      controls.target.set(curCfg.target[0], curCfg.target[1], curCfg.target[2]);
+      controls.update();
+    }
+    renderer.domElement.addEventListener("dblclick", resetView);
+    window.__mse3dSpin = controls;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+    var dirLight1 = new THREE.DirectionalLight(0xffffff, 1.5);
+    dirLight1.position.set(5, 10, 7);
+    scene.add(dirLight1);
+    var dirLight2 = new THREE.DirectionalLight(0x00f5d4, 0.5);
+    dirLight2.position.set(-5, -5, -5);
+    scene.add(dirLight2);
+    var pointLight = new THREE.PointLight(0xffffff, 1);
+    pointLight.position.set(2, 5, 10);
+    scene.add(pointLight);
+
+    var L = CONFIG.models.squareSize;
+    var INITIAL_POINTS = [
+      new THREE.Vector3(-L, L, 0), new THREE.Vector3(L, L, 0),
+      new THREE.Vector3(L, -L, 0), new THREE.Vector3(-L, -L, 0)
+    ];
+    var startPoints = [], currentPoints = [], targetPoints = [];
+    var atoms = [], bonds = [];
+    var isAnimating = false, animProgress = 1, animType = "linear", currentOperation = {};
+
+    function initScene() {
+      var matGray = new THREE.LineDashedMaterial({ color: 0x8a9bb4, dashSize: 0.6, gapSize: 0.4, linewidth: 2 });
+      var matCyan = new THREE.LineDashedMaterial({ color: 0x00f5d4, dashSize: 0.6, gapSize: 0.4, linewidth: 2 });
+      var matPink = new THREE.LineDashedMaterial({ color: 0xff0054, dashSize: 0.6, gapSize: 0.4, linewidth: 2 });
+      window.axisMatGray = matGray;
+      window.axisMatCyan = matCyan;
+      window.axisMatPink = matPink;
+
+      function addLine(p1, p2, mat) {
+        var geo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+        var line = new THREE.Line(geo, mat);
+        line.computeLineDistances();
+        scene.add(line);
+      }
+      addLine(new THREE.Vector3(-12, 0, -0.1), new THREE.Vector3(12, 0, -0.1), matGray);
+      addLine(new THREE.Vector3(0, -12, -0.1), new THREE.Vector3(0, 12, -0.1), matGray);
+      addLine(new THREE.Vector3(-9, -9, -0.1), new THREE.Vector3(9, 9, -0.1), matCyan);
+      addLine(new THREE.Vector3(-9, 9, -0.1), new THREE.Vector3(9, -9, -0.1), matPink);
+
+      var solidProps = { roughness: CONFIG.models.roughness, metalness: CONFIG.models.metalness, clearcoat: CONFIG.models.clearcoat, clearcoatRoughness: 0.1 };
+      var mats = [
+        new THREE.MeshPhysicalMaterial({ color: CONFIG.models.color1, ...solidProps }),
+        new THREE.MeshPhysicalMaterial({ color: CONFIG.models.color2, ...solidProps }),
+        new THREE.MeshPhysicalMaterial({ color: CONFIG.models.color3, ...solidProps }),
+        new THREE.MeshPhysicalMaterial({ color: CONFIG.models.color4, ...solidProps })
+      ];
+      var bondGeo = new THREE.CylinderGeometry(CONFIG.models.bondRadius, CONFIG.models.bondRadius, 1, 32);
+      bondGeo.translate(0, 0.5, 0);
+      var bondMatSolid = new THREE.MeshPhysicalMaterial({ color: 0x808080, roughness: 0.3, metalness: 0.5, clearcoat: 0.5 });
+      var ghostMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, depthWrite: false });
+
+      for (var i = 0; i < 4; i++) {
+        startPoints.push(new THREE.Vector3());
+        currentPoints.push(INITIAL_POINTS[i].clone());
+        targetPoints.push(INITIAL_POINTS[i].clone());
+
+        var atom = new THREE.Mesh(new THREE.SphereGeometry(CONFIG.models.atomRadius, 32, 32), mats[i]);
+        atom.position.copy(currentPoints[i]);
+        scene.add(atom);
+        atoms.push(atom);
+
+        var ghost = new THREE.Mesh(new THREE.SphereGeometry(CONFIG.models.atomRadius, 32, 32), ghostMat);
+        ghost.position.copy(INITIAL_POINTS[i]);
+        scene.add(ghost);
+
+        var bond = new THREE.Mesh(bondGeo, bondMatSolid);
+        scene.add(bond);
+        bonds.push(bond);
+
+        var ghostBond = new THREE.Mesh(bondGeo, ghostMat);
+        scene.add(ghostBond);
+        updateBond3D(ghostBond, INITIAL_POINTS[i], INITIAL_POINTS[(i + 1) % 4]);
+      }
+      updateBondsPosition();
+    }
+
+    function updateBond3D(mesh, p1, p2) {
+      var dir = new THREE.Vector3().subVectors(p2, p1);
+      mesh.position.copy(p1);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      mesh.scale.set(1, dir.length(), 1);
+    }
+
+    function updateBondsPosition() {
+      for (var i = 0; i < 4; i++) updateBond3D(bonds[i], atoms[i].position, atoms[(i + 1) % 4].position);
+    }
+
+    function getHandedness(pts) {
+      var v1 = new THREE.Vector3().subVectors(pts[1], pts[0]);
+      var v2 = new THREE.Vector3().subVectors(pts[2], pts[1]);
+      return v1.x * v2.y - v1.y * v2.x >= 0 ? 1 : -1;
+    }
+
+    function setupAnimationPath(from, to) {
+      if (getHandedness(from) === getHandedness(to)) {
+        var a1 = Math.atan2(from[0].y, from[0].x);
+        var a2 = Math.atan2(to[0].y, to[0].x) - a1;
+        a2 = Math.atan2(Math.sin(a2), Math.cos(a2));
+        if (Math.abs(a2) < 0.001) { animType = "linear"; }
+        else { animType = "rotate"; currentOperation.angle = a2; }
+      } else {
+        animType = "reflect";
+        var axis = new THREE.Vector3().addVectors(from[0], to[0]);
+        if (axis.lengthSq() < 0.001) axis.set(-from[0].y, from[0].x, 0);
+        currentOperation.axis = axis.normalize();
+      }
+      animProgress = 0;
+      isAnimating = true;
+      updateChipDisabledState();
+    }
+
+    function executeDirectAction(idx) {
+      var m = OP_DICT[idx].mat;
+      for (var i = 0; i < 4; i++) {
+        startPoints[i].copy(currentPoints[i]);
+        var x = INITIAL_POINTS[i].x, y = INITIAL_POINTS[i].y;
+        targetPoints[i].set(
+          Math.round(1e4 * (m[0] * x + m[1] * y)) / 1e4,
+          Math.round(1e4 * (m[2] * x + m[3] * y)) / 1e4,
+          0
+        );
+      }
+      setupAnimationPath(startPoints, targetPoints);
+    }
+
+    function updateChipDisabledState() {
+      document.querySelectorAll(".chip").forEach(function (c) {
+        if (isAnimating) c.classList.add("disabled");
+        else c.classList.remove("disabled");
+      });
+    }
+
+    window.triggerAction = function (idx) {
+      if (isAnimating || currentOpIndex === idx) return;
+      MSE3D.vibrate(10);
+      currentOpIndex = idx;
+      updateUIDescription(idx);
+      executeDirectAction(idx);
+    };
+
+    window.resetToOrigin = function () { triggerAction(0); };
+
+    var lastIsMobile = isMobileInit;
+    function handleResize() {
+      if (!container.clientWidth) return;
+      var w = container.clientWidth, h = container.clientHeight;
+      renderer.setSize(w, h);
+      camera.aspect = w / h;
+      var mobile = window.innerWidth <= 768;
+      if (mobile !== lastIsMobile || camera.position.lengthSq() < 1) {
+        curCfg = mobile ? CONFIG.view.mobile : CONFIG.view.desktop;
+        camera.position.set(curCfg.pos[0], curCfg.pos[1], curCfg.pos[2]);
+        controls.target.set(curCfg.target[0], curCfg.target[1], curCfg.target[2]);
+        lastIsMobile = mobile;
+      }
+      camera.updateProjectionMatrix();
+      window.dispatchEvent(new Event("resize"));
+    }
+
+    var resizeObserver = new ResizeObserver(function () { handleResize(); });
+
+    function animate() {
+      var active = isAnimating;
+      if (isAnimating) {
+        animProgress += 0.01;
+        var e = animProgress;
+        if (e >= 1) { e = 1; isAnimating = false; }
+        var eased = 1 + 2.70158 * Math.pow(e - 1, 3) + 1.70158 * Math.pow(e - 1, 2);
+        for (var i = 0; i < 4; i++) {
+          if (animType === "rotate") atoms[i].position.copy(startPoints[i]).applyAxisAngle(new THREE.Vector3(0, 0, 1), currentOperation.angle * eased);
+          else if (animType === "reflect") atoms[i].position.copy(startPoints[i]).applyAxisAngle(currentOperation.axis, Math.PI * eased);
+          else atoms[i].position.lerpVectors(startPoints[i], targetPoints[i], Math.max(0, Math.min(eased, 1)));
+          currentPoints[i].copy(atoms[i].position);
+        }
+        if (!isAnimating) {
+          for (var j = 0; j < 4; j++) { currentPoints[j].copy(targetPoints[j]); atoms[j].position.copy(targetPoints[j]); }
+          updateChipDisabledState();
+        }
+        updateBondsPosition();
+      }
+      var cameraChanged = controls.update();
+      renderer.render(scene, camera);
+      return active || isAnimating || cameraChanged;
+}
+
+    try {
+      resizeObserver.observe(container);
+      initScene();
+      updateChipDisabledState();
+      setTimeout(function () {
+        handleResize();
+        updateUIDescription(0);
+        var loading = document.getElementById("loading");
+        if (loading) {
+          loading.style.opacity = "0";
+          setTimeout(function () { loading.remove(); }, 600);
+        }
+        window.__mlRenderLoop = window.MLRenderLoop.start({controls:controls,step:animate,active:function(){return isAnimating;}});
+      }, 100);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[4mm] 启动失败:", initErr);
+    }
+  
+</script>
+
+</body>
+</html>

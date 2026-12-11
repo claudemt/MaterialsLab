@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+
+  
+  
+
+  <style>/* ========================================================
+       规则溶液的自由能—成分曲线 · 模型专属样式（纯 Canvas 2D）
+       --------------------------------------------------------
+       物理：ΔG_mix = Ω x_A x_B + RT (x_A ln x_A + x_B ln x_B)
+       语义色映射：
+         G-x 曲线      → --c-curve   (Cyan)
+         切线          → --c-tangent (Red)
+         μ_A 截距      → --c-muA     (Sky)
+         μ_B 截距      → --c-muB     (Pink)
+         公切线/双节线 → --c-ct      (Amber)
+         调幅线/拐点   → --c-spin    (Violet)
+         失稳区        → --c-unstable(Violet 填充)
+         亚稳区        → --c-meta    (Amber 填充)
+       注：自动降温为播放器式 ▶/⏸ 按钮（位于 T 滑块右侧）
+            主题切换需切换 Canvas 配色 (dark/light scheme)
+       ======================================================== */
+
+    :root {
+      --c-curve: #22d3ee;
+      --c-tangent: #ef4444;
+      --c-muA: #38bdf8;
+      --c-muB: #f472b6;
+      --c-ct: #f59e0b;
+      --c-spin: #a78bfa;
+      --theme-color: var(--c-curve);
+    }
+.light-theme {
+      --c-curve: #0891b2;
+      --c-tangent: #dc2626;
+      --c-muA: #0284c7;
+      --c-muB: #db2777;
+      --c-ct: #d97706;
+      --c-spin: #7c3aed;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(290px, 1fr);
+      /* 状态面板行留 150px 下限：「更多参数」展开后控件区在自己的滚动条里滚，不把状态面板挤没 */
+      grid-template-rows: min-content minmax(150px, 1fr) minmax(0, auto);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.stage-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 20px; font-weight: 700; color: var(--text-main); }
+.stage-badge { padding: 3px 10px; border-radius: var(--radius-sm); font-size: 12px; font-family: var(--font-ui); font-weight: 800; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.3); color: var(--text-main); }
+.stage-badge.stable { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.45); color: #34d399; }
+.light-theme .stage-badge.stable { color: #059669; }
+.stage-badge.meta { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.45); color: #fbbf24; }
+.light-theme .stage-badge.meta { color: #b45309; }
+.stage-badge.unstable { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.5); color: #f87171; }
+.light-theme .stage-badge.unstable { color: #dc2626; }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; font-size: 13px; color: var(--text-sub); line-height: 1.5; }
+.readout .k { font-weight: 700; color: var(--text-sub); white-space: nowrap; }
+.readout .v { font-family: var(--font-serif); font-weight: 700; color: var(--text-main); }
+.readout .v .math { font-family: var(--font-ui); font-weight: 700; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; padding-top: 10px; border-top: 1px dashed var(--panel-border); justify-content: flex-start; }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cursor: crosshair; touch-action: none; }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.stage-name { font-size: 17px; }
+.readout { font-size: 12px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+  <script src="../../assets/regular-solution-core.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">自由能计算中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">规则溶液的自由能—成分曲线</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+      <div class="stage-row">
+        <span class="stage-name" id="s-stage">稳定单相</span>
+        <span class="stage-badge stable" id="s-badge">∪ 下凹</span>
+      </div>
+      
+      <div class="readout">
+        <span class="k" id="k-Tc">临界温度</span><span class="v" id="s-Tc">\(T_c \approx 721.6 K\)</span>
+        <span class="k" id="k-curv">曲率判据</span><span class="v" id="s-curv">\(G'' &lt; 0\)（上凸，失稳）</span>
+      </div>
+      <div class="readout mp-fold">
+        <span class="k" id="k-eq">平衡成分</span><span class="v" id="s-eq">x_\(\alpha\) \(\approx\) 0.155，x_\(\beta\) \(\approx\) 0.845</span>
+        <span class="k" id="k-spin">调幅线成分</span><span class="v" id="s-spin">\(s_{1}\) \(\approx\) 0.210，\(s_{2}\) \(\approx\) 0.790</span>
+        <span class="k" id="k-dg">混合自由能</span><span class="v" id="s-dg">\(\Delta G_\mathrm{mix} = -0.69\) kJ/mol</span>
+        <span class="k" id="k-muA">化学势截距</span><span class="v" id="s-muA">\(\mu_\mathrm{A} = -0.69\) kJ/mol</span>
+        <span class="k" id="k-muB">化学势截距</span><span class="v" id="s-muB">\(\mu_\mathrm{B} = -0.69\) kJ/mol</span>
+        <span class="k" id="k-T">温度</span><span class="v">T = <span id="s-T">600</span> K</span>
+        <span class="k" id="k-Om">相互作用参数</span><span class="v">\(\Omega =\) <span id="s-Om">12.0</span> kJ/mol</span>
+        <span class="k" id="k-x0">当前成分</span><span class="v">\(x_{B}\) = <span id="s-x0">0.500</span></span>
+      </div>
+      <div class="status-desc" id="s-desc">拖动曲线上的成分点，观察切线斜率与两端截距；改变 \(\Omega\) 与 T，看双井的出现与消失。</div>
+      <div class="legend-row">
+        <div class="legend-item"><div class="dot curve"></div><span id="t-legCurve">G-x 曲线</span></div>
+        <div class="legend-item"><div class="dot tangent"></div><span id="t-legTangent">切线</span></div>
+        <div class="legend-item"><div class="dot ct"></div><span id="t-legCt">公切线</span></div>
+        <div class="legend-item"><div class="dot spin"></div><span id="t-legSpin">调幅线</span></div>
+      </div>
+      
+      <div class="legend-row mp-fold">
+        <div class="legend-item"><div class="dot muA"></div><span id="t-legMuA">\(\mu_{A}\)</span></div>
+        <div class="legend-item"><div class="dot muB"></div><span id="t-legMuB">\(\mu_{B}\)</span></div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="render-canvas"></canvas>
+    </div>
+
+    
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-omega">相互作用参数</div>
+        <div class="slider-item">
+          <span class="lab">\(\Omega\)</span>
+          <input type="range" id="slider-om" min="-20" max="20" step="0.5" value="12">
+          <span class="val-display"><span id="val-om">12.0</span><span class="unit">kJ/mol</span></span>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-temp">温度</div>
+        <div class="slider-item">
+          <span class="lab">T</span>
+          <input type="range" id="slider-t" min="300" max="1300" step="5" value="600">
+          <span class="val-display"><span id="val-t">600</span><span class="unit">K</span></span>
+          <div class="play-btn" id="btn-cool" onclick="toggleCool()" title="自动降温"><span id="t-cool">▶</span></div>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-comp">当前成分</div>
+        <div class="slider-item">
+          <span class="lab">\(x_{B}\)</span>
+          <input type="range" id="slider-x" min="0.02" max="0.98" step="0.005" value="0.5">
+          <span class="val-display" id="val-x">0.500</span>
+        </div>
+      </div>
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-view">显示要素</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-tangent" onclick="toggleChip('tangent')"><span id="c-tangent">切线·截距</span></div>
+          <div class="chip active" id="chip-ct" onclick="toggleChip('ct')"><span id="c-ct">公切线</span></div>
+          <div class="chip active" id="chip-spin" onclick="toggleChip('spin')"><span id="c-spin">调幅线</span></div>
+          <div class="chip active" id="chip-bands" onclick="toggleChip('bands')"><span id="c-bands">区域着色</span></div>
+          <div class="chip active" id="chip-phase" onclick="toggleChip('phase')"><span id="c-phase">T-x 相图</span></div>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-preset">物理情景</div>
+        <div class="chip-row">
+          <div class="chip preset" id="preset-mix" onclick="applyPreset('mix')"><span id="p-mix">互溶（黄铜型）</span></div>
+          <div class="chip preset" id="preset-sep" onclick="applyPreset('sep')"><span id="p-sep">分相</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    // ---------- 多语言字典 ----------
+    var LANG = {
+      zh: {
+        loading: "自由能计算中...",
+        title: "规则溶液的自由能—成分曲线",status: "当前状态", kT: "温度", kOm: "相互作用参数", kTc: "临界温度", kX0: "当前成分",
+        kDg: "混合自由能", kMuA: "化学势截距", kMuB: "化学势截距", kCurv: "曲率判据", kEq: "平衡成分", kSpin: "调幅线成分",
+        legCurve: "G-x 曲线", legTangent: "切线", legMuA: "μ_A", legMuB: "μ_B", legCt: "公切线·双节线", legSpin: "调幅线",
+        lOmega: "相互作用参数", lTemp: "温度", lComp: "当前成分",
+        lView: "显示要素", lPreset: "物理情景",
+        cTangent: "切线·截距", cCt: "公切线", cSpin: "调幅线", cBands: "区域着色", cPhase: "T-x 相图",
+        p1Title: "① G-x 自由能曲线", p2Title: "② T-x 相图",
+        pMix: "互溶（黄铜型）", pSep: "分相",
+        stageStable: "稳定单相", stageMeta: "亚稳区", stageUnstable: "失稳区",
+        badgeStable: "∪ 下凹", badgeMeta: "能垒保护", badgeUnstable: "∩ 上凸",
+        singlePhase: "单相全域", noTc: "Ω ≤ 0，无分相",
+        curvPos: "（下凹，稳定）", curvNeg: "（上凸，失稳）",
+        desc: "拖动 G-x 曲线上的成分点，观察切线斜率与两端截距；改变 Ω 与 T，看双井的出现与消失；在 T-x 相图上点击或拖动可直接设定温度。"
+      },
+      en: {
+        loading: "Computing free energy...",
+        title: "Regular Solution G-x Curve",status: "Current State", kT: "Temp.", kOm: "Interaction", kTc: "Critical T", kX0: "Composition",
+        kDg: "Mixing G", kMuA: "Intercept", kMuB: "Intercept", kCurv: "Curvature", kEq: "Equilibrium", kSpin: "Spinodal comp.",
+        legCurve: "G-x curve", legTangent: "Tangent", legMuA: "μ_A", legMuB: "μ_B", legCt: "Binodal", legSpin: "Spinodal",
+        lOmega: "Interaction", lTemp: "Temperature", lComp: "Composition",
+        lView: "Display", lPreset: "Scenarios",
+        cTangent: "Tangent·μ", cCt: "Binodal", cSpin: "Spinodal", cBands: "Regions", cPhase: "T-x diagram",
+        p1Title: "① G-x free energy", p2Title: "② T-x phase diagram",
+        pMix: "Miscible (brass)", pSep: "Phase sep.",
+        stageStable: "Stable single phase", stageMeta: "Metastable", stageUnstable: "Unstable",
+        badgeStable: "∪ concave up", badgeMeta: "barrier", badgeUnstable: "∩ concave down",
+        singlePhase: "single phase", noTc: "Ω ≤ 0, no miscibility gap",
+        curvPos: "(stable)", curvNeg: "(unstable)",
+        desc: "Drag the composition point on the G-x curve; vary Ω and T to see the double-well appear and vanish; click or drag the T-x diagram to set the temperature."
+      }
+    };
+
+    function updateTranslations() {
+      var lang = MSE3D.lang;
+      var t = LANG[lang];
+      // loading 元素加载完就被删掉了，切 EN 时要判空，否则整段翻译中断
+      var ld = document.getElementById("loading"); if (ld) ld.textContent = t.loading;
+      document.getElementById("t-title").innerHTML = t.title;
+      
+      document.getElementById("t-status").innerHTML = t.status;
+      document.getElementById("k-T").innerHTML = t.kT;
+      document.getElementById("k-Om").innerHTML = t.kOm;
+      document.getElementById("k-Tc").innerHTML = t.kTc;
+      document.getElementById("k-x0").innerHTML = t.kX0;
+      document.getElementById("k-dg").innerHTML = t.kDg;
+      document.getElementById("k-muA").innerHTML = t.kMuA;
+      document.getElementById("k-muB").innerHTML = t.kMuB;
+      document.getElementById("k-curv").innerHTML = t.kCurv;
+      document.getElementById("k-eq").innerHTML = t.kEq;
+      document.getElementById("k-spin").innerHTML = t.kSpin;
+      document.getElementById("t-legCurve").innerHTML = t.legCurve;
+      document.getElementById("t-legTangent").innerHTML = t.legTangent;
+      document.getElementById("t-legMuA").innerHTML = t.legMuA;
+      document.getElementById("t-legMuB").innerHTML = t.legMuB;
+      document.getElementById("t-legCt").innerHTML = t.legCt;
+      document.getElementById("t-legSpin").innerHTML = t.legSpin;
+      document.getElementById("l-omega").innerHTML = t.lOmega;
+      document.getElementById("l-temp").innerHTML = t.lTemp;
+      document.getElementById("l-comp").innerHTML = t.lComp;
+      document.getElementById("l-view").innerHTML = t.lView;
+      document.getElementById("l-preset").innerHTML = t.lPreset;
+      document.getElementById("c-tangent").innerHTML = t.cTangent;
+      document.getElementById("c-ct").innerHTML = t.cCt;
+      document.getElementById("c-spin").innerHTML = t.cSpin;
+      document.getElementById("c-bands").innerHTML = t.cBands;
+      document.getElementById("c-phase").innerHTML = t.cPhase;
+      document.getElementById("p-mix").innerHTML = t.pMix;
+      document.getElementById("p-sep").innerHTML = t.pSep;
+      document.getElementById("t-cool").innerHTML = autoCool ? "&#10074;&#10074;" : "&#9654;";
+      updateStatus();
+    }
+
+    // ---------- 主题配色 ----------
+    var SCHEME_DARK = {
+      axis: "#cbd5e1", gridline: "rgba(255,255,255,0.06)", textMain: "#f8fafc", textSub: "#94a3b8",
+      curve: "#22d3ee", tangent: "#ef4444", muA: "#38bdf8", muB: "#f472b6", ct: "#f59e0b", spin: "#a78bfa",
+      fillUnstable: "rgba(167,139,250,0.12)", fillMeta: "rgba(245,158,11,0.09)",
+      marker: "#ffffff", markerLine: "rgba(255,255,255,0.4)"
+    };
+    var SCHEME_LIGHT = {
+      axis: "#334155", gridline: "rgba(0,0,0,0.06)", textMain: "#1a1a2e", textSub: "#4b5563",
+      curve: "#0891b2", tangent: "#dc2626", muA: "#0284c7", muB: "#db2777", ct: "#d97706", spin: "#7c3aed",
+      fillUnstable: "rgba(124,58,237,0.10)", fillMeta: "rgba(217,119,6,0.08)",
+      marker: "#1a1a2e", markerLine: "rgba(0,0,0,0.35)"
+    };
+    var scheme = SCHEME_DARK;
+
+    // ---------- 物理常量与规则溶液模型 ----------
+    var R_ = 0.008314; // kJ/(mol·K)
+    function Gmix(x, Om_, T) {
+      if (x <= 0 || x >= 1) return 0;
+      return Om_ * x * (1 - x) + R_ * T * (x * Math.log(x) + (1 - x) * Math.log(1 - x));
+    }
+    function dGmix(x, Om_, T) {
+      if (x <= 0) return -Infinity;
+      if (x >= 1) return Infinity;
+      return Om_ * (1 - 2 * x) + R_ * T * Math.log(x / (1 - x));
+    }
+    function d2Gmix(x, Om_, T) {
+      return -2 * Om_ + R_ * T / (x * (1 - x));
+    }
+    function critT(Om_) { return Om_ / (2 * R_); }
+    function spinodalXs(Om_, T) {
+      // Ω≤0 时 G''=RT/[x(1-x)]−2Ω>0，整个组成区间无自旋失稳。
+      if (!(Om_ > 0) || !(T < critT(Om_))) return null;
+      var disc = 1 - 2 * R_ * T / Om_;
+      if (disc <= 0) return null;
+      var s = Math.sqrt(disc);
+      return [0.5 - 0.5 * s, 0.5 + 0.5 * s];
+    }
+    // 对称规则溶液：公切线水平，切点即曲线的两个极小值（dG/dx = 0, x ≠ 0.5）
+    // 根由共享内核在 s = a·tanh(s/2) 上有界求解（a = Ω/RT），不再使用固定端点扫描。
+    function binodalLeft(Om_, T) {
+      if (!(Om_ > 0) || !(T < critT(Om_))) return null;
+      return window.RegularSolutionCore.binodalLeft(T, Om_, R_);
+    }
+
+    // ---------- 状态变量 ----------
+    var Om = 12, Tnow = 600, x0 = 0.5;
+    var autoCool = false;
+    var show = { tangent: true, ct: true, spin: true, bands: true, phase: true };
+    // 手机端一块画布只放 G-x 主图，T-x 相图默认收起；「更多参数」里的「T-x 相图」开关随时打开
+    if (window.matchMedia && window.matchMedia("(max-width: 768px)").matches) {
+      show.phase = false;
+      var chipPhase0 = document.getElementById("chip-phase");
+      if (chipPhase0) chipPhase0.classList.remove("active");
+    }
+    var animClock = 0, lastTs = 0, lastFullUpd = 0;
+
+    // ---------- 画布与布局 ----------
+    var canvas = document.getElementById("render-canvas");
+    var ctx = canvas.getContext("2d");
+    var plot = null;   // G-x 绘图区矩形（CSS 像素）
+    var txPlot = null; // T-x 相图区矩形（CSS 像素）
+    var TX_TMIN = 300, TX_TMAX = 1300;
+    var view = null;   // 当前帧 y 范围 { ymin, ymax }
+
+    function handleResize() {
+      var wrapper = document.getElementById("graph-wrapper");
+      if (!wrapper) return;
+      var w = wrapper.clientWidth, h = wrapper.clientHeight;
+      if (w === 0 || h === 0) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+      layoutPlot(w, h);
+    }
+    function layoutPlot(W, H) {
+      // 右边距留够 x_B = 1 处「μ_B」标注的宽度，否则单图与窄屏堆叠下该标注会被画布右缘裁掉
+      var ml = 56, mr = 36, mt = 40, mb = 44;
+      var innerW = W - ml - mr, h = Math.max(60, H - mt - mb);
+      if (show.phase) {
+        if (W < 560) { // 窄屏上下堆叠
+          var ml2 = 50, mr2 = 36, mt2 = 30, mb2 = 40, vgap = 36;
+          var iw = Math.max(80, W - ml2 - mr2), ih = Math.max(80, H - mt2 - mb2);
+          var hh = Math.max(40, (ih - vgap) / 2);
+          plot = { x: ml2, y: mt2, w: iw, h: hh };
+          txPlot = { x: ml2, y: mt2 + hh + vgap, w: iw, h: Math.max(40, ih - hh - vgap) };
+        } else { // 桌面左右分栏
+          var gap = 46;
+          var gxW = Math.floor(innerW * 0.52);
+          var txW = innerW - gxW - gap;
+          if (txW < 200) { gxW = Math.floor((innerW - gap) / 2); txW = innerW - gxW - gap; }
+          plot = { x: ml, y: mt, w: gxW, h: h };
+          txPlot = { x: ml + gxW + gap, y: mt, w: Math.max(80, txW), h: h };
+        }
+      } else {
+        plot = { x: ml, y: mt, w: Math.max(80, innerW), h: h };
+        txPlot = null;
+      }
+    }
+    new ResizeObserver(handleResize).observe(document.getElementById("graph-wrapper"));
+
+    function px(x) { return plot.x + x * plot.w; }
+    function py(y) { return plot.y + (1 - (y - view.ymin) / (view.ymax - view.ymin)) * plot.h; }
+    function invPx(cx) { return (cx - plot.x) / plot.w; }
+    function txPx(x) { return txPlot.x + x * txPlot.w; }
+    function txPy(T) { return txPlot.y + (1 - (T - TX_TMIN) / (TX_TMAX - TX_TMIN)) * txPlot.h; }
+    function invTxPx(cx) { return (cx - txPlot.x) / txPlot.w; }
+    function invTy(cy) { return TX_TMAX - (cy - txPlot.y) / txPlot.h * (TX_TMAX - TX_TMIN); }
+
+    // ---------- y 范围：曲线 + 切线 + 截距全部纳入 ----------
+    function computeView() {
+      var lo = Infinity, hi = -Infinity;
+      function acc(v) { if (isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } }
+      for (var i = 0; i <= 120; i++) acc(Gmix(i / 120, Om, Tnow));
+      if (show.tangent) {
+        var g0 = Gmix(x0, Om, Tnow), gp = dGmix(x0, Om, Tnow);
+        acc(g0); acc(g0 - x0 * gp); acc(g0 + (1 - x0) * gp);
+      }
+      if (!isFinite(lo) || !isFinite(hi)) { lo = -5; hi = 5; }
+      var pad = Math.max(0.6, (hi - lo) * 0.15);
+      lo = Math.max(-80, lo - pad); hi = Math.min(80, hi + pad);
+      if (hi - lo < 1) { var c = 0.5 * (lo + hi); lo = c - 0.5; hi = c + 0.5; }
+      view = { ymin: lo, ymax: hi };
+    }
+    function niceTicks(lo, hi, n) {
+      var span = hi - lo, raw = span / Math.max(1, n);
+      var mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+      var norm = raw / mag;
+      var step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
+      var ticks = [], v = Math.ceil(lo / step) * step;
+      for (; v <= hi + 1e-9; v += step) ticks.push(v);
+      return ticks;
+    }
+
+    // ---------- 绘制 ----------
+    function drawBands() {
+      if (!(Om > 0 && Tnow < critT(Om))) return;
+      var sp = spinodalXs(Om, Tnow), xa = binodalLeft(Om, Tnow);
+      if (!sp || xa === null) return;
+      var xb = 1 - xa;
+      if (show.bands) {
+        var top = plot.y, bot = plot.y + plot.h;
+        ctx.fillStyle = scheme.fillMeta;
+        ctx.fillRect(px(xa), top, px(sp[0]) - px(xa), bot - top);
+        ctx.fillRect(px(sp[1]), top, px(xb) - px(sp[1]), bot - top);
+        ctx.fillStyle = scheme.fillUnstable;
+        ctx.fillRect(px(sp[0]), top, px(sp[1]) - px(sp[0]), bot - top);
+      }
+      if (show.ct) {
+        var gct = Gmix(xa, Om, Tnow);
+        ctx.save();
+        ctx.strokeStyle = scheme.ct; ctx.lineWidth = 1.6; ctx.setLineDash([7, 5]);
+        ctx.beginPath(); ctx.moveTo(px(xa), py(gct)); ctx.lineTo(px(xb), py(gct)); ctx.stroke();
+        ctx.setLineDash([]);
+        [xa, xb].forEach(function (xv, i) {
+          ctx.beginPath(); ctx.arc(px(xv), py(gct), 4.5, 0, 2 * Math.PI);
+          ctx.fillStyle = scheme.ct; ctx.fill();
+          ctx.font = "700 12px -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+          ctx.fillStyle = scheme.ct;
+          ctx.fillText(i === 0 ? "x_α" : "x_β", px(xv), py(gct) - 7);
+        });
+        ctx.restore();
+      }
+      if (show.spin) {
+        ctx.save();
+        ctx.strokeStyle = scheme.spin; ctx.lineWidth = 1.4; ctx.setLineDash([5, 5]);
+        sp.forEach(function (xs, i) {
+          var ys = Gmix(xs, Om, Tnow);
+          ctx.beginPath(); ctx.moveTo(px(xs), py(view.ymin)); ctx.lineTo(px(xs), py(view.ymax)); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath(); ctx.arc(px(xs), py(ys), 4.5, 0, 2 * Math.PI);
+          ctx.fillStyle = scheme.spin; ctx.fill();
+          ctx.font = "700 12px -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+          ctx.fillStyle = scheme.spin;
+          ctx.fillText(i === 0 ? "s₁" : "s₂", px(xs), py(ys) + 7);
+        });
+        ctx.restore();
+      }
+    }
+
+    function drawAxes() {
+      ctx.save();
+      ctx.strokeStyle = scheme.axis; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(plot.x, py(0)); ctx.lineTo(plot.x + plot.w, py(0)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(plot.x, plot.y); ctx.lineTo(plot.x, plot.y + plot.h); ctx.stroke();
+      ctx.strokeStyle = scheme.gridline; ctx.lineWidth = 1;
+      var xts = [0, 0.2, 0.4, 0.6, 0.8, 1];
+      xts.forEach(function (xv) {
+        ctx.beginPath(); ctx.moveTo(px(xv), plot.y); ctx.lineTo(px(xv), plot.y + plot.h); ctx.stroke();
+        ctx.font = "600 11px -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+        ctx.fillStyle = scheme.textSub;
+        ctx.fillText(xv.toFixed(1), px(xv), plot.y + plot.h + 6);
+      });
+      // 「μ_A」截距标注画在纵轴左侧，与它同高的刻度数字让位（网格线照画），免得两串字叠在一起
+      var muAy = null;
+      if (show.tangent) { var gA = Gmix(x0, Om, Tnow); muAy = py(gA - x0 * dGmix(x0, Om, Tnow)); }
+      niceTicks(view.ymin, view.ymax, 5).forEach(function (yv) {
+        ctx.beginPath(); ctx.moveTo(plot.x, py(yv)); ctx.lineTo(plot.x + plot.w, py(yv)); ctx.stroke();
+        if (muAy !== null && Math.abs(py(yv) - muAy) < 12) return;
+        ctx.font = "600 11px -apple-system, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+        ctx.fillStyle = scheme.textSub;
+        var lbl = Math.abs(yv) >= 100 ? yv.toFixed(0) : (Math.abs(yv) >= 10 ? yv.toFixed(1) : yv.toFixed(2));
+        ctx.fillText(lbl, plot.x - 7, py(yv));
+      });
+      ctx.font = "700 13px -apple-system, sans-serif";
+      ctx.fillStyle = scheme.textMain; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+      ctx.fillText("x_B", plot.x + plot.w / 2, plot.y + plot.h + 30);
+      ctx.save();
+      // 纵轴名贴左缘放，免得与刻度数字横向重叠（窄屏图矮时尤其明显）
+      ctx.translate(5, plot.y + plot.h / 2); ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText("ΔG_mix (kJ/mol)", 0, 0);
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawCurve() {
+      ctx.save();
+      ctx.beginPath();
+      for (var i = 0; i <= 240; i++) {
+        var xv = i / 240, yv = Gmix(xv, Om, Tnow);
+        var X = px(xv), Y = py(yv);
+        if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+      }
+      ctx.strokeStyle = scheme.curve; ctx.lineWidth = 2.6; ctx.lineJoin = "round";
+      ctx.shadowColor = scheme.curve; ctx.shadowBlur = 10;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.restore();
+    }
+
+    function drawTangent() {
+      if (!show.tangent) return;
+      var g0 = Gmix(x0, Om, Tnow), gp = dGmix(x0, Om, Tnow);
+      var muA = g0 - x0 * gp, muB = g0 + (1 - x0) * gp;
+      ctx.save();
+      ctx.strokeStyle = scheme.tangent; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(px(0), py(muA)); ctx.lineTo(px(1), py(muB)); ctx.stroke();
+      [[0, muA, scheme.muA, "μ_A", "right"], [1, muB, scheme.muB, "μ_B", "left"]].forEach(function (it) {
+        var X = px(it[0]), Y = py(it[1]);
+        ctx.beginPath(); ctx.arc(X, Y, 5.5, 0, 2 * Math.PI);
+        ctx.fillStyle = it[2]; ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = 1; ctx.stroke();
+        ctx.font = "700 13px -apple-system, sans-serif"; ctx.textAlign = it[4]; ctx.textBaseline = "middle";
+        ctx.fillStyle = it[2];
+        ctx.fillText(it[3], X + (it[0] === 0 ? -10 : 10), Y);
+      });
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = scheme.markerLine; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(px(x0), py(g0)); ctx.lineTo(px(x0), py(0)); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(px(x0), py(g0), 6, 0, 2 * Math.PI);
+      ctx.fillStyle = scheme.marker; ctx.fill();
+      ctx.strokeStyle = scheme.curve; ctx.lineWidth = 2; ctx.stroke();
+      ctx.restore();
+    }
+
+    // ---------- T-x 相图（由 G-x 双井导出的双节线/调幅线） ----------
+    function fillTxRegion(ptsL, ptsR) {
+      if (ptsL.length < 2 || ptsR.length < 2) return;
+      ctx.beginPath();
+      ctx.moveTo(txPx(ptsL[0][0]), txPy(ptsL[0][1]));
+      for (var i = 1; i < ptsL.length; i++) ctx.lineTo(txPx(ptsL[i][0]), txPy(ptsL[i][1]));
+      for (var j = ptsR.length - 1; j >= 0; j--) ctx.lineTo(txPx(ptsR[j][0]), txPy(ptsR[j][1]));
+      ctx.closePath();
+      ctx.fill();
+    }
+    function strokeTxCurve(pts, style, width, dash) {
+      if (pts.length < 2) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(txPx(pts[0][0]), txPy(pts[0][1]));
+      for (var i = 1; i < pts.length; i++) ctx.lineTo(txPx(pts[i][0]), txPy(pts[i][1]));
+      ctx.strokeStyle = style; ctx.lineWidth = width; ctx.lineJoin = "round";
+      if (dash) ctx.setLineDash(dash);
+      ctx.stroke();
+      ctx.restore();
+    }
+    function drawTxDiagram() {
+      if (!txPlot || !show.phase) return;
+      var P = txPlot, t = LANG[MSE3D.lang];
+      ctx.save();
+      ctx.strokeStyle = scheme.axis; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(P.x, P.y); ctx.lineTo(P.x + P.w, P.y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(P.x, P.y + P.h); ctx.lineTo(P.x + P.w, P.y + P.h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(P.x, P.y); ctx.lineTo(P.x, P.y + P.h); ctx.stroke();
+      ctx.strokeStyle = scheme.gridline;
+      [0, 0.2, 0.4, 0.6, 0.8, 1].forEach(function (xv) {
+        ctx.beginPath(); ctx.moveTo(txPx(xv), P.y); ctx.lineTo(txPx(xv), P.y + P.h); ctx.stroke();
+        ctx.font = "600 11px -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+        ctx.fillStyle = scheme.textSub;
+        ctx.fillText(xv.toFixed(1), txPx(xv), P.y + P.h + 6);
+      });
+      niceTicks(TX_TMIN, TX_TMAX, 5).forEach(function (Tv) {
+        ctx.beginPath(); ctx.moveTo(P.x, txPy(Tv)); ctx.lineTo(P.x + P.w, txPy(Tv)); ctx.stroke();
+        ctx.font = "600 11px -apple-system, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+        ctx.fillStyle = scheme.textSub;
+        ctx.fillText(Math.round(Tv), P.x - 7, txPy(Tv));
+      });
+      ctx.font = "700 13px -apple-system, sans-serif";
+      ctx.fillStyle = scheme.textMain; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+      ctx.fillText("x_B", P.x + P.w / 2, P.y + P.h + 30);
+      ctx.font = "600 11px -apple-system, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "top";
+      ctx.fillStyle = scheme.textSub;
+      ctx.fillText("T (K)", P.x + P.w - 2, P.y + 2);
+      ctx.restore();
+
+      var Tc = (Om > 0) ? critT(Om) : 0;
+      var binL = [], binR = [], spinL = [], spinR = [];
+      if (Om > 0) {
+        var N = 140;
+        for (var i = 0; i <= N; i++) {
+          var Tv = TX_TMIN + (TX_TMAX - TX_TMIN) * i / N;
+          if (Tv >= Tc) break;
+          var xb = binodalLeft(Om, Tv), sp = spinodalXs(Om, Tv);
+          if (xb === null || !sp) break;
+          binL.push([xb, Tv]); binR.push([1 - xb, Tv]);
+          spinL.push([sp[0], Tv]); spinR.push([sp[1], Tv]);
+        }
+      }
+      if (show.bands) {
+        ctx.fillStyle = scheme.fillMeta;
+        fillTxRegion(binL, spinL);
+        fillTxRegion(spinR, binR);
+        ctx.fillStyle = scheme.fillUnstable;
+        fillTxRegion(spinL, spinR);
+      }
+      if (show.ct) {
+        strokeTxCurve(binL, scheme.ct, 1.8, null);
+        strokeTxCurve(binR, scheme.ct, 1.8, null);
+      }
+      if (show.spin) {
+        strokeTxCurve(spinL, scheme.spin, 1.4, [5, 5]);
+        strokeTxCurve(spinR, scheme.spin, 1.4, [5, 5]);
+      }
+      if (Tc > 0 && Tc >= TX_TMIN && Tc <= TX_TMAX) {
+        ctx.save();
+        ctx.beginPath(); ctx.arc(txPx(0.5), txPy(Tc), 4.5, 0, 2 * Math.PI);
+        ctx.fillStyle = scheme.ct; ctx.fill();
+        ctx.font = "700 12px -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+        ctx.fillStyle = scheme.ct;
+        ctx.fillText("T_c ≈ " + Tc.toFixed(0) + " K", txPx(0.5), txPy(Tc) - 6);
+        ctx.restore();
+      }
+      // 当前温度的联结线（公切线成分 → 双节线两端）
+      if (Tc > 0 && Tnow < Tc && Tnow >= TX_TMIN && Tnow <= TX_TMAX) {
+        var xb0 = binodalLeft(Om, Tnow);
+        if (xb0 !== null) {
+          ctx.save();
+          ctx.strokeStyle = scheme.ct; ctx.lineWidth = 1.4; ctx.setLineDash([6, 4]);
+          ctx.beginPath(); ctx.moveTo(txPx(xb0), txPy(Tnow)); ctx.lineTo(txPx(1 - xb0), txPy(Tnow)); ctx.stroke();
+          ctx.setLineDash([]);
+          [xb0, 1 - xb0].forEach(function (xv) {
+            ctx.beginPath(); ctx.arc(txPx(xv), txPy(Tnow), 4, 0, 2 * Math.PI);
+            ctx.fillStyle = scheme.ct; ctx.fill();
+          });
+          ctx.restore();
+        }
+      }
+      // 当前状态点 (x0, Tnow)
+      ctx.save();
+      ctx.beginPath(); ctx.arc(txPx(x0), txPy(Tnow), 5.5, 0, 2 * Math.PI);
+      ctx.fillStyle = scheme.marker; ctx.fill();
+      ctx.strokeStyle = scheme.curve; ctx.lineWidth = 2; ctx.stroke();
+      ctx.restore();
+      if (Om <= 0) {
+        ctx.save();
+        ctx.font = "600 13px -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = scheme.textSub;
+        ctx.fillText(t.noTc, P.x + P.w / 2, P.y + P.h / 2);
+        ctx.restore();
+      }
+      // 悬停十字线
+      if (hover && !draggingX && !draggingT && hover.cx >= P.x && hover.cx <= P.x + P.w && hover.cy >= P.y && hover.cy <= P.y + P.h) {
+        var hvT = Math.max(TX_TMIN, Math.min(TX_TMAX, invTy(hover.cy)));
+        var hvX = Math.max(0, Math.min(1, invTxPx(hover.cx)));
+        ctx.save();
+        ctx.strokeStyle = scheme.markerLine; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+        ctx.beginPath(); ctx.moveTo(P.x, hover.cy); ctx.lineTo(P.x + P.w, hover.cy); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(hover.cx, P.y); ctx.lineTo(hover.cx, P.y + P.h); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = "600 11px -apple-system, sans-serif";
+        ctx.fillStyle = scheme.textMain;
+        ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+        ctx.fillText("T ≈ " + Math.round(hvT) + " K", P.x + P.w - 6, hover.cy - 6);
+        ctx.textAlign = "left"; ctx.textBaseline = "top";
+        ctx.fillText("x_B = " + hvX.toFixed(2), hover.cx + 6, P.y + P.h - 14);
+        ctx.restore();
+      }
+    }
+    function drawPanelTitle(rect, text, color) {
+      if (!rect) return;
+      ctx.save();
+      ctx.font = "700 13px -apple-system, sans-serif";
+      ctx.fillStyle = scheme.textMain; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText(text, rect.x, rect.y - 8);
+      ctx.fillStyle = color;
+      ctx.fillRect(rect.x, rect.y - 6, Math.min(ctx.measureText(text).width, rect.w), 2);
+      ctx.restore();
+    }
+
+    function drawFrame() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!plot || !view) return;
+      drawBands();
+      drawAxes();
+      drawCurve();
+      drawTangent();
+      var t = LANG[MSE3D.lang];
+      // 只剩 G-x 一张图（手机端默认）时不带「①」编号
+      drawPanelTitle(plot, txPlot ? t.p1Title : t.p1Title.replace(/^①\s*/, ""), scheme.curve);
+      drawPanelTitle(txPlot, t.p2Title, scheme.ct);
+      drawTxDiagram();
+    }
+
+    // ---------- 状态面板 ----------
+    function regionInfo() {
+      var xa = null, sp = null;
+      if (Om > 0 && Tnow < critT(Om)) { xa = binodalLeft(Om, Tnow); sp = spinodalXs(Om, Tnow); }
+      var kind, badge, badgeCls;
+      var t = LANG[MSE3D.lang];
+      if (xa === null || sp === null || x0 <= xa || x0 >= 1 - xa) {
+        kind = t.stageStable; badge = t.badgeStable; badgeCls = "stable";
+      } else if (x0 > sp[0] && x0 < sp[1]) {
+        kind = t.stageUnstable; badge = t.badgeUnstable; badgeCls = "unstable";
+      } else {
+        kind = t.stageMeta; badge = t.badgeMeta; badgeCls = "meta";
+      }
+      return { kind: kind, badge: badge, cls: badgeCls, xa: xa, sp: sp };
+    }
+    function refreshMathJax() {
+      if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise().catch(function (e) { console.log("MathJax error:", e); });
+    }
+    function updateStatus() {
+      var t = LANG[MSE3D.lang];
+      document.getElementById("s-T").innerText = Math.round(Tnow);
+      document.getElementById("s-Om").innerText = Om.toFixed(1);
+      document.getElementById("s-Tc").innerHTML = (Om > 0)
+        ? "T_c = Ω/2R ≈ " + critT(Om).toFixed(0) + " K"
+        : t.noTc;
+      document.getElementById("s-x0").innerText = x0.toFixed(3);
+      var g0 = Gmix(x0, Om, Tnow), gp = dGmix(x0, Om, Tnow);
+      var muA = g0 - x0 * gp, muB = g0 + (1 - x0) * gp;
+      document.getElementById("s-dg").innerHTML = "\\(\\Delta G_\\mathrm{mix} = " + g0.toFixed(2) + "\\) kJ/mol";
+      document.getElementById("s-muA").innerHTML = "\\(\\mu_\\mathrm{A} = " + muA.toFixed(2) + "\\) kJ/mol";
+      document.getElementById("s-muB").innerHTML = "\\(\\mu_\\mathrm{B} = " + muB.toFixed(2) + "\\) kJ/mol";
+      var d2 = d2Gmix(x0, Om, Tnow);
+      document.getElementById("s-curv").innerHTML = "\\(G'' = " + d2.toFixed(2) + "\\) " + (d2 > 0 ? t.curvPos : t.curvNeg);
+      var info = regionInfo();
+      var xa = info.xa;
+      document.getElementById("s-eq").innerHTML = (xa !== null)
+        ? "x_α ≈ " + xa.toFixed(3) + "，x_β ≈ " + (1 - xa).toFixed(3)
+        : t.singlePhase;
+      var sp2 = spinodalXs(Om, Tnow);
+      document.getElementById("s-spin").innerText = (sp2)
+        ? "s₁ ≈ " + sp2[0].toFixed(3) + "，s₂ ≈ " + sp2[1].toFixed(3)
+        : t.singlePhase;
+      document.getElementById("s-stage").innerText = info.kind;
+      var badge = document.getElementById("s-badge");
+      badge.innerText = info.badge;
+      badge.className = "stage-badge " + info.cls;
+      document.getElementById("s-desc").innerText = t.desc;
+      refreshMathJax();
+    }
+    function lightUpdate() {
+      document.getElementById("s-T").innerText = Math.round(Tnow);
+      document.getElementById("val-t").innerText = Math.round(Tnow);
+      document.getElementById("s-Tc").innerHTML = (Om > 0)
+        ? "T_c = Ω/2R ≈ " + critT(Om).toFixed(0) + " K"
+        : LANG[MSE3D.lang].noTc;
+    }
+
+    // ---------- 面板边框（移动/桌面切换） ----------
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      var tc = document.documentElement.style.getPropertyValue("--theme-color") || "var(--text-sub)";
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = tc; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = tc; panel.style.borderLeftColor = "var(--panel-border)"; }
+    };
+    window.addEventListener("resize", window.updatePanelBorder);
+
+    // ---------- 回调注册 ----------
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function (theme) {
+      scheme = (theme === "light") ? SCHEME_LIGHT : SCHEME_DARK;
+      window.updatePanelBorder();
+      refreshMathJax();
+    };
+
+    // ---------- 控件 ----------
+    var sliderOm = document.getElementById("slider-om");
+    var sliderT = document.getElementById("slider-t");
+    var sliderX = document.getElementById("slider-x");
+    var valOm = document.getElementById("val-om");
+    var valT = document.getElementById("val-t");
+    var valX = document.getElementById("val-x");
+
+    sliderOm.addEventListener("input", function () {
+      Om = parseFloat(sliderOm.value);
+      valOm.innerText = Om.toFixed(1);
+      updateStatus();
+    });
+    sliderT.addEventListener("input", function () {
+      Tnow = parseFloat(sliderT.value);
+      valT.innerText = Math.round(Tnow);
+      stopCool();
+      updateStatus();
+    });
+    sliderX.addEventListener("input", function () {
+      x0 = parseFloat(sliderX.value);
+      valX.innerText = x0.toFixed(3);
+      updateStatus();
+    });
+
+    // 自动降温：播放器式 ▶/⏸ 切换
+    function stopCool() {
+      autoCool = false;
+      var b = document.getElementById("btn-cool");
+      if (b) { b.classList.remove("on"); document.getElementById("t-cool").innerHTML = "&#9654;"; }
+    }
+    window.toggleCool = function () {
+      MSE3D.vibrate(12);
+      autoCool = !autoCool;
+      var b = document.getElementById("btn-cool");
+      b.classList.toggle("on", autoCool);
+      document.getElementById("t-cool").innerHTML = autoCool ? "&#10074;&#10074;" : "&#9654;";
+    };
+
+    // 显示要素切换
+    window.toggleChip = function (key) {
+      MSE3D.vibrate(10);
+      show[key] = !show[key];
+      document.getElementById("chip-" + key).classList.toggle("active", show[key]);
+      if (key === "phase") handleResize();
+    };
+
+    // 物理情景预设
+    window.applyPreset = function (key) {
+      MSE3D.vibrate(12);
+      if (key === "mix") { Om = -13; Tnow = 1000; x0 = 0.5; }
+      else { Om = 12; Tnow = 600; x0 = 0.5; }
+      sliderOm.value = Om; sliderT.value = Tnow; sliderX.value = x0;
+      valOm.innerText = Om.toFixed(1); valT.innerText = Math.round(Tnow); valX.innerText = x0.toFixed(3);
+      document.getElementById("preset-mix").classList.toggle("active", key === "mix");
+      document.getElementById("preset-sep").classList.toggle("active", key === "sep");
+      stopCool();
+      updateStatus();
+    };
+
+    // ---------- 指针交互（左图拖动成分点 / 右图点击拖动设定温度） ----------
+    var draggingX = false, draggingT = false, hover = null;
+    function ptInGx(x, y) {
+      return plot && x >= plot.x && x <= plot.x + plot.w && y >= plot.y && y <= plot.y + plot.h;
+    }
+    function ptInTx(x, y) {
+      return txPlot && x >= txPlot.x && x <= txPlot.x + txPlot.w && y >= txPlot.y && y <= txPlot.y + txPlot.h;
+    }
+    function applyPointerX(e) {
+      if (!plot) return;
+      var rect = canvas.getBoundingClientRect();
+      var cx = e.clientX - rect.left;
+      var cy = e.clientY - rect.top;
+      if (!ptInGx(cx, cy)) return;
+      var xv = Math.max(0.02, Math.min(0.98, invPx(cx)));
+      x0 = Math.round(xv * 200) / 200;
+      sliderX.value = x0; valX.innerText = x0.toFixed(3);
+      updateStatus();
+    }
+    function applyPointerT(e) {
+      if (!txPlot) return;
+      var rect = canvas.getBoundingClientRect();
+      var cy = e.clientY - rect.top;
+      var Tv = Math.max(TX_TMIN, Math.min(TX_TMAX, Math.round(invTy(cy) / 5) * 5));
+      if (Tv === Tnow) return;
+      Tnow = Tv;
+      sliderT.value = Tnow; valT.innerText = Math.round(Tnow);
+      stopCool();
+      updateStatus();
+    }
+    canvas.addEventListener("pointerdown", function (e) {
+      var rect = canvas.getBoundingClientRect();
+      var cx = e.clientX - rect.left, cy = e.clientY - rect.top;
+      if (ptInTx(cx, cy)) { draggingT = true; applyPointerT(e); canvas.setPointerCapture(e.pointerId); }
+      else if (ptInGx(cx, cy)) { draggingX = true; applyPointerX(e); canvas.setPointerCapture(e.pointerId); }
+    });
+    canvas.addEventListener("pointermove", function (e) {
+      var rect = canvas.getBoundingClientRect();
+      hover = { cx: e.clientX - rect.left, cy: e.clientY - rect.top };
+      if (draggingT) applyPointerT(e);
+      else if (draggingX) applyPointerX(e);
+    });
+    canvas.addEventListener("pointerup", function () { draggingX = false; draggingT = false; });
+    canvas.addEventListener("pointercancel", function () { draggingX = false; draggingT = false; });
+
+    // ---------- 主渲染循环 ----------
+    var drawErrCount = 0;
+    function renderLoop(ts) {
+      if (!isFinite(ts)) ts = lastTs ? lastTs + 16 : performance.now();
+      var dt = lastTs ? (ts - lastTs) / 1000 : 0; lastTs = ts;
+      dt = isFinite(dt) ? Math.max(0, Math.min(dt, 0.05)) : 0;
+      animClock += dt;
+
+      if (autoCool) {
+        Tnow -= 90 * dt;
+        if (Tnow < 300) Tnow = 1300;
+        sliderT.value = Tnow;
+        lightUpdate();
+        lastFullUpd += dt;
+        if (lastFullUpd > 0.18) { updateStatus(); lastFullUpd = 0; }
+      }
+
+      computeView();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      try {
+        drawFrame();
+      } catch (drawErr) {
+        drawErrCount++;
+        if (drawErrCount <= 3) console.error("[regular_solution_Gx] 渲染异常:", drawErr);
+        if (drawErrCount === 1) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = "#ff0054"; ctx.font = "13px monospace"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+          ctx.fillText("渲染异常: " + (drawErr.message || drawErr), 20, 20);
+        }
+      }
+      requestAnimationFrame(renderLoop);
+    }
+
+    // ---------- 启动 ----------
+    try {
+      handleResize();
+      window.dispatchEvent(new Event("resize"));
+      computeView();
+      updateStatus();
+      requestAnimationFrame(renderLoop);
+      setTimeout(function () {
+        var loading = document.getElementById("loading");
+        if (loading) { loading.style.opacity = "0"; setTimeout(function () { loading.remove(); }, 600); }
+      }, 300);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[regular_solution_Gx] 启动失败:", initErr);
+    }
+  </script>
+</body>
+</html>

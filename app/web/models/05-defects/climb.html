@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       位错攀移机制（正攀移 / 负攀移）· 模型专属样式
+       --------------------------------------------------------
+       语义色映射：
+         基质原子 → --color-grey
+         跃迁原子 → --color-red
+         蓝原子   → --color-blue
+         标题强调 → --color-purple
+       单滑块（时间进度）+ Line2 + CSS2D 标签
+       ======================================================== */
+
+    :root {
+      --color-grey: #94a3b8;
+      --color-blue: #3a86ff;
+      --color-red: #ff0054;
+      --color-purple: #a855f7;
+      --anno-bg: rgba(15, 20, 25, 0.85);
+      --anno-border: rgba(255, 255, 255, 0.1);
+    }
+.light-theme {
+      --color-grey: #64748b;
+      --color-blue: #1d4ed8;
+      --color-red: #be185d;
+      --color-purple: #9333ea;
+      --anno-bg: rgba(255, 255, 255, 0.85);
+      --anno-border: rgba(0, 0, 0, 0.15);
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.status-text {
+      font-size: 17px;
+      color: var(--color-red);
+      font-weight: 800;
+      white-space: normal;
+      font-family: var(--font-mono);
+      line-height: 1.4;
+    }
+.anno-perp {
+      font-size: 32px;
+      font-weight: 900;
+      color: var(--color-purple);
+      text-shadow: 0 0 15px rgba(168, 85, 247, 0.8);
+      pointer-events: none;
+      transition: transform 0.1s, opacity 0.3s;
+    }
+.anno-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--color-red);
+      background: rgba(255, 0, 84, 0.1);
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(255, 0, 84, 0.4);
+      pointer-events: none;
+      white-space: nowrap;
+      transition: opacity 0.3s;
+    }
+    .stage-legend {
+      display: flex; flex-wrap: wrap; gap: 6px 14px;
+      padding: 9px 2px 1px; border-top: 1px solid var(--line); margin-top: 2px;
+    }
+    .stage-legend .lg {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12.5px; color: var(--text-2); white-space: nowrap;
+    }
+    .stage-legend .sw { width: 9px; height: 9px; border-radius: 2px; flex: 0 0 auto; }
+    .stage-legend .sw-ring { background: transparent; border: 1.5px solid; border-radius: 50%; }
+@media (max-width: 768px){#app-layout {
+        display: flex; flex-direction: column; gap: 8px;
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          calc(max(8px, env(safe-area-inset-bottom)) + 12px)
+          max(8px, env(safe-area-inset-left));
+        overflow: hidden;
+      }
+.status-text { font-size: 14px; }
+.anno-title { font-size: 13px; padding: 4px 12px; }
+.anno-label { font-size: 12px; padding: 2px 6px; }
+.anno-perp { font-size: 24px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+<link rel="stylesheet" href="defects-polish.css" data-defects-polish="1">
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">加载晶格力学模型...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">位错攀移机制 <span style="font-size:16px;color:var(--color-purple)" id="t-title-sub">(正攀移与负攀移)</span></h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-info-title">动力学演变状态</div>
+      <div class="status-text" id="step-indicator">初始热力学平衡态...</div>
+    </div>
+
+    <div id="graph-wrapper"></div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-row">
+        <div class="ctrl-label" id="t-control">演变控制：</div>
+        <div class="slider-group-container">
+          <div class="slider-item">
+            <span class="math-label" id="t-prog">时间</span>
+            <input type="range" id="anim-slider" min="0" max="1" step="0.001" value="0">
+            <span class="val-display" id="prog-val">0%</span>
+          </div>
+        </div>
+      </div>
+      <div class="stage-legend">
+        <span class="lg"><i class="sw" style="background:var(--color-blue)"></i><span id="t-leg-disl">位错线</span></span>
+        <span class="lg"><i class="sw" style="background:var(--color-red)"></i><span id="t-leg-jump">跃迁原子</span></span>
+        <span class="lg"><i class="sw sw-ring" style="border-color:var(--color-red)"></i><span id="t-leg-vac">空位</span></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var LANG = {
+      zh: {
+        title: "位错攀移机制", subTitle: "(正攀移与负攀移)",control: "演变控制：", prog: "时间", infoTitle: "动力学演变状态", lDisl:"位错线", lJump:"跃迁原子", lVac:"空位",
+        s0: "初始热力学平衡态...", s1: "原子受激跃迁中...", s2: "攀移完成，位错线发生移动",
+        tPos: "(a) 吸收空位 ➔ 正攀移", tNeg: "(b) 释放空位 ➔ 负攀移",
+        lVac: "晶格空位", lJump: "原子跃迁", lNewVac: "释放新空位"
+      },
+      en: {
+        title: "Dislocation Climb", subTitle: "(Positive & Negative)",control: "Control:", prog: "Time", infoTitle: "Evolution Status", lDisl:"Dislocation", lJump:"Jumping atom", lVac:"Vacancy",
+        s0: "Initial Thermodynamic Eq...", s1: "Atomic Transition in Progress...", s2: "Climb Completed, Dislocation Moved",
+        tPos: "(a) Absorb Vacancy ➔ Positive Climb", tNeg: "(b) Release Vacancy ➔ Negative Climb",
+        lVac: "Vacancy", lJump: "Atomic Jump", lNewVac: "New Vacancy Released"
+      }
+    };
+
+    window.curProgress = 0;
+
+    function updateUI() {
+      var e = LANG[MSE3D.lang];
+      document.getElementById("t-title").childNodes[0].nodeValue = e.title + " ";
+      document.getElementById("t-title-sub").innerText = e.subTitle;
+      document.getElementById("t-sub").innerText = e.sub;
+      document.getElementById("t-control").innerText = e.control;
+      document.getElementById("t-prog").innerText = e.prog;
+      document.getElementById("t-info-title").innerText = e.infoTitle;
+      var ld = document.getElementById("t-leg-disl"), lj = document.getElementById("t-leg-jump"), lv = document.getElementById("t-leg-vac");
+      if (ld) ld.textContent = e.lDisl; if (lj) lj.textContent = e.lJump; if (lv) lv.textContent = e.lVac;
+
+      var indicator = document.getElementById("step-indicator");
+      if (window.curProgress === 0) indicator.innerText = e.s0;
+      else if (window.curProgress < 1) indicator.innerText = e.s1;
+      else indicator.innerText = e.s2;
+
+      if (window.updateLabels) window.updateLabels(e);
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      if (window.innerWidth <= 768) {
+        panel.style.borderLeftColor = "var(--color-red)";
+        panel.style.borderTopColor = "var(--panel-border)";
+      } else {
+        panel.style.borderTopColor = "var(--color-red)";
+        panel.style.borderLeftColor = "var(--panel-border)";
+      }
+    };
+
+    MSE3D.onLangChange = updateUI;
+    MSE3D.onThemeChange = function (theme) { window.updatePanelBorder(); };
+    window.addEventListener("resize", window.updatePanelBorder);
+  </script>
+
+  <script type="importmap">
+  { "imports": { "three": "../../deps/three/three.module.min.js", "three/addons/": "../../deps/three/addons/" } }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<link rel="modulepreload" href="../../deps/three/addons/environments/RoomEnvironment.js">
+<link rel="modulepreload" href="../../deps/three/addons/lines/Line2.js">
+<link rel="modulepreload" href="../../deps/three/addons/lines/LineGeometry.js">
+<link rel="modulepreload" href="../../deps/three/addons/lines/LineMaterial.js">
+<link rel="modulepreload" href="../../deps/three/addons/lines/LineSegments2.js">
+<link rel="modulepreload" href="../../deps/three/addons/lines/LineSegmentsGeometry.js">
+<link rel="modulepreload" href="../../deps/three/addons/renderers/CSS2DRenderer.js">
+
+
+  <script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+    import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+    import { LineGeometry } from "three/addons/lines/LineGeometry.js";
+    import { Line2 } from "three/addons/lines/Line2.js";
+    import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
+    import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+    import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    var CFG = { cGrey: 0x94a3b8, cBlue: 0x3a86ff, cRed: 0xff0054, cBond: 0x475569, a: 2.2, r: 0.45, fDesktop: 36, fMobile: 50 };
+
+    var scene = new THREE.Scene();
+    var wrapper = document.getElementById("graph-wrapper");
+    var width = wrapper.clientWidth, height = wrapper.clientHeight;
+
+    var renderer = new ScientificRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.setSize(width, height);
+    wrapper.appendChild(renderer.domElement);
+
+    var labelRend = new CSS2DRenderer();
+    labelRend.setSize(width, height);
+    labelRend.domElement.style.position = "absolute";
+    labelRend.domElement.style.top = "0px";
+    labelRend.domElement.style.pointerEvents = "none";
+    wrapper.appendChild(labelRend.domElement);
+
+    var fSize = window.innerWidth <= 768 ? CFG.fMobile : CFG.fDesktop;
+    var camera = new THREE.OrthographicCamera(-fSize * width / height / 2, fSize * width / height / 2, fSize / 2, -fSize / 2, 0.1, 100);
+    camera.position.set(0, 5, 40);
+
+    var controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+
+    var pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+    var dirL = new THREE.DirectionalLight(0xffffff, 1.2);
+    dirL.position.set(10, 20, 30);
+    scene.add(dirL);
+
+    var matGrey = new THREE.MeshPhysicalMaterial({ color: CFG.cGrey, roughness: 0.2, metalness: 0.1, clearcoat: 0.8 });
+    var matBlue = new THREE.MeshPhysicalMaterial({ color: CFG.cBlue, roughness: 0.2, metalness: 0.1, clearcoat: 0.8 });
+    var matRed = new THREE.MeshPhysicalMaterial({ color: CFG.cRed, roughness: 0.1, metalness: 0.3, emissive: 0x331100 });
+    var matGhost = new THREE.MeshBasicMaterial({ color: CFG.cRed, transparent: true, opacity: 0.25, wireframe: true });
+    var bondMat = new LineMaterial({ color: CFG.cBond, linewidth: 2.5, transparent: true, opacity: 0.6, resolution: new THREE.Vector2(width, height) });
+    var geoSph = new THREE.SphereGeometry(CFG.r, 32, 32);
+
+    function createCSS(cls, html) {
+      var div = document.createElement("div");
+      div.className = cls;
+      div.innerHTML = html;
+      var obj = new CSS2DObject(div);
+      scene.add(obj);
+      return obj;
+    }
+
+    var lTitlePos = createCSS("anno-title", "");
+    var lTitleNeg = createCSS("anno-title", "");
+    var lVacPos = createCSS("anno-label", "");
+    var lVacNeg = createCSS("anno-label", "");
+    var lJumpPos = createCSS("anno-label", "");
+    var lJumpNeg = createCSS("anno-label", "");
+    var perpPos1 = createCSS("anno-perp", "⊥");
+    var perpPos2 = createCSS("anno-perp", "⊥");
+    var perpNeg1 = createCSS("anno-perp", "⊥");
+    var perpNeg2 = createCSS("anno-perp", "⊥");
+
+    function getLatticePos(col, row) {
+      var y = row * CFG.a;
+      var baseX = (row >= 0 || col === 0) ? col * CFG.a : (col > 0 ? col * CFG.a - 0.5 * CFG.a : col * CFG.a + 0.5 * CFG.a);
+      var dist = Math.abs(y) + 0.5 * CFG.a;
+      var offset = CFG.a / 4.5 * (2 / Math.PI) * Math.atan(Math.abs(baseX) / dist) * Math.sign(baseX);
+      var x = row >= 0 ? baseX - offset : baseX + offset;
+      return new THREE.Vector3(x, y, 0);
+    }
+
+    function buildCrystal(isPositive, offsetX) {
+      var group = new THREE.Group();
+      group.position.set(offsetX, 0, 0);
+      scene.add(group);
+
+      var posMap = new Map();
+      var bondPts = [];
+      var startPosKey = isPositive ? "0_0" : "1_-1";
+      var endPosKey = isPositive ? "1_-1" : "0_-1";
+
+      for (var row = -4; row <= 4; row++) {
+        var cols = row >= 0 ? [-4, -3, -2, -1, 0, 1, 2, 3, 4] : [-4, -3, -2, -1, 1, 2, 3, 4];
+        if (!isPositive && row === -1) cols.push(0);
+        cols.forEach(function (col) {
+          var key = col + "_" + row;
+          if (key === endPosKey) {
+            var endPos = getLatticePos(col, row);
+            posMap.set(key, endPos);
+            var ghost = new THREE.Mesh(geoSph, matGhost);
+            ghost.position.copy(endPos);
+            group.add(ghost);
+            return;
+          }
+          if (key === startPosKey) { posMap.set(key, getLatticePos(col, row)); return; }
+          var pos = getLatticePos(col, row);
+          posMap.set(key, pos);
+          var isBlue = (col === 0 && row >= 0);
+          var atom = new THREE.Mesh(geoSph, isBlue ? matBlue : matGrey);
+          atom.position.copy(pos);
+          group.add(atom);
+        });
+      }
+
+      for (var r2 = -4; r2 <= 4; r2++) {
+        var cols2 = r2 >= 0 ? [-4, -3, -2, -1, 0, 1, 2, 3, 4] : [-4, -3, -2, -1, 1, 2, 3, 4];
+        if (!isPositive && r2 === -1) cols2.push(0);
+        cols2.sort(function (a, b) { return a - b; });
+        for (var i = 0; i < cols2.length - 1; i++) {
+          var k1 = cols2[i] + "_" + r2, k2 = cols2[i + 1] + "_" + r2;
+          if (posMap.has(k1) && posMap.has(k2) && k1 !== startPosKey && k2 !== startPosKey && k1 !== endPosKey && k2 !== endPosKey) {
+            bondPts.push(posMap.get(k1), posMap.get(k2));
+          }
+        }
+      }
+
+      [-4, -3, -2, -1, 0, 1, 2, 3, 4].forEach(function (col) {
+        for (var row = -4; row < 4; row++) {
+          var k1 = col + "_" + row, k2 = col + "_" + (row + 1);
+          var skip = (col === 0 && row < 0 && (row !== -1 || isPositive));
+          if (!skip && posMap.has(k1) && posMap.has(k2) && k1 !== startPosKey && k2 !== startPosKey && k1 !== endPosKey && k2 !== endPosKey) {
+            bondPts.push(posMap.get(k1), posMap.get(k2));
+          }
+        }
+      });
+
+      [["-1_-1", "0_0"], ["1_-1", "0_0"]].forEach(function (pair) {
+        if (posMap.has(pair[0]) && posMap.has(pair[1]) && pair[0] !== startPosKey && pair[1] !== startPosKey && pair[0] !== endPosKey && pair[1] !== endPosKey) {
+          bondPts.push(posMap.get(pair[0]), posMap.get(pair[1]));
+        }
+      });
+
+      var flat = [];
+      bondPts.forEach(function (p) { flat.push(p.x, p.y, p.z); });
+      group.add(new LineSegments2(new LineSegmentsGeometry().setPositions(flat), bondMat));
+
+      var start = posMap.get(startPosKey);
+      var end = posMap.get(endPosKey);
+      var jumper = new THREE.Mesh(geoSph, matRed);
+      group.add(jumper);
+
+      var ctrl = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+      ctrl.z += 0.8 * CFG.a;
+      if (isPositive) ctrl.y += 0.3 * CFG.a;
+      var curve = new THREE.QuadraticBezierCurve3(start, ctrl, end);
+      var pts = curve.getPoints(20);
+
+      var dashMat = new LineMaterial({ color: CFG.cRed, linewidth: 2, dashed: true, dashSize: 0.5, gapSize: 0.3, transparent: true, opacity: 0.6, resolution: new THREE.Vector2(width, height) });
+      var dashFlat = [];
+      pts.forEach(function (p) { dashFlat.push(p.x, p.y, p.z); });
+      var dashLine = new Line2(new LineGeometry().setPositions(dashFlat), dashMat);
+      dashLine.computeLineDistances();
+      group.add(dashLine);
+
+      return { group: group, jumper: jumper, curve: curve, pStart: start, pEnd: end, offsetX: offsetX };
+    }
+
+    var gPos, gNeg;
+
+    function initLayout() {
+      if (gPos) scene.remove(gPos.group);
+      if (gNeg) scene.remove(gNeg.group);
+
+      var mobile = window.innerWidth <= 768;
+      fSize = mobile ? CFG.fMobile : CFG.fDesktop;
+      camera.left = -fSize * width / height / 2;
+      camera.right = fSize * width / height / 2;
+      camera.top = fSize / 2;
+      camera.bottom = -fSize / 2;
+      camera.updateProjectionMatrix();
+
+      var posOff = mobile ? new THREE.Vector3(0, 11, 0) : new THREE.Vector3(-9.4, 0, 0);
+      var negOff = mobile ? new THREE.Vector3(0, -11, 0) : new THREE.Vector3(9.4, 0, 0);
+
+      gPos = buildCrystal(true, posOff.x);
+      gPos.group.position.y = posOff.y;
+      gNeg = buildCrystal(false, negOff.x);
+      gNeg.group.position.y = negOff.y;
+
+      lTitlePos.position.set(posOff.x, posOff.y + 10.2, 0);
+      lTitleNeg.position.set(negOff.x, negOff.y + 10.2, 0);
+      perpPos1.position.set(posOff.x, posOff.y - 0.3 * CFG.a, 0);
+      perpPos2.position.set(posOff.x, posOff.y + 0.7 * CFG.a, 0);
+      perpNeg1.position.set(negOff.x, negOff.y - 0.3 * CFG.a, 0);
+      perpNeg2.position.set(negOff.x, negOff.y - 1.3 * CFG.a, 0);
+
+      applyAnimation(window.curProgress);
+      bondMat.resolution.set(width, height);
+    }
+
+    function applyAnimation(progress) {
+      window.curProgress = progress;
+      document.getElementById("prog-val").innerText = Math.round(100 * progress) + "%";
+      updateUI();
+
+      var t = progress < 0.5 ? 2 * progress * progress : (4 - 2 * progress) * progress - 1;
+
+      var posP = gPos.curve.getPoint(t);
+      gPos.jumper.position.copy(posP);
+      lVacPos.position.set(gPos.offsetX + 5.6, gPos.group.position.y - 11.4, 0);
+      lJumpPos.position.set(gPos.offsetX - 0.6, gPos.group.position.y + 1.2, 0);
+      lVacPos.element.style.opacity = 0;
+      lJumpPos.element.style.opacity = 0;
+      perpPos1.element.style.opacity = 1 - progress;
+      perpPos2.element.style.opacity = progress;
+      gPos.jumper.material = (progress === 1) ? matGrey : matRed;
+
+      var negP = gNeg.curve.getPoint(t);
+      gNeg.jumper.position.copy(negP);
+      lVacNeg.position.set(gNeg.offsetX + 5.6, gNeg.group.position.y - 11.4, 0);
+      lJumpNeg.position.set(gNeg.offsetX - 0.6, gNeg.group.position.y + 1.2, 0);
+      lVacNeg.element.style.opacity = 0;
+      lJumpNeg.element.style.opacity = 0;
+      perpNeg1.element.style.opacity = 1 - progress;
+      perpNeg2.element.style.opacity = progress;
+      gNeg.jumper.material = (progress === 1) ? matBlue : matRed;
+    }
+
+    window.updateLabels = function (e) {
+      lTitlePos.element.innerText = e.tPos;
+      lTitleNeg.element.innerText = e.tNeg;
+      lVacPos.element.innerText = e.lVac;
+      lVacNeg.element.innerText = e.lNewVac;
+      lJumpPos.element.innerText = e.lJump;
+      lJumpNeg.element.innerText = e.lJump;
+    };
+    window.updateLabels(LANG[MSE3D.lang]);
+
+    var resizeObs = new ResizeObserver(function () {
+      if (!wrapper.clientWidth) return;
+      width = wrapper.clientWidth;
+      height = wrapper.clientHeight;
+      renderer.setSize(width, height);
+      labelRend.setSize(width, height);
+      initLayout();
+    });
+
+    
+    // Render only while the user manipulates the scene or the camera damps.
+    // Original geometry updates remain managed by the model's own handlers.
+    let sceneFramePending = false;
+    function requestSceneRender() {
+      if (sceneFramePending || document.hidden) return;
+      sceneFramePending = true;
+      requestAnimationFrame(() => { sceneFramePending = false; animate(); });
+    }
+    function wakeScene() {
+      requestSceneRender();
+      setTimeout(requestSceneRender, 90);
+      setTimeout(requestSceneRender, 240);
+    }
+    window.__msRequestSceneRender = requestSceneRender;
+    controls.addEventListener('change', requestSceneRender);
+    document.addEventListener('input', wakeScene, { passive: true });
+    document.addEventListener('change', wakeScene, { passive: true });
+    document.addEventListener('click', wakeScene, { passive: true });
+    window.addEventListener('resize', requestSceneRender, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) requestSceneRender(); });
+function animate() {
+      
+      controls.update();
+      renderer.render(scene, camera);
+      labelRend.render(scene, camera);
+    
+      if (controls.autoRotate) requestSceneRender();
+    }
+
+    try {
+      resizeObs.observe(wrapper);
+      document.getElementById("anim-slider").addEventListener("input", function (e) {
+        var v = parseFloat(e.target.value);
+        if (v === 0 || v === 1 || v % 0.5 === 0) MSE3D.vibrate(15);
+        applyAnimation(v);
+      });
+      initLayout();
+      animate();
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[climb] 启动失败:", initErr);
+    }
+
+    setTimeout(function () {
+      var loading = document.getElementById("loading");
+      if (loading) {
+        loading.style.opacity = "0";
+        setTimeout(function () { loading.remove(); }, 600);
+      }
+    }, 300);
+  </script>
+</body>
+</html>

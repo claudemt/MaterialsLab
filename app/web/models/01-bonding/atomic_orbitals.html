@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MaterialsLab</title><link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<script src="../../assets/theme.js"></script>
+<link rel="stylesheet" href="../../assets/theme.css"><link rel="stylesheet" href="../../assets/math-ui.css"><link rel="stylesheet" href="../../assets/model-surface.css"><link rel="stylesheet" href="../../assets/linked-experiment.css">
+<script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']]},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+<script defer src="../../deps/mathjax/tex-svg.js"></script><script defer src="../../assets/math-ui.js"></script>
+<script type="importmap">{"imports":{"three":"../../deps/three/three.module.min.js"}}</script>
+<style>#app-layout{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto minmax(0,1fr);gap:12px;padding:12px;box-sizing:border-box}#header{grid-column:1/-1}#graph-wrapper{grid-column:1;grid-row:2}#controls-bottom{grid-column:2;grid-row:2}.orbital-experiment > #status-panel,.orbital-experiment > #formula-panel{display:none}.orbital-source-controls{display:grid;gap:18px;padding:14px}.orbital-source-controls label{display:grid;gap:8px;font-size:14px}.orbital-source-controls select{min-height:36px}.orbital-source-controls output{float:right}</style>
+</head>
+<body>
+<div id="app-layout" class="orbital-experiment">
+<header id="header"><h1 id="t-title">氢原子轨道</h1></header>
+<section id="graph-wrapper" class="ml-linked-stage" aria-label="氢原子概率云、波函数截面与径向概率">
+ <div class="ml-linked-main">
+  <div id="orbital-webgl"></div>
+  <div class="ml-linked-heading"><strong id="orbital-state">2p_z</strong><span class="ml-linked-legend"><span><i style="--phase-color:#ef9b83"></i>+ψ</span><span><i style="--phase-color:#80d6dc"></i>−ψ</span></span></div>
+  <div class="ml-linked-view"><button id="orbital-reset" aria-label="复位视角" title="复位视角">⌖</button></div>
+  <div class="ml-orbital-reference" title="点云采样密度为 |ψ|²；坐标单位为 a₀">ρ = |ψ|²</div>
+  <div class="ml-linked-readout orbital-nodes"><span>径向节点 <strong id="radial-node-count">0</strong></span><span>角节点 <strong id="angular-node-count">1</strong></span><span>E <strong id="orbital-energy">−3.40 eV</strong></span></div>
+ </div>
+ <div class="ml-linked-aux">
+  <div class="ml-linked-aux-tabs" role="tablist" aria-label="轨道截面与径向概率"><button role="tab" aria-selected="true" data-pane="slice">切面</button><button role="tab" aria-selected="false" data-pane="radial">径向</button></div>
+  <section class="ml-linked-pane" data-pane="slice" data-active="true" aria-label="波函数截面">
+   <canvas id="orbital-slice" tabindex="0" aria-label="波函数截面，拖动选择空间点"></canvas>
+   <div class="ml-linked-heading"><strong>ψ</strong><select id="slice-plane" aria-label="切面方向"><option value="xz">xz</option><option value="yz">yz</option><option value="xy">xy</option></select></div>
+   <div class="ml-linked-slice-control"><label for="slice-offset" id="slice-coordinate">y = 0 a₀</label><input id="slice-offset" aria-label="切面偏移，单位玻尔半径" type="range" min="-12" max="12" value="0" step="0.05"></div>
+  </section>
+  <section class="ml-linked-pane" data-pane="radial" data-active="false" aria-label="径向概率密度">
+   <canvas id="orbital-radial" tabindex="0" aria-label="径向概率密度，拖动选择半径"></canvas>
+   <div class="ml-linked-heading"><strong>r² |Rₙₗ|²</strong></div>
+   <div class="ml-linked-readout"><span id="orbital-radius">r = 0 a₀</span><span id="orbital-value">|ψ|² = 0</span></div>
+  </section>
+ </div>
+</section>
+<div id="controls-bottom" class="orbital-source-controls">
+ <label>轨道<select id="orbital-select" aria-label="实轨道"><option value="s">s</option><option value="px">pₓ</option><option value="py">pᵧ</option><option value="pz" selected>p_z</option><option value="dxy">d_xy</option><option value="dyz">d_yz</option><option value="dxz">d_xz</option><option value="dx2y2">d_x²−y²</option><option value="dz2">d_z²</option></select></label>
+ <label>n <output id="n-value">2</output><input id="orbital-n" type="range" aria-label="主量子数 n" min="2" max="4" step="1" value="2"></label>
+ <label>Z <output id="z-value">1.00</output><input id="orbital-z" type="range" aria-label="核电荷数 Z" min="1" max="6" step="0.05" value="1"></label>
+</div>
+<div id="status-panel"><div id="orbital-facts"></div></div>
+<div id="formula-panel" class="ml-linked-scope">
+<p>单电子库仑体系的实轨道：\(\psi_{nl\alpha}=R_{nl}(r)Y^{(\mathrm{real})}_{l\alpha}(\theta,\phi)\)。坐标以玻尔半径 \(a_0\) 为单位，核电荷为 \(Ze\)。</p>
+<p>\[R_{nl}=\left(\frac{2Z}{na_0}\right)^{3/2}\sqrt{\frac{(n-l-1)!}{2n(n+l)!}}\,e^{-\rho/2}\rho^lL_{n-l-1}^{2l+1}(\rho),\qquad\rho=\frac{2Zr}{na_0}.\]</p>
+<p>概率云按 \(r^2|R_{nl}|^2\,\mathrm dr\,|Y^{(\mathrm{real})}_{l\alpha}|^2\mathrm d\Omega\) 确定性取样；暖、冷两色分别表示 \(\psi\) 的正、负号。截面以 \(\rho=|\psi|^2\) 着色，亮度为 \((\rho/\rho_{\max})^{1/4}\)，以压缩动态范围、保留节点；数值读数使用未缩放密度。径向图为 \(P(r)=r^2|R_{nl}(r)|^2\)，满足 \(\int_0^\infty P(r)\,\mathrm dr=1\)。</p>
+<p>\(p_x,p_y\)、\(d_{xz},d_{yz}\) 是 \(m=\pm1\) 态的实组合，\(d_{xy},d_{x^2-y^2}\) 是 \(m=\pm2\) 态的实组合；它们不是确定 \(L_z\) 的本征态。\(s,p_z,d_{z^2}\) 对应 \(m=0\)。点云使用有限径向区间的归一化数值累积分布取样，尾部在 \(r=8n^2a_0/Z\) 截断。</p>
+<p>径向节点数为 \(n-l-1\)，角节点数为 \(l\)。改变 \(Z\) 时长度缩为原来的 \(1/Z\)，密度增为 \(Z^3\)，能量为 \(E_n=-13.605693\,Z^2/n^2\,\mathrm{eV}\)。核反冲、精细结构和多电子屏蔽不包含在本模型内。</p>
+</div>
+</div>
+<script type="module" src="../../assets/orbital-experiment.js"></script>
+</body></html>

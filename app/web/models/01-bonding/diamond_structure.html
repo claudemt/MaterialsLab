@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       金刚石共价网络 · 模型专属样式
+       --------------------------------------------------------
+       语义色映射：
+         完整晶格 → --semantic-c (Amber)
+         四面体   → --semantic-danger (Red)
+         六元环   → --semantic-a (Emerald)
+       ======================================================== */
+
+    /* —— 页面布局 —— */
+    #app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+button#btn-full.active span.sub { color: var(--semantic-c); }
+button#btn-tetra.active span.sub { color: var(--semantic-danger); }
+button#btn-ring.active span.sub { color: var(--semantic-a); }
+@media (max-width: 768px){#app-layout {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          calc(max(8px, env(safe-area-inset-bottom)) + 12px)
+          max(8px, env(safe-area-inset-left));
+        overflow: hidden;
+      }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<div id="lang-toggle" class="hidden" aria-hidden="true"></div>
+<div id="theme-toggle" class="hidden" aria-hidden="true"></div>
+
+
+  <div id="loading">计算晶格张量中...</div>
+
+  
+
+  <div id="app-layout">
+    <div class="top-row">
+      <div id="header" class="glass-panel">
+        <h1 id="t-title">金刚石共价网络</h1>
+      </div>
+
+      <div id="status-panel" class="glass-panel">
+        <div class="status-title" id="t-status">当前物理状态</div>
+        <div class="status-value" id="current-mode-name">完整晶格</div>
+        <div class="status-desc" id="current-mode-desc">全相连的连续三维共价网络。每个碳原子均采用 \(sp^{3}\) 杂化，与周围4个碳原子形成极强的共价键，造就了自然界最高硬度。</div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper"></div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="btn-group-container">
+        <button class="toggle-btn active" id="btn-full" onclick='setMode("full")'>
+          <span id="t-btn-full">完整晶格</span><span class="sub" id="t-sub-full">三维网络</span>
+        </button>
+        <button class="toggle-btn" id="btn-tetra" onclick='setMode("tetra")'>
+          <span id="t-btn-tetra">基础四面体</span><span class="sub" id="t-sub-tetra">基本单元</span>
+        </button>
+        <button class="toggle-btn" id="btn-ring" onclick='setMode("ring")'>
+          <span id="t-btn-ring">椅式六元环</span><span class="sub" id="t-sub-ring">无张力环</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /** 安全设置元素 innerHTML（元素不存在时静默跳过） */
+    function safeSetHTML(id, html) {
+      var el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    }
+
+    /** 三种模式的中英文说明 */
+    var MODE_INFO = {
+      full: {
+        zh: {
+          name: "完整晶格",
+          desc: "全相连的连续三维共价网络。每个碳原子均采用 sp³ 杂化，与周围4个碳原子形成极强的共价键，造就了自然界最高硬度。"
+        },
+        en: {
+          name: "Full Lattice",
+          desc: "A continuous 3D covalent network. Each carbon is sp³ hybridized, forming strong bonds with 4 neighbors, yielding extreme hardness."
+        }
+      },
+      tetra: {
+        zh: {
+          name: "基础四面体",
+          desc: "基础结构单元：中心碳原子与相邻的4个碳原子构成了一个完美的正四面体。"
+        },
+        en: {
+          name: "Basic Tetrahedron",
+          desc: "Basic structural unit: A central carbon atom and 4 adjacent carbon atoms form a perfect regular tetrahedron."
+        }
+      },
+      ring: {
+        zh: {
+          name: "椅式六元环",
+          desc: "稳定的六碳环，它在空间中折叠得像一把躺椅，完美符合正四面体键角，消除了环张力。"
+        },
+        en: {
+          name: "Chair Hexagonal Ring",
+          desc: "A stable six-carbon ring, folded in space like a lounge chair, eliminating ring strain."
+        }
+      }
+    };
+
+    /** UI 文案字典 */
+    var LANG_DICT = {
+      zh: {
+        loading: "计算晶格张量中...",
+        title: "金刚石共价网络",status: "当前物理状态",
+        btnFull: "完整晶格", btnFullSub: "三维网络",
+        btnTetra: "基础四面体", btnTetraSub: "基本单元",
+        btnRing: "椅式六元环", btnRingSub: "无张力环"
+      },
+      en: {
+        loading: "Calculating lattice...",
+        title: "Diamond Covalent Network",status: "Physical State",
+        btnFull: "Full Lattice", btnFullSub: "3D Network",
+        btnTetra: "Tetrahedron", btnTetraSub: "Basic Unit",
+        btnRing: "Chair Ring", btnRingSub: "Strain-free"
+      }
+    };
+
+    var currentMode = "full";
+
+    /** 应用当前语言的全部 UI 文案 */
+    function updateTranslations() {
+      var lang = MSE3D.lang;
+      var t = LANG_DICT[lang];
+
+      var loading = document.getElementById("loading");
+      if (loading) loading.innerHTML = t.loading;
+
+      safeSetHTML("t-title", t.title);safeSetHTML("t-status", t.status);
+      safeSetHTML("t-btn-full", t.btnFull);
+      safeSetHTML("t-sub-full", t.btnFullSub);
+      safeSetHTML("t-btn-tetra", t.btnTetra);
+      safeSetHTML("t-sub-tetra", t.btnTetraSub);
+      safeSetHTML("t-btn-ring", t.btnRing);
+      safeSetHTML("t-sub-ring", t.btnRingSub);
+
+      var info = MODE_INFO[currentMode][lang];
+      safeSetHTML("current-mode-name", info.name);
+      safeSetHTML("current-mode-desc", info.desc);
+    }
+
+    /** 根据当前模式更新状态面板的主题色边框与按钮配色 */
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+
+      // 模式 → 语义色映射
+      var themeColor = "var(--semantic-c)";                          // full (Amber)
+      if (currentMode === "tetra") themeColor = "var(--semantic-danger)"; // tetra (Red)
+      if (currentMode === "ring") themeColor = "var(--semantic-a)";       // ring (Emerald)
+
+      document.documentElement.style.setProperty("--theme-color", themeColor);
+
+      var isMobile = window.innerWidth <= 768;
+      if (isMobile) {
+        panel.style.borderLeftColor = themeColor;
+        panel.style.borderTopColor = "var(--panel-border)";
+      } else {
+        panel.style.borderTopColor = themeColor;
+        panel.style.borderLeftColor = "var(--panel-border)";
+      }
+
+      var langBtn = document.getElementById("lang-toggle");
+      if (langBtn) { langBtn.style.borderColor = themeColor; langBtn.style.color = themeColor; }
+      var themeBtn = document.getElementById("theme-toggle");
+      if (themeBtn) { themeBtn.style.borderColor = themeColor; themeBtn.style.color = themeColor; }
+
+      var modeName = document.getElementById("current-mode-name");
+      if (modeName) {
+        modeName.style.color = themeColor;
+        modeName.style.textShadow = "0 0 15px " + themeColor + "80";
+      }
+    };
+
+    // 注册语言切换回调
+    MSE3D.onLangChange = updateTranslations;
+
+    window.addEventListener("resize", window.updatePanelBorder);
+  </script>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../../deps/three/three.module.min.js",
+      "three/addons/": "../../deps/three/addons/"
+    }
+  }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<link rel="modulepreload" href="../../deps/three/addons/environments/RoomEnvironment.js">
+
+
+  <script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    var CONFIG = {
+      colorTetra: 0xff0054,
+      colorRing: 0x00f5d4,
+      colorDimmed: 0x222222,
+      metalness: 0.5,
+      roughness: 0.15,
+      clearcoat: 1
+    };
+
+    var scene = new THREE.Scene();
+    var wrapper = document.getElementById("graph-wrapper");
+
+    var width = wrapper.clientWidth;
+    var height = wrapper.clientHeight;
+
+    var camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+    var renderer = new ScientificRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+    renderer.setSize(width, height);
+    renderer.shadowMap.enabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.2;
+    wrapper.appendChild(renderer.domElement);
+
+    /* —— 环境光照 —— */
+    var pmremGenerator = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    var light1 = new THREE.DirectionalLight(0xffffff, 1.2);
+    light1.position.set(10, 15, 10);
+    scene.add(light1);
+
+    var light2 = new THREE.SpotLight(0xffffff, 60);
+    light2.position.set(-10, 5, -10);
+    light2.angle = Math.PI / 4;
+    scene.add(light2);
+
+    var controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.autoRotate = false;
+    window.__mse3dSpin = controls;
+    controls.autoRotateSpeed = 1;
+
+    var crystalGroup = new THREE.Group();
+    scene.add(crystalGroup);
+
+    var atomMeshes = [];
+    var bondMeshes = [];
+    var atomsData = [];
+    var bondsData = [];
+
+    var a = 8 / Math.sqrt(3);
+    var atomRadius = 0.55;
+
+    /* —— 材质（半透钻石 + 高亮） —— */
+    var diamondMatDark = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff, transmission: 0.95, opacity: 1, ior: 2.42,
+      roughness: 0.05, thickness: 2, clearcoat: 1, clearcoatRoughness: 0.1
+    });
+    var bondMatDark = new THREE.MeshPhysicalMaterial({
+      color: 0xe0e0e0, transmission: 0.7, roughness: 0.2, ior: 1.5, thickness: 1
+    });
+    var diamondMatLight = new THREE.MeshPhysicalMaterial({
+      color: 0x333333, transmission: 0.85, opacity: 1, ior: 2.42,
+      roughness: 0.08, thickness: 2, clearcoat: 1, clearcoatRoughness: 0.1
+    });
+    var bondMatLight = new THREE.MeshPhysicalMaterial({
+      color: 0x555555, transmission: 0.6, roughness: 0.25, ior: 1.5, thickness: 1
+    });
+
+    var highlightTetraMat = new THREE.MeshPhysicalMaterial({
+      color: CONFIG.colorTetra, emissive: CONFIG.colorTetra, emissiveIntensity: 0.6,
+      roughness: CONFIG.roughness, metalness: CONFIG.metalness, clearcoat: CONFIG.clearcoat
+    });
+    var highlightRingMat = new THREE.MeshPhysicalMaterial({
+      color: CONFIG.colorRing, emissive: CONFIG.colorRing, emissiveIntensity: 0.6,
+      roughness: CONFIG.roughness, metalness: CONFIG.metalness, clearcoat: CONFIG.clearcoat
+    });
+    var dimmedMat = new THREE.MeshPhysicalMaterial({
+      color: CONFIG.colorDimmed, transmission: 0.1, opacity: 0.15,
+      transparent: true, roughness: 0.8
+    });
+
+    var sphereGeo = new THREE.SphereGeometry(0.55, 32, 32);
+
+    /* —— 构建数学精确的金刚石晶格（含四面体/六元环识别） —— */
+    function buildDiamond() {
+      var basis = [
+        [0, 0, 0], [0.5, 0.5, 0], [0.5, 0, 0.5], [0, 0.5, 0.5],
+        [0.25, 0.25, 0.25], [0.75, 0.75, 0.25], [0.75, 0.25, 0.75], [0.25, 0.75, 0.75]
+      ];
+
+      var raw = [];
+      for (var cx = -1; cx <= 0; cx++) {
+        for (var cy = -1; cy <= 0; cy++) {
+          for (var cz = -1; cz <= 0; cz++) {
+            for (var b = 0; b < basis.length; b++) {
+              raw.push(new THREE.Vector3((cx + basis[b][0]) * a, (cy + basis[b][1]) * a, (cz + basis[b][2]) * a));
+            }
+          }
+        }
+      }
+
+      var id = 0;
+      var r = 1.1 * a;
+      raw.forEach(function (p) {
+        if (p.length() <= r) atomsData.push({ id: id++, pos: p.clone() });
+      });
+
+      var neighborMap = {};
+      atomsData.forEach(function (atom) { neighborMap[atom.id] = []; });
+
+      for (var i = 0; i < atomsData.length; i++) {
+        for (var j = i + 1; j < atomsData.length; j++) {
+          var d = atomsData[i].pos.distanceTo(atomsData[j].pos);
+          if (Math.abs(d - 2) < 0.1) {
+            bondsData.push({ from: atomsData[i].id, to: atomsData[j].id });
+            neighborMap[atomsData[i].id].push(atomsData[j].id);
+            neighborMap[atomsData[j].id].push(atomsData[i].id);
+          }
+        }
+      }
+
+      // 找一个配位数=4 且距原点最近的原子作为四面体中心
+      var centerId = -1, minDist = Infinity;
+      atomsData.forEach(function (atom) {
+        if (neighborMap[atom.id].length === 4) {
+          var dist = atom.pos.length();
+          if (dist < minDist) { minDist = dist; centerId = atom.id; }
+        }
+      });
+      window.tetraAtoms = [centerId].concat(neighborMap[centerId]);
+      window.tetraBonds = bondsData.filter(function (b) { return b.from === centerId || b.to === centerId; });
+
+      // 搜索椅式六元环（DFS 深度 6 且首尾相连）
+      var ring = null;
+      var ringStarts = atomsData.filter(function (x) { return window.tetraAtoms.indexOf(x.id) !== -1; });
+      for (var ri = 0; ri < ringStarts.length; ri++) {
+        if (ring) break;
+        var startId = ringStarts[ri].id;
+        var path = [startId];
+        var visited = new Set([startId]);
+        (function dfs(node, depth) {
+          if (ring) return;
+          if (depth !== 6) {
+            for (var k = 0; k < neighborMap[node].length; k++) {
+              var nb = neighborMap[node][k];
+              if (!visited.has(nb)) {
+                visited.add(nb);
+                path.push(nb);
+                dfs(nb, depth + 1);
+                path.pop();
+                visited.delete(nb);
+              }
+            }
+          } else if (neighborMap[node].indexOf(startId) !== -1) {
+            ring = path.slice();
+          }
+        })(startId, 1);
+      }
+      window.ringAtoms = ring || [];
+      window.ringBonds = [];
+      if (ring) {
+        for (var t = 0; t < 6; t++) {
+          var g = ring[t], h = ring[(t + 1) % 6];
+          var bond = bondsData.find(function (b) {
+            return (b.from === g && b.to === h) || (b.from === h && b.to === g);
+          });
+          if (bond) window.ringBonds.push(bond);
+        }
+      }
+    }
+
+    /* —— 渲染晶格（原子 + 键网格） —— */
+    function renderLattice() {
+      var isLight = document.body.classList.contains("light-theme");
+      var atomMat = isLight ? diamondMatLight : diamondMatDark;
+      var bMat = isLight ? bondMatLight : bondMatDark;
+
+      atomsData.forEach(function (atom) {
+        var mesh = new THREE.Mesh(sphereGeo, atomMat);
+        mesh.position.copy(atom.pos);
+        mesh.userData = { id: atom.id };
+        crystalGroup.add(mesh);
+        atomMeshes.push(mesh);
+      });
+
+      bondsData.forEach(function (bond) {
+        var p1 = atomsData.find(function (x) { return x.id === bond.from; }).pos;
+        var p2 = atomsData.find(function (x) { return x.id === bond.to; }).pos;
+        var len = p1.distanceTo(p2);
+        var geo = new THREE.CylinderGeometry(0.16, 0.16, len, 16);
+        var mesh = new THREE.Mesh(geo, bMat);
+        mesh.position.copy(p1).lerp(p2, 0.5);
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p2.clone().sub(p1).normalize());
+        mesh.userData = { from: bond.from, to: bond.to };
+        crystalGroup.add(mesh);
+        bondMeshes.push(mesh);
+      });
+
+      crystalGroup.rotation.x = Math.PI / 4;
+      crystalGroup.rotation.y = Math.PI / 4;
+    }
+
+    function adjustCameraLayout() {
+      var isMobile = window.innerWidth <= 768;
+      camera.position.set(isMobile ? 12 : 9, isMobile ? 10 : 8, isMobile ? 14 : 11);
+      controls.target.set(0, 0, 0);
+      controls.update();
+    }
+
+    /* —— full 模式下，主题切换时刷新钻石/键材质 —— */
+    window.updateModeMaterial = function (mode) {
+      if (mode !== "full") return;
+      var isLight = document.body.classList.contains("light-theme");
+      var atomMat = isLight ? diamondMatLight : diamondMatDark;
+      var bMat = isLight ? bondMatLight : bondMatDark;
+      atomMeshes.forEach(function (m) { m.material = atomMat; });
+      bondMeshes.forEach(function (m) { m.material = bMat; });
+    };
+
+    // 主题切换回调
+    MSE3D.onThemeChange = function (theme) {
+      window.updateModeMaterial(currentMode);
+    };
+
+    /* —— 切换模式（按钮 onclick=setMode(...)） —— */
+    window.setMode = function (mode) {
+      MSE3D.vibrate(10);
+      currentMode = mode;
+
+      if (mode === "full") {
+        window.updateModeMaterial(mode);
+      } else if (mode === "tetra") {
+        atomMeshes.forEach(function (m) {
+          m.material = (window.tetraAtoms.indexOf(m.userData.id) !== -1) ? highlightTetraMat : dimmedMat;
+        });
+        bondMeshes.forEach(function (m) {
+          var isTBond = window.tetraBonds.some(function (b) {
+            return b.from === m.userData.from && b.to === m.userData.to;
+          });
+          m.material = isTBond ? highlightTetraMat : dimmedMat;
+        });
+      } else if (mode === "ring") {
+        atomMeshes.forEach(function (m) {
+          m.material = (window.ringAtoms.indexOf(m.userData.id) !== -1) ? highlightRingMat : dimmedMat;
+        });
+        bondMeshes.forEach(function (m) {
+          var isRBond = window.ringBonds.some(function (b) {
+            return b.from === m.userData.from && b.to === m.userData.to;
+          });
+          m.material = isRBond ? highlightRingMat : dimmedMat;
+        });
+      }
+
+      var info = MODE_INFO[mode][MSE3D.lang];
+      safeSetHTML("current-mode-name", info.name);
+      safeSetHTML("current-mode-desc", info.desc);
+
+      document.querySelectorAll(".toggle-btn").forEach(function (btn) { btn.classList.remove("active"); });
+      var activeBtn = document.getElementById("btn-" + mode);
+      if (activeBtn) activeBtn.classList.add("active");
+
+      window.updatePanelBorder();
+    };
+
+    /* —— 画布尺寸自适应 —— */
+    var resizeObserver = new ResizeObserver(function () {
+      if (!wrapper || !wrapper.clientWidth) return;
+      width = wrapper.clientWidth;
+      height = wrapper.clientHeight;
+      if (width === 0 || height === 0) return;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+      adjustCameraLayout();
+      window.updatePanelBorder();
+    });
+
+    /* —— 主渲染循环 —— */
+    function animate() {
+      var cameraChanged = controls.update();
+      renderer.render(scene, camera);
+      return cameraChanged;
+    }
+
+    /* —— 启动 —— */
+    try {
+      resizeObserver.observe(wrapper);
+      buildDiamond();
+      renderLattice();
+      window.setMode("full");
+      window.__mlRenderLoop = window.MLRenderLoop.start(({controls:controls,step:animate}));
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[diamond_structure] 启动失败:", initErr);
+    }
+
+    setTimeout(function () {
+      var loading = document.getElementById("loading");
+      if (loading) {
+        loading.style.opacity = "0";
+        setTimeout(function () { loading.remove(); }, 600);
+      }
+    }, 300);
+  </script>
+
+</body>
+</html>

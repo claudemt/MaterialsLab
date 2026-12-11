@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       电子填充与周期表 · 模型专属样式（纯 DOM + 内联 SVG）
+       --------------------------------------------------------
+       物理：构造原理 + 泡利不相容 + 洪特规则 + 马德隆 (n+l) 规则
+             （教材 2.2.4）；周期性参量曲线（教材 2.2.5，主族）
+       语义色：s 区 → --c-s，p 区 → --c-p，d 区 → --c-d，f 区 → --c-f
+              自旋向上 → --c-up，自旋向下 → --c-dn，反常 → --c-anom
+       ======================================================== */
+    :root {
+      --c-s: #38bdf8;
+      --c-p: #10b981;
+      --c-d: #f59e0b;
+      --c-f: #a78bfa;
+      --c-up: #22d3ee;
+      --c-dn: #f472b6;
+      --c-anom: #ef4444;
+      --c-gray: #94a3b8;
+      --theme-color: var(--c-d);
+    }
+.light-theme {
+      --c-s: #0284c7;
+      --c-p: #047857;
+      --c-d: #b45309;
+      --c-f: #7c3aed;
+      --c-up: #0891b2;
+      --c-dn: #be185d;
+      --c-anom: #b91c1c;
+      --c-gray: #64748b;
+    }
+#app-layout {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(14px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.row-top { display: flex; gap: 12px; flex-shrink: 0; }
+.stage-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.stage-name { font-size: 19px; font-weight: 900; color: var(--text-main); letter-spacing: .5px; }
+.stage-badge { font-size: 12px; font-weight: 800; padding: 2px 9px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.bk-s { color: var(--c-s); }
+.bk-p { color: var(--c-p); }
+.bk-d { color: var(--c-d); }
+.bk-f { color: var(--c-f); }
+.badge-anom { color: var(--c-anom); }
+.badge-gray { color: var(--c-gray); }
+.readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); column-gap: 16px; row-gap: 2px;
+               font-size: 12.5px; color: var(--text-sub); line-height: 1.5; }
+.ro { display: flex; gap: 7px; align-items: baseline; min-width: 0; }
+.ro .k { font-weight: 700; white-space: nowrap; }
+.ro .v { font-family: var(--font-mono); font-weight: 700; color: var(--text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 外面只剩三行读数：完整电子组态最长，给它一半宽（Z ≤ 54 不被省略号截断） */
+    .readout.ro-main { grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1fr); }
+/* 窄桌面 / 平板横竖屏（769–1299px）：三列时「当前填入亚层」「价电子构型」两列不到 180–235px，会被省略号截断；
+       改成两行——完整组态独占一行，价电子构型与当前填入亚层并排 */
+    @media (min-width: 769px) and (max-width: 1299px) {
+      .readout.ro-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .readout.ro-main > .ro:first-child { grid-column: 1 / -1; }
+    }
+.row-mid { display: flex; gap: 12px; flex: 1; min-height: 0; }
+.pane { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; overflow: auto; }
+#panel-orb { flex: 1.05; }
+#panel-pt { flex: 1.6; }
+#panel-trend { flex: 1; min-width: 250px; }
+.pane-title { font-size: 12px; font-weight: 800; color: var(--text-sub); letter-spacing: .5px; padding-bottom: 5px;
+                  border-bottom: 2px solid var(--panel-border); flex-shrink: 0; display: flex; justify-content: space-between; gap: 8px; }
+.pane-title .hint { font-weight: 600; color: var(--text-muted); font-size: 12px; }
+/* 桌面端趋势块在最右一列，标题右端正好落在右上角「返回 / EN / 主题」按钮列下面：给标题让出按钮列的宽度 */
+    @media (min-width: 769px) { #panel-trend .pane-title { padding-right: 48px; } }
+/* ---------- 轨道方框 ---------- */
+    #orb-list { display: flex; flex-direction: column; gap: 4px; }
+.sub-row { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.sub-row.anom { background: rgba(239,68,68,0.10); border-radius: var(--radius-sm); padding: 1px 4px; }
+.sub-lab { font-family: var(--font-serif); font-size: 15px; font-weight: 800; width: 32px; flex-shrink: 0; text-align: right; }
+.nl-tag { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); width: 46px; flex-shrink: 0; }
+.box-row { display: flex; gap: 3px; flex-wrap: wrap; }
+.orb-box { width: 26px; height: 26px; border: 1.5px solid var(--panel-border); border-radius: 3px; display: flex;
+               align-items: center; justify-content: center; gap: 0px; background: rgba(128,128,128,0.07); }
+.orb-box.cur { border-color: var(--theme-color); box-shadow: 0 0 8px var(--accent-glow); }
+.arw { font-size: 15px; line-height: 1; font-weight: 700; }
+.arw.up { color: var(--c-up); }
+.arw.dn { color: var(--c-dn); }
+.sub-cnt { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); margin-left: 4px; }
+.f-chip { font-family: var(--font-serif); font-size: 14px; font-weight: 800; color: var(--c-f); border: 1.5px dashed var(--c-f);
+              border-radius: var(--radius-sm); padding: 3px 10px; }
+.f-note { font-size: 12px; color: var(--text-muted); margin-left: 6px; }
+#anom-box { border: 1px solid var(--c-anom); border-radius: var(--radius-sm); padding: 7px 9px; display: flex; flex-direction: column; gap: 5px; }
+#anom-box.gray { border-color: var(--c-gray); }
+.anom-hd { font-size: 12.5px; font-weight: 800; color: var(--c-anom); }
+#anom-box.gray .anom-hd { color: var(--c-gray); }
+.anom-line { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-sub); flex-wrap: wrap; }
+.anom-line .tag { font-weight: 800; width: 52px; flex-shrink: 0; }
+.anom-cfg { font-family: var(--font-mono); font-weight: 700; color: var(--text-main); }
+.anom-why { font-size: 12px; color: var(--text-sub); line-height: 1.45; }
+#madelung-wrap { flex-shrink: 0; }
+#madelung-wrap svg { width: 100%; max-width: 240px; height: auto; display: block; }
+.md-cell { fill: rgba(128,128,128,0.10); stroke: var(--panel-border); stroke-width: 1; }
+.md-cell.on { fill: var(--accent-soft); stroke: var(--theme-color); stroke-width: 2; }
+.md-txt { fill: var(--text-sub); font-family: "Times New Roman", serif; font-size: 10px; font-weight: 700; text-anchor: middle; }
+.md-txt.on { fill: var(--text-main); }
+.md-arrow { stroke: var(--c-d); stroke-width: 1.4; opacity: .75; fill: none; }
+.md-head { fill: var(--c-d); opacity: .75; }
+/* ---------- 周期表 ---------- */
+    #pt-grid, #pt-fgrid { display: grid; grid-template-columns: repeat(18, 1fr); gap: 2px; }
+#pt-fgrid { margin-top: 5px; }
+.cell { position: relative; aspect-ratio: 1 / 1; border-radius: 3px; border: 1px solid var(--panel-border);
+            background: rgba(128,128,128,0.07); display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; overflow: hidden; transition: background .15s var(--ease-smooth), border-color .15s var(--ease-smooth); }
+.cell .sym { font-size: clamp(10px, 0.82vw, 13px); font-weight: 800; color: var(--text-muted); line-height: 1.05; }
+/* 格子里的原子序数只在当前格与鼠标悬停格上显示（其余 85 格收起：当前 Z 在滑块读数与状态行里都有）；
+       字号 0.74vw（1366 宽下约 10px） */
+    .cell .zz { display: none; font-size: clamp(8px, 0.74vw, 11px); font-weight: 600; color: var(--text-muted); line-height: 1.05; opacity: .8; }
+.cell.cur .zz, .cell:hover .zz { display: block; }
+@media (hover: hover){.cell:not(.ph):hover { border-color: var(--text-sub); }
+}
+.cell.on { color: #fff; }
+.cell.on .sym { color: var(--text-main); }
+.cell.on .zz { color: var(--text-sub); }
+.cell.bs.on { background: color-mix(in srgb, var(--c-s) 28%, transparent); border-color: var(--c-s); }
+.cell.bp.on { background: color-mix(in srgb, var(--c-p) 28%, transparent); border-color: var(--c-p); }
+.cell.bd.on { background: color-mix(in srgb, var(--c-d) 28%, transparent); border-color: var(--c-d); }
+.cell.bf.on { background: color-mix(in srgb, var(--c-f) 28%, transparent); border-color: var(--c-f); }
+.cell.cur .sym { font-size: clamp(11px, 0.95vw, 15px); }
+.cell.ph { cursor: default; border-style: dashed; }
+/* 镧系占位格「57-71」折成「57-」「71」两行，字号才放得到约 10px 而不被格子裁掉 */
+    .cell.ph .sym { font-size: clamp(7px, 0.74vw, 11px); white-space: normal; text-align: center; line-height: 1.05; }
+.cell .anom-dot { position: absolute; top: 1px; right: 1px; width: 5px; height: 5px; border-radius: 50%; background: var(--c-anom); display: none; }
+.cell .anom-dot.g { background: var(--c-gray); }
+body.show-anom .cell.has-anom .anom-dot { display: block; }
+.pt-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.lg { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--text-sub); }
+.lg i { width: 10px; height: 10px; border-radius: 2px; display: block; }
+/* 「反常组态」红点只在「预测 vs 实际」打开时才画在格子上，图例项跟着它出现 */
+    .lg.lg-anom { display: none; }
+body.show-anom .lg.lg-anom { display: flex; }
+/* ---------- 趋势曲线 ---------- */
+    .chart { width: 100%; height: auto; display: block; }
+.ax { stroke: var(--panel-border); stroke-width: 1; }
+/* 图宽 300 单位、实际约 340px 宽：9 单位 ≈ 10px */
+    .ax-t { fill: var(--text-muted); font-family: "SF Mono", "Courier New", monospace; font-size: 9px; }
+.ch-t { fill: var(--text-sub); font-family: -apple-system, "Segoe UI", Arial, sans-serif; font-size: 9.5px; font-weight: 700; }
+.dband { fill: rgba(148,163,184,0.16); }
+.dband-t { fill: var(--text-muted); font-family: -apple-system, "Segoe UI", Arial, sans-serif; font-size: 9px; text-anchor: middle; }
+.curve { fill: none; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.curve.c0 { stroke: var(--c-s); }
+.curve.c1 { stroke: var(--c-p); }
+.curve.c2 { stroke: var(--c-f); }
+.pt-dot { fill: var(--text-muted); }
+.cur-line { stroke: var(--theme-color); stroke-width: 1.2; stroke-dasharray: 3 2; }
+.cur-dot { fill: var(--c-anom); stroke: var(--bg-base); stroke-width: 1; }
+.trend-note { font-size: 12px; color: var(--text-sub); line-height: 1.45; border-top: 1px dashed var(--panel-border); padding-top: 6px; }
+/* ---------- 控制区 ---------- */
+    #controls { padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; flex-shrink: 0; }
+.ctrl-group { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.ctrl-group.grow { flex: 1; min-width: 260px; }
+.btn { min-width: 44px; height: 36px; padding: 0 10px; display: flex; align-items: center; justify-content: center;
+           background: rgba(128,128,128,0.12); border: 1px solid var(--panel-border); color: var(--text-sub);
+           border-radius: var(--radius-sm); font-size: 13px; font-weight: 800; cursor: pointer; user-select: none;
+           transition: all var(--duration-hover) var(--ease-smooth); }
+.btn:active { transform: scale(0.94); }
+.btn.dis { opacity: .38; cursor: not-allowed; }
+#mob-tabs { display: none; }
+/* Z 读数定宽：「Z = 86 · Rn」比「Z = 1 · H」宽，不定宽的话拖动时滑块跟着伸缩 */
+    #val-z { min-width: 96px; }
+/* ---------- 手机竖屏：页眉 → 周期表 → 控件（末行是轨道/趋势切换）→ 轨道方框或趋势曲线 → 状态面板 ----------
+       .row-mid 若是 flex:1 + min-height:0，在固定高度的 #app-layout 里会被压扁，轨道方框与周期表溢出后叠在控件底下；
+       所以 .row-mid 用 display:contents 拆开，三块与控件一起按 order 排：
+       高度随 Z 变化的轨道方框排在控件之后，拖滑块时滑块不会跟着上下跳。 */
+    @media (max-width: 768px) {
+      #app-layout { gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+      .row-top { flex-direction: column; gap: 8px; order: 0; }
+      #header { flex: none; padding: 9px 55px 9px 12px; border-radius: var(--radius-md); }
+      h1 { font-size: 16px; margin-bottom: 3px; }
+      p.subtitle { font-size: 12px; }
+      #status-panel { flex: none; padding: 9px 12px; border-radius: var(--radius-md); border-top: 1px solid var(--panel-border); border-left: 4px solid var(--theme-color); max-height: none; overflow: visible; }
+      .stage-name { font-size: 16px; }
+      .readout, .readout.ro-main { grid-template-columns: 1fr; font-size: 12.5px; }
+      /* 手机上状态面板在页面最底部，完整组态允许折行，不截断 */
+      #s-cfg { white-space: normal; }
+      .status-desc { font-size: 12px; }
+      .row-mid { display: contents; }
+      .pane { border-radius: var(--radius-md); padding: 8px 9px; }
+      #panel-pt, #panel-orb, #panel-trend { flex: none; }
+      #panel-pt { order: 1; }
+      #controls { order: 2; }
+      #panel-orb, #panel-trend { order: 3; min-height: 0; min-width: 0; }
+      /* 周期表：图例提到表格上方（表格第一行的 He 正好落在右上角按钮列底下，往下让出一行）；
+         表格左右吃掉面板内边距、格距 1px，格宽约 18.6px，元素符号 11px */
+      #panel-pt .pane-title { order: 0; }
+      #panel-pt .pt-legend { order: 1; margin-top: 0; }
+      #pt-grid { order: 2; }
+      #pt-fgrid { order: 3; }
+      #pt-grid, #pt-fgrid { gap: 1px; margin-left: -6px; margin-right: -6px; }
+      .cell { aspect-ratio: 1 / 1.2; }
+      .cell .zz, .cell.cur .zz, .cell:hover .zz { display: none; }
+      /* 375 宽时 11px；平板竖屏（格宽约 40px）放大到 16px 封顶 */
+      .cell .sym, .cell.cur .sym { font-size: clamp(11px, 2.94vw, 16px); letter-spacing: -0.3px; }
+      /* 占位格「57-71」两行 11px：格子高宽比 1.2 正好放下两行 */
+      .cell.ph .sym { font-size: clamp(11px, 2.94vw, 16px); line-height: .9; letter-spacing: -0.5px; }
+      /* 轨道方框的标题就是紧挨在它上方的切换按钮「轨道方框」，手机上不重复 */
+      #panel-orb .pane-title { display: none; }
+      body.tab-orb #panel-trend { display: none; }
+      body.tab-trend #panel-orb { display: none; }
+      #mob-tabs { display: flex; gap: 8px; width: 100%; order: 3; }
+      #mob-tabs .chip { flex: 1; justify-content: center; min-height: 44px; }
+      #controls { padding: 9px 10px; gap: 8px 10px; }
+      #controls > details.mp-adv-box { order: 2; }
+      .ctrl-group { min-height: 44px; }
+      .ctrl-group.grow { min-width: 100%; }
+      /* 主滑块一行：◀ 滑块 ▶ 读数；「原子序数 Z」标签手机上省掉（读数「Z = 1 · H」已标明是 Z） */
+      #l-z { display: none; }
+      #val-z { min-width: 84px; }
+      .btn { height: 44px; min-width: 44px; }
+      .chip { min-height: 44px; }
+      input[type=range] { height: 44px; }
+      input[type=range]::-webkit-slider-thumb { height: 24px; width: 24px; margin-top: -10px; }
+      .orb-box { width: 24px; height: 24px; }
+      /* 马德隆小图 viewBox 宽 200：显示宽 240px 时图内字才到 12px（200px 时只有 10px） */
+      #madelung-wrap svg { max-width: 240px; margin: 0 auto; }
+      .nl-tag { font-size: 12px; }
+    }
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body class="tab-orb">
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">电子填充计算中...</div>
+
+  
+
+  <div id="app-layout">
+
+    <div class="row-top">
+      <div id="header" class="glass-panel">
+        <h1 id="t-title">电子填充与周期表</h1>
+      </div>
+
+      <div id="status-panel" class="glass-panel">
+        <div class="stage-row">
+          <span class="stage-name" id="s-name">氢 H (Z = 1)</span>
+          <span class="stage-badge bk-s" id="s-block">s 区</span>
+          <span class="stage-badge badge-anom" id="s-anom" style="display:none">反常组态</span>
+        </div>
+        
+        <div class="readout ro-main">
+          <div class="ro"><span class="k" id="k-cfg">电子组态</span><span class="v" id="s-cfg">\(1s^{1}\)</span></div>
+          <div class="ro"><span class="k" id="k-val">价电子构型</span><span class="v" id="s-val">\(1s^{1}\)</span></div>
+          <div class="ro"><span class="k" id="k-fill">当前填入亚层</span><span class="v" id="s-fill">1s（n+l = 1）</span></div>
+        </div>
+        
+        <div class="status-desc" id="s-desc"></div>
+        <div class="tips-line mp-fold"><span id="t-p1r">构造原理 + 泡利 + 洪特</span> · <span id="t-p1h">↑↓ 为自旋方向</span> · <span id="t-p2h">点格子可跳转</span></div>
+        <div class="readout mp-fold">
+          <div class="ro"><span class="k" id="k-unp">未成对电子</span><span class="v" id="s-unp">1</span></div>
+          <div class="ro"><span class="k" id="k-per">周期 / 族</span><span class="v" id="s-per">第 1 周期 / 第 1 族</span></div>
+          <div class="ro"><span class="k" id="k-r">原子半径 r</span><span class="v" id="s-r">31 pm</span></div>
+          <div class="ro"><span class="k" id="k-ie">第一电离能 \(IE_{1}\)</span><span class="v" id="s-ie">1312 kJ/mol</span></div>
+          <div class="ro"><span class="k" id="k-en">鲍林电负性 \(\chi\)</span><span class="v" id="s-en">2.20</span></div>
+        </div>
+        <div class="trend-note mp-fold" id="t-note"></div>
+      </div>
+    </div>
+
+    <div class="row-mid">
+      <div id="panel-orb" class="pane glass-panel">
+        <div class="pane-title"><span id="t-p1">轨道方框</span></div>
+        <div id="madelung-wrap" style="display:none"></div>
+        <div id="orb-list"></div>
+        <div id="anom-box" style="display:none"></div>
+      </div>
+
+      <div id="panel-pt" class="pane glass-panel">
+        <div class="pane-title"><span id="t-p2">周期表 · 分区随 Z 生长</span></div>
+        <div id="pt-grid"></div>
+        <div id="pt-fgrid"></div>
+        <div class="pt-legend">
+          <span class="lg"><i style="background:var(--c-s)"></i><span id="t-lgs">s 区</span></span>
+          <span class="lg"><i style="background:var(--c-p)"></i><span id="t-lgp">p 区</span></span>
+          <span class="lg"><i style="background:var(--c-d)"></i><span id="t-lgd">d 区</span></span>
+          <span class="lg"><i style="background:var(--c-f)"></i><span id="t-lgf">f 区</span></span>
+          <span class="lg lg-anom"><i style="background:var(--c-anom)"></i><span id="t-lga">反常组态</span></span>
+        </div>
+      </div>
+
+      <div id="panel-trend" class="pane glass-panel">
+        <div class="pane-title"><span id="t-p3">周期性参量（主族）</span><span class="hint" id="t-p3h">\(Z \le 40\)</span></div>
+        <div id="charts"></div>
+      </div>
+    </div>
+
+    
+    <div id="controls" class="glass-panel">
+      <div class="ctrl-group grow">
+        <span class="ctrl-label" id="l-z">原子序数 Z</span>
+        <div class="btn" id="btn-prev" title="Z-1">◀</div>
+        <input type="range" id="slider-z" min="1" max="86" step="1" value="1">
+        <div class="btn" id="btn-next" title="Z+1">▶</div>
+        <span class="val-display" id="val-z">Z = 1 · H</span>
+      </div>
+      <div class="ctrl-group mp-adv">
+        <span class="ctrl-label" id="l-step">逐格填充</span>
+        <div class="btn" id="btn-rew" title="从头填">⏮</div>
+        <div class="btn" id="btn-play" title="自动填充">▶</div>
+        <div class="btn" id="btn-step" title="+1 电子">+1\(e^{-}\)</div>
+        <span class="val-display" id="val-step">1 / 1 \(e^{-}\)</span>
+      </div>
+      <div class="ctrl-group">
+        <div class="chip" id="chip-md"><span id="c-md">马德隆对角线</span></div>
+        <div class="chip" id="chip-anom"><span id="c-anom">预测 vs 实际</span></div>
+      </div>
+      <div class="ctrl-group" id="mob-tabs">
+        <div class="chip on" id="tab-orb"><span id="c-tab1">轨道方框</span></div>
+        <div class="chip" id="tab-trend"><span id="c-tab2">趋势曲线</span></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ================= 多语言字典 ================= */
+  var LANG = {
+    zh: {
+      loading: "电子填充计算中...",
+      title: "电子填充与周期表",p1: "轨道方框", p1r: "构造原理 + 泡利 + 洪特", p1h: "↑↓ 为自旋方向",
+      p2: "周期表 · 分区随 Z 生长", p2h: "点格子可跳转",
+      p3: "周期性参量（主族）", p3h: "Z ≤ 40",
+      lgs: "s 区", lgp: "p 区", lgd: "d 区", lgf: "f 区", lga: "反常组态",
+      kcfg: "电子组态", kval: "价电子构型", kfill: "当前填入亚层", kunp: "未成对电子",
+      kper: "周期 / 族", kr: "原子半径 r", kie: "第一电离能 IE₁", ken: "鲍林电负性 χ",
+      lz: "原子序数 Z", lstep: "逐格填充",
+      cmd: "马德隆对角线", canom: "预测 vs 实际", ctab1: "轨道方框", ctab2: "趋势曲线",
+      blk: { s: "s 区", p: "p 区", d: "d 区", f: "f 区" },
+      period: function (p, g) { return "第 " + p + " 周期 / 第 " + g + " 族"; },
+      lanth: function (p) { return "第 " + p + " 周期 / 镧系（f 区）"; },
+      anomBadge: "反常组态",
+      goal: "<b>这个模型想让你看懂什么：</b>把电子按马德隆 (n+l) 顺序一个个填进轨道方框，你会看到「4s 先于 3d 填」与「第四周期有 18 格、d 区插在第 2 族和第 13 族之间」其实是同一件事；同一亚层的简并方框严格按洪特规则先分占后配对——氮原子 2p³ 就是三个平行自旋。",
+      nl: function (o, v) { return o + "（n+l = " + v + "）"; },
+      unpNote: function (n) { return n === 0 ? "0（全部成对）" : String(n); },
+      na: "—",
+      naFull: "—（稀有气体不形成常规共价键 / 无鲍林电负性）",
+      fnote: "（14 格从略，本节不作方框演示）",
+      stepCap: "逐格演示仅开放至 Z ≤ 54（f 区不作 14 格动画）",
+      stepFmt: function (a, b) { return a + " / " + b + " e⁻"; },
+      predHd: "构造原理预测 vs 实测组态",
+      predTag: "预测", realTag: "实测",
+      whyHalf: "d 亚层半满 (d⁵) 或全满 (d¹⁰) 时同自旋电子对数目最多，交换能取极大，体系额外稳定；电子云亦近似球对称。",
+      whyGray: "成因不止半满 / 全满效应（还涉及 nd 与 (n+1)s 能级过于接近、相对论效应等），超出本节判据，这里只作灰色标记。",
+      sameCfg: "该元素的构造原理预测与实测组态一致。",
+      trendNote: "曲线取主族元素。半径为共价半径；稀有气体不形成常规共价键，其值为估算，同周期收缩趋势请看碱金属→卤素段。",
+      dband: "过渡系（d 区）",
+      inD: "游标落在过渡系：d 电子填入内层，屏蔽几乎抵消核电荷的增加，同周期半径几乎不变，故本图不画这一段。Z_eff 与斯莱特规则的定量拆解见 shielding_penetration 模型。",
+      outR: "Z > 40，超出本图范围（本图仅列主族）。",
+      inMain: function (s) { return "游标位于 " + s + "：同周期自左向右 Z_eff 上升、半径收缩，电离能与电负性同步上升。"; },
+      chName: ["原子半径 r（共价半径）", "第一电离能 IE₁", "鲍林电负性 χ"],
+      chUnit: ["pm", "kJ/mol", ""],
+      cfgOrder:"（按 n, l 书写）"
+    },
+    en: {
+      loading: "Filling electrons...",
+      title: "Electron Configuration & the Periodic Table",p1: "Orbital boxes", p1r: "Aufbau + Pauli + Hund", p1h: "↑↓ = spin direction",
+      p2: "Periodic table · blocks grow with Z", p2h: "click a cell to jump",
+      p3: "Periodic trends (main group)", p3h: "Z ≤ 40",
+      lgs: "s block", lgp: "p block", lgd: "d block", lgf: "f block", lga: "anomalous",
+      kcfg: "Configuration", kval: "Valence config.", kfill: "Filling subshell", kunp: "Unpaired e⁻",
+      kper: "Period / Group", kr: "Atomic radius r", kie: "1st ionization energy IE₁", ken: "Pauling χ",
+      lz: "Atomic number Z", lstep: "Step filling",
+      cmd: "Madelung diagonals", canom: "Predicted vs actual", ctab1: "Orbital boxes", ctab2: "Trend curves",
+      blk: { s: "s block", p: "p block", d: "d block", f: "f block" },
+      period: function (p, g) { return "Period " + p + " / Group " + g; },
+      lanth: function (p) { return "Period " + p + " / Lanthanide (f block)"; },
+      anomBadge: "anomalous",
+      goal: "<b>What this model is for:</b> drop electrons one by one into the orbital boxes in Madelung (n+l) order and you will see that “4s fills before 3d” and “period 4 has 18 cells, with the d block wedged between group 2 and group 13” are the very same fact. Degenerate boxes obey Hund's rule strictly — singly occupied with parallel spins first, pairing only afterwards; nitrogen 2p³ is exactly three parallel spins.",
+      nl: function (o, v) { return o + " (n+l = " + v + ")"; },
+      unpNote: function (n) { return n === 0 ? "0 (all paired)" : String(n); },
+      na: "—",
+      naFull: "not given (noble gases form no ordinary covalent bond / no Pauling χ)",
+      fnote: "(14 boxes omitted here)",
+      stepCap: "Step-by-step filling is enabled up to Z ≤ 54 only",
+      stepFmt: function (a, b) { return a + " / " + b + " e⁻"; },
+      predHd: "Aufbau prediction vs measured configuration",
+      predTag: "predicted", realTag: "actual",
+      whyHalf: "A half-filled (d⁵) or fully filled (d¹⁰) d subshell maximizes the number of parallel-spin pairs, hence the exchange energy, giving extra stability; the electron cloud is also nearly spherical (Unsöld).",
+      whyGray: "The cause is not merely the half/full-shell effect (nd and (n+1)s levels lie very close, relativistic effects, ...); it is beyond the criterion of this section, so it is only flagged in grey.",
+      sameCfg: "Aufbau prediction and the measured configuration agree for this element.",
+      trendNote: "Curves cover main-group elements only. Radii are covalent radii; noble-gas values are estimates, so read the contraction trend along alkali → halogen.",
+      dband: "d block",
+      inD: "Cursor is in the transition series: d electrons enter an inner subshell and the added shielding nearly cancels the added nuclear charge, so the radius barely changes; this stretch is deliberately not drawn. See the shielding_penetration model for Z_eff and Slater's rules.",
+      outR: "Z > 40 — outside the range of this figure (main group).",
+      inMain: function (s) { return "Cursor at " + s + ": across a period Z_eff rises, the radius contracts, and IE₁ and χ rise together."; },
+      chName: ["Atomic radius r (covalent)", "First ionization energy IE₁", "Pauling electronegativity χ"],
+      chUnit: ["pm", "kJ/mol", ""],
+      cfgOrder:"(written in n, l order)"
+    }
+  };
+  function T() { return LANG[MSE3D.lang] || LANG.zh; }
+
+  /* ================= 元素数据（Z = 1..86） ================= */
+  var ELSTR =
+    "H,氢,Hydrogen;He,氦,Helium;Li,锂,Lithium;Be,铍,Beryllium;B,硼,Boron;C,碳,Carbon;N,氮,Nitrogen;O,氧,Oxygen;" +
+    "F,氟,Fluorine;Ne,氖,Neon;Na,钠,Sodium;Mg,镁,Magnesium;Al,铝,Aluminium;Si,硅,Silicon;P,磷,Phosphorus;S,硫,Sulfur;" +
+    "Cl,氯,Chlorine;Ar,氩,Argon;K,钾,Potassium;Ca,钙,Calcium;Sc,钪,Scandium;Ti,钛,Titanium;V,钒,Vanadium;Cr,铬,Chromium;" +
+    "Mn,锰,Manganese;Fe,铁,Iron;Co,钴,Cobalt;Ni,镍,Nickel;Cu,铜,Copper;Zn,锌,Zinc;Ga,镓,Gallium;Ge,锗,Germanium;" +
+    "As,砷,Arsenic;Se,硒,Selenium;Br,溴,Bromine;Kr,氪,Krypton;Rb,铷,Rubidium;Sr,锶,Strontium;Y,钇,Yttrium;Zr,锆,Zirconium;" +
+    "Nb,铌,Niobium;Mo,钼,Molybdenum;Tc,锝,Technetium;Ru,钌,Ruthenium;Rh,铑,Rhodium;Pd,钯,Palladium;Ag,银,Silver;Cd,镉,Cadmium;" +
+    "In,铟,Indium;Sn,锡,Tin;Sb,锑,Antimony;Te,碲,Tellurium;I,碘,Iodine;Xe,氙,Xenon;Cs,铯,Caesium;Ba,钡,Barium;" +
+    "La,镧,Lanthanum;Ce,铈,Cerium;Pr,镨,Praseodymium;Nd,钕,Neodymium;Pm,钷,Promethium;Sm,钐,Samarium;Eu,铕,Europium;Gd,钆,Gadolinium;" +
+    "Tb,铽,Terbium;Dy,镝,Dysprosium;Ho,钬,Holmium;Er,铒,Erbium;Tm,铥,Thulium;Yb,镱,Ytterbium;Lu,镥,Lutetium;Hf,铪,Hafnium;" +
+    "Ta,钽,Tantalum;W,钨,Tungsten;Re,铼,Rhenium;Os,锇,Osmium;Ir,铱,Iridium;Pt,铂,Platinum;Au,金,Gold;Hg,汞,Mercury;" +
+    "Tl,铊,Thallium;Pb,铅,Lead;Bi,铋,Bismuth;Po,钋,Polonium;At,砹,Astatine;Rn,氡,Radon";
+  var EL = [null];
+  ELSTR.split(";").forEach(function (s) {
+    var a = s.split(",");
+    EL.push({ sym: a[0], zh: a[1], en: a[2] });
+  });
+  var ZMAX = EL.length - 1;   // 86
+
+  /* 马德隆 (n+l) 填充顺序，l: 0=s 1=p 2=d 3=f */
+  var ORDER = [[1,0],[2,0],[2,1],[3,0],[3,1],[4,0],[3,2],[4,1],[5,0],[4,2],[5,1],
+               [6,0],[4,3],[5,2],[6,1],[7,0],[5,3],[6,2],[7,1]];
+  var LN = ["s", "p", "d", "f"];
+  var CAP = [2, 6, 10, 14];
+  function key(n, l) { return n + LN[l]; }
+
+  /* 实测反常组态（相对构造原理预测的覆盖值）。仅 Z ≤ 86。
+     explained=true 的四个（Cr/Cu/Mo/Ag）用教材的半满/全满交换能口径解释，
+     其余只作灰色标记，不给交换能说明。 */
+  var ANOM = {
+    24: { ov: { "3d": 5, "4s": 1 }, ex: true },
+    29: { ov: { "3d": 10, "4s": 1 }, ex: true },
+    41: { ov: { "4d": 4, "5s": 1 }, ex: false },
+    42: { ov: { "4d": 5, "5s": 1 }, ex: true },
+    44: { ov: { "4d": 7, "5s": 1 }, ex: false },
+    45: { ov: { "4d": 8, "5s": 1 }, ex: false },
+    46: { ov: { "4d": 10, "5s": 0 }, ex: false },
+    47: { ov: { "4d": 10, "5s": 1 }, ex: true },
+    57: { ov: { "4f": 0, "5d": 1 }, ex: false },
+    58: { ov: { "4f": 1, "5d": 1 }, ex: false },
+    64: { ov: { "4f": 7, "5d": 1 }, ex: false },
+    78: { ov: { "5d": 9, "6s": 1 }, ex: false },
+    79: { ov: { "5d": 10, "6s": 1 }, ex: false }
+  };
+
+  /* 主族元素周期性参量（Z ≤ 40）：[共价半径 pm, IE1 kJ/mol, 鲍林电负性]
+     null = 该标度未定义（稀有气体无鲍林电负性），不编造。 */
+  var TREND = {
+    1:[31,1312,2.20], 2:[28,2372,null], 3:[128,520,0.98], 4:[96,899,1.57], 5:[84,801,2.04],
+    6:[76,1086,2.55], 7:[71,1402,3.04], 8:[66,1314,3.44], 9:[57,1681,3.98], 10:[58,2081,null],
+    11:[166,496,0.93], 12:[141,738,1.31], 13:[121,578,1.61], 14:[111,787,1.90], 15:[107,1012,2.19],
+    16:[105,1000,2.58], 17:[102,1251,3.16], 18:[106,1521,null], 19:[203,419,0.82], 20:[176,590,1.00],
+    31:[122,579,1.81], 32:[120,762,2.01], 33:[119,947,2.18], 34:[120,941,2.55], 35:[120,1140,2.96],
+    36:[116,1351,3.00], 37:[220,403,0.82], 38:[195,549,0.95]
+  };
+  var CHART = [
+    { i: 0, lo: 20, hi: 235, cls: "c0" },
+    { i: 1, lo: 350, hi: 2450, cls: "c1" },
+    { i: 2, lo: 0.6, hi: 4.1, cls: "c2" }
+  ];
+  var ZPLOT = 40;
+
+  /* ================= 组态计算 ================= */
+  function predict(Z) {
+    var rest = Z, out = [];
+    for (var i = 0; i < ORDER.length && rest > 0; i++) {
+      var n = ORDER[i][0], l = ORDER[i][1];
+      var c = Math.min(CAP[l], rest);
+      rest -= c;
+      out.push({ n: n, l: l, c: c });
+    }
+    return out;
+  }
+  function actual(Z) {
+    var p = predict(Z), m = {}, i;
+    for (i = 0; i < p.length; i++) m[key(p[i].n, p[i].l)] = p[i].c;
+    var a = ANOM[Z];
+    if (a) { for (var k in a.ov) m[k] = a.ov[k]; }
+    var out = [];
+    for (i = 0; i < ORDER.length; i++) {
+      var kk = key(ORDER[i][0], ORDER[i][1]);
+      if (m[kk] > 0) out.push({ n: ORDER[i][0], l: ORDER[i][1], c: m[kk] });
+    }
+    return out;
+  }
+  var SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+  function sup(n) {
+    var s = String(n), r = "";
+    for (var i = 0; i < s.length; i++) r += SUP.charAt(+s.charAt(i));
+    return r;
+  }
+  function byNL(a, b) { return (a.n - b.n) || (a.l - b.l); }
+  function cfgText(list) {
+    return list.slice().sort(byNL).map(function (o) { return o.n + LN[o.l] + sup(o.c); }).join(" ");
+  }
+  var CORES = [[54, "Xe"], [36, "Kr"], [18, "Ar"], [10, "Ne"], [2, "He"]];
+  var CORESET = {
+    2: { "1s": 1 },
+    10: { "1s": 1, "2s": 1, "2p": 1 },
+    18: { "1s": 1, "2s": 1, "2p": 1, "3s": 1, "3p": 1 },
+    36: { "1s": 1, "2s": 1, "2p": 1, "3s": 1, "3p": 1, "4s": 1, "3d": 1, "4p": 1 },
+    54: { "1s": 1, "2s": 1, "2p": 1, "3s": 1, "3p": 1, "4s": 1, "3d": 1, "4p": 1, "5s": 1, "4d": 1, "5p": 1 }
+  };
+  function coreOf(Z) {
+    for (var i = 0; i < CORES.length; i++) if (CORES[i][0] < Z) return CORES[i];
+    return null;
+  }
+  function valenceText(Z, list) {
+    var c = coreOf(Z);
+    if (!c) return cfgText(list);
+    var set = CORESET[c[0]];
+    var rest = list.filter(function (o) { return !set[key(o.n, o.l)]; });
+    return "[" + c[1] + "] " + cfgText(rest);
+  }
+  function hund(l, c) {           /* 返回每个方框的 [上箭头, 下箭头] */
+    var nb = 2 * l + 1, r = [], i;
+    for (i = 0; i < nb; i++) r.push([i < Math.min(c, nb) ? 1 : 0, (c > nb && i < c - nb) ? 1 : 0]);
+    return r;
+  }
+  function unpaired(list) {
+    var u = 0;
+    list.forEach(function (o) { var nb = 2 * o.l + 1; u += (o.c <= nb) ? o.c : (2 * nb - o.c); });
+    return u;
+  }
+  function blockOf(Z) {                    /* 分区按“最后填入电子的轨道类型”（构造原理预测） */
+    var p = predict(Z);
+    return LN[p[p.length - 1].l];
+  }
+  function fillingSub(Z) {
+    var p = predict(Z);
+    return p[p.length - 1];
+  }
+
+  /* ================= 周期表位置 ================= */
+  function posOf(z) {
+    if (z === 1) return { r: 1, c: 1 };
+    if (z === 2) return { r: 1, c: 18 };
+    if (z <= 4) return { r: 2, c: z - 2 };
+    if (z <= 10) return { r: 2, c: z + 8 };
+    if (z <= 12) return { r: 3, c: z - 10 };
+    if (z <= 18) return { r: 3, c: z };
+    if (z <= 36) return { r: 4, c: z - 18 };
+    if (z <= 54) return { r: 5, c: z - 36 };
+    if (z <= 56) return { r: 6, c: z - 54 };
+    if (z <= 71) return { r: 0, c: z - 54 };   /* r=0 → f 条带 */
+    return { r: 6, c: z - 68 };
+  }
+
+  /* ================= 状态 ================= */
+  var st = { Z: 1, shown: 1, md: false, anom: false, play: false, tab: "orb" };
+  var STEP_MAX = 54;
+
+  var $ = function (id) { return document.getElementById(id); };
+  function svgEl(tag, attrs, parent) {
+    var e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function div(cls, parent, text) {
+    var d = document.createElement("div");
+    if (cls) d.className = cls;
+    if (text !== undefined) d.textContent = text;
+    if (parent) parent.appendChild(d);
+    return d;
+  }
+
+  /* ================= 周期表构建 ================= */
+  var cellEl = [];
+  function buildTable() {
+    var g = $("pt-grid"), fg = $("pt-fgrid"), z;
+    for (z = 1; z <= ZMAX; z++) {
+      var p = posOf(z);
+      var c = document.createElement("div");
+      c.className = "cell b" + blockOf(z);
+      c.style.gridRow = String(p.r === 0 ? 1 : p.r);
+      c.style.gridColumn = String(p.c);
+      var sy = div("sym", c, EL[z].sym);
+      div("zz", c, String(z));
+      var dot = div("anom-dot", c);
+      if (ANOM[z]) { c.classList.add("has-anom"); if (!ANOM[z].ex) dot.classList.add("g"); }
+      c.setAttribute("data-z", String(z));
+      c.addEventListener("click", (function (zz) { return function () { setZ(zz, true); }; })(z));
+      (p.r === 0 ? fg : g).appendChild(c);
+      cellEl[z] = c;
+    }
+    /* 第 6 周期第 3 列的镧系占位格 */
+    var ph = document.createElement("div");
+    ph.className = "cell ph";
+    ph.style.gridRow = "6"; ph.style.gridColumn = "3";
+    div("sym", ph, "57-71");
+    g.appendChild(ph);
+  }
+  function renderTable() {
+    for (var z = 1; z <= ZMAX; z++) {
+      var c = cellEl[z];
+      var on = z <= st.Z;
+      if (on !== c.classList.contains("on")) c.classList.toggle("on", on);
+      var cur = (z === st.Z);
+      if (cur !== c.classList.contains("cur")) c.classList.toggle("cur", cur);
+    }
+  }
+
+  /* ================= 马德隆对角线小图 ================= */
+  var mdCells = {};
+  function buildMadelung() {
+    var wrap = $("madelung-wrap");
+    var W = 200, H = 158, x0 = 30, y0 = 16, cw = 40, ch = 19;
+    var s = svgEl("svg", { viewBox: "0 0 " + W + " " + H }, wrap);
+    var i, n, l;
+    for (l = 0; l < 4; l++) svgEl("text", { x: x0 + l * cw + cw / 2, y: 11, "class": "md-txt" }, s).textContent = LN[l];
+    for (n = 1; n <= 7; n++) svgEl("text", { x: 14, y: y0 + (n - 1) * ch + 13, "class": "md-txt" }, s).textContent = "n=" + n;
+    var exist = {};
+    for (i = 0; i < ORDER.length; i++) exist[ORDER[i][0] + "_" + ORDER[i][1]] = 1;
+    for (n = 1; n <= 7; n++) {
+      for (l = 0; l < 4; l++) {
+        if (!exist[n + "_" + l]) continue;
+        var gx = x0 + l * cw, gy = y0 + (n - 1) * ch;
+        var rect = svgEl("rect", { x: gx + 2, y: gy + 2, width: cw - 5, height: ch - 4, rx: 3, "class": "md-cell" }, s);
+        var tx = svgEl("text", { x: gx + cw / 2, y: gy + ch / 2 + 3.5, "class": "md-txt" }, s);
+        tx.textContent = n + LN[l];
+        mdCells[key(n, l)] = { r: rect, t: tx };
+      }
+    }
+    /* 每条 n+l = 常数 的对角线：由右上格指向左下格 */
+    for (var sm = 1; sm <= 8; sm++) {
+      var pts = [];
+      for (n = 1; n <= 7; n++) {
+        l = sm - n;
+        if (l >= 0 && l < 4 && exist[n + "_" + l]) pts.push([n, l]);
+      }
+      if (pts.length < 2) continue;
+      var a = pts[0], b = pts[pts.length - 1];
+      var ax = x0 + a.l, bx;
+      ax = x0 + a[1] * cw + cw / 2; var ay = y0 + (a[0] - 1) * ch + ch / 2;
+      bx = x0 + b[1] * cw + cw / 2; var by = y0 + (b[0] - 1) * ch + ch / 2;
+      svgEl("line", { x1: bx, y1: by, x2: ax, y2: ay, "class": "md-arrow" }, s);
+      var dx = ax - bx, dy = ay - by, len = Math.sqrt(dx * dx + dy * dy) || 1;
+      dx /= len; dy /= len;
+      var hx = ax, hy = ay;
+      svgEl("polygon", {
+        points: [hx, hy, hx - 5 * dx + 2.6 * dy, hy - 5 * dy - 2.6 * dx, hx - 5 * dx - 2.6 * dy, hy - 5 * dy + 2.6 * dx].join(","),
+        "class": "md-head"
+      }, s);
+    }
+  }
+  function renderMadelung() {
+    var f = fillingSub(st.Z), k = key(f.n, f.l);
+    for (var kk in mdCells) {
+      var on = (kk === k);
+      mdCells[kk].r.setAttribute("class", "md-cell" + (on ? " on" : ""));
+      mdCells[kk].t.setAttribute("class", "md-txt" + (on ? " on" : ""));
+    }
+  }
+
+  /* ================= 轨道方框 ================= */
+  function renderOrb() {
+    var host = $("orb-list");
+    while (host.firstChild) host.removeChild(host.firstChild);
+    var list = actual(st.Z), cum = 0, t = T();
+    var lastIdx = -1, lastBox = -1;
+    for (var i = 0; i < list.length; i++) {
+      var o = list[i];
+      var here = Math.max(0, Math.min(o.c, st.shown - cum));
+      var row = div("sub-row", host);
+      if (ANOM[st.Z] && ANOM[st.Z].ov[key(o.n, o.l)] !== undefined) row.classList.add("anom");
+      div("sub-lab", row, o.n + LN[o.l]);
+      if (st.md) div("nl-tag", row, "n+l=" + (o.n + o.l));
+      if (o.l === 3) {
+        var chip = div("f-chip", row, o.n + LN[o.l] + sup(here));
+        chip.style.opacity = here > 0 ? "1" : "0.35";
+        div("f-note", row, t.fnote);
+      } else {
+        var br = div("box-row", row);
+        var arr = hund(o.l, here);
+        for (var b = 0; b < arr.length; b++) {
+          var bx = div("orb-box", br);
+          if (arr[b][0]) { var u = document.createElement("span"); u.className = "arw up"; u.textContent = "↑"; bx.appendChild(u); }
+          if (arr[b][1]) { var d2 = document.createElement("span"); d2.className = "arw dn"; d2.textContent = "↓"; bx.appendChild(d2); }
+          if (here > 0 && st.shown < st.Z && b === lastFilledBox(o.l, here)) bx.classList.add("cur");
+        }
+        div("sub-cnt", row, sup(here).length ? o.n + LN[o.l] + sup(here) : "");
+      }
+      cum += o.c;
+    }
+    renderAnomBox();
+  }
+  function lastFilledBox(l, c) {
+    var nb = 2 * l + 1;
+    return (c <= nb) ? c - 1 : c - nb - 1;
+  }
+  function renderAnomBox() {
+    var box = $("anom-box"), t = T();
+    while (box.firstChild) box.removeChild(box.firstChild);
+    if (!st.anom) { box.style.display = "none"; return; }
+    box.style.display = "flex";
+    var a = ANOM[st.Z];
+    if (!a) {
+      box.className = "gray";
+      div("anom-hd", box, t.predHd);
+      div("anom-why", box, t.sameCfg);
+      return;
+    }
+    box.className = a.ex ? "" : "gray";
+    div("anom-hd", box, t.predHd + " · " + EL[st.Z].sym);
+    var pm = {}, i;
+    var pl = predict(st.Z);
+    for (i = 0; i < pl.length; i++) pm[key(pl[i].n, pl[i].l)] = pl[i];
+    var keys = Object.keys(a.ov);
+    var l1 = div("anom-line", box); div("tag", l1, t.predTag);
+    var s1 = keys.map(function (k) { return k + sup(pm[k] ? pm[k].c : 0); }).join("  ");
+    div("anom-cfg", l1, s1);
+    var l2 = div("anom-line", box); div("tag", l2, t.realTag);
+    var s2 = keys.map(function (k) { return k + sup(a.ov[k]); }).join("  ");
+    div("anom-cfg", l2, s2);
+    div("anom-why", box, a.ex ? t.whyHalf : t.whyGray);
+  }
+
+  /* ================= 趋势曲线 ================= */
+  var chartRefs = [];
+  var CW = 300, CH = 96, PX0 = 36, PX1 = 292, PY0 = 14, PY1 = 74;
+  function cx(z) { return PX0 + (z - 1) / (ZPLOT - 1) * (PX1 - PX0); }
+  function buildCharts() {
+    var host = $("charts");
+    CHART.forEach(function (cf, ci) {
+      /* 三张图共用同一根 Z 轴：刻度数字与「Z」只标在最下面一张，上面两张把刻度数字那一截裁掉 */
+      var last = (ci === CHART.length - 1);
+      var s = svgEl("svg", { viewBox: "0 0 " + CW + " " + (last ? CH : PY1 + 5), "class": "chart" }, host);
+      /* 过渡系灰带：Z=21..30 与 39..40 */
+      svgEl("rect", { x: cx(20.5), y: PY0, width: cx(30.5) - cx(20.5), height: PY1 - PY0, "class": "dband" }, s);
+      svgEl("rect", { x: cx(38.5), y: PY0, width: cx(40) - cx(38.5), height: PY1 - PY0, "class": "dband" }, s);
+      /* 三张图的灰带位置相同，文字标注只写在第一张上 */
+      var bt = (ci === 0) ? svgEl("text", { x: (cx(20.5) + cx(30.5)) / 2, y: PY0 + 10, "class": "dband-t" }, s) : null;
+      /* 坐标轴 */
+      svgEl("line", { x1: PX0, y1: PY1, x2: PX1, y2: PY1, "class": "ax" }, s);
+      svgEl("line", { x1: PX0, y1: PY0, x2: PX0, y2: PY1, "class": "ax" }, s);
+      var title = svgEl("text", { x: PX0, y: 9, "class": "ch-t" }, s);
+      svgEl("text", { x: 2, y: PY0 + 4, "class": "ax-t" }, s).textContent = String(cf.hi);
+      svgEl("text", { x: 2, y: PY1, "class": "ax-t" }, s).textContent = String(cf.lo);
+      [1, 10, 20, 30, 40].forEach(function (z) {
+        svgEl("line", { x1: cx(z), y1: PY1, x2: cx(z), y2: PY1 + 3, "class": "ax" }, s);
+        if (!last) return;
+        var tt = svgEl("text", { x: cx(z) - 3, y: PY1 + 12, "class": "ax-t" }, s);
+        tt.textContent = String(z);
+      });
+      if (last) svgEl("text", { x: PX1 - 14, y: CH - 1, "class": "ax-t" }, s).textContent = "Z";
+      /* 数据折线：Z 不连续处（过渡系）断开 */
+      var y = function (v) { return PY1 - (v - cf.lo) / (cf.hi - cf.lo) * (PY1 - PY0); };
+      var zs = Object.keys(TREND).map(Number).sort(function (a, b) { return a - b; });
+      var seg = [], segs = [], prev = null;
+      zs.forEach(function (z) {
+        var v = TREND[z][cf.i];
+        if (v === null || (prev !== null && z - prev > 1)) { if (seg.length > 1) segs.push(seg); seg = []; }
+        if (v !== null) { seg.push([cx(z), y(v)]); prev = z; } else { prev = z; }
+      });
+      if (seg.length > 1) segs.push(seg);
+      segs.forEach(function (sg) {
+        svgEl("polyline", { points: sg.map(function (p) { return p[0] + "," + p[1]; }).join(" "), "class": "curve " + cf.cls }, s);
+      });
+      zs.forEach(function (z) {
+        var v = TREND[z][cf.i];
+        if (v === null) return;
+        svgEl("circle", { cx: cx(z), cy: y(v), r: 1.4, "class": "pt-dot" }, s);
+      });
+      var cl = svgEl("line", { x1: cx(1), y1: PY0, x2: cx(1), y2: PY1, "class": "cur-line" }, s);
+      var cd = svgEl("circle", { cx: cx(1), cy: y(TREND[1][cf.i]), r: 3, "class": "cur-dot" }, s);
+      chartRefs.push({ cf: cf, line: cl, dot: cd, y: y, title: title, band: bt });
+    });
+  }
+  function renderCharts() {
+    var t = T();
+    chartRefs.forEach(function (r, idx) {
+      r.title.textContent = t.chName[idx] + (t.chUnit[idx] ? "  /  " + t.chUnit[idx] : "");
+      if (r.band) r.band.textContent = t.dband;
+      var inR = st.Z <= ZPLOT;
+      r.line.style.display = inR ? "" : "none";
+      if (inR) { r.line.setAttribute("x1", cx(st.Z)); r.line.setAttribute("x2", cx(st.Z)); }
+      var d = TREND[st.Z];
+      var v = d ? d[r.cf.i] : null;
+      if (v === null || v === undefined) { r.dot.style.display = "none"; }
+      else {
+        r.dot.style.display = "";
+        r.dot.setAttribute("cx", cx(st.Z));
+        r.dot.setAttribute("cy", r.y(v));
+      }
+    });
+    var note = $("t-note"), t2 = T();
+    var txt;
+    if (st.Z > ZPLOT) txt = t2.outR + " " + t2.trendNote;
+    else if (!TREND[st.Z]) txt = t2.inD;
+    else txt = t2.inMain(EL[st.Z].sym) + " " + t2.trendNote;
+    note.textContent = txt;
+  }
+
+  /* ================= 状态面板 ================= */
+  function renderStatus() {
+    var t = T(), Z = st.Z, e = EL[Z];
+    var list = actual(Z);
+    $("s-name").textContent = (MSE3D.lang === "en" ? e.en : e.zh) + " " + e.sym + " (Z = " + Z + ")";
+    var bk = blockOf(Z);
+    var bd = $("s-block");
+    bd.textContent = t.blk[bk];
+    bd.className = "stage-badge bk-" + bk;
+    var ab = $("s-anom");
+    ab.style.display = ANOM[Z] ? "" : "none";
+    ab.className = "stage-badge " + (ANOM[Z] && ANOM[Z].ex ? "badge-anom" : "badge-gray");
+    ab.textContent = t.anomBadge;
+
+    $("s-cfg").textContent = cfgText(list);
+    $("s-cfg").title = cfgText(list);
+    $("s-val").textContent = valenceText(Z, list);
+    var f = fillingSub(Z);
+    $("s-fill").textContent = t.nl(f.n + LN[f.l], f.n + f.l);
+    $("s-unp").textContent = t.unpNote(unpaired(list));
+    var p = posOf(Z);
+    $("s-per").textContent = (p.r === 0) ? t.lanth(6) : t.period(p.r, p.c);
+
+    var d = TREND[Z];
+    $("s-r").textContent = d ? (d[0] + " pm") : t.na;
+    $("s-ie").textContent = d ? (d[1] + " kJ/mol") : t.na;
+    $("s-en").textContent = (d && d[2] !== null) ? d[2].toFixed(2) : t.na;
+    $("s-desc").innerHTML = t.goal;   /* 静态字典文本，无用户输入 */
+  }
+
+  /* ================= 交互 ================= */
+  var sZ = $("slider-z");
+  function setZ(z, fromClick) {
+    z = Math.max(1, Math.min(ZMAX, z | 0));
+    st.Z = z;
+    st.shown = z;
+    st.play = false;
+    $("btn-play").classList.remove("on");
+    $("btn-play").textContent = "▶";
+    if (sZ.value !== String(z)) sZ.value = String(z);
+    if (fromClick && MSE3D.vibrate) MSE3D.vibrate(8);
+    updateAll();
+  }
+  function updateStepUI() {
+    var t = T();
+    $("val-step").textContent = t.stepFmt(st.shown, st.Z);
+    var lock = st.Z > STEP_MAX;
+    ["btn-rew", "btn-play", "btn-step"].forEach(function (id) {
+      var b = $(id);
+      b.classList.toggle("dis", lock);
+      b.title = lock ? t.stepCap : "";
+    });
+  }
+  function updateAll() {
+    $("val-z").textContent = "Z = " + st.Z + " · " + EL[st.Z].sym;
+    renderTable();
+    renderOrb();
+    renderCharts();
+    renderStatus();
+    if (st.md) renderMadelung();
+    updateStepUI();
+  }
+
+  /* ================= 翻译刷新 ================= */
+  function updateTranslations() {
+    var t = T();
+    document.documentElement.lang = (MSE3D.lang === "en") ? "en" : "zh-CN";
+    $("t-title").textContent = t.title;
+    $("t-sub").innerHTML = t.sub;
+    $("t-p1").textContent = t.p1; $("t-p1r").textContent = t.p1r; $("t-p1h").textContent = t.p1h;
+    $("t-p2").textContent = t.p2; $("t-p2h").textContent = t.p2h;
+    $("t-p3").textContent = t.p3; $("t-p3h").textContent = t.p3h;
+    $("t-lgs").textContent = t.lgs; $("t-lgp").textContent = t.lgp;
+    $("t-lgd").textContent = t.lgd; $("t-lgf").textContent = t.lgf; $("t-lga").textContent = t.lga;
+    $("k-cfg").textContent = t.kcfg; $("k-val").textContent = t.kval;
+    $("k-fill").textContent = t.kfill; $("k-unp").textContent = t.kunp;
+    $("k-per").textContent = t.kper; $("k-r").textContent = t.kr;
+    $("k-ie").textContent = t.kie; $("k-en").textContent = t.ken;
+    $("l-z").textContent = t.lz; $("l-step").textContent = t.lstep;
+    $("c-md").textContent = t.cmd; $("c-anom").textContent = t.canom;
+    $("c-tab1").textContent = t.ctab1; $("c-tab2").textContent = t.ctab2;
+    var ld = $("loading"); if (ld) ld.textContent = t.loading;
+    updateAll();
+  }
+
+  /* ================= 启动 ================= */
+  try {
+    buildTable();
+    buildMadelung();
+    buildCharts();
+
+    sZ.addEventListener("input", function () { setZ(parseInt(sZ.value, 10), false); });
+    $("btn-prev").addEventListener("click", function () { setZ(st.Z - 1, true); });
+    $("btn-next").addEventListener("click", function () { setZ(st.Z + 1, true); });
+    $("btn-rew").addEventListener("click", function () {
+      if (st.Z > STEP_MAX) return;
+      st.shown = 0; st.play = false;
+      $("btn-play").classList.remove("on"); $("btn-play").textContent = "▶";
+      renderOrb(); updateStepUI();
+      if (MSE3D.vibrate) MSE3D.vibrate(8);
+    });
+    $("btn-step").addEventListener("click", function () {
+      if (st.Z > STEP_MAX) return;
+      st.shown = (st.shown >= st.Z) ? 0 : st.shown + 1;
+      renderOrb(); updateStepUI();
+      if (MSE3D.vibrate) MSE3D.vibrate(6);
+    });
+    $("btn-play").addEventListener("click", function () {
+      if (st.Z > STEP_MAX) return;
+      st.play = !st.play;
+      if (st.play && st.shown >= st.Z) st.shown = 0;
+      this.classList.toggle("on", st.play);
+      this.textContent = st.play ? "⏸" : "▶";
+      // Commit the empty/restarted occupation immediately. For H/He the old
+      // handler otherwise replaced a fully occupied diagram by the same one
+      // on the first timer tick, so a complete playback appeared motionless.
+      renderOrb(); updateStepUI();
+      if (MSE3D.vibrate) MSE3D.vibrate(10);
+    });
+    $("chip-md").addEventListener("click", function () {
+      st.md = !st.md;
+      this.classList.toggle("on", st.md);
+      $("madelung-wrap").style.display = st.md ? "block" : "none";
+      if (st.md) renderMadelung();
+      renderOrb();
+      if (MSE3D.vibrate) MSE3D.vibrate(8);
+    });
+    $("chip-anom").addEventListener("click", function () {
+      st.anom = !st.anom;
+      this.classList.toggle("on", st.anom);
+      document.body.classList.toggle("show-anom", st.anom);
+      renderAnomBox();
+      if (MSE3D.vibrate) MSE3D.vibrate(8);
+    });
+    function setTab(k) {
+      st.tab = k;
+      document.body.classList.toggle("tab-orb", k === "orb");
+      document.body.classList.toggle("tab-trend", k === "trend");
+      $("tab-orb").classList.toggle("on", k === "orb");
+      $("tab-trend").classList.toggle("on", k === "trend");
+    }
+    $("tab-orb").addEventListener("click", function () { setTab("orb"); });
+    $("tab-trend").addEventListener("click", function () { setTab("trend"); });
+
+    /* 自动逐格填充：仅在 shown 变化时重绘 DOM，循环内不新建大量对象 */
+    var lastT = 0, acc = 0;
+    function loop(ts) {
+      if (!lastT) lastT = ts;
+      var dt = (ts - lastT) / 1000; lastT = ts;
+      if (dt > 0.25) dt = 0.25;
+      if (st.play) {
+        acc += dt;
+        var interval=Math.max(0.14,0.7/st.Z);
+        while (acc > interval) {
+          acc -= interval;
+          st.shown++;
+          if (st.shown >= st.Z) { st.shown = st.Z; st.play = false; $("btn-play").classList.remove("on"); $("btn-play").textContent = "▶"; }
+          renderOrb(); updateStepUI();
+        }
+      } else { acc = 0; }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function () {
+      /* SVG/DOM 走 CSS 变量，主题切换后重绘一次以刷新内联样式与读数 */
+      renderTable();
+      renderOrb();
+      renderCharts();
+      if (st.md) renderMadelung();
+    };
+
+    updateTranslations();
+    setZ(1, false);
+
+    setTimeout(function () {
+      var ld = $("loading");
+      if (ld) { ld.style.opacity = "0"; setTimeout(function () { if (ld.parentNode) ld.remove(); }, 600); }
+    }, 260);
+
+  } catch (initErr) {
+    var loadingEl = document.getElementById("loading");
+    if (loadingEl) {
+      loadingEl.innerHTML =
+        '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+        'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+        '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+        '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+        (initErr.stack || "无堆栈") + '</pre></div>';
+    }
+    console.error("[electron_configuration] 启动失败:", initErr);
+  }
+})();
+</script>
+</body>
+</html>

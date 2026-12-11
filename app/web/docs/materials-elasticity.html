@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']]},svg:{fontCache:'global'}};</script>
+  <script async src="../deps/mathjax/tex-svg.js"></script>
+<link rel="stylesheet" href="../assets/math-ui.css">
+<script defer src="../assets/math-ui.js"></script>
+
+
+
+<link rel="stylesheet" href="../assets/model-ui.css">
+</head>
+<body class="page">
+  <main class="page-shell doc-body">
+<h1 id="sec-99be7b20b2f0">弹性张量、方向模量和应力主轴</h1>
+<h2 id="sec-dc58c09d6a95">各向同性 Hooke 定律</h2>
+<p>材料小应变能密度可以由二次型写为 \(w=\tfrac12C_{ijkl}\varepsilon_{ij}\varepsilon_{kl}\)。对弹性、无内变量且可逆的材料，刚度张量具有 \(C_{ijkl}=C_{jikl}=C_{ijlk}=C_{klij}\) 对称性，最大有 21 个独立分量。各向同性将其压缩为两个常数：</p>
+<div class="math-display">\[C_{ijkl}=\lambda\delta_{ij}\delta_{kl}
++\mu(\delta_{ik}\delta_{jl}+\delta_{il}\delta_{jk}).\]</div>
+<p>缩并后 \(\sigma_{ij}=\lambda\varepsilon_{kk}\delta_{ij}+2\mu\varepsilon_{ij}\)。对于单轴 \(\sigma_{xx}=\sigma\)、其余外加应力为零，求解可以得到</p>
+<div class="math-display">\[\varepsilon_{xx}=\frac\sigma E,
+\qquad\varepsilon_{yy}=\varepsilon_{zz}=-\nu\frac\sigma E.\]</div>
+<p>体积变化 \(\Delta V/V=(1+\varepsilon_{xx})(1+\varepsilon_{yy})(1+\varepsilon_{zz})-1\) 对小应变展开到一阶给出 \((1-2\nu)\sigma/E\)。<a href="../models/12-mechanics/poisson.html">泊松效应模型</a> 正在数值展示这一步。</p>
+<h2 id="sec-40b53a4e79ee">立方晶体弹性张量</h2>
+<p>立方晶系材料虽然有旋转对称性，却不必各向同性。它的 Voigt 刚度矩阵含三个独立模量：</p>
+<div class="math-display">\[\mathbf C=\begin{pmatrix}
+C_{11}&amp;C_{12}&amp;C_{12}&amp;0&amp;0&amp;0\\
+C_{12}&amp;C_{11}&amp;C_{12}&amp;0&amp;0&amp;0\\
+C_{12}&amp;C_{12}&amp;C_{11}&amp;0&amp;0&amp;0\\
+0&amp;0&amp;0&amp;C_{44}&amp;0&amp;0\\
+0&amp;0&amp;0&amp;0&amp;C_{44}&amp;0\\
+0&amp;0&amp;0&amp;0&amp;0&amp;C_{44}
+\end{pmatrix}.\]</div>
+<p>稳定性要求 \(C_{11}-C_{12}&gt;0\)、\(C_{11}+2C_{12}&gt;0\)、\(C_{44}&gt;0\)。对法向三维块求逆，可得柔度分量</p>
+<div class="math-display">\[s_{11}=\frac{C_{11}+C_{12}}{(C_{11}-C_{12})(C_{11}+2C_{12})},\quad
+s_{12}=-\frac{C_{12}}{(C_{11}-C_{12})(C_{11}+2C_{12})},\quad
+s_{44}=\frac1{C_{44}}.\]</div>
+<p>若拉伸方向单位向量是 \(\hat{\mathbf n}=(n_1,n_2,n_3)\)，从单轴应力 \(\sigma_{ij}=\sigma n_i n_j\) 代入柔度本构、沿 \(\hat{\mathbf n}\) 投影伸长，得方向模量</p>
+<div class="math-display">\[\frac1{E(\hat{\mathbf n})}=s_{11}-2\left(s_{11}-s_{12}-\frac{s_{44}}2\right)
+(n_1^2n_2^2+n_2^2n_3^2+n_3^2n_1^2).\]</div>
+<p>因此 \(E_{100}=1/s_{11}\)，\(E_{110}=[s_{11}-(s_{11}-s_{12}-s_{44}/2)/2]^{-1}\)，\(E_{111}=[s_{11}-2(s_{11}-s_{12}-s_{44}/2)/3]^{-1}\)。交互图只画 \([001]\) 晶面内 \(\hat n=(\cos\theta,\sin\theta,0)\)，完整空间方向公式仍如上。以 <a href="../models/12-mechanics/cubic_E.html">立方弹性各向异性</a> 查看铜单晶的不同方向。</p>
+<h2 id="sec-3b34383e8409">平面应力与莫尔圆</h2>
+<p>平面应力张量为 \(\boldsymbol\sigma=\left(\begin{smallmatrix}\sigma_x&amp;\tau_{xy}\\\tau_{xy}&amp;\sigma_y\end{smallmatrix}\right)\)。主应力是张量的本征值，故</p>
+<div class="math-display">\[0=\det(\boldsymbol\sigma-\lambda\mathbf I)
+=(\sigma_x-\lambda)(\sigma_y-\lambda)-\tau_{xy}^2.\]</div>
+<p>将其展开为 \(\lambda^2-(\sigma_x+\sigma_y)\lambda+(\sigma_x\sigma_y-\tau_{xy}^2)=0\)。对二次方程配方：</p>
+<div class="math-display">\[\left[\lambda-\frac{\sigma_x+\sigma_y}2\right]^2
+=\left(\frac{\sigma_x-\sigma_y}2\right)^2+\tau_{xy}^2.\]</div>
+<p>因此圆心 \(\bar\sigma=(\sigma_x+\sigma_y)/2\) 与半径 \(R_\sigma=\sqrt{[(\sigma_x-\sigma_y)/2]^2+\tau_{xy}^2}\) 给出两个主应力 \(\sigma_1=\bar\sigma+R_\sigma\)、\(\sigma_2=\bar\sigma-R_\sigma\)。<strong>最大面内剪应力是半径</strong>，而非圆的直径；莫尔圆上转动 \(2\theta\) 对应物理面转动 \(\theta\)。<a href="../models/12-mechanics/mohr.html">莫尔圆可视化</a> 使用直接的参数化圆而不是把两条应力分量错误视作彼此无关的曲线。</p>
+  </main>
+  <script src="../assets/theme.js"></script>
+</body>
+</html>

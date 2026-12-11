@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang=zh-CN>
+<head>
+<meta charset=UTF-8>
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MaterialsLab</title>
+<script src="../../assets/theme.js"></script>
+<style>:root {--bg-dark:#020617;--panel-bg:rgba(9, 14, 23, 0.75);--panel-border:rgba(255, 255, 255, 0.12);--text-main:#f8fafc;--text-sub:#94a3b8;--font-math:"Cambria Math","Times New Roman",serif;--color-space:#ff2a6d;--color-amp:#05d9e8;--color-power:#ffd700;--btn-bg:rgba(10,12,16,0.85);--btn-border:rgba(255,255,255,0.15);--btn-text:#94a3b8;--slider-track-bg:rgba(255,255,255,0.15);--graph-bg:rgba(0,0,0,0.3);--loading-color:#05d9e8;--val-display-color:#fff;--math-text-color:#fff;--canvas-bg:#060a14;--canvas-axis-color:rgba(255,255,255,0.15)}
+.light-theme {--bg-dark:#f1f5f9;--panel-bg:rgba(255, 255, 255, 0.75);--panel-border:rgba(0, 0, 0, 0.12);--text-main:#1a1a2e;--text-sub:#4a5568;--btn-bg:rgba(255, 255, 255, 0.85);--btn-border:rgba(0, 0, 0, 0.15);--btn-text:#4a5568;--slider-track-bg:rgba(0, 0, 0, 0.15);--graph-bg:rgba(255,255,255,0.3);--loading-color:#0284c7;--val-display-color:#1a1a2e;--math-text-color:#1a1a2e;--canvas-bg:#f8fafc;--canvas-axis-color:rgba(0,0,0,0.15)}
+body,html {margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background:var(--bg-dark);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--text-main);user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent;transition:background .4s ease,color .4s ease}
+body::before {content:"";display:block;position:fixed;top:0;left:0;bottom:0;right:0;background:radial-gradient(circle at center,#0f172a 0,var(--bg-dark) 100%);z-index:-2;transition:background .4s ease}
+.light-theme body::before {background:radial-gradient(circle at center,#e2e8f0 0,#f8fafc 100%)}
+body::after {content:"";display:block;position:fixed;top:0;left:0;bottom:0;right:0;background:linear-gradient(rgba(255,255,255,.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.02) 1px,transparent 1px);background-size:40px 40px;z-index:-1;pointer-events:none;transition:background .4s ease}
+.light-theme body::after {background:linear-gradient(rgba(0,0,0,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.04) 1px,transparent 1px)}
+#app-layout {display:grid;grid-template-columns:minmax(0,3fr) minmax(280px,1fr);grid-template-rows:min-content min-content minmax(0,1fr);gap:15px;height:100%;box-sizing:border-box;padding:max(15px,env(safe-area-inset-top)) max(15px,env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(15px,env(safe-area-inset-left));position:relative;z-index:10}
+#formula-panel {padding:16px 20px;border-top:4px solid var(--color-space);border-left:1px solid var(--panel-border);display:flex;flex-direction:column;justify-content:flex-start;text-align:left;transition:all .3s;overflow:hidden}
+.math-desc {font-size:12px;color:var(--text-sub);letter-spacing:2px;text-transform:uppercase;font-weight:700;margin-bottom:8px}
+.math-text {font-family:var(--font-math);font-size:20px;color:var(--math-text-color);font-style:italic;font-weight:700;text-shadow:0 0 15px rgba(255,42,109,.5)}
+.math-text mjx-container {display:inline-flex!important;align-items:center;justify-content:flex-start;margin:0!important}
+.canvas-container {position:relative;width:100%;height:100%;border:1px solid rgba(255,255,255,.05);border-radius:12px;background:var(--graph-bg);overflow:hidden;box-shadow:inset 0 0 20px rgba(0,0,0,.5);transition:background .4s}
+/* Plot containers own their CSS size; bitmap dimensions must not size grid tracks. */
+.canvas-container {min-width:0;min-height:0}
+.canvas-container > canvas {position:absolute;inset:0;display:block;width:100%;height:100%}
+.canvas-title {position:absolute;top:10px;left:10px;right:10px;z-index:1;pointer-events:none;font-size:12px}
+.canvas-title mjx-container {display:inline-flex!important;margin:0 4px!important}
+select {background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.2);color:var(--text-main);padding:10px 12px;border-radius:8px;font-size:13px;outline:0;width:100%;font-family:inherit;font-weight:600;cursor:pointer;transition:all .2s}
+select:hover {background:rgba(255,255,255,.1)}
+select option {background:var(--bg-dark)}
+input[type=text] {background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.2);color:var(--color-power);padding:10px 12px;border-radius:8px;font-size:13px;outline:0;width:100%;font-family:monospace;font-weight:700}
+#controls-bottom .ctrl-row {position:relative}
+.slider-desc {position:absolute;right:0;top:0;font-size:12px;color:var(--color-amp);font-weight:700;pointer-events:none;text-shadow:0 2px 4px #000;background:var(--bg-dark);padding:0 4px;border-radius:4px}
+@media (max-width:768px){#app-layout {display:flex;flex-direction:column;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) calc(max(8px,env(safe-area-inset-bottom)) + 12px) max(8px,env(safe-area-inset-left));overflow:hidden}
+#formula-panel {padding:10px 16px;border-radius:10px;align-items:flex-start;text-align:left;border-right:none;border-top-width:1px!important;border-left-width:4px!important;flex-shrink:0}
+.math-text {font-size:16px;margin-top:4px}
+#math-k0-box {margin-top:6px}
+.math-alert {font-size:13px;padding:5px 10px;justify-content:flex-start;text-align:left}
+.math-alert .ratio-tag {font-size:12px}
+.canvas-title {font-size:10px;padding:2px 6px;top:6px;left:6px}
+input[type=text],select {padding:8px 10px;font-size:12px}
+.slider-desc {font-size:11px;top:0;left:auto;right:0}
+}
+#math-k0-box {margin-top:10px;width:100%}
+.math-alert {display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:nowrap;background:color-mix(in srgb,var(--color-space) 10%,transparent);border:1px solid color-mix(in srgb,var(--color-space) 55%,transparent);color:var(--math-text-color);padding:7px 12px;border-radius:10px;font-family:var(--font-math);font-style:italic;font-weight:700;font-size:15px;letter-spacing:.5px;white-space:nowrap;text-align:center;width:100%;box-sizing:border-box}
+.math-alert .ratio-tag {font-size:12px;font-weight:700;font-style:normal;color:var(--color-space)}
+/* The four plots and the transform card are siblings of the stage, so the
+   historic grid never reached them: only panel (a) was visible at full height
+   and the formula card sat hidden under the stage. Give the stage a 2x2 grid
+   and keep the formula card in the control rail. */
+@media (min-width:769px){
+  #app-layout {grid-template-rows:max-content max-content max-content!important;align-content:start!important}
+  body.ms-minimal-layout #app-layout:has(> #graph-wrapper) #formula-panel {grid-column:2!important;grid-row:2!important;align-self:start!important;border-left:1px solid var(--panel-border);border-top:4px solid var(--color-space)}
+  body.ms-minimal-layout #app-layout:has(> #graph-wrapper) > #controls-bottom {grid-column:2!important;grid-row:3!important;align-self:start!important;max-height:none!important}
+  #graph-wrapper {display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr) minmax(0,1fr)!important;gap:10px!important}
+  #graph-wrapper > .canvas-container {width:100%!important;height:100%!important;min-height:0!important}
+}
+@media (max-width:768px){
+  #graph-wrapper {display:flex!important;flex-direction:column!important;height:auto!important;flex:0 0 auto!important;gap:8px!important}
+  #graph-wrapper > .canvas-container {height:210px!important;flex:0 0 210px!important;width:100%!important}
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+  
+  
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+<link rel="stylesheet" href="rail-polish.css" data-rail-polish="1">
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+<div id=loading>计算傅里叶变换中...</div>
+<div class=top-right-buttons>
+</div>
+<div id=app-layout>
+<div class=top-row>
+<div id=header class=glass-panel>
+<h1 id=t-title>一维实空间与倒易空间转化</h1>
+</div>
+<div id=formula-panel class=glass-panel>
+<div class=math-desc id=t-info-title>傅里叶变换</div>
+<div class=math-text id=t-formula>\( F(k) = \int_{-\infty}^{\infty} f(x) e^{-ikx} \mathrm{d}x \)</div><div id=math-k0-box><div class=math-alert id=math-k0>\(k_{0} =\) <span id=v-k0>4.19</span> · <span class=ratio-tag id=t-k0-tag>单缝第一极小 (2\(\pi\)/w)</span></div></div>
+</div>
+</div>
+<div id=graph-wrapper>
+<div class=canvas-container>
+<div class=canvas-title id=t-c1 style=color:var(--color-space)>(a) 实空间: 结构函数 \( f(x) \)</div>
+<canvas id=canvas-a></canvas>
+</div>
+<div class=canvas-container>
+<div class=canvas-title id=t-c2 style=color:var(--color-amp)>(b) 倒空间: 振幅谱 \(\text{Re}[F(k)]\)</div>
+<canvas id=canvas-b></canvas>
+</div>
+<div class=canvas-container>
+<div class=canvas-title id=t-c3 style=color:var(--color-power)>(c) 倒空间: 能量谱 \(|F(k)|^2\)</div>
+<canvas id=canvas-c></canvas>
+</div>
+<div class=canvas-container>
+<div class=canvas-title id=t-c4 style=color:#fff> 模拟观测: 远场衍射图纹</div>
+<canvas id=canvas-d></canvas>
+</div>
+</div>
+<div id=controls-bottom class=glass-panel>
+<div class=ctrl-row>
+<select id=func-select>
+<option value=single id=opt-single>单缝衍射 (帽子函数: 调节缝宽)</option>
+<option value=double id=opt-double>双缝干涉 (双狄拉克函数: 调节间距)</option>
+<option value=grating id=opt-grating>光栅衍射 (多狄拉克函数: 调节光栅常数)</option>
+<option value=custom id=opt-custom>★ 极客模式: 自定义连续方程式</option>
+</select>
+</div>
+<div class=ctrl-row>
+<span class=math-label id=t-lbl-a>\(a\)</span>
+<span class=slider-desc id=t-slider-desc>单缝宽度</span>
+<input type=range id=param-slider min=0.5 max=4.0 step=0.05 value=1.5>
+<span class=val-display id=param-val>1.50</span>
+</div>
+<div class=ctrl-row id=custom-row style=display:none>
+<input id=custom-input value="sin(a*x)/x * exp(-x*x/4)" placeholder="输入方程式，支持 x 和 a">
+</div>
+<div class="rp-block">
+<div class="rp-grid">
+<span id="rp-l1">缝宽 \(w\)</span><b id="rp-a">1.50</b>
+<span id="rp-l2">第一极小 \(2\pi/w\)</span><b id="rp-k0">4.19</b>
+<span id="rp-l3">中央峰全宽 \(4\pi/w\)</span><b id="rp-main">8.38</b>
+<span id="rp-l4">第一旁瓣极大 \(\approx 2.861\pi/w\)</span><b id="rp-side">5.99</b>
+</div>
+</div>
+<div class="rp-block">
+<div class="rp-title" id="rp-leg-title">面板对照</div>
+<div class="rp-legend">
+<span><em style="background:var(--color-space)"></em>(a) 实空间 \(f(x)\)</span>
+<span><em style="background:var(--color-amp)"></em>(b) 振幅谱 \(\mathrm{Re}\,F(k)\)</span>
+<span><em style="background:var(--color-power)"></em>(c) 能量谱 \(|F(k)|^{2}\)</span>
+<span><em style="background:#ff2a6d"></em> 远场图纹</span>
+</div>
+<p class="rp-note">窗口越窄，倒空间谱越宽：\(\Delta x\,\Delta k \gtrsim 1/2\)。图 (d) 是把 \(|F(k)|^{2}\) 直接映射为远场亮度。</p>
+</div>
+</div>
+</div>
+<script>function safeSetText(t,e){const n=document.getElementById(t);n&&(n.innerText=e)}function safeSetHTML(t,e){const n=document.getElementById(t);n&&(n.innerHTML=e)}const LANG_DICT={zh:{loading:"计算傅里叶变换中...",title:"一维实空间与倒易空间转化",sub:"",infoTitle:"傅里叶变换 (Fourier Transform)",formula:"\\( F(k) = \\int_{-\\infty}^{\\infty} f(x) e^{-ikx} \\mathrm{d}x \\)",c1:"(a) 实空间: 结构函数 \\( f(x) \\)",c2:"(b) 倒空间: 振幅谱 \\( \\text{Re}[F(k)] \\)",c3:"(c) 倒空间: 能量谱 \\( |F(k)|^2 \\)",c4:"(d) 模拟观测: 远场衍射图纹",optSingle:"单缝衍射 (帽子函数: 调节缝宽)",optDouble:"双缝干涉 (双狄拉克函数: 调节间距)",optGrating:"光栅衍射 (多狄拉克函数: 调节光栅常数)",optCustom:"★ 极客模式: 自定义连续方程式 (Custom)",descSingle:"单缝宽度",descDouble:"双缝间距",descGrating:"光栅常数",descCustom:"数学变量",k0Tags:{single:"单缝第一极小 (2π/w)",double:"主极大间距 (2π/d)",grating:"主极大间距 (2π/Λ)",custom:"特征波矢 (2π/a)"}},en:{loading:"Calculating Fourier transform...",title:"Real & Reciprocal Space (1D)",sub:"",infoTitle:"Fourier Transform",formula:"\\( F(k) = \\int_{-\\infty}^{\\infty} f(x) e^{-ikx} \\mathrm{d}x \\)",c1:"(a) Real Space: Struct. \\( f(x) \\)",c2:"(b) Recip. Space: Amplitude \\( \\text{Re}[F(k)] \\)",c3:"(c) Recip. Space: Intensity \\( |F(k)|^2 \\)",c4:"(d) Obs.: Far-field Diff.",optSingle:"Single Slit (Hat func: Adjust width)",optDouble:"Double Slit (Dirac pair: Adjust spacing)",optGrating:"Grating (Multi-Dirac: Adjust constant)",optCustom:"★ Geek Mode: Custom Equation (Custom)",descSingle:"Slit Width",descDouble:"Slit Spacing",descGrating:"Grating Const",descCustom:"Math Var",k0Tags:{single:"1st Min. (2π/w)",double:"Max. Spacing (2π/d)",grating:"Max. Spacing (2π/Λ)",custom:"Char. k (2π/a)"}}};let currentLang="zh",currentMode="single";function updateTranslations(){const t=LANG_DICT[MSE3D.lang];safeSetText("loading",t.loading),safeSetHTML("t-title",t.title),safeSetHTML("t-sub",t.sub),safeSetHTML("t-info-title",t.infoTitle),safeSetHTML("t-formula",t.formula),safeSetHTML("t-c1",t.c1),safeSetHTML("t-c2",t.c2),safeSetHTML("t-c3",t.c3),safeSetHTML("t-c4",t.c4),safeSetHTML("opt-single",t.optSingle),safeSetHTML("opt-double",t.optDouble),safeSetHTML("opt-grating",t.optGrating),safeSetHTML("opt-custom",t.optCustom);if(safeSetText("t-slider-desc",{single:t.descSingle,double:t.descDouble,grating:t.descGrating,custom:t.descCustom}[currentMode]),safeSetText("t-k0-tag",t.k0Tags[currentMode]),window.MathJax&&"function"==typeof MathJax.typesetPromise){const t=[document.getElementById("t-formula"),document.getElementById("t-c1"),document.getElementById("t-c2"),document.getElementById("t-c3"),document.getElementById("t-lbl-a")].filter((t=>null!==t));t.length>0&&MathJax.typesetPromise(t).catch((()=>{}))}}MSE3D.onLangChange=updateTranslations;MSE3D.onThemeChange=function(theme){window.updatePanelBorder&&window.updatePanelBorder();if(typeof computeAndDraw==="function")computeAndDraw()};window.updatePanelBorder=function(){const t=document.getElementById("formula-panel");t&&(window.innerWidth<=768?(t.style.borderLeftColor="var(--color-space)",t.style.borderTopColor="var(--panel-border)"):(t.style.borderTopColor="var(--color-space)",t.style.borderLeftColor="var(--panel-border)"))},window.addEventListener("resize",window.updatePanelBorder),updateTranslations()</script>
+<script>const VIEW_CONFIG={domainX:8,domainK:25,resolution:1500,laserColor:[255,30,80]};let customFuncStr="sin(a*x)/x * exp(-x*x/4)",customFuncEval=null;function compileCustomFunc(e){try{const t=Object.getOwnPropertyNames(Math).map((e=>`const ${e} = Math.${e};`)).join("");customFuncEval=new Function("x","a",t+`return ${e};`),document.getElementById("custom-input").style.borderColor="rgba(255,255,255,0.2)"}catch(e){document.getElementById("custom-input").style.borderColor="#ef4444"}}function evaluateRealFunction(e,t){if("single"===currentMode)return Math.abs(e)<=t/2?1:0;if("custom"===currentMode){0===e&&customFuncStr.includes("/x")&&(e=1e-8);try{return customFuncEval(e,t)}catch(e){return 0}}return 0}compileCustomFunc(customFuncStr);const canvases={a:{el:document.getElementById("canvas-a")},b:{el:document.getElementById("canvas-b")},c:{el:document.getElementById("canvas-c")},d:{el:document.getElementById("canvas-d")}};for (const entry of Object.values(canvases)) {
+  entry.ctx = entry.el.getContext("2d", { alpha: false });
+  entry.w = 0; entry.h = 0;
+}
+function resizeCanvases() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let ready = true;
+  for (const entry of Object.values(canvases)) {
+    // Measure CSS content size, excluding the container border and bitmap.
+    entry.w = entry.el.parentElement.clientWidth;
+    entry.h = entry.el.parentElement.clientHeight;
+    if (!(entry.w > 0 && entry.h > 0)) { ready = false; continue; }
+    const pixelWidth = Math.round(entry.w * dpr), pixelHeight = Math.round(entry.h * dpr);
+    if (entry.el.width !== pixelWidth || entry.el.height !== pixelHeight) {
+      entry.el.width = pixelWidth; entry.el.height = pixelHeight;
+    }
+    entry.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  return ready;
+}
+function getCanvasColors(){const e=document.body.classList.contains("light-theme");return{bg:e?"#f8fafc":"#060a14",axis:e?"rgba(0,0,0,0.15)":"rgba(255,255,255,0.15)",diffBg:e?"#f8fafc":"#020617"}}function drawCurve(e,t,n,o,a,s,c=null){const l=getCanvasColors();e.fillStyle=l.bg,e.fillRect(0,0,t,n);let r=0,i=1;c||(r=Math.min(...o),i=Math.max(...o)),Math.abs(i-r)<1e-8&&(i+=1,r-=1);const u=i-r,d=i+.15*u;let m=r-.1*u;r>=0&&(m=.05*-u);const g=e=>n-(e-m)/(d-m)*n,h=g(0);if(e.strokeStyle=l.axis,e.lineWidth=1,e.beginPath(),h>=0&&h<=n&&(e.moveTo(0,h),e.lineTo(t,h)),e.moveTo(t/2,0),e.lineTo(t/2,n),e.stroke(),e.strokeStyle=a,e.shadowColor=a,e.shadowBlur=10,e.lineWidth=2.5,c){e.fillStyle=a;const o=.6*n;c.forEach((n=>{const a=(n- -VIEW_CONFIG.domainX)/(2*VIEW_CONFIG.domainX)*t;if(a>=0&&a<=t){const t=h-o;e.beginPath(),e.moveTo(a,h),e.lineTo(a,t),e.stroke();const n=6;e.beginPath(),e.moveTo(a,t-n),e.lineTo(a-n,t+n),e.lineTo(a+n,t+n),e.closePath(),e.fill()}}))}else{e.beginPath();for(let n=0;n<o.length;n++){const a=n/(o.length-1)*t,s=g(o[n]);0===n?e.moveTo(a,s):e.lineTo(a,s)}if(e.stroke(),e.shadowBlur=0,s){const o=Math.max(0,Math.min(n,h));e.lineTo(t,o),e.lineTo(0,o),e.closePath();const s=e.createLinearGradient(0,0,0,n),c=a.replace("rgb","rgba").replace(")",", 0.6)");let l=h/n;l<0&&(l=0),l>1&&(l=1),s.addColorStop(0,c),s.addColorStop(l,"rgba(0,0,0,0)"),l<1&&s.addColorStop(1,c),e.fillStyle=s,e.fill()}}}function drawDiffraction(e,t,n,o,g){const a=getCanvasColors();e.fillStyle=a.diffBg,e.fillRect(0,0,t,n);let s=Math.max(...o);s<1e-5&&(s=1);const c=t/o.length,[l,r,i]=VIEW_CONFIG.laserColor;for(let t=0;t<o.length;t++){const a=o[t]/s,u=Math.pow(a,g);e.fillStyle=`rgba(${l}, ${r}, ${i}, ${u})`,e.fillRect(t*c,0,c+.5,n)}}function computeAndDraw(){if(!resizeCanvases())return;const e=parseFloat(document.getElementById("param-slider").value),{resolution:t,domainX:n,domainK:o}=VIEW_CONFIG;let a=!1,s=[];if("double"===currentMode)a=!0,s=[-e/2,e/2];else if("grating"===currentMode){a=!0;for(let t=-3;t<=3;t++)s.push(t*e)}const c=[],l=[];for(let o=0;o<=t;o++){const s=o/t*(2*n)-n;c.push(s),l.push(a?0:evaluateRealFunction(s,e))}drawCurve(canvases.a.ctx,canvases.a.w,canvases.a.h,l,"rgb(255, 42, 109)",!0,a?s:null);const r=[],i=[],u=[],d=2*n/t;for(let e=0;e<=t;e++){const n=e/t*(2*o)-o;let m=0,g=0;if(a)for(let e of s)m+=Math.cos(n*e),g-=Math.sin(n*e);else for(let e=0;e<=t;e++)m+=l[e]*Math.cos(n*c[e])*d,g-=l[e]*Math.sin(n*c[e])*d;r.push(n),i.push(m),u.push(m*m+g*g)}drawCurve(canvases.b.ctx,canvases.b.w,canvases.b.h,i,"rgb(5, 217, 232)",!1),drawCurve(canvases.c.ctx,canvases.c.w,canvases.c.h,u,"rgb(255, 215, 0)",!0),drawDiffraction(canvases.d.ctx,canvases.d.w,canvases.d.h,u,1)}const slider=document.getElementById("param-slider"),valDisp=document.getElementById("param-val"),funcSel=document.getElementById("func-select"),customRow=document.getElementById("custom-row"),customInput=document.getElementById("custom-input"),sliderDesc=document.getElementById("t-slider-desc");slider.addEventListener("input",(e=>{valDisp.innerText=parseFloat(e.target.value).toFixed(2),safeSetText("v-k0",(2*Math.PI/parseFloat(e.target.value)).toFixed(2)),computeAndDraw()})),funcSel.addEventListener("change",(e=>{currentMode=e.target.value;const t=LANG_DICT[MSE3D.lang],n={single:t.descSingle,double:t.descDouble,grating:t.descGrating,custom:t.descCustom};safeSetText("t-slider-desc",n[currentMode]),safeSetText("t-k0-tag",LANG_DICT[MSE3D.lang].k0Tags[currentMode]),safeSetText("v-k0",(2*Math.PI/parseFloat(document.getElementById("param-slider").value)).toFixed(2)),customRow.style.display="custom"===currentMode?"flex":"none",computeAndDraw()})),customInput.addEventListener("input",(e=>{customFuncStr=e.target.value,compileCustomFunc(customFuncStr),computeAndDraw()}));let resizeFrame = 0;
+function scheduleCanvasResize() {
+  if (resizeFrame) return;
+  resizeFrame = requestAnimationFrame(() => {
+    resizeFrame = 0;
+    window.updatePanelBorder();
+    computeAndDraw();
+  });
+}
+const resizeObserver = new ResizeObserver(scheduleCanvasResize);
+for (const entry of Object.values(canvases)) resizeObserver.observe(entry.el.parentElement);
+window.addEventListener("resize", scheduleCanvasResize);
+updateTranslations();
+// Controls can run before ResizeObserver's first delivery (e.g. inside Studio).
+computeAndDraw();
+setTimeout((()=>{const e=document.getElementById("loading");e&&(e.style.opacity="0",setTimeout((()=>e.remove()),600))}),150)</script>
+<script>
+/* rail readout: derived k-space numbers, keyed to the active structure */
+(function () {
+  var slider = document.getElementById("param-slider");
+  var sel = document.getElementById("func-select");
+  var N = 7;
+  // I(k) ∝ sinc²(kw/2): away from zeros, extrema satisfy tan(x)=x.
+  var singleSlitSideRoot = 4.493409457909064;
+  var LABELS = {
+    single: ["缝宽 \\(w\\)", "第一极小 \\(2\\pi/w\\)", "中央峰全宽 \\(4\\pi/w\\)", "第一旁瓣极大 \\(\\approx 2.861\\pi/w\\)"],
+    double: ["缝间距 \\(d\\)", "条纹间隔 \\(2\\pi/d\\)", "第一零点 \\(\\pi/d\\)", "条纹对比度 \\(V=1\\)"],
+    grating: ["光栅常数 \\(\\Lambda\\)", "主极大间隔 \\(2\\pi/\\Lambda\\)", "主极大宽度 \\(\\approx 2\\pi/(N\\Lambda)\\)", "次极大强度 \\(\\approx 1/N^{2}\\)"],
+    custom: ["变量 \\(a\\)", "特征波矢 \\(2\\pi/a\\)", "实空间半宽 \\(x_{\\max}\\)", "谱半宽 \\(k_{\\max}\\)"]
+  };
+  function set(id, v) { var el = document.getElementById(id); if (el) el.innerText = v; }
+  function writeLabels() {
+    var arr = LABELS[currentMode] || LABELS.single, els = [];
+    for (var i = 0; i < 4; i++) {
+      var el = document.getElementById("rp-l" + (i + 1));
+      if (el) { el.innerHTML = arr[i]; els.push(el); }
+    }
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise(els).catch(function () {});
+  }
+  function writeValues() {
+    var a = parseFloat(slider.value), k0 = 2 * Math.PI / a;
+    set("rp-a", a.toFixed(2));
+    set("rp-k0", k0.toFixed(2));
+    if (currentMode === "double") {
+      set("rp-main", (k0 / 2).toFixed(2));
+      set("rp-side", "1.00");
+    } else if (currentMode === "grating") {
+      set("rp-main", (k0 / N).toFixed(2));
+      set("rp-side", (100 / (N * N)).toFixed(1) + "%");
+    } else if (currentMode === "custom") {
+      set("rp-main", VIEW_CONFIG.domainX.toFixed(2));
+      set("rp-side", VIEW_CONFIG.domainK.toFixed(2));
+    } else {
+      set("rp-main", (2 * k0).toFixed(2));
+      set("rp-side", (2 * singleSlitSideRoot / a).toFixed(2));
+    }
+  }
+  if (slider) slider.addEventListener("input", writeValues);
+  if (sel) sel.addEventListener("change", function () { writeLabels(); writeValues(); });
+  writeLabels();
+  writeValues();
+})();
+</script>
+</body>
+</html>

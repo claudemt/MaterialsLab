@@ -1,0 +1,1085 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       从分子轨道到能带 · 模型专属样式（纯 Canvas 2D）
+       --------------------------------------------------------
+       物理（教材 2.4.1 / 2.4.2）：
+         ψ± = (ψ_A ± ψ_B)/√(2(1±S))
+         E± = (α ± β)/(1 ± S)          （能量零点取 α，Hückel 惯例）
+         S(R) = e^ {-ρ}
+(1+ρ+ρ²/3), ρ = R/a₀   （类氢 1s 严格重叠积分）
+         E_j = α + 2β cos(jπ/(N+1))     （一维紧束缚链严格本征值）
+       语义色：
+         ψ₊ 偶态 → --c-bond   ψ₋ 奇态 → --c-anti
+         ψ_A/ψ_B → --c-pa / --c-pb    能带 → --c-band
+       ======================================================== */
+
+    :root {
+      --c-bond: #34d399;
+      --c-anti: #f87171;
+      --c-pa: #38bdf8;
+      --c-pb: #f472b6;
+      --c-band: #a78bfa;
+      --c-mark: #fbbf24;
+      --theme-color: var(--c-bond);
+    }
+.light-theme {
+      --c-bond: #059669;
+      --c-anti: #dc2626;
+      --c-pa: #0284c7;
+      --c-pb: #db2777;
+      --c-band: #7c3aed;
+      --c-mark: #b45309;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      /* 状态面板行留 150px 下限：「更多参数」展开后控件区在自己的滚动条里滚，不把状态面板挤没 */
+      grid-template-rows: min-content minmax(150px, 1fr) minmax(0, auto);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.stage-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--text-main); }
+.stage-badge { padding: 3px 10px; border-radius: var(--radius-sm); font-size: 14px; font-family: var(--font-ui); font-weight: 800; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.3); color: var(--text-main); }
+.stage-badge.good { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.45); color: #34d399; }
+.light-theme .stage-badge.good { color: #059669; }
+.stage-badge.bad { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.5); color: #f87171; }
+.light-theme .stage-badge.bad { color: #dc2626; }
+.stage-badge.neutral { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.45); color: #fbbf24; }
+.light-theme .stage-badge.neutral { color: #b45309; }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; font-size: 14px; color: var(--text-sub); line-height: 1.5; }
+.readout .k { font-weight: 700; color: var(--text-sub); white-space: nowrap; }
+.readout .v { font-family: var(--font-mono); font-weight: 700; color: var(--text-main); word-break: break-word; }
+.goal-box { display: none; font-size: 14px; color: var(--text-sub); line-height: 1.55; text-align: left; margin-top: 4px; padding: 9px 11px; border-radius: var(--radius-sm); background: rgba(128,128,128,0.10); border-left: 3px solid var(--theme-color); }
+.goal-box b { color: var(--text-main); }
+.note-box { font-size: 14px; color: var(--text-muted, var(--text-sub)); line-height: 1.5; text-align: left; margin-top: 2px; padding-top: 8px; border-top: 1px dashed var(--panel-border); }
+.note-box .tag { display: inline-block; padding: 1px 6px; margin-right: 4px; border-radius: 4px; background: rgba(245,158,11,0.16); border: 1px solid rgba(245,158,11,0.4); color: var(--c-mark); font-weight: 800; font-size: 14px; }
+.formula-strip { font-family: var(--font-mono); font-size: 14px; color: var(--text-sub); line-height: 1.6; text-align: left; margin-top: 4px; padding: 6px 9px; border-radius: var(--radius-sm); background: rgba(128,128,128,0.08); word-break: break-word; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 4px; padding-top: 9px; border-top: 1px dashed var(--panel-border); justify-content: flex-start; }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; touch-action: none; }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
+.ctrl-section.hidden { display: none; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.stage-name { font-size: 16px; }
+.readout { font-size: 14px; }
+.goal-box { display: none; font-size: 14px; }
+.note-box { font-size: 14px; }
+/* 双屏联动要求画布宽 ≥ 900px，手机上恒为禁用态：不占位 */
+      #chip-vD.disabled { display: none; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">分子轨道计算中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">从分子轨道到能带</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+      <div class="stage-row">
+        <span class="stage-name" id="s-stage">2 电子</span>
+        <span class="stage-badge good" id="s-badge">ΔE &lt; 0</span>
+      </div>
+      
+      <div class="readout">
+        <span class="k" id="k-S">重叠 S</span><span class="v" id="s-S">0.324</span>
+        <span class="k" id="k-beta">交换 \(\beta\)</span><span class="v"><span id="s-beta">−7.71</span> eV</span>
+        <span class="k" id="k-gap">带心间距</span><span class="v" id="s-gap">\(3.977 eV \approx 159 k_BT\)</span>
+      </div>
+      <div class="goal-box goal" id="s-goal"><b>看点：</b>劈裂宽度看 \(\beta\)，能级条数看 N；1\(\pm S\) 的不对称让 \(\mathrm{He}_{2}\) 净能量为正。</div>
+      <div class="formula-strip" id="t-formula">E\(\pm\) = (\(\alpha\)\(\pm\beta\))/(1\(\pm S\))；不对称比 = (1+S)/(1−S)；\(E_{j}\) = \(\alpha\) + 2\(\beta\) cos(j\(\pi\)/(N+1))；\(\alpha\) = −13.6 eV；\(N_{A}\) = 6.0×\(10^{23}\)</div>
+      <div class="readout mp-fold">
+        <span class="k" id="k-R">核间距 R</span><span class="v"><span id="s-R">1.60</span> Å</span>
+        <span class="k" id="k-dep">偶态 \(\Delta E\)₊</span><span class="v"><span id="s-dep">−5.82</span> eV</span>
+        <span class="k" id="k-dem">奇态 \(\Delta E\)₋</span><span class="v"><span id="s-dem">+11.41</span> eV</span>
+        <span class="k" id="k-asym">不对称比</span><span class="v" id="s-asym">1.96</span>
+        <span class="k" id="k-net2">2\(e^{-}\) 净能量</span><span class="v"><span id="s-net2">−11.64</span> eV</span>
+        <span class="k" id="k-net4">4\(e^{-}\) 净能量</span><span class="v"><span id="s-net4">+11.22</span> eV</span>
+        <span class="k" id="k-b15">绝对能级</span><span class="v" id="s-b15">E₊ = −16.10 eV，E₋ = −8.70 eV</span>
+        <span class="k" id="k-N">原子数 N</span><span class="v" id="s-N">12</span>
+        <span class="k" id="k-W">带宽 W</span><span class="v" id="s-W">30.03 eV（4|\(\beta\)| = 30.84）</span>
+        <span class="k" id="k-ext">外推 \(N_{A}\)</span><span class="v" id="s-ext">\(\Delta E\) \(\approx\) 5×\(\mathrm{10^{-}}\)\(\mathrm{^{23}}\) eV</span>
+      </div>
+      
+      <div class="legend-row">
+        <div class="legend-item"><div class="dot bond"></div><span id="t-legBond">\(\psi\)₊ 偶态</span></div>
+        <div class="legend-item"><div class="dot anti"></div><span id="t-legAnti">\(\psi\)₋ 奇态</span></div>
+        <div class="legend-item"><div class="dot pa"></div><span id="t-legPa">\(\psi_{A}\)</span><div class="dot pb"></div><span id="t-legPb">\(\psi_{B}\)</span></div>
+        <div class="legend-item"><div class="dot band"></div><span id="t-legBand">N 能级</span></div>
+      </div>
+      <div class="note-box note" id="s-notes"></div>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="render-canvas"></canvas>
+    </div>
+
+    
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-view">视图</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-v1" onclick="setView('1')"><span id="c-v1">① 两个原子</span></div>
+          <div class="chip" id="chip-v2" onclick="setView('2')"><span id="c-v2">② N 个原子</span></div>
+          <div class="chip" id="chip-vD" onclick="setView('D')"><span id="c-vD">③ 双屏联动</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section" id="sec-R">
+        <div class="ctrl-label" id="l-R">核间距 R</div>
+        <div class="slider-item">
+          <span class="lab">R</span>
+          <input type="range" id="slider-r" min="0.70" max="4.00" step="0.01" value="1.60">
+          <span class="val-display" id="val-r">1.60 Å</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section hidden" id="sec-SB">
+        <div class="ctrl-label" id="l-SB">S 与 |\(\beta\)|</div>
+        <div class="slider-item">
+          <span class="lab">S</span>
+          <input type="range" id="slider-s" min="0.02" max="0.75" step="0.005" value="0.20">
+          <span class="val-display" id="val-s">0.200</span>
+        </div>
+        <div class="slider-item">
+          <span class="lab">|\(\beta\)|</span>
+          <input type="range" id="slider-b" min="0.2" max="9.0" step="0.05" value="3.00">
+          <span class="val-display" id="val-b">3.00 eV</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-elec">放电子</div>
+        <div class="chip-row">
+          <div class="chip elec" id="chip-e0" onclick="setElec(0)"><span id="c-e0">0 电子</span></div>
+          <div class="chip elec active" id="chip-e2" onclick="setElec(2)"><span id="c-e2">2 电子</span></div>
+          <div class="chip elec" id="chip-e4" onclick="setElec(4)"><span id="c-e4">4 电子 \(\mathrm{He}_{2}\)</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section hidden" id="sec-N">
+        <div class="ctrl-label" id="l-N">② 原子数 N</div>
+        <div class="slider-item">
+          <span class="lab">N</span>
+          <input type="range" id="slider-n" min="2" max="200" step="1" value="12">
+          <span class="val-display" id="val-n">12</span>
+          <div class="play-btn" id="btn-play" onclick="togglePlay()" title="自动增加 N"><span id="t-play">&#9654;</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-top">① 上图内容</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-psi" onclick="setTop('psi')"><span id="c-psi">波函数 \(\psi\)</span></div>
+          <div class="chip" id="chip-prob" onclick="setTop('prob')"><span id="c-prob">概率 |\(\psi\)|\(\mathrm{^{2}}\)</span></div>
+          <div class="chip" id="chip-er" onclick="setTop('er')"><span id="c-er">能量 E(R)</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-src">参数来源</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-srcR" onclick="setSrc('R')"><span id="c-srcR">R 驱动</span></div>
+          <div class="chip" id="chip-srcSB" onclick="setSrc('SB')"><span id="c-srcSB">直接给 S、\(\beta\)</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-preset">预设</div>
+        <div class="chip-row">
+          <div class="chip preset" id="p-h2" onclick="applyPreset('h2')"><span id="c-ph2">\(H_{2}\) 平衡键长</span></div>
+          <div class="chip preset" id="p-b15" onclick="applyPreset('b15')"><span id="c-pb15">直接设 S、\(\beta\)</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    /* ============ 多语言字典 ============ */
+    var LANG = {
+      zh: {
+        loading: "分子轨道计算中...",
+        title: "从分子轨道到能带",status: "当前状态",
+        kR: "核间距 R", kS: "重叠 S", kBeta: "交换 β", kDep: "偶态 ΔE₊", kDem: "奇态 ΔE₋",
+        kAsym: "不对称比", kNet2: "2e⁻ 净能量", kNet4: "4e⁻ 净能量", kB15: "绝对能级", kN: "原子数 N", kW: "带宽 W",
+        kGap: "带心间距", kExt: "外推 N_A",
+        legBond: "ψ₊ 偶态", legAnti: "ψ₋ 奇态", legPa: "ψ_A", legPb: "ψ_B", legBand: "N 能级",
+        lView: "视图", lR: "核间距 R", lSB: "S 与 |β|", lSrc: "参数来源",
+        lTop: "① 上图内容", lElec: "放电子", lN: "② 原子数 N", lPreset: "预设",
+        cV1: "① 两个原子", cV2: "② N 个原子", cVD: "③ 双屏联动",
+        cSrcR: "R 驱动", cSrcSB: "直接给 S、β",
+        cPsi: "波函数 ψ", cProb: "概率 |ψ|²", cEr: "能量 E(R)",
+        cE0: "0 电子", cE2: "2 电子", cE4: "4 电子",
+        cPh2: "H₂ 平衡键长", cPb15: "直接设 S、β",
+        goal: "",
+        formula: "E± = (α±β)/(1±S)；不对称比 = (1+S)/(1−S)；E_j = α + 2β cos(jπ/(N+1))；α = −13.6 eV；N_A = 6.0×10²³",
+        stEmpty: "空轨道 · 0 电子", stH2: "2 电子", stHe2: "4 电子",
+        bdBond: "ΔE < 0", bdAnti: "ΔE > 0", bdZero: "n = 0",
+        note1: "β(R) 由 Wolfsberg–Helmholz 唯象式 β = 1.75·S·α（α = −13.6 eV）估出，仅保证量级与趋势；S(R) 与 E± = (α±β)/(1±S) 在双态广义本征问题中成立；相对于 α 的位移应以 β−αS 计算。这里的单电子能与裸核间排斥不能直接预测真实 H₂ 结合能。",
+        note2: "两条能级只含单电子项，不含核-核排斥、也不含电子间排斥。按能量从低到高填充，最多每态两个电子；手动 S、β 可改变两态的能量顺序。",
+        note3: "② 面板取一维紧束缚严格解 E_j = α + 2β cos(jπ/(N+1))，其中已忽略重叠（S = 0），因此 ② 的劈裂是对称的；不对称性是 ① 面板（含 S）的效应。",
+        note4: "单原胞单轨道的均匀链只有一条能带。带隙可由多轨道、原胞扩大或交替耦合产生；本链未含这些机制。",
+        noteAmp: "① 上图的 ψ 与 |ψ|²：振幅按图幅归一。",
+        tagApprox: "示意",
+        pNucA: "核 A", pNucB: "核 B", pNode: "节面", pAxis: "沿核连线 x (Å)",
+        pPileUp: "电子云黏合", pPsiTitle: "沿核连线的一维截线",
+        pProbTitle: "概率密度 |ψ|²",
+        pLevTitle: "能级图（能量零点取 α）", pAlpha: "α（孤立原子 1s）",
+        pBonding: "ψ₊", pAnti: "ψ₋", pAtomA: "原子 A", pAtomB: "原子 B",
+        pErTitle: "单电子 + 裸核项", pErEl: "电子项 2ΔE₊", pErTot: "电子 + 裸核排斥",
+        pErMin: "局部极小（示意）", pErAxis: "R (Å)",
+        pChainTitle: "一维链的 N 条能级", pBandTop: "带顶 α+2|β|", pBandBot: "带底 α−2|β|",
+        pW: "带宽 W", pKT: "k_BT ≈ 0.025 eV", pTooSmall: "在此图上仅 ",
+        pPx: " px，画不出来", pAdj: "相邻两级",
+        pNet2: "2 电子净能量", pNet4: "4 电子净能量",
+        pEnergyAxis: "E − α (eV)", pNoDual: "屏幕较窄，已回落到单视图"
+      },
+      en: {
+        loading: "Building molecular orbitals...",
+        title: "From Molecular Orbitals to Energy Bands",status: "Current state",
+        kR: "Separation R", kS: "Overlap S", kBeta: "Exchange β", kDep: "Even ΔE₊", kDem: "Odd ΔE₋",
+        kAsym: "Asymmetry", kNet2: "2 e⁻ net", kNet4: "4 e⁻ net", kB15: "Absolute levels", kN: "Atoms N", kW: "Width W",
+        kGap: "Mid-band Δ", kExt: "At N_A",
+        legBond: "ψ₊ even", legAnti: "ψ₋ odd", legPa: "ψ_A", legPb: "ψ_B", legBand: "N levels",
+        lView: "View", lR: "Separation R", lSB: "S and |β|", lSrc: "Parameter source",
+        lTop: "① Upper plot", lElec: "Add electrons", lN: "② Atom count N", lPreset: "Presets",
+        cV1: "① Two atoms", cV2: "② N atoms", cVD: "③ Both panels",
+        cSrcR: "R-driven", cSrcSB: "Set S, β",
+        cPsi: "Wavefunction ψ", cProb: "Density |ψ|²", cEr: "Energy E(R)",
+        cE0: "0 e⁻", cE2: "2 e⁻", cE4: "4 e⁻",
+        cPh2: "H₂ bond length", cPb15: "Set S, β",
+        goal: "",
+        formula: "E± = (α±β)/(1±S); asymmetry = (1+S)/(1−S); E_j = α + 2β cos(jπ/(N+1)); α = −13.6 eV; N_A = 6.0×10²³",
+        stEmpty: "Empty orbitals · 0 e⁻", stH2: "2 e⁻", stHe2: "4 e⁻",
+        bdBond: "ΔE < 0", bdAnti: "ΔE > 0", bdZero: "n = 0",
+        note1: "β(R) is estimated from the Wolfsberg–Helmholz form β = 1.75·S·α (α = −13.6 eV); only the order of magnitude and the trend are meaningful. S(R) and E± = (α±β)/(1±S) follow the two-state generalized eigenproblem. Energies relative to α require subtracting αS from β; the one-electron plus bare nuclear curve alone is not a reliable H₂ binding-energy prediction.",
+        note2: "The two levels contain one-electron terms only — no nuclear repulsion, no electron-electron repulsion. Levels are filled in energy order, with at most two electrons per state. Manual S and β can reverse the two-state energy order.",
+        note3: "Panel ② uses the exact 1D tight-binding solution E_j = α + 2β cos(jπ/(N+1)), which already neglects overlap (S = 0); its splitting is therefore symmetric. The asymmetry is an effect of panel ① (which keeps S).",
+        note4: "The uniform one-orbital, one-site chain has one band. Multiple orbitals, an enlarged unit cell or alternating hopping can open gaps; these mechanisms are absent here.",
+        noteAmp: "Panel ① upper plot, ψ and |ψ|²: amplitude scaled to frame.",
+        tagApprox: "schematic",
+        pNucA: "Nucleus A", pNucB: "Nucleus B", pNode: "nodal plane", pAxis: "x along bond axis (Å)",
+        pPileUp: "charge build-up", pPsiTitle: "1D cut along the bond axis",
+        pProbTitle: "Probability density |ψ|²",
+        pLevTitle: "Level diagram (energy zero at α)", pAlpha: "α (isolated 1s)",
+        pBonding: "ψ₊", pAnti: "ψ₋", pAtomA: "Atom A", pAtomB: "Atom B",
+        pErTitle: "One-electron + nuclear terms", pErEl: "electronic 2ΔE₊", pErTot: "with nuclear repulsion",
+        pErMin: "local extremum (schematic)", pErAxis: "R (Å)",
+        pChainTitle: "N levels of the 1D chain", pBandTop: "top α+2|β|", pBandBot: "bottom α−2|β|",
+        pW: "width W", pKT: "k_BT ≈ 0.025 eV", pTooSmall: "only ",
+        pPx: " px here — invisible", pAdj: "adjacent pair",
+        pNet2: "2-electron net", pNet4: "4-electron net",
+        pEnergyAxis: "E − α (eV)", pNoDual: "Screen too narrow — single view"
+      }
+    };
+    function T() { var l = (window.MSE3D && MSE3D.lang) ? MSE3D.lang : "zh"; return LANG[l] || LANG.zh; }
+    function vib(n) { try { if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(n); } catch (e) {} }
+
+    /* ============ 物理常量与闭式解 ============ */
+    var A0 = 0.529177;       // 玻尔半径 Å
+    var KE2 = 14.399645;     // e²/(4πε₀)  eV·Å
+    var ALPHA_H = -13.6;     // 氢 1s 库仑积分 α  eV
+    var KWH = 1.75;          // Wolfsberg–Helmholz 系数（唯象，示意）
+    var KBT = 0.025;         // 室温热涨落 eV（教材口径）
+    var NA = 6.022e23;
+
+    // 类氢 1s 重叠积分（严格）：S(ρ) = e^{-ρ}(1+ρ+ρ²/3)，ρ = R/a₀
+    function overlapS(R) { var p = R / A0; return Math.exp(-p) * (1 + p + p * p / 3); }
+    // S → R 反解（S 对 R 单调递减，二分）
+    function invOverlap(s) {
+      var lo = 0.02, hi = 14;
+      for (var i = 0; i < 70; i++) { var m = 0.5 * (lo + hi); if (overlapS(m) > s) lo = m; else hi = m; }
+      return 0.5 * (lo + hi);
+    }
+    function betaOfR(R) { return KWH * overlapS(R) * ALPHA_H; }  // 负值
+
+    /* ============ 状态 ============ */
+    var st = {
+      view: "1",        // '1' | '2' | 'D'
+      src: "R",         // 'R' | 'SB'
+      top: "psi",       // 'psi' | 'prob' | 'er'
+      R: 1.60,
+      Sman: 0.20,
+      Bman: 3.00,
+      nElec: 2,
+      N: 12,
+      playing: false
+    };
+    var dirty = true;
+
+    function phys() {
+      var R, S, beta;
+      if (st.src === "R") { R = st.R; S = overlapS(R); beta = KWH * S * ALPHA_H; }
+      else { S = st.Sman; beta = -st.Bman; R = invOverlap(S); }
+      // beta = H_AB 而非已消去重叠的共振积分。
+      // 广义本征问题 Hc=ESc 给出 ΔE±=(±beta∓alpha*S)/(1±S)。
+      var resonance = beta - ALPHA_H * S;
+      var dEp = resonance / (1 + S);
+      var dEm = -resonance / (1 - S);
+      return {
+        R: R, S: S, beta: beta, dEp: dEp, dEm: dEm,
+        asym: (1 + S) / (1 - S),
+        net2: 2 * Math.min(dEp,dEm),
+        net4: 2 * dEp + 2 * dEm,
+        Eabs_p: (ALPHA_H + beta) / (1 + S),
+        Eabs_m: (ALPHA_H - beta) / (1 - S)
+      };
+    }
+    function netOf(p, n) { var low=Math.min(p.dEp,p.dEm),high=Math.max(p.dEp,p.dEm); return n <= 2 ? n * low : 2 * low + (n - 2) * high; }
+    // 一维紧束缚链严格本征值（能量零点取 α）：E_j − α = 2β cos(jπ/(N+1))
+    function chainE(j, N, beta) { return 2 * beta * Math.cos(j * Math.PI / (N + 1)); }
+
+    /* ============ 预计算 E(R) 曲线（与交互无关，只算一次） ============ */
+    var ER_N = 141, ER_R0 = 0.5, ER_R1 = 4.0;
+    var erR = new Float64Array(ER_N), erEl = new Float64Array(ER_N), erTot = new Float64Array(ER_N);
+    var erMinI = 0;
+    (function () {
+      for (var i = 0; i < ER_N; i++) {
+        var R = ER_R0 + (ER_R1 - ER_R0) * i / (ER_N - 1);
+        var S = overlapS(R), b = KWH * S * ALPHA_H;
+        erR[i] = R;
+        erEl[i] = 2 * (b - ALPHA_H * S) / (1 + S);
+        erTot[i] = erEl[i] + KE2 / R;
+      }
+      for (var k = 1; k < ER_N; k++) if (erTot[k] < erTot[erMinI]) erMinI = k;
+    })();
+
+    /* ============ 波函数采样缓冲（预分配，避免逐帧新建） ============ */
+    var NS = 241;
+    var bufA = new Float64Array(NS), bufB = new Float64Array(NS),
+        bufP = new Float64Array(NS), bufM = new Float64Array(NS);
+
+    /* ============ 主题配色 ============ */
+    var FSTACK = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif";
+    function F(sz, w) { return (w || 600) + " " + Math.max(14,sz) + "px " + FSTACK; }
+    var scheme = {};
+    function readScheme() {
+      var cs = getComputedStyle(document.body);
+      function g(name, fb) { var v = (cs.getPropertyValue(name) || "").trim(); return v || fb; }
+      var light = document.body.classList.contains("light-theme");
+      scheme = {
+        textMain: g("--text-main", light ? "#1a1a2e" : "#f8fafc"),
+        textSub:  g("--text-sub",  light ? "#4b5563" : "#94a3b8"),
+        axis:     g("--text-sub",  light ? "#334155" : "#cbd5e1"),
+        grid:     light ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.07)",
+        soft:     light ? "rgba(0,0,0,0.30)" : "rgba(255,255,255,0.30)",
+        bond:     g("--c-bond", light ? "#059669" : "#34d399"),
+        anti:     g("--c-anti", light ? "#dc2626" : "#f87171"),
+        pa:       g("--c-pa",   light ? "#0284c7" : "#38bdf8"),
+        pb:       g("--c-pb",   light ? "#db2777" : "#f472b6"),
+        band:     g("--c-band", light ? "#7c3aed" : "#a78bfa"),
+        mark:     g("--c-mark", light ? "#b45309" : "#fbbf24"),
+        fillBond: light ? "rgba(5,150,105,0.16)" : "rgba(52,211,153,0.16)",
+        fillAnti: light ? "rgba(220,38,38,0.12)" : "rgba(248,113,113,0.13)"
+      };
+    }
+
+    /* ============ 画布与布局 ============ */
+    var canvas = document.getElementById("render-canvas");
+    var ctx = canvas.getContext("2d");
+    var CW = 0, CH = 0;
+    var DUAL_MIN = 900;
+    var regPsi = null, regLev = null, regChain = null;
+
+    function effView() {
+      if (st.view === "D" && CW < DUAL_MIN) return "1";
+      return st.view;
+    }
+    function handleResize() {
+      var wrap = document.getElementById("graph-wrapper");
+      if (!wrap) return;
+      var w = wrap.clientWidth, h = wrap.clientHeight;
+      if (w === 0 || h === 0) return;
+      CW = w; CH = h;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+      doLayout(w, h);
+      updateDualChip();
+      dirty = true;
+    }
+    function doLayout(W, H) {
+      var v = effView();
+      regPsi = regLev = regChain = null;
+      if (v === "2") {
+        regChain = { x: 0, y: 0, w: W, h: H };
+      } else if (v === "D") {
+        var lw = Math.floor(W * 0.52);
+        regPsi  = { x: 0, y: 0, w: lw, h: Math.floor(H * 0.54) };
+        regLev  = { x: 0, y: Math.floor(H * 0.54), w: lw, h: H - Math.floor(H * 0.54) };
+        regChain = { x: lw, y: 0, w: W - lw, h: H };
+      } else {
+        if (W >= 760) {
+          var hw = Math.floor(W * 0.52);
+          regPsi = { x: 0, y: 0, w: hw, h: H };
+          regLev = { x: hw, y: 0, w: W - hw, h: H };
+        } else {
+          var th = Math.floor(H * 0.50);
+          regPsi = { x: 0, y: 0, w: W, h: th };
+          regLev = { x: 0, y: th, w: W, h: H - th };
+        }
+      }
+    }
+    try { new ResizeObserver(handleResize).observe(document.getElementById("graph-wrapper")); } catch (e) {}
+    window.addEventListener("resize", handleResize);
+
+    /* ============ 绘图小工具 ============ */
+    function niceStep(x) {
+      if (!isFinite(x) || x <= 0) return 1;
+      var e = Math.pow(10, Math.floor(Math.log10(x))), f = x / e;
+      var s = f < 1.5 ? 1 : (f < 3 ? 2 : (f < 7 ? 5 : 10));
+      return s * e;
+    }
+    function line(x1, y1, x2, y2, color, w, dash) {
+      ctx.save();
+      ctx.strokeStyle = color; ctx.lineWidth = w || 1;
+      if (dash) ctx.setLineDash(dash);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.restore();
+    }
+    function text(s, x, y, color, size, align, baseline, weight) {
+      ctx.fillStyle = color; ctx.font = F(size || 12, weight || 600);
+      ctx.textAlign = align || "left"; ctx.textBaseline = baseline || "middle";
+      ctx.fillText(s, x, y);
+    }
+    var SUP = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
+    function supStr(n) { var s = String(n), o = ""; for (var i = 0; i < s.length; i++) o += (SUP[s[i]] || s[i]); return o; }
+    function sci(v, digits) {
+      if (!isFinite(v) || v === 0) return "0";
+      var e = Math.floor(Math.log10(Math.abs(v)));
+      var m = v / Math.pow(10, e);
+      if (Math.abs(m) >= 9.995) { m /= 10; e += 1; }
+      return m.toFixed(digits === undefined ? 1 : digits) + "×10" + supStr(e);
+    }
+    function sgn(v, d) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d === undefined ? 2 : d); }
+    function drawArrowV(x, yc, up, color) {
+      var L = 11, hx = 3.4, hy = 4.4;
+      var yTop = yc - L / 2, yBot = yc + L / 2;
+      ctx.save();
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 1.8; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(x, yTop); ctx.lineTo(x, yBot); ctx.stroke();
+      ctx.beginPath();
+      if (up) { ctx.moveTo(x, yTop); ctx.lineTo(x - hx, yTop + hy); ctx.lineTo(x + hx, yTop + hy); }
+      else { ctx.moveTo(x, yBot); ctx.lineTo(x - hx, yBot - hy); ctx.lineTo(x + hx, yBot - hy); }
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    function dblArrow(x, y1, y2, color) {
+      ctx.save();
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y2); ctx.stroke();
+      var d = (y2 > y1) ? 1 : -1;
+      ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x - 3.2, y1 + 5 * d); ctx.lineTo(x + 3.2, y1 + 5 * d); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x, y2); ctx.lineTo(x - 3.2, y2 - 5 * d); ctx.lineTo(x + 3.2, y2 - 5 * d); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    function badge(s, x, y, color) {
+      ctx.save();
+      ctx.font = F(10.5, 800);
+      var w = ctx.measureText(s).width + 12;
+      ctx.fillStyle = scheme.grid; ctx.strokeStyle = color; ctx.lineWidth = 1;
+      var h = 24, r = 5;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = color; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText(s, x + 6, y + h / 2 + 0.5);
+      ctx.restore();
+      return w;
+    }
+
+    /* ============ 面板一：波函数 / 概率密度 ============ */
+    function drawPsi(r, p) {
+      var t = T();
+      var ml = 16, mr = 14, mt = 30, mb = 30;
+      var x0 = r.x + ml, y0 = r.y + mt, pw = r.w - ml - mr, ph = r.h - mt - mb;
+      if (pw < 60 || ph < 50) return;
+      var prob = (st.top === "prob");
+      text(prob ? t.pProbTitle : t.pPsiTitle, r.x + r.w / 2, r.y + 15, scheme.textSub, 11.5, "center");
+
+      var R = p.R, S = p.S;
+      var L = Math.max(3.2, R / 2 + 2.4);
+      function X(x) { return x0 + (x + L) / (2 * L) * pw; }
+      var xA = -R / 2, xB = R / 2;
+      var cP = 1 / Math.sqrt(2 * (1 + S)), cM = 1 / Math.sqrt(2 * (1 - S));
+      var maxv = 0, i, x, a, b;
+      for (i = 0; i < NS; i++) {
+        x = -L + 2 * L * i / (NS - 1);
+        a = Math.exp(-Math.abs(x - xA) / A0);
+        b = Math.exp(-Math.abs(x - xB) / A0);
+        bufA[i] = a; bufB[i] = b;
+        bufP[i] = cP * (a + b); bufM[i] = cM * (a - b);
+        if (prob) { bufA[i] = a * a; bufB[i] = b * b; bufP[i] = bufP[i] * bufP[i]; bufM[i] = bufM[i] * bufM[i]; }
+        var mx = Math.max(Math.abs(bufP[i]), Math.abs(bufM[i]), bufA[i], bufB[i]);
+        if (mx > maxv) maxv = mx;
+      }
+      if (!(maxv > 0)) maxv = 1;
+      var base = prob ? (y0 + ph - 4) : (y0 + ph * 0.5);
+      var span = prob ? (ph - 12) : (ph * 0.44);
+      function Y(v) { return base - v / maxv * span; }
+
+      // 网格与横轴
+      var tick = 1;
+      for (var xv = -Math.floor(L); xv <= Math.floor(L); xv += tick) {
+        line(X(xv), y0, X(xv), y0 + ph, scheme.grid, 1);
+        // |ψ|² 模式下核标签也落在轴下方，离核 <16px 的刻度数字不画，免得叠字
+        if (prob && (Math.abs(X(xv) - X(xA)) < 16 || Math.abs(X(xv) - X(xB)) < 16)) continue;
+        text(String(xv), X(xv), y0 + ph + 12, scheme.textSub, 10, "center");
+      }
+      line(x0, base, x0 + pw, base, scheme.axis, 1.2);
+      text(t.pAxis, x0 + pw, y0 + ph + 24, scheme.textSub, 10.5, "right");
+
+      // 节面（仅 ψ 模式下强调；|ψ|² 模式下 ψ₋ 也为零，同样标注）
+      line(X(0), y0, X(0), y0 + ph, scheme.anti, 1.2, [4, 4]);
+      text(t.pNode, X(0) + 5, y0 + 10, scheme.anti, 10.5, "left");
+
+      // 原子轨道（细虚线）
+      function poly(buf, color, width, dash, fill) {
+        ctx.save();
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = "round";
+        if (dash) ctx.setLineDash(dash);
+        ctx.beginPath();
+        for (var k = 0; k < NS; k++) {
+          var xx = X(-L + 2 * L * k / (NS - 1)), yy = Y(buf[k]);
+          if (k === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+        }
+        ctx.stroke();
+        if (fill) {
+          ctx.lineTo(X(L), base); ctx.lineTo(X(-L), base); ctx.closePath();
+          ctx.fillStyle = fill; ctx.fill();
+        }
+        ctx.restore();
+      }
+      poly(bufA, scheme.pa, 1.2, [3, 3]);
+      poly(bufB, scheme.pb, 1.2, [3, 3]);
+      if (prob) { poly(bufP, scheme.bond, 2.4, null, scheme.fillBond); poly(bufM, scheme.anti, 2.0, null, scheme.fillAnti); }
+      else { poly(bufP, scheme.bond, 2.4); poly(bufM, scheme.anti, 2.0); }
+
+      // 核位置
+      [[xA, t.pNucA], [xB, t.pNucB]].forEach(function (nn) {
+        var cx = X(nn[0]);
+        line(cx, base - 7, cx, base + 7, scheme.textMain, 1.2);
+        ctx.save(); ctx.fillStyle = scheme.textMain;
+        ctx.beginPath(); ctx.arc(cx, base, 3.6, 0, 6.2832); ctx.fill(); ctx.restore();
+        text(nn[1], cx, base + 18, scheme.textSub, 10, "center");
+      });
+      // 核间距标注
+      ctx.save(); ctx.strokeStyle = scheme.mark; ctx.fillStyle = scheme.mark; ctx.lineWidth = 1.2;
+      var yr = y0 + ph - 6;
+      ctx.beginPath(); ctx.moveTo(X(xA), yr); ctx.lineTo(X(xB), yr); ctx.stroke();
+      ctx.restore();
+      text("R = " + R.toFixed(2) + " Å", X(0), yr - 8, scheme.mark, 10.5, "center");
+
+      if (prob) text(t.pPileUp, X(0) - 6, Y(bufP[Math.floor(NS / 2)]) - 12, scheme.bond, 10.5, "right");
+      // 手机版式（≤768px）右上角按钮列压在画布右缘：尾部曲线名往左让出 40px（该处 ψ± 已趋于零，位置不影响读图）
+      var xTail = (window.innerWidth <= 768) ? Math.min(X(L) - 4, r.x + r.w - 40) : X(L) - 4;
+      text("ψ₊", xTail, Y(bufP[NS - 6]) - 9, scheme.bond, 12, "right", "middle", 800);
+      text("ψ₋", xTail, Y(bufM[NS - 6]) + 11, scheme.anti, 12, "right", "middle", 800);
+      text("S = " + S.toFixed(3), x0 + 2, y0 + 8, scheme.textSub, 11, "left");
+    }
+
+    /* ============ 面板一（下）：能级图 ============ */
+    function drawLev(r, p) {
+      var t = T();
+      var ml = 62, mr = r.w<520?118:160, mt = 56, mb = 36;
+      var x0 = r.x + ml, y0 = r.y + mt, pw = r.w - ml - mr, ph = r.h - mt - mb;
+      if (pw < 80 || ph < 70) return;
+      text(t.pLevTitle, r.x + r.w / 2, r.y + 15, scheme.textSub, 11.5, "center");
+
+      var top = 45;
+      var bot = -45; // Covers the full allowed generalized-eigenproblem range.
+      function Y(v) { return y0 + (top - v) / (top - bot) * ph; }
+
+      // 纵轴刻度
+      var step = niceStep((top - bot) / 5);
+      var v0 = Math.ceil(bot / step) * step;
+      for (var v = v0; v <= top + 1e-9; v += step) {
+        var yy = Y(v);
+        line(x0, yy, x0 + pw, yy, scheme.grid, 1);
+        text((Math.abs(v) < 1e-9 ? 0 : v).toFixed(Math.abs(step) < 1 ? 1 : 0), x0 - 7, yy, scheme.textSub, 10, "right");
+      }
+      line(x0, y0, x0, y0 + ph, scheme.axis, 1.1);
+      text(t.pEnergyAxis, x0 - 44, y0 - 12, scheme.textSub, 10.5, "left");
+
+      // α 参考线
+      var yA = Y(0);
+      line(x0, yA, x0 + pw, yA, scheme.soft, 1.2, [5, 4]);
+
+
+      // 原子能级短线
+      var sw = Math.min(46, pw * 0.16);
+      line(x0 + 4, yA, x0 + 4 + sw, yA, scheme.pa, 2.4);
+      line(x0 + pw - 4 - sw, yA, x0 + pw - 4, yA, scheme.pb, 2.4);
+      text(t.pAtomA, x0 + 4, yA - 13, scheme.pa, 10, "left");
+      text(t.pAtomB, x0 + pw - 4, yA - 13, scheme.pb, 10, "right");
+
+      // 分子能级
+      var cx1 = x0 + pw * 0.36, cx2 = x0 + pw * 0.64;
+      var yP = Y(p.dEp), yM = Y(p.dEm);
+      line(x0 + 4 + sw, yA, cx1, yP, scheme.soft, 1, [3, 3]);
+      line(x0 + pw - 4 - sw, yA, cx2, yP, scheme.soft, 1, [3, 3]);
+      line(x0 + 4 + sw, yA, cx1, yM, scheme.soft, 1, [3, 3]);
+      line(x0 + pw - 4 - sw, yA, cx2, yM, scheme.soft, 1, [3, 3]);
+      line(cx1, yP, cx2, yP, scheme.bond, 3);
+      line(cx1, yM, cx2, yM, scheme.anti, 3);
+      // Leader lines preserve true energy positions while keeping the two labels readable.
+      var labelP=yP,labelM=yM;
+      if(Math.abs(labelP-labelM)<28){var middle=(labelP+labelM)/2;labelP=middle+(p.dEp<=p.dEm?14:-14);labelM=middle+(p.dEp<=p.dEm?-14:14);}
+      line(cx2+3,yP,x0+pw+3,labelP,scheme.bond,1);
+      line(cx2+3,yM,x0+pw+3,labelM,scheme.anti,1);
+      text("ψ₊ " + sgn(p.dEp) + " eV",x0+pw+6,labelP,scheme.bond,14,"left");
+      text("ψ₋ " + sgn(p.dEm) + " eV",x0+pw+6,labelM,scheme.anti,14,"left");
+
+      // 电子
+      var n = st.nElec, cxc = (cx1 + cx2) / 2;
+      var nLow = Math.min(2, n), nHigh = Math.max(0, n - 2);
+      var i;
+      for (i = 0; i < nLow; i++) drawArrowV(cxc + (i === 0 ? -8 : 8), p.dEp<=p.dEm?yP:yM, i === 0, scheme.textMain);
+      for (i = 0; i < nHigh; i++) drawArrowV(cxc + (i === 0 ? -8 : 8), p.dEp<=p.dEm?yM:yP, i === 0, scheme.textMain);
+
+      // 净能量徽标
+      var net = netOf(p, n);
+      var col = (n === 0) ? scheme.textSub : (net < 0 ? scheme.bond : scheme.anti);
+      var lbl = (n === 0) ? t.bdZero
+        : ((n === 2 ? t.pNet2 : t.pNet4) + "  ΔE = " + sgn(net) + " eV");
+      badge(lbl, x0 + 6, y0 - 30, col);
+
+    }
+
+    /* ============ 面板一（上，可选）：能量 E(R) ============ */
+    function drawER(r, p) {
+      var t = T();
+      var ml = 58, mr = 20, mt = 42, mb = 38;
+      var x0 = r.x + ml, y0 = r.y + mt, pw = r.w - ml - mr, ph = r.h - mt - mb;
+      if (pw < 60 || ph < 50) return;
+      text(t.pErTitle, r.x + r.w / 2, r.y + 15, scheme.textSub, 11.5, "center");
+
+      var lo = Infinity, hi = -Infinity, i;
+      for (i = 0; i < ER_N; i++) {
+        if (erTot[i] < lo) lo = erTot[i];
+        if (erEl[i] < lo) lo = erEl[i];
+        if (erTot[i] > hi) hi = erTot[i];
+        if (erEl[i] > hi) hi = erEl[i];
+      }
+      // Fixed for the entire R sweep and includes both full curves; no clipping.
+      var pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+      function X(R) { return x0 + (R - ER_R0) / (ER_R1 - ER_R0) * pw; }
+      function Y(E) { return y0 + (hi - E) / (hi - lo) * ph; }
+
+      var step = niceStep((hi - lo) / 5);
+      for (var v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+        line(x0, Y(v), x0 + pw, Y(v), scheme.grid, 1);
+        text(v.toFixed(0), x0 - 7, Y(v), scheme.textSub, 10, "right");
+      }
+      for (var Rv = 1; Rv <= 4; Rv++) {
+        line(X(Rv), y0, X(Rv), y0 + ph, scheme.grid, 1);
+        text(String(Rv), X(Rv), y0 + ph + 12, scheme.textSub, 10, "center");
+      }
+      line(x0, Y(0), x0 + pw, Y(0), scheme.soft, 1.1, [5, 4]);
+      line(x0, y0, x0, y0 + ph, scheme.axis, 1.1);
+      text(t.pErAxis, x0 + pw, y0 + ph + 24, scheme.textSub, 10.5, "right");
+      text("E (eV)", x0 - 40, y0 - 12, scheme.textSub, 10.5, "left");
+
+      function curve(arr, color, w, dash) {
+        ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineJoin = "round";
+        if (dash) ctx.setLineDash(dash);
+        ctx.beginPath();
+        for (var k = 0; k < ER_N; k++) {
+          var xx = X(erR[k]), yy = Y(arr[k]);
+          if (k === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+        }
+        ctx.stroke(); ctx.restore();
+      }
+      curve(erEl, scheme.bond, 1.6, [5, 4]);
+      curve(erTot, scheme.mark, 2.4);
+
+      // Only an interior minimum is a stationary-point candidate.
+      if(erMinI>0 && erMinI<ER_N-1){
+        var mx=X(erR[erMinI]),my=Y(erTot[erMinI]);
+        ctx.save();ctx.fillStyle=scheme.mark;ctx.beginPath();ctx.arc(mx,my,4,0,6.2832);ctx.fill();ctx.restore();
+        text(t.pErMin+"  R="+erR[erMinI].toFixed(2)+" Å",Math.min(mx+8,x0+pw-8),my+18,scheme.mark,14,mx>x0+pw/2?"right":"left");
+      }
+
+      // 当前 R
+      var cx = X(p.R);
+      line(cx, y0, cx, y0 + ph, scheme.textMain, 1.2, [3, 3]);
+      var curTot = 2 * p.dEp + KE2 / p.R;
+      ctx.save(); ctx.fillStyle = scheme.textMain;
+      ctx.beginPath(); ctx.arc(cx, Y(curTot), 3.6, 0, 6.2832); ctx.fill(); ctx.restore();
+      // 手机版式（≤768px）右上角「返回 / EN / 主题」按钮列压在画布右上角：R 靠近 4 Å 时标注不贴右缘
+      var lxR = (window.innerWidth <= 768) ? Math.min(cx, x0 + pw - 62) : cx;
+      text("R = " + p.R.toFixed(2) + " Å", lxR, y0 - 4, scheme.textMain, 10.5, "center");
+
+      text(t.pErEl,x0+6,y0+12,scheme.bond,14,"left");
+      text(t.pErTot,x0+6,y0+32,scheme.mark,14,"left");
+      badge(t.tagApprox, x0 + pw - 46, y0 + ph - 18, scheme.mark);
+    }
+
+    /* ============ 面板二：N 原子链的能级谱 ============ */
+    function drawChain(r, p) {
+      var t = T();
+      var ml = 66, mr = r.w<520?78:144, mt = 58, mb = 54;
+      var x0 = r.x + ml, y0 = r.y + mt, pw = r.w - ml - mr, ph = r.h - mt - mb;
+      if (pw < 70 || ph < 70) return;
+      var N = st.N, beta = p.beta, ab = Math.abs(beta);
+      text(t.pChainTitle, r.x + r.w / 2, r.y + 15, scheme.textSub, 11.5, "center");
+      text((r.w<520?"N = "+N:"R = " + p.R.toFixed(2) + " Å  ·  |β| = " + ab.toFixed(2) + " eV  ·  N = " + N),
+           r.x + r.w / 2, r.y + 31, scheme.mark, 11, "center", "middle", 800);
+
+      var lim = 40; // Fixed eV axis: varying coupling must visibly change the bandwidth.
+      function Y(v) { return y0 + (lim - v) / (2 * lim) * ph; }
+      var step = niceStep(2 * lim / 6);
+      for (var v = Math.ceil(-lim / step) * step; v <= lim; v += step) {
+        line(x0, Y(v), x0 + pw, Y(v), scheme.grid, 1);
+        text((Math.abs(v) < 1e-9 ? 0 : v).toFixed(Math.abs(step) < 1 ? 1 : 0), x0 - 7, Y(v), scheme.textSub, 10, "right");
+      }
+      line(x0, y0, x0, y0 + ph, scheme.axis, 1.1);
+      text(t.pEnergyAxis, x0 - 42, y0 - 14, scheme.textSub, 10.5, "left");
+      line(x0, Y(0), x0 + pw, Y(0), scheme.soft, 1.2, [5, 4]);
+      text("α", x0 + pw + 6, Y(0), scheme.textSub, 10.5, "left");
+
+      // 带边（N→∞ 极限 ±2|β|）
+      line(x0, Y(2 * ab), x0 + pw, Y(2 * ab), scheme.anti, 1, [4, 4]);
+      line(x0, Y(-2 * ab), x0 + pw, Y(-2 * ab), scheme.bond, 1, [4, 4]);
+      text(r.w<520?"+2|β|":t.pBandTop, x0 + pw + 6, Y(2 * ab), scheme.anti, 14, "left");
+      text(r.w<520?"−2|β|":t.pBandBot, x0 + pw + 6, Y(-2 * ab), scheme.bond, 14, "left");
+
+      // N 条能级
+      var lx1 = x0 + pw * 0.20, lx2 = x0 + pw * 0.80;
+      var lw = N > 120 ? 0.9 : (N > 60 ? 1.1 : (N > 24 ? 1.5 : 2.2));
+      ctx.save();
+      ctx.strokeStyle = scheme.band;
+      ctx.globalAlpha = N > 90 ? 0.62 : (N > 40 ? 0.78 : 0.95);
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      for (var j = 1; j <= N; j++) {
+        var yy = Y(chainE(j, N, beta));
+        ctx.moveTo(lx1, yy); ctx.lineTo(lx2, yy);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // 带宽标注
+      var yTopL = Y(chainE(N, N, beta)), yBotL = Y(chainE(1, N, beta));
+      var wx = x0 + pw * 0.10;
+      dblArrow(wx, yTopL, yBotL, scheme.mark);
+      var W = -4 * beta * Math.cos(Math.PI / (N + 1));
+      if (r.w < 520) text(t.pW + " = " + W.toFixed(2), wx + 4, yTopL - 9, scheme.mark, 10, "left");   // 窄屏：右对齐会被左缘裁掉，改放带顶之上
+      else text(t.pW + " = " + W.toFixed(2), wx - 4, (yTopL + yBotL) / 2, scheme.mark, 10, "right");
+
+      // 带心相邻两级
+      var j0 = Math.max(1, Math.floor(N / 2));
+      var j1 = Math.min(N, j0 + 1);
+      var e0 = chainE(j0, N, beta), e1 = chainE(j1, N, beta);
+      var dAdj = Math.abs(e1 - e0);
+      var hx = x0 + pw * 0.86;
+      line(lx1, Y(e0), hx, Y(e0), scheme.mark, 1.6);
+      line(lx1, Y(e1), hx, Y(e1), scheme.mark, 1.6);
+      if (Math.abs(Y(e1) - Y(e0)) > 6) dblArrow(hx, Y(e0), Y(e1), scheme.mark);
+      text(t.pAdj + " Δ = " + (dAdj >= 0.01 ? dAdj.toFixed(3) : sci(dAdj)) + " eV",
+           x0 + pw/2, y0 + ph + 32, scheme.mark, 14, "center");
+
+      // k_BT 对比
+      var pxKT = KBT / (2 * lim) * ph;
+      if (pxKT >= 2) {
+        var kx = x0 + pw * 0.05, ky = Y(0);
+        line(kx, ky - pxKT / 2, kx, ky + pxKT / 2, scheme.textMain, 3);
+        text(t.pKT, kx + 6, ky + 14, scheme.textMain, 10, "left");
+      } else {
+        text("kBT = 0.025 eV", x0 + 4, y0 + ph - 8, scheme.textSub, 14, "left");
+      }
+    }
+
+    /* ============ 主绘制 ============ */
+    function draw() {
+      var p = phys();
+      canvas.dataset.lcaoState=JSON.stringify({R:p.R,S:p.S,beta:p.beta,N:st.N,pair:[p.dEp,p.dEm],chainDomain:[-40,40],pairDomain:[-45,45]});
+      ctx.clearRect(0, 0, CW, CH);
+      var v = effView();
+      if (regPsi) {
+        if (st.top === "er") drawER(regPsi, p); else drawPsi(regPsi, p);
+      }
+      if (regLev) drawLev(regLev, p);
+      if (regChain) drawChain(regChain, p);
+      if (v !== "D" && regPsi && regLev) {
+        // 面板分隔线
+        if (regLev.x > 0) line(regLev.x, 10, regLev.x, CH - 10, scheme.grid, 1);
+        else line(10, regLev.y, CW - 10, regLev.y, scheme.grid, 1);
+      }
+      if (v === "D" && regChain) line(regChain.x, 10, regChain.x, CH - 10, scheme.grid, 1);
+      if (st.view === "D" && v !== "D") text(T().pNoDual, CW / 2, CH - 8, scheme.textSub, 10, "center");
+    }
+
+    /* ============ 状态面板 ============ */
+    function setTxt(id, s) { var el = document.getElementById(id); if (el) el.textContent = s; }
+    function updateStatus() {
+      var t = T(), p = phys(), N = st.N, beta = p.beta, ab = Math.abs(beta);
+      setTxt("s-R", p.R.toFixed(2));
+      setTxt("s-S", p.S.toFixed(3));
+      setTxt("s-beta", (beta < 0 ? "−" : "+") + Math.abs(beta).toFixed(2));
+      setTxt("s-dep", sgn(p.dEp));
+      setTxt("s-dem", sgn(p.dEm));
+      setTxt("s-asym", p.asym.toFixed(2));
+      setTxt("s-net2", sgn(p.net2));
+      setTxt("s-net4", sgn(p.net4));
+      setTxt("s-b15", "E₊ = " + p.Eabs_p.toFixed(2) + " eV，E₋ = " + p.Eabs_m.toFixed(2) + " eV");
+      setTxt("s-N", String(N));
+      var W = -4 * beta * Math.cos(Math.PI / (N + 1));
+      setTxt("s-W", W.toFixed(2) + " eV（4|β| = " + (4 * ab).toFixed(2) + "）");
+      var j0 = Math.max(1, Math.floor(N / 2)), j1 = Math.min(N, j0 + 1);
+      var dAdj = Math.abs(chainE(j1, N, beta) - chainE(j0, N, beta));
+      setTxt("s-gap", (dAdj >= 0.01 ? dAdj.toFixed(3) : sci(dAdj)) + " eV ≈ " +
+        (dAdj / KBT >= 1 ? (dAdj / KBT).toFixed(0) : (dAdj / KBT).toFixed(2)) + " k_BT");
+      setTxt("s-ext", "ΔE ≈ " + sci(4 * ab / NA, 0) + " eV");
+
+      var stage = st.nElec === 0 ? t.stEmpty : (st.nElec === 2 ? t.stH2 : t.stHe2);
+      setTxt("s-stage", stage);
+      var net = netOf(p, st.nElec);
+      var badgeEl = document.getElementById("s-badge");
+      if (badgeEl) {
+        badgeEl.textContent = st.nElec === 0 ? t.bdZero : (net < 0 ? t.bdBond : t.bdAnti);
+        badgeEl.className = "stage-badge " + (st.nElec === 0 ? "neutral" : (net < 0 ? "good" : "bad"));
+      }
+    }
+    function buildNotes() {
+      var t = T(), box = document.getElementById("s-notes");
+      if (!box) return;
+      while (box.firstChild) box.removeChild(box.firstChild);
+      [[true, t.note1], [false, t.note2], [false, t.note3], [false, t.note4], [false, t.noteAmp]].forEach(function (n, i) {
+        var d = document.createElement("div");
+        d.style.marginTop = i ? "6px" : "0";
+        if (n[0]) { var s = document.createElement("span"); s.className = "tag badge"; s.textContent = t.tagApprox; d.appendChild(s); }
+        d.appendChild(document.createTextNode(n[1]));
+        box.appendChild(d);
+      });
+    }
+
+    /* ============ 翻译 ============ */
+    function setHTML(id, s) { var el = document.getElementById(id); if (el) el.innerHTML = s; }
+    function updateTranslations() {
+      var t = T();
+      setTxt("loading", t.loading);
+      setHTML("t-title", t.title); setHTML("t-sub", t.sub);
+      setTxt("t-status", t.status);
+      setTxt("k-R", t.kR); setTxt("k-S", t.kS); setTxt("k-beta", t.kBeta);
+      setTxt("k-dep", t.kDep); setTxt("k-dem", t.kDem); setTxt("k-asym", t.kAsym);
+      setTxt("k-net2", t.kNet2); setTxt("k-net4", t.kNet4); setTxt("k-b15", t.kB15); setTxt("k-N", t.kN);
+      setTxt("k-W", t.kW); setTxt("k-gap", t.kGap); setTxt("k-ext", t.kExt);
+      setTxt("t-legBond", t.legBond); setTxt("t-legAnti", t.legAnti);
+      setTxt("t-legPa", t.legPa); setTxt("t-legPb", t.legPb); setTxt("t-legBand", t.legBand);
+      setTxt("l-view", t.lView); setTxt("l-R", t.lR); setTxt("l-SB", t.lSB);
+      setTxt("l-src", t.lSrc); setTxt("l-top", t.lTop); setTxt("l-elec", t.lElec);
+      setTxt("l-N", t.lN); setTxt("l-preset", t.lPreset);
+      setTxt("c-v1", t.cV1); setTxt("c-v2", t.cV2); setTxt("c-vD", t.cVD);
+      setTxt("c-srcR", t.cSrcR); setTxt("c-srcSB", t.cSrcSB);
+      setTxt("c-psi", t.cPsi); setTxt("c-prob", t.cProb); setTxt("c-er", t.cEr);
+      setTxt("c-e0", t.cE0); setTxt("c-e2", t.cE2); setTxt("c-e4", t.cE4);
+      setTxt("c-ph2", t.cPh2); setTxt("c-pb15", t.cPb15);
+      setHTML("s-goal", t.goal); setTxt("t-formula", t.formula);
+      buildNotes();
+      updateStatus();
+      dirty = true;
+    }
+
+    /* ============ 控件 ============ */
+    var sR = document.getElementById("slider-r"), vR = document.getElementById("val-r");
+    var sS = document.getElementById("slider-s"), vS = document.getElementById("val-s");
+    var sB = document.getElementById("slider-b"), vB = document.getElementById("val-b");
+    var sN = document.getElementById("slider-n"), vN = document.getElementById("val-n");
+
+    function syncSliderLabels() {
+      vR.textContent = st.R.toFixed(2) + " Å";
+      vS.textContent = st.Sman.toFixed(3);
+      vB.textContent = st.Bman.toFixed(2) + " eV";
+      vN.textContent = String(st.N);
+    }
+    sR.addEventListener("input", function () { st.R = parseFloat(sR.value); syncSliderLabels(); updateStatus(); dirty = true; });
+    sS.addEventListener("input", function () { st.Sman = parseFloat(sS.value); syncSliderLabels(); updateStatus(); dirty = true; });
+    sB.addEventListener("input", function () { st.Bman = parseFloat(sB.value); syncSliderLabels(); updateStatus(); dirty = true; });
+    sN.addEventListener("input", function () { st.N = parseInt(sN.value, 10); stopPlay(); syncSliderLabels(); updateStatus(); dirty = true; });
+
+    function actives(ids, on) {
+      ids.forEach(function (id) { var e = document.getElementById(id); if (e) e.classList.remove("active"); });
+      var e2 = document.getElementById(on); if (e2) e2.classList.add("active");
+    }
+    function updateDualChip() {
+      var c = document.getElementById("chip-vD");
+      if (c) c.classList.toggle("disabled", CW > 0 && CW < DUAL_MIN);
+    }
+    window.setView = function (v) {
+      vib(10); st.view = v;
+      actives(["chip-v1", "chip-v2", "chip-vD"], v === "1" ? "chip-v1" : (v === "2" ? "chip-v2" : "chip-vD"));
+      document.getElementById("sec-N").classList.toggle("hidden", v === "1");
+      handleResize(); dirty = true;
+    };
+    window.setSrc = function (s) {
+      vib(10); st.src = s;
+      actives(["chip-srcR", "chip-srcSB"], s === "R" ? "chip-srcR" : "chip-srcSB");
+      document.getElementById("sec-R").classList.toggle("hidden", s !== "R");
+      document.getElementById("sec-SB").classList.toggle("hidden", s !== "SB");
+      if (s === "SB" && st.top === "er") window.setTop("psi");
+      updateStatus(); dirty = true;
+    };
+    window.setTop = function (m) {
+      vib(10);
+      if (m === "er" && st.src !== "R") window.setSrc("R");
+      st.top = m;
+      actives(["chip-psi", "chip-prob", "chip-er"], m === "psi" ? "chip-psi" : (m === "prob" ? "chip-prob" : "chip-er"));
+      dirty = true;
+    };
+    window.setElec = function (n) {
+      vib(12); st.nElec = n;
+      actives(["chip-e0", "chip-e2", "chip-e4"], n === 0 ? "chip-e0" : (n === 2 ? "chip-e2" : "chip-e4"));
+      updateStatus(); dirty = true;
+    };
+    window.applyPreset = function (k) {
+      vib(14);
+      if (k === "h2") {
+        window.setSrc("R"); st.R = 0.74; sR.value = "0.74"; st.nElec = 2; window.setElec(2);
+      } else {
+        window.setSrc("SB"); st.Sman = 0.20; st.Bman = 3.00;
+        sS.value = "0.2"; sB.value = "3"; window.setElec(4);
+      }
+      syncSliderLabels(); updateStatus(); dirty = true;
+    };
+    function stopPlay() {
+      st.playing = false;
+      var b = document.getElementById("btn-play");
+      if (b) { b.classList.remove("on"); setHTML("t-play", "&#9654;"); }
+    }
+    window.togglePlay = function () {
+      vib(12); st.playing = !st.playing;
+      var b = document.getElementById("btn-play");
+      b.classList.toggle("on", st.playing);
+      setHTML("t-play", st.playing ? "&#10074;&#10074;" : "&#9654;");
+      if (st.playing && st.view === "1") window.setView(CW >= DUAL_MIN ? "D" : "2");
+    };
+
+    /* ============ 面板边框（移动/桌面） ============ */
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = "var(--theme-color)"; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = "var(--theme-color)"; panel.style.borderLeftColor = "var(--panel-border)"; }
+    };
+    window.addEventListener("resize", window.updatePanelBorder);
+
+    /* ============ 框架回调 ============ */
+    if (window.MSE3D) {
+      MSE3D.onLangChange = updateTranslations;
+      MSE3D.onThemeChange = function () { readScheme(); window.updatePanelBorder(); dirty = true; };
+    }
+
+    /* ============ 渲染循环（脏标记，避免逐帧分配） ============ */
+    var playAcc = 0, lastTs = 0, drawErrCount = 0;
+    function loop(ts) {
+      if (!isFinite(ts)) ts = lastTs + 16;
+      var dt = lastTs ? (ts - lastTs) / 1000 : 0;
+      lastTs = ts;
+      dt = isFinite(dt) ? Math.max(0, Math.min(dt, 0.05)) : 0;
+      if (st.playing) {
+        playAcc += dt * 26;
+        if (playAcc >= 1) {
+          var inc = Math.floor(playAcc); playAcc -= inc;
+          st.N += inc;
+          if (st.N > 200) st.N = 2;
+          sN.value = String(st.N);
+          syncSliderLabels(); updateStatus(); dirty = true;
+        }
+      }
+      if (dirty) {
+        dirty = false;
+        try { draw(); }
+        catch (e) {
+          drawErrCount++;
+          if (drawErrCount <= 3) console.error("[lcao_to_band] 渲染异常:", e);
+          if (drawErrCount === 1) {
+            ctx.clearRect(0, 0, CW, CH);
+            ctx.fillStyle = "#ff0054"; ctx.font = "13px monospace";
+            ctx.textAlign = "left"; ctx.textBaseline = "top";
+            ctx.fillText("渲染异常: " + (e.message || e), 20, 20);
+          }
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+
+    /* ============ 启动 ============ */
+    try {
+      readScheme();
+      syncSliderLabels();
+      updateTranslations();
+      window.updatePanelBorder();
+      handleResize();
+      dirty = true;
+      requestAnimationFrame(loop);
+      setTimeout(function () {
+        var l = document.getElementById("loading");
+        if (l) { l.style.opacity = "0"; setTimeout(function () { if (l.parentNode) l.remove(); }, 600); }
+      }, 300);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>&#128165; 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[lcao_to_band] 启动失败:", initErr);
+    }
+  })();
+  </script>
+
+</body>
+</html>

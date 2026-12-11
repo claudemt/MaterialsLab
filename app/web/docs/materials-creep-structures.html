@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']]},svg:{fontCache:'global'}};</script>
+  <script async src="../deps/mathjax/tex-svg.js"></script>
+<link rel="stylesheet" href="../assets/math-ui.css">
+<script defer src="../assets/math-ui.js"></script>
+
+
+
+<link rel="stylesheet" href="../assets/model-ui.css">
+</head>
+<body class="page">
+  <main class="page-shell doc-body">
+<h1 id="sec-b71c0d7da632">蠕变、梁柱、热应力与复合材料</h1>
+<h2 id="sec-d279aba430e4">高温下不能再只比较瞬时屈服强度</h2>
+<p>高温材料在恒定应力下会随时间继续变形。初生、稳态和加速蠕变通常具有不同的微观控制机制。对给定稳态区，可近似取 Norton–Arrhenius 关系</p>
+<div class="math-display">\[\dot\varepsilon=A\sigma^n\mathrm e^{-Q/(RT)}.\]</div>
+<p>取对数后得到 \(\ln\dot\varepsilon=\ln A+n\ln\sigma-Q/(RT)\)。因此固定温度拟合 \(\ln\dot\varepsilon\) 对 \(\ln\sigma\) 的斜率得到应力指数 \(n\)；固定应力拟合 \(\ln\dot\varepsilon\) 对 \(1/T\) 的斜率得到 \(-Q/R\)。若实验发现两种斜率随区间变化，说明单机制模型可能不充分。<a href="../models/12-mechanics/creep.html">蠕变参数模型</a> 只描述稳态段。</p>
+<h2 id="sec-6220ed422b33">简支梁跨中载荷：为什么截面高度重要</h2>
+<p>设一根长度 \(L\)、矩形截面宽 \(b\)、高 \(h\) 的均匀简支梁承受跨中集中力 \(F\)。绕水平中性轴的面积二次矩为</p>
+<div class="math-display">\[I=\int_{-h/2}^{h/2}y^2b\,\mathrm dy=\frac{bh^3}{12}.\]</div>
+<p>最大弯矩在跨中，\(M_{max}=FL/4\)。Euler–Bernoulli 小挠度方程 \(EI y&#x27;&#x27;=M(x)\)，对左右半跨分段积分并施加 \(y(0)=y(L)=0\) 与中点对称条件得到</p>
+<div class="math-display">\[\delta_{max}=\frac{FL^3}{48EI},\qquad
+\sigma_{max}=\frac{M_{max}(h/2)}I=\frac{FLh}{8I}.\]</div>
+<p>注意 \(\delta\propto h^{-3}\)，而 \(\sigma\propto h^{-2}\)：把截面高度增大一倍，挠度降至 \(1/8\)，最大弯曲应力降至 \(1/4\)。公式忽略剪切挠度与几何大变形。交互模型将 \(\delta_{\max}/L&gt;0.05\) 或 \(L/h&lt;10\) 的情形标记为小挠度与细长梁近似的设定显示范围之外，而非继续把外推曲线当作物理预测；这些阈值是可视化警戒标准，不是严格材料屈服判据。模型：<a href="../models/12-mechanics/beam.html">简支梁挠度</a>。</p>
+<h2 id="sec-af02544d427b">Euler 柱屈曲和材料屈服是竞争过程</h2>
+<p>受轴向压力 \(P\) 的细长直杆出现小横向位移 \(y(x)\)。小挠度下弯曲平衡给出 \(EIy&#x27;&#x27;+Py=0\)，设 \(k^2=P/(EI)\)，通解 \(y=A\sin kx+B\cos kx\)。两端铰支时 \(y(0)=y(L)=0\)，因此非零解要求 \(\sin kL=0\)，最低模态 \(kL=\pi\)，故</p>
+<div class="math-display">\[P_{cr}=\frac{\pi^2EI}{L^2}.\]</div>
+<p>矩形截面存在两个正交弯曲主轴，分别具有 \(I_x=bh^3/12\) 和 \(I_y=hb^3/12\)。若两方向的端部约束相同，最低屈曲载荷由较小者决定：</p>
+<div class="math-display">\[I_{\min}=\min(I_x,I_y),\qquad P_{cr}=\frac{\pi^2 E I_{\min}}{(KL)^2}.\]</div>
+<p>如果两个平面具有不同的侧向支承条件，则不能直接取 \(I_{\min}\)，而必须分别比较 \(\pi^2EI_x/(K_xL)^2\) 与 \(\pi^2EI_y/(K_yL)^2\)。若材料先达到 \(P/A=\sigma_y\)，便发生塑性屈服，Euler 线弹性屈曲预测不再是实际临界极限。模型：<a href="../models/12-mechanics/buckling.html">Euler 屈曲</a>。</p>
+<h2 id="sec-534f66f424f6">圆轴扭转和剪切模量</h2>
+<p>在均匀实心圆轴扭转下，扭转角沿轴线变化率 \(\mathrm d\varphi/\mathrm dx\) 对应半径 \(r\) 处剪切应变 \(\gamma=r\,\mathrm d\varphi/\mathrm dx\)。线弹性剪应力 \(\tau=G\gamma\)，再由力矩平衡 \(T=\int_A\tau r\,\mathrm dA\) 得</p>
+<div class="math-display">\[T=GJ\frac{\mathrm d\varphi}{\mathrm dx},
+\qquad J=\int_A r^2\,\mathrm dA=\frac{\pi d^4}{32}.\]</div>
+<p>于是恒定扭矩 \(T\) 作用长度 \(L\) 时有 \(\varphi=TL/(GJ)\)，表面最大剪应力 \(\tau_{max}=Td/(2J)\)。这套圆轴专有的极惯性矩公式不能原样推广至开口薄壁或非圆截面。<a href="../models/12-mechanics/torsion.html">圆轴扭转</a> 展示半径对应力的线性分布。</p>
+<h2 id="sec-6460248c8172">复合材料的上、下界</h2>
+<p>连续纤维与基体的体积分数分别为 \(V_f\) 与 \(1-V_f\)。假定界面完全粘结、两相在纵向共享相同应变 \(\varepsilon\)，则平均应力 \(\bar\sigma=V_fE_f\varepsilon+(1-V_f)E_m\varepsilon\)，从而</p>
+<div class="math-display">\[E_V=V_fE_f+(1-V_f)E_m.\]</div>
+<p>若两相串联共享相同应力，则总应变是分数加权平均，得到</p>
+<div class="math-display">\[E_R=\left(\frac{V_f}{E_f}+\frac{1-V_f}{E_m}\right)^{-1}.\]</div>
+<p>在这一维串并联理想化中，两式给出 Voigt 与 Reuss 极限；一般三维材料的上下界需对完整刚度和柔度张量处理，任意横向加载并不精确等于 Reuss 预测。两模量随体积分数变化的方向由 E_f−E_m 决定，名称“纤维”不自动意味着该相更硬。两界之差在任一纯相端点均为零，不能说差距随纤维体积分数始终扩大。模型：<a href="../models/12-mechanics/composites.html">复合材料模量</a>。</p>
+<p>两界之差可直接化为</p><div class="math-display">\[E_V-E_R=\frac{V_f(1-V_f)(E_f-E_m)^2}{(1-V_f)E_f+V_fE_m}\ge0.\]</div><p>因此界面允许扫描完整的 \(0\le V_f\le1\) 以检查纯相极限，不能将其解释为所有体积分数都可按同一种纤维工艺制造。</p>
+<h2 id="sec-3de3b2b7dc61">热应变与固定端反作用力</h2>
+<p>一维弹性热应变可写为 \(\varepsilon_{th}=\alpha\Delta T\)。若杆两端可自由移动，则总应变等于热应变，弹性应力为零；若两端完全刚性固定，则总应变为零：</p>
+<div class="math-display">\[0=\varepsilon_{total}=\frac\sigma E+\alpha\Delta T
+\quad\Longrightarrow\quad \sigma=-E\alpha\Delta T.\]</div>
+<p>温升时反作用力表现为压应力，这种约束应力可能导致屈服或高温应力松弛，因此线弹性结果属于初始状态近似。模型：<a href="../models/12-mechanics/thermal_stress.html">约束热应力</a>。</p>
+  </main>
+  <script src="../assets/theme.js"></script>
+</body>
+</html>

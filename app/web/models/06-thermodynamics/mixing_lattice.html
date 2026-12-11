@@ -1,0 +1,946 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+<style>/* ========================================================
+       混合熵与焓的棋盘 · 模型专属样式（纯 Canvas 2D）
+       --------------------------------------------------------
+       物理口径（全部对齐第 6 章 6.3 节）：
+         Ω = ε_AB − (ε_AA+ε_BB)/2           式 eq:omega_param（每键交换能）
+         摩尔相互作用参数 = z·N_A·Ω          式 eq:regular_H_raw
+         ΔH_mix = Ω x_A x_B                  （随机混合近似，Ω 取摩尔值）
+         ΔS_mix = −R Σ x_i ln x_i            式 eq:mix_entropy_molar
+         ΔG_mix = Ω x_A x_B + RT Σ x_i ln x_i 式 eq:regular_solution_preview
+         平均场 T_c = |Ω| / 2R               式 eq:critical_temp_ch7 / eq:BW_G
+         二维方格严格解 T_c = 0.5673 × |Ω|/2R（昂萨格 1944，常数写死）
+       棋盘上的量是"实测量"（由实际键计数得到），面板右列是"模型量"。
+       ======================================================== */
+
+    :root {
+      --c-A: #38bdf8;        /* 组元 A */
+      --c-B: #f59e0b;        /* 组元 B */
+      --c-C: #10b981;
+      --c-D: #f472b6;
+      --c-E: #a78bfa;
+      --c-bond: rgba(248,250,252,0.55);
+      --c-meas: #22d3ee;     /* 实测量 */
+      --c-model: #a78bfa;    /* 模型量 */
+      --theme-color: var(--c-meas);
+    }
+.light-theme {
+      --c-A: #0369a1;
+      --c-B: #b45309;
+      --c-C: #047857;
+      --c-D: #be185d;
+      --c-E: #6d28d9;
+      --c-bond: rgba(15,23,42,0.45);
+      --c-meas: #0891b2;
+      --c-model: #7c3aed;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      grid-template-rows: min-content minmax(0, 1fr) minmax(0, auto);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.stage-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.stage-name { font-size: 18px; font-weight: 900; color: var(--text-main); line-height: 1.25; }
+.stage-badge { font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--panel-border); color: var(--text-sub); white-space: nowrap; }
+.stage-badge.sep { color: var(--c-B); border-color: var(--c-B); background: rgba(245,158,11,0.10); }
+.stage-badge.ord { color: var(--c-C); border-color: var(--c-C); background: rgba(16,185,129,0.10); }
+.stage-badge.rnd { color: var(--c-meas); border-color: var(--c-meas); background: rgba(34,211,238,0.10); }
+.stage-badge.warn { color: var(--semantic-danger); border-color: var(--semantic-danger); background: rgba(239,68,68,0.10); }
+.goal { font-size: 12px; line-height: 1.55; color: var(--text-sub); background: rgba(128,128,128,0.10); border-left: 3px solid var(--theme-color); border-radius: var(--radius-sm); padding: 8px 10px; }
+.goal b { color: var(--text-main); }
+.block { border: 1px solid var(--panel-border); border-radius: var(--radius-sm); padding: 8px 10px; }
+.block.meas { border-left: 3px solid var(--c-meas); }
+.block.model { border-left: 3px solid var(--c-model); }
+.block-h { font-size: 12px; font-weight: 800; letter-spacing: .05em; margin-bottom: 5px; }
+.block.meas .block-h { color: var(--c-meas); }
+.block.model .block-h { color: var(--c-model); }
+.rd { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 12px; align-items: baseline; }
+.rd .k { color: var(--text-muted); white-space: nowrap; }
+.rd .v { color: var(--text-main); font-family: var(--font-mono); font-weight: 700; text-align: right; word-break: break-word; }
+.note { font-size: 12px; line-height: 1.5; color: var(--text-muted); margin-top: 5px; }
+.formula-strip { font-family: var(--font-mono); font-size: 12px; line-height: 1.7; color: var(--text-sub); word-break: break-word; }
+.badge { display: inline-block; font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--panel-border); color: var(--text-muted); vertical-align: middle; margin: 0 4px; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 6px 12px; padding-top: 2px; }
+.xlink { display: inline-flex; align-items: center; align-self: flex-start; min-height: 40px; box-sizing: border-box; margin-top: 2px; font-size: 12.5px; font-weight: 700; color: var(--accent); text-decoration: none; border: 1px dashed var(--accent); border-radius: var(--radius-sm); padding: 8px 12px; }
+.xlink:hover { background: var(--accent-soft); }
+#board-wrapper { grid-column: 1 / 2; grid-row: 1 / 3; position: relative; border-radius: var(--radius-lg); overflow: hidden; background: var(--canvas-bg); box-shadow: var(--canvas-shadow); min-height: 0; }
+#render-canvas { display: block; width: 100%; height: 100%; }
+.ctrl-section { flex: 1 1 210px; min-width: 190px; }
+.tick-rail { position: relative; height: 24px; margin: -6px 101px 0 35px; }
+.tick { position: absolute; top: 0; transform: translateX(-50%); font-size: 9px; font-weight: 800; white-space: nowrap; }
+.tick::before { content: ""; position: absolute; left: 50%; top: -3px; width: 1px; height: 5px; background: currentColor; }
+.tick.mf { color: var(--c-model); }
+.tick.ex { color: var(--c-meas); top: 12px; }
+/* 桌面端控件区横跨整行：「更多参数」展开后三组并排，不把棋盘挤矮 */
+    @media (min-width: 901px) {
+      #controls-bottom > .mp-adv-box > .ctrl-section { display: inline-block; vertical-align: top; width: calc(33.333% - 14px); min-width: 0; margin-right: 20px; }
+      #controls-bottom > .mp-adv-box > .ctrl-section:last-child { margin-right: 0; }
+    }
+@media (max-width: 900px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+/* 画布优先：棋盘 + 键占比条竖排，64vh 才放得下 40×40 棋盘与三行读数；状态面板放在最后，整页滚动 */
+      #board-wrapper { flex: 1 1 auto; min-height: 64vh; order: 1; }
+.ctrl-section { flex: 1 1 100%; }
+.stage-name { font-size: 16px; }
+.rd { font-size: 12.5px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">棋盘初始化中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">混合熵与焓的棋盘</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+      <div class="stage-row">
+        <span class="stage-name" id="s-stage">分相中</span>
+        <span class="stage-badge sep" id="s-badge" data-no-math="1">\(\Omega\) &gt; 0</span>
+      </div>
+
+      <div class="goal" id="s-goal"><b>看什么：</b>拖 \(\Omega\) 与 T 过临界点，看同一模型长出有序与分相，并量出随机混合近似何时失效。</div>
+
+      
+      <div class="rd">
+        <span class="k" id="k-tcmf" style="color:var(--c-model)">平均场 T<sub>c</sub></span><span class="v" id="s-tcmf">1203 K</span>
+        <span class="k" id="k-tcex" style="color:var(--c-meas)">棋盘 T<sub>c</sub></span><span class="v" id="s-tcex">682 K</span>
+      </div>
+
+      <div class="block meas mp-fold">
+        <div class="block-h" id="t-meas">实测（键计数）</div>
+        <div class="rd">
+          <span class="k" id="k-pab">异种键 P<sub>AB</sub></span><span class="v" id="s-pab">0.500</span>
+          <span class="k" id="k-dh">\(\Delta H\)<sub>mix</sub></span><span class="v" id="s-dh">5.00 kJ/mol</span>
+          <span class="k" id="k-alpha">短程有序 \(\alpha\)</span><span class="v" id="s-alpha">0.00</span>
+          <span class="k" id="k-mcs">MCS</span><span class="v" id="s-mcs">0</span>
+        </div>
+        <div class="note" id="t-alpha-note">\(\alpha = 1 - P\)<sub>AB</sub>/P<sub>AB</sub><sup>rand</sup>（Warren–Cowley 定义）。\(\alpha\) &gt; 0 同类抱团，\(\alpha\) &lt; 0 异类相邻（有序），\(\alpha\) \(\approx\) 0 才是随机混合。</div>
+      </div>
+
+      <div class="block model mp-fold">
+        <div class="block-h" id="t-model">模型（随机混合）</div>
+        <div class="rd">
+          <span class="k" id="k-dhm">\(\Delta H\)<sub>mix</sub></span><span class="v" id="s-dhm">5.00 kJ/mol</span>
+          <span class="k" id="k-ds">\(\Delta S\)<sub>mix</sub></span><span class="v" id="s-ds">5.76 J/(mol·K)</span>
+          <span class="k" id="k-tds">−T\(\Delta S\)<sub>mix</sub></span><span class="v" id="s-tds">−3.46 kJ/mol</span>
+          <span class="k" id="k-dg">\(\Delta G\)<sub>mix</sub></span><span class="v" id="s-dg">1.54 kJ/mol</span>
+        </div>
+        <div class="formula-strip" id="t-formula">\(\Delta H\)<sub>mix</sub> \(= \Omega x\)<sub>A</sub>x<sub>B</sub>　\(\Delta S\)<sub>mix</sub> \(= -R\Sigma x\)<sub>i</sub>lnx<sub>i</sub>　\(\Delta G\)<sub>mix</sub> \(= \Delta H\)<sub>mix</sub> − T\(\Delta S\)<sub>mix</sub><br>\(\Omega\) 取摩尔值 zN<sub>A</sub>\(\Omega\)　平均场 T<sub>c</sub> = |\(\Omega\)|/2R　棋盘 T<sub>c</sub> = 0.567×|\(\Omega\)|/2R</div>
+      </div>
+
+      <div class="block mp-fold">
+        <div class="block-h" id="t-tc" style="color:var(--text-sub)">临界温度 T<sub>c</sub></div>
+        <div class="rd">
+          <span class="k" id="k-z">z / 每键 \(\omega\)</span><span class="v" id="s-z">4 / 51.8 meV</span>
+        </div>
+        <div class="note" id="t-tc-note">平均场 T<sub>c</sub>=\(\Omega\)/2R 比二维方格严格解（昂萨格 1944）高 76%，高估的正是被随机混合近似抹掉的短程有序，与 \(\alpha\) 互为佐证；布拉格–威廉斯即伊辛模型的平均场解。</div>
+      </div>
+
+      <div class="legend-row">
+        <div class="legend-item"><div class="dot" id="lg-a" style="background:var(--c-A)"></div><span id="t-legA">组元 A</span></div>
+        <div class="legend-item"><div class="dot" id="lg-b" style="background:var(--c-B)"></div><span id="t-legB">组元 B</span></div>
+        <div class="legend-item"><div class="dot" style="background:var(--c-meas)"></div><span id="t-legMeas">实测</span></div>
+        <div class="legend-item"><div class="dot" style="background:var(--c-model)"></div><span id="t-legModel">模型</span></div>
+      </div>
+
+      <div class="note" id="t-caveat">棋盘为二维方格（z = 4），低于真实 fcc/bcc 的配位数；有序态图样对应 B2 的 {100} 面；近邻交换为动力学<span class="badge">示意</span>，不代表真实扩散时标。</div>
+      
+      <div class="note" id="t-hea">五元等原子：所有异种对取同一个 \(\Omega\)（示意·等相互作用简化）；真实高熵合金是 \(\omega_{ij}\) 矩阵。</div>
+      
+      <a class="xlink mp-fold" href="regular_solution_Gx.html" id="t-xlink">→ 同参数的 G-x 曲线</a>
+    </div>
+
+    <div id="board-wrapper">
+      <canvas id="render-canvas"></canvas>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-x">成分 x<sub>B</sub>（改后重新布点）</div>
+        <div class="slider-item" id="row-x">
+          <span class="lab">\(x_{B}\)</span>
+          <input type="range" id="slider-x" min="0.05" max="0.95" step="0.01" value="0.5" aria-label="x_B">
+          <span class="val-display" id="val-x">0.50</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-om">相互作用参数 \(\Omega\)</div>
+        <div class="slider-item">
+          <span class="lab">\(\Omega\)</span>
+          <input type="range" id="slider-om" min="-30" max="30" step="0.5" value="20" aria-label="Omega">
+          <span class="val-display" id="val-om">+20.0 kJ/mol</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-t">温度 T</div>
+        <div class="slider-item">
+          <span class="lab">T</span>
+          <input type="range" id="slider-t" min="100" max="2000" step="10" value="600" aria-label="T">
+          <span class="val-display" id="val-t">600 K</span>
+        </div>
+        <div class="tick-rail" id="tick-rail">
+          <span class="tick ex" id="tick-ex" style="left:0%">T<sub>c</sub> 棋盘</span>
+          <span class="tick mf" id="tick-mf" style="left:0%">T<sub>c</sub> 平均场</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-sp">演化速度</div>
+        <div class="slider-item">
+          <span class="lab">v</span>
+          <input type="range" id="slider-sp" min="1" max="24" step="1" value="6" aria-label="speed">
+          <span class="val-display" id="val-sp">6 MCS/帧</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-act">运行控制</div>
+        <div class="chip-row">
+          <div class="chip run active" id="chip-run" onclick="toggleRun()"><span id="c-run">⏸ 暂停</span></div>
+          <div class="chip quench" id="chip-quench" onclick="doQuench()"><span id="c-quench">❄ 淬火</span></div>
+          <div class="chip" id="chip-reset" onclick="doReset()"><span id="c-reset">↺ 随机重置</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-view">显示与组元</div>
+        <div class="chip-row">
+          <div class="chip" id="chip-bond" onclick="toggleBond()"><span id="c-bond">异种键描边</span></div>
+          <div class="chip" id="chip-n2" onclick="setComp(2)"><span id="c-n2">二元</span></div>
+          <div class="chip" id="chip-n5" onclick="setComp(5)"><span id="c-n5">五元等原子</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+"use strict";
+/* =======================================================================
+   混合熵与焓的棋盘 · mixing_lattice
+   Metropolis + Kawasaki（近邻交换，成分守恒）on 40×40 周期性方格
+   ======================================================================= */
+
+var LANG = {
+  zh: {
+    loading: "棋盘初始化中...",
+    title: "混合熵与焓的棋盘",status: "当前状态",
+    goal: "<b>看什么：</b>拖 Ω 与 T 过临界点，看同一模型长出有序与分相，并量出随机混合近似何时失效。",
+    meas: "实测（键计数）",
+    model: "模型（随机混合）",
+    kPab: "异种键 P<sub>AB</sub>",
+    kDh: "ΔH<sub>mix</sub>",
+    kAlpha: "短程有序 α",
+    kMcs: "MCS",
+    alphaNote: "α = 1 − P<sub>AB</sub>/P<sub>AB</sub><sup>rand</sup>（Warren–Cowley 定义）。α &gt; 0 同类抱团，α &lt; 0 异类相邻（有序），α ≈ 0 才是随机混合。",
+    kDhm: "ΔH<sub>mix</sub>",
+    kDs: "ΔS<sub>mix</sub>",
+    kTds: "−TΔS<sub>mix</sub>",
+    kDg: "ΔG<sub>mix</sub>",
+    formula: "ΔH<sub>mix</sub> = Ω x<sub>A</sub>x<sub>B</sub>　ΔS<sub>mix</sub> = −RΣx<sub>i</sub>lnx<sub>i</sub>　ΔG<sub>mix</sub> = ΔH<sub>mix</sub> − TΔS<sub>mix</sub><br>Ω 取摩尔值 zN<sub>A</sub>Ω　平均场 T<sub>c</sub> = |Ω|/2R　棋盘 T<sub>c</sub> = 0.567×|Ω|/2R",
+    tcTitle: "临界温度 T<sub>c</sub>",
+    kTcmf: "平均场 T<sub>c</sub>",
+    kTcex: "棋盘 T<sub>c</sub>",
+    kZ: "z / 每键 ω",
+    tcNote: "平均场 T<sub>c</sub>=Ω/2R 比二维方格严格解（昂萨格 1944）高 76%，高估的正是被随机混合近似抹掉的短程有序，与 α 互为佐证；布拉格–威廉斯即伊辛模型的平均场解。",
+    legA: "组元 A", legB: "组元 B", legMeas: "实测", legModel: "模型",
+    xlink: "→ 同参数的 G-x 曲线",
+    caveat: "棋盘为二维方格（z = 4），低于真实 fcc/bcc 的配位数；有序态图样对应 B2 的 {100} 面；近邻交换为动力学<span class=\"badge\">示意</span>，不代表真实扩散时标。",
+    lX: "成分 x<sub>B</sub>（改后重新布点）",
+    lOm: "相互作用参数 Ω",
+    lT: "温度 T", lSp: "演化速度", lAct: "运行控制", lView: "显示与组元",
+    uOm: " kJ/mol", uT: " K", uSp: " MCS/帧",
+    cRun: "⏸ 暂停", cRunOff: "▶ 运行", cQuench: "❄ 淬火", cReset: "↺ 随机重置",
+    cBond: "异种键描边", cN2: "二元", cN5: "五元等原子",
+    tkMf: "T<sub>c</sub> 平均场", tkEx: "T<sub>c</sub> 棋盘",
+    stSep: "分相中", stSepGap: "两 T<sub>c</sub> 之间·未分相",
+    stOrd: "有序化", stOrdGap: "两 T<sub>c</sub> 之间·未有序",
+    stRandom: "随机固溶", stIdeal: "理想溶液",
+    stFrozen: "动力学冻结",
+    bdSep: "Ω > 0 同类相吸", bdOrd: "Ω &lt; 0 异类相吸", bdRnd: "T > T_c·熵主导", bdIdeal: "Ω ≈ 0·ΔH_mix = 0", bdFrozen: "非平衡·交换几乎全拒",
+    cvTitle: "异种（A–B）键占比",
+    cvMeas: "实测计数", cvRand: "随机混合预测",
+    cvAlpha: "短程有序 α",
+    cvA0: "≈ 0：随机混合近似成立", cvAp: "> 0：同类抱团，近似高估了 A–B 键", cvAm: "< 0：异类相邻，出现短程有序",
+    cvMcs: "MCS", cvPaused: "已暂停",
+    hea: "五元等原子：所有异种对取同一个 Ω（示意·等相互作用简化）；真实高熵合金是 ω_ij 矩阵。",
+    heaS: "ΔS_mix = R ln5 ≈ 13.4 J/(mol·K)",
+    quenched: "已淬火：T→100 K，高温组态被冻住（亚稳态的原子级注解）。"
+  },
+  en: {
+    loading: "Initialising lattice...",
+    title: "Mixing Entropy vs Enthalpy Lattice",status: "Current state",
+    goal: "<b>Look for:</b> drag Ω and T across the critical point — one model grows both ordering and separation, and α measures where random mixing fails.",
+    meas: "Measured (bond count)",
+    model: "Model (random mixing)",
+    kPab: "Unlike P<sub>AB</sub>",
+    kDh: "ΔH<sub>mix</sub>",
+    kAlpha: "SRO α",
+    kMcs: "MCS",
+    alphaNote: "α = 1 − P<sub>AB</sub>/P<sub>AB</sub><sup>rand</sup> (Warren–Cowley). α &gt; 0 clustering, α &lt; 0 ordering, α ≈ 0 truly random.",
+    kDhm: "ΔH<sub>mix</sub>",
+    kDs: "ΔS<sub>mix</sub>",
+    kTds: "−TΔS<sub>mix</sub>",
+    kDg: "ΔG<sub>mix</sub>",
+    formula: "ΔH<sub>mix</sub> = Ω x<sub>A</sub>x<sub>B</sub>　ΔS<sub>mix</sub> = −RΣx<sub>i</sub>lnx<sub>i</sub>　ΔG<sub>mix</sub> = ΔH<sub>mix</sub> − TΔS<sub>mix</sub><br>Ω is molar, zN<sub>A</sub>Ω　mean-field T<sub>c</sub> = |Ω|/2R　lattice T<sub>c</sub> = 0.567×|Ω|/2R",
+    tcTitle: "Critical temperature T<sub>c</sub>",
+    kTcmf: "Mean-field T<sub>c</sub>",
+    kTcex: "Lattice T<sub>c</sub>",
+    kZ: "z / bond ω",
+    tcNote: "The mean-field T<sub>c</sub>=Ω/2R overestimates the exact 2D square-lattice value (Onsager 1944) by 76% — exactly the short-range order that random mixing throws away, corroborated by α; Bragg–Williams is the mean-field solution of the Ising model.",
+    legA: "Species A", legB: "Species B", legMeas: "Measured", legModel: "Model",
+    xlink: "→ G-x curve, same parameters",
+    caveat: "Square lattice (z = 4), lower than real fcc/bcc; the ordered pattern is the {100} plane of B2; nearest-neighbour exchange is<span class=\"badge\">schematic</span>kinetics, not a real diffusion timescale.",
+    lX: "Composition x<sub>B</sub> (re-seeds)",
+    lOm: "Interaction Ω",
+    lT: "Temperature T", lSp: "Speed", lAct: "Run control", lView: "Display & components",
+    uOm: " kJ/mol", uT: " K", uSp: " MCS/frame",
+    cRun: "⏸ Pause", cRunOff: "▶ Run", cQuench: "❄ Quench", cReset: "↺ Re-seed",
+    cBond: "Unlike-bond edges", cN2: "Binary", cN5: "5-component",
+    tkMf: "T<sub>c</sub> mean field", tkEx: "T<sub>c</sub> lattice",
+    stSep: "Phase separating", stSepGap: "Between the two T<sub>c</sub> · not separated",
+    stOrd: "Ordering", stOrdGap: "Between the two T<sub>c</sub> · not ordered",
+    stRandom: "Random solution", stIdeal: "Ideal solution",
+    stFrozen: "Kinetically frozen",
+    bdSep: "Ω > 0 like attracts like", bdOrd: "Ω &lt; 0 unlike attracts", bdRnd: "T > T_c · entropy wins", bdIdeal: "Ω ≈ 0 · ΔH_mix = 0", bdFrozen: "non-equilibrium · swaps rejected",
+    cvTitle: "Unlike (A–B) bond fraction",
+    cvMeas: "Counted", cvRand: "Random-mixing prediction",
+    cvAlpha: "Short-range order α",
+    cvA0: "≈ 0: random mixing holds", cvAp: "> 0: clustering, prediction too high", cvAm: "< 0: unlike neighbours, short-range order",
+    cvMcs: "MCS", cvPaused: "PAUSED",
+    hea: "5-component: every unlike pair shares one Ω (schematic · equal-interaction simplification). Real HEAs need a full ω_ij matrix.",
+    heaS: "ΔS_mix = R ln5 ≈ 13.4 J/(mol·K)",
+    quenched: "Quenched: T→100 K, the high-temperature configuration is frozen in (atomic footnote to metastability)."
+  }
+};
+var curLang = "zh";
+var T = LANG.zh;
+
+/* ---------- 物理常数与几何 ---------- */
+var R_GAS = 8.314;          // J/(mol·K)，教材 eq:gas_constant
+var NA = 6.02214076e23;
+var Z_COORD = 4;            // 二维方格最近邻配位数
+var ONSAGER = 0.5673;       // 二维方格严格解 / 平均场 = 2/(ln(1+√2)·4) 之比
+var L = 40, N = L * L;
+
+/* ---------- 状态 ---------- */
+var st = {
+  xB: 0.5, om: 20, temp: 600, speed: 6,
+  ncomp: 2, running: true, showBond: false,
+  mcs: 0, quenchMsg: 0, acc: 1
+};
+var site = new Int8Array(N);
+var nbr = new Int32Array(N * 4);
+var cnt = new Float64Array(8);   // 各组元计数
+var canvas, ctx, cw = 0, chh = 0, dpr = 1;
+var COL = {};
+var FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+var MONO = '"SF Mono", Menlo, Consolas, "Courier New", monospace';
+var meas = { pab: 0, rand: 0, alpha: 0, dh: 0 };
+
+/* ---------- 邻居表 ---------- */
+function buildNbr() {
+  for (var y = 0; y < L; y++) {
+    for (var x = 0; x < L; x++) {
+      var i = y * L + x, b = i * 4;
+      nbr[b] = y * L + ((x + 1) % L);
+      nbr[b + 1] = y * L + ((x + L - 1) % L);
+      nbr[b + 2] = ((y + 1) % L) * L + x;
+      nbr[b + 3] = ((y + L - 1) % L) * L + x;
+    }
+  }
+}
+
+/* ---------- 布点（成分守恒的随机排布） ---------- */
+function seed() {
+  var i, k;
+  if (st.ncomp === 2) {
+    var nB = Math.round(N * st.xB);
+    for (i = 0; i < N; i++) site[i] = i < nB ? 1 : 0;
+  } else {
+    var per = Math.floor(N / st.ncomp);
+    for (i = 0; i < N; i++) {
+      k = Math.floor(i / per);
+      site[i] = k >= st.ncomp ? st.ncomp - 1 : k;
+    }
+  }
+  // Fisher–Yates 洗牌
+  for (i = N - 1; i > 0; i--) {
+    var j = (Math.random() * (i + 1)) | 0;
+    var t = site[i]; site[i] = site[j]; site[j] = t;
+  }
+  recount();
+  st.mcs = 0;
+}
+
+function recount() {
+  var i;
+  for (i = 0; i < 8; i++) cnt[i] = 0;
+  for (i = 0; i < N; i++) cnt[site[i]]++;
+}
+
+/* ---------- Metropolis / Kawasaki ---------- */
+function localUnlike(i, j) {
+  var c = 0, si = site[i], sj = site[j], b = i * 4, d;
+  for (d = 0; d < 4; d++) if (site[nbr[b + d]] !== si) c++;
+  b = j * 4;
+  for (d = 0; d < 4; d++) if (site[nbr[b + d]] !== sj) c++;
+  return c;
+}
+
+function mcSweep() {
+  // u = Ω_molar / (z R T)：每根异种键在 kT 单位下的能量
+  var u = (st.om * 1000) / (Z_COORD * R_GAS * Math.max(st.temp, 1));
+  var acc = 0, tried = 0, k, i, j, c0, c1, dN, tmp;
+  for (k = 0; k < N; k++) {
+    i = (Math.random() * N) | 0;
+    j = nbr[i * 4 + ((Math.random() * 4) | 0)];
+    if (site[i] === site[j]) continue;
+    tried++;
+    c0 = localUnlike(i, j);
+    tmp = site[i]; site[i] = site[j]; site[j] = tmp;
+    c1 = localUnlike(i, j);
+    dN = c1 - c0;
+    if (dN * u <= 0 || Math.random() < Math.exp(-dN * u)) {
+      acc++;
+    } else {
+      tmp = site[i]; site[i] = site[j]; site[j] = tmp;
+    }
+  }
+  st.mcs++;
+  if (tried > 0) st.acc = st.acc * 0.8 + (acc / tried) * 0.2;
+}
+
+/* ---------- 实测量统计 ---------- */
+function measure() {
+  var unlike = 0, i, x, y, s;
+  for (y = 0; y < L; y++) {
+    for (x = 0; x < L; x++) {
+      i = y * L + x; s = site[i];
+      if (site[y * L + ((x + 1) % L)] !== s) unlike++;
+      if (site[((y + 1) % L) * L + x] !== s) unlike++;
+    }
+  }
+  var totalBonds = N * Z_COORD / 2;
+  meas.pab = unlike / totalBonds;
+  var sumSq = 0;
+  for (i = 0; i < st.ncomp; i++) { var xi = cnt[i] / N; sumSq += xi * xi; }
+  meas.rand = 1 - sumSq;                       // 二元时即 2 x_A x_B
+  meas.alpha = meas.rand > 1e-9 ? 1 - meas.pab / meas.rand : 0;
+  // ΔH_mix(实测, 摩尔) = (N_unlike / N) · Ω / z   —— 由 ΔH = N_AB·ω 与 Ω = z N_A ω 得
+  meas.dh = (unlike / N) * st.om / Z_COORD;
+}
+
+/* ---------- 模型量 ---------- */
+function modelQty() {
+  var dS = 0, i;
+  for (i = 0; i < st.ncomp; i++) {
+    var xi = cnt[i] / N;
+    if (xi > 1e-12) dS -= R_GAS * xi * Math.log(xi);
+  }
+  var sumSq = 0;
+  for (i = 0; i < st.ncomp; i++) { var x2 = cnt[i] / N; sumSq += x2 * x2; }
+  var dH = st.om * (1 - sumSq) / 2;            // 二元时 = Ω x_A x_B
+  var tds = -st.temp * dS / 1000;
+  return { dS: dS, dH: dH, tds: tds, dG: dH + tds };
+}
+
+/* ---------- 配色（切主题后重读） ---------- */
+function readColors() {
+  var cs = getComputedStyle(document.body);
+  function g(n, f) { var v = cs.getPropertyValue(n).trim(); return v || f; }
+  COL.sp = [g("--c-A", "#38bdf8"), g("--c-B", "#f59e0b"), g("--c-C", "#10b981"),
+            g("--c-D", "#f472b6"), g("--c-E", "#a78bfa")];
+  COL.main = g("--text-main", "#f8fafc");
+  COL.sub = g("--text-sub", "#94a3b8");
+  COL.muted = g("--text-muted", "#64748b");
+  COL.border = g("--panel-border", "rgba(255,255,255,0.08)");
+  COL.bond = g("--c-bond", "rgba(255,255,255,0.5)");
+  COL.meas = g("--c-meas", "#22d3ee");
+  COL.model = g("--c-model", "#a78bfa");
+  COL.danger = g("--semantic-danger", "#ef4444");
+}
+
+/* ---------- 画布尺寸 ---------- */
+function resize() {
+  var w = canvas.parentElement.clientWidth, h = canvas.parentElement.clientHeight;
+  if (w < 10 || h < 10) return;
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cw = w; chh = h;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+/* ---------- 绘制 ---------- */
+function draw() {
+  if (!ctx || cw < 10) return;
+  ctx.clearRect(0, 0, cw, chh);
+  var pad = 12;
+  var wide = cw > 700 && cw / chh > 1.05;
+  var bx, by, bs, px, py, pw, ph;
+
+  if (wide) {
+    bs = Math.min(chh - 2 * pad, (cw - 3 * pad) * 0.66);
+    bx = pad; by = (chh - bs) / 2;
+    px = bx + bs + pad; py = pad; pw = cw - px - pad; ph = chh - 2 * pad;
+  } else {
+    // 窄屏：棋盘在上、键占比条在下；条区留够三行读数（标题 + 两条 + α），不够就让棋盘让位
+    var barH = Math.max(112, Math.min(170, chh * 0.34));
+    bs = Math.min(cw - 2 * pad, chh - barH - 2 * pad);
+    if (bs < 60) bs = Math.max(60, cw - 2 * pad);
+    bx = (cw - bs) / 2; by = pad;
+    px = pad; py = by + bs + 8; pw = cw - 2 * pad; ph = chh - py - pad;
+  }
+
+  drawBoard(bx, by, bs);
+  drawPanel(px, py, pw, ph, wide);
+}
+
+function drawBoard(bx, by, bs) {
+  var cell = bs / L, i, x, y;
+  ctx.save();
+  // 背景
+  ctx.fillStyle = COL.border;
+  ctx.fillRect(bx - 1, by - 1, bs + 2, bs + 2);
+  for (y = 0; y < L; y++) {
+    var yy = by + y * cell;
+    for (x = 0; x < L; x++) {
+      i = y * L + x;
+      ctx.fillStyle = COL.sp[site[i]];
+      ctx.fillRect(bx + x * cell, yy, cell + 0.6, cell + 0.6);
+    }
+  }
+  // 异种键描边
+  if (st.showBond && cell > 3) {
+    ctx.beginPath();
+    for (y = 0; y < L; y++) {
+      for (x = 0; x < L; x++) {
+        i = y * L + x;
+        var s = site[i];
+        if (site[y * L + ((x + 1) % L)] !== s && x < L - 1) {
+          ctx.moveTo(bx + (x + 1) * cell, by + y * cell);
+          ctx.lineTo(bx + (x + 1) * cell, by + (y + 1) * cell);
+        }
+        if (site[((y + 1) % L) * L + x] !== s && y < L - 1) {
+          ctx.moveTo(bx + x * cell, by + (y + 1) * cell);
+          ctx.lineTo(bx + (x + 1) * cell, by + (y + 1) * cell);
+        }
+      }
+    }
+    ctx.strokeStyle = COL.bond;
+    ctx.lineWidth = Math.max(0.7, cell * 0.10);
+    ctx.stroke();
+  }
+  // 角标：MCS / 暂停
+  ctx.font = "700 11px " + MONO;
+  ctx.textAlign = "left"; ctx.textBaseline = "top";
+  var tag = T.cvMcs + " " + st.mcs + (st.running ? "" : "  ·  " + T.cvPaused);
+  var tw = ctx.measureText(tag).width;
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.fillRect(bx + 5, by + 5, tw + 12, 19);
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillText(tag, bx + 11, by + 10);
+  ctx.restore();
+}
+
+function drawPanel(px, py, pw, ph, wide) {
+  if (pw < 60 || ph < 40) return;
+  ctx.save();
+  ctx.textBaseline = "top";
+  var yy = py;
+
+  ctx.font = "800 11.5px " + FONT;
+  ctx.fillStyle = COL.sub;
+  ctx.textAlign = "left";
+  wrapText(T.cvTitle, px, yy, pw, 15);
+  yy += (measureLines(T.cvTitle, pw, "800 11.5px " + FONT) * 15) + 10;
+
+  var barW = pw;
+  var barH = wide ? 24 : 20;
+  var maxV = Math.max(0.05, Math.max(meas.pab, meas.rand) * 1.18);
+
+  // 实测条
+  ctx.font = "700 11px " + FONT;
+  ctx.fillStyle = COL.meas;
+  ctx.fillText(T.cvMeas, px, yy); yy += 15;
+  ctx.fillStyle = "rgba(128,128,128,0.16)";
+  ctx.fillRect(px, yy, barW, barH);
+  ctx.fillStyle = COL.meas;
+  ctx.fillRect(px, yy, barW * (meas.pab / maxV), barH);
+  ctx.font = "800 12px " + MONO;
+  ctx.fillStyle = COL.main;
+  ctx.textAlign = "right";
+  ctx.fillText(meas.pab.toFixed(3), px + barW - 6, yy + (barH - 12) / 2);
+  ctx.textAlign = "left";
+  yy += barH + 10;
+
+  // 随机混合预测条
+  ctx.font = "700 11px " + FONT;
+  ctx.fillStyle = COL.model;
+  ctx.fillText(T.cvRand, px, yy); yy += 15;
+  ctx.fillStyle = "rgba(128,128,128,0.16)";
+  ctx.fillRect(px, yy, barW, barH);
+  ctx.fillStyle = COL.model;
+  ctx.globalAlpha = 0.45;
+  ctx.fillRect(px, yy, barW * (meas.rand / maxV), barH);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = COL.model; ctx.lineWidth = 1.5;
+  ctx.strokeRect(px + 0.5, yy + 0.5, barW * (meas.rand / maxV) - 1, barH - 1);
+  ctx.font = "800 12px " + MONO;
+  ctx.fillStyle = COL.main;
+  ctx.textAlign = "right";
+  ctx.fillText(meas.rand.toFixed(3), px + barW - 6, yy + (barH - 12) / 2);
+  ctx.textAlign = "left";
+  yy += barH + 14;
+
+  // α
+  var aCol = Math.abs(meas.alpha) < 0.05 ? COL.sub : (meas.alpha > 0 ? COL.sp[1] : COL.sp[2]);
+  ctx.font = "700 11px " + FONT;
+  ctx.fillStyle = COL.muted;
+  ctx.fillText(T.cvAlpha, px, yy);
+  ctx.font = "900 20px " + MONO;
+  ctx.fillStyle = aCol;
+  ctx.textAlign = "right";
+  ctx.fillText((meas.alpha >= 0 ? "+" : "") + meas.alpha.toFixed(3), px + barW, yy - 5);
+  ctx.textAlign = "left";
+  yy += 22;
+  ctx.font = "600 10.5px " + FONT;
+  ctx.fillStyle = COL.muted;
+  var atxt = Math.abs(meas.alpha) < 0.05 ? T.cvA0 : (meas.alpha > 0 ? T.cvAp : T.cvAm);
+  wrapText(atxt, px, yy, barW, 14);
+  yy += measureLines(atxt, barW, "600 10.5px " + FONT) * 14 + 8;
+
+  // 五元提示（「示意·等相互作用简化」声明）在状态面板「说明与公式」抽屉 #t-hea，画布只留条形与 α
+  // 淬火提示
+  if (st.quenchMsg > 0 && yy < py + ph - 26) {
+    ctx.font = "700 10.5px " + FONT;
+    ctx.fillStyle = COL.sp[0];
+    wrapText(T.quenched, px, yy, barW, 13);
+  }
+  ctx.restore();
+}
+
+// 换行单元：中文逐字、西文按词（英文界面不在单词中间折断）
+function wrapTokens(text) {
+  return text.match(/[　-〿一-鿿＀-￯]|[^\s　-〿一-鿿＀-￯]+\s*|\s+/g) || [];
+}
+function measureLines(text, maxW, font) {
+  ctx.font = font;
+  var tk = wrapTokens(text), line = "", n = 1;
+  for (var i = 0; i < tk.length; i++) {
+    var test = line + tk[i];
+    if (ctx.measureText(test).width > maxW && line !== "") { n++; line = tk[i]; }
+    else line = test;
+  }
+  return n;
+}
+function wrapText(text, x, y, maxW, lh) {
+  var tk = wrapTokens(text), line = "", yy = y;
+  for (var i = 0; i < tk.length; i++) {
+    var test = line + tk[i];
+    if (ctx.measureText(test).width > maxW && line !== "") {
+      ctx.fillText(line, x, yy); yy += lh; line = tk[i];
+    } else line = test;
+  }
+  if (line) ctx.fillText(line, x, yy);
+}
+
+/* ---------- 状态判定 ---------- */
+function classify() {
+  var absOm = Math.abs(st.om);
+  var tcMF = absOm * 1000 / (2 * R_GAS);
+  var tcEX = ONSAGER * tcMF;
+  var name, badge, cls;
+  if (absOm < 0.75) {
+    name = T.stIdeal; badge = T.bdIdeal; cls = "rnd";
+  } else if (st.temp > tcMF) {
+    name = T.stRandom; badge = T.bdRnd; cls = "rnd";
+  } else if (st.temp > tcEX) {
+    name = st.om > 0 ? T.stSepGap : T.stOrdGap;
+    badge = st.om > 0 ? T.bdSep : T.bdOrd; cls = "warn";
+  } else {
+    name = st.om > 0 ? T.stSep : T.stOrd;
+    badge = st.om > 0 ? T.bdSep : T.bdOrd;
+    cls = st.om > 0 ? "sep" : "ord";
+  }
+  if (st.acc < 0.004 && absOm > 0.75) { name = T.stFrozen; badge = T.bdFrozen; cls = "warn"; }
+  return { name: name, badge: badge, cls: cls, tcMF: tcMF, tcEX: tcEX };
+}
+
+/* ---------- 面板刷新 ---------- */
+function setText(id, s) { var e = document.getElementById(id); if (e) e.textContent = s; }
+function setHTML(id, s) { var e = document.getElementById(id); if (e) e.innerHTML = s; }
+
+function updatePanel() {
+  var c = classify(), m = modelQty();
+  setHTML("s-stage", c.name);
+  setHTML("s-badge", c.badge);
+  var bd = document.getElementById("s-badge");
+  if (bd) bd.className = "stage-badge " + c.cls;
+
+  setText("s-pab", meas.pab.toFixed(3));
+  setText("s-dh", meas.dh.toFixed(2) + " kJ/mol");
+  setText("s-alpha", (meas.alpha >= 0 ? "+" : "") + meas.alpha.toFixed(3));
+  setText("s-mcs", String(st.mcs));
+
+  setText("s-dhm", m.dH.toFixed(2) + " kJ/mol");
+  setText("s-ds", m.dS.toFixed(2) + " J/(mol·K)" + (st.ncomp === 5 ? "  (R ln5)" : ""));
+  setText("s-tds", m.tds.toFixed(2) + " kJ/mol");
+  setText("s-dg", (m.dG >= 0 ? "+" : "") + m.dG.toFixed(2) + " kJ/mol");
+
+  if (Math.abs(st.om) < 0.75) {
+    setText("s-tcmf", "—");
+    setText("s-tcex", "—");
+  } else {
+    setText("s-tcmf", Math.round(c.tcMF) + " K");
+    setText("s-tcex", Math.round(c.tcEX) + " K");
+  }
+  // 每键交换能 ω = Ω_molar / (z N_A)，换算成 meV
+  var omeV = (st.om * 1000) / (Z_COORD * NA) / 1.602176634e-19 * 1000;
+  setText("s-z", Z_COORD + " / " + (omeV >= 0 ? "+" : "") + omeV.toFixed(1) + " meV");
+  updateTicks(c);
+}
+
+function updateTicks(c) {
+  var lo = 100, hi = 2000;
+  function place(id, val) {
+    var e = document.getElementById(id);
+    if (!e) return;
+    if (Math.abs(st.om) < 0.75 || val < lo || val > hi) { e.style.display = "none"; return; }
+    e.style.display = "block";
+    e.style.left = ((val - lo) / (hi - lo) * 100).toFixed(1) + "%";
+  }
+  place("tick-mf", c.tcMF);
+  place("tick-ex", c.tcEX);
+}
+
+/* ---------- 主循环 ---------- */
+var rafId = 0;
+function loop() {
+  rafId = requestAnimationFrame(loop);
+  if (st.running) {
+    for (var k = 0; k < st.speed; k++) mcSweep();
+    if (st.quenchMsg > 0) st.quenchMsg--;
+  }
+  measure();
+  draw();
+  updatePanel();
+}
+
+/* ---------- 交互 ---------- */
+function toggleRun() {
+  st.running = !st.running;
+  var e = document.getElementById("chip-run");
+  if (e) e.className = "chip run" + (st.running ? " active" : "");
+  setHTML("c-run", st.running ? T.cRun : T.cRunOff);
+}
+function doQuench() {
+  st.temp = 100;
+  document.getElementById("slider-t").value = "100";
+  setText("val-t", "100" + T.uT);
+  st.quenchMsg = 420;
+  st.running = true;
+  var e = document.getElementById("chip-run");
+  if (e) e.className = "chip run active";
+  setHTML("c-run", T.cRun);
+}
+function doReset() { seed(); st.quenchMsg = 0; }
+function toggleBond() {
+  st.showBond = !st.showBond;
+  var e = document.getElementById("chip-bond");
+  if (e) e.className = "chip" + (st.showBond ? " active" : "");
+}
+function setComp(n) {
+  st.ncomp = n;
+  document.getElementById("chip-n2").className = "chip" + (n === 2 ? " active" : "");
+  document.getElementById("chip-n5").className = "chip" + (n === 5 ? " active" : "");
+  document.getElementById("row-x").className = "slider-item" + (n === 5 ? " off" : "");
+  seed();
+  st.quenchMsg = 0;
+}
+
+/* ---------- 双语 ---------- */
+function updateTranslations(lang) {
+  curLang = (lang === "en") ? "en" : "zh";
+  T = LANG[curLang];
+  document.documentElement.lang = curLang === "en" ? "en" : "zh-CN";
+  setHTML("t-title", T.title);
+  setHTML("t-sub", T.sub);
+  setHTML("t-status", T.status);
+  setHTML("s-goal", T.goal);
+  setHTML("t-meas", T.meas);
+  setHTML("t-model", T.model);
+  setHTML("k-pab", T.kPab);
+  setHTML("k-dh", T.kDh);
+  setHTML("k-alpha", T.kAlpha);
+  setHTML("k-mcs", T.kMcs);
+  setHTML("t-alpha-note", T.alphaNote);
+  setHTML("k-dhm", T.kDhm);
+  setHTML("k-ds", T.kDs);
+  setHTML("k-tds", T.kTds);
+  setHTML("k-dg", T.kDg);
+  setHTML("t-formula", T.formula);
+  setHTML("t-tc", T.tcTitle);
+  setHTML("k-tcmf", T.kTcmf);
+  setHTML("k-tcex", T.kTcex);
+  setHTML("k-z", T.kZ);
+  setHTML("t-tc-note", T.tcNote);
+  setHTML("t-legA", T.legA);
+  setHTML("t-legB", T.legB);
+  setHTML("t-legMeas", T.legMeas);
+  setHTML("t-legModel", T.legModel);
+  setHTML("t-xlink", T.xlink);
+  setHTML("t-caveat", T.caveat);
+  setHTML("t-hea", T.hea);
+  setHTML("l-x", T.lX);
+  setHTML("l-om", T.lOm);
+  setHTML("l-t", T.lT);
+  setHTML("l-sp", T.lSp);
+  setHTML("l-act", T.lAct);
+  setHTML("l-view", T.lView);
+  setHTML("c-run", st.running ? T.cRun : T.cRunOff);
+  setHTML("c-quench", T.cQuench);
+  setHTML("c-reset", T.cReset);
+  setHTML("c-bond", T.cBond);
+  setHTML("c-n2", T.cN2);
+  setHTML("c-n5", T.cN5);
+  setHTML("tick-mf", T.tkMf);
+  setHTML("tick-ex", T.tkEx);
+  // 滑块读数带单位，单位随语言切换
+  for (var i = 0; i < SLIDERS.length; i++) setText(SLIDERS[i].valId, SLIDERS[i].fmt(parseFloat(SLIDERS[i].el.value)));
+  var ld = document.getElementById("loading");
+  if (ld) ld.textContent = T.loading;
+}
+
+/* ---------- 初始化 ---------- */
+var SLIDERS = [];
+function bindSlider(id, valId, fmt, apply) {
+  var el = document.getElementById(id);
+  el.addEventListener("input", function () {
+    var v = parseFloat(el.value);
+    setText(valId, fmt(v));
+    apply(v);
+  });
+  setText(valId, fmt(parseFloat(el.value)));
+  SLIDERS.push({ el: el, valId: valId, fmt: fmt });
+}
+
+function init() {
+  canvas = document.getElementById("render-canvas");
+  ctx = canvas.getContext("2d", { alpha: true });
+  if (!ctx) throw new Error("Canvas 2D context 不可用");
+
+  buildNbr();
+  readColors();
+  seed();
+
+  bindSlider("slider-x", "val-x", function (v) { return v.toFixed(2); },
+    function (v) { st.xB = v; seed(); st.quenchMsg = 0; });
+  bindSlider("slider-om", "val-om", function (v) { return (v >= 0 ? "+" : "") + v.toFixed(1) + T.uOm; },
+    function (v) { st.om = v; });
+  bindSlider("slider-t", "val-t", function (v) { return Math.round(v) + T.uT; },
+    function (v) { st.temp = v; st.quenchMsg = 0; });
+  bindSlider("slider-sp", "val-sp", function (v) { return Math.round(v) + T.uSp; },
+    function (v) { st.speed = Math.round(v); });
+
+  document.getElementById("chip-n2").className = "chip active";
+
+  resize();
+  window.addEventListener("resize", function () { resize(); draw(); });
+  if (window.ResizeObserver) {
+    try { new ResizeObserver(function () { resize(); draw(); }).observe(canvas.parentElement); } catch (e) {}
+  }
+
+  // 本 init 在 DOMContentLoaded 才跑，晚于 defer 的 theme.js：打磨层已把「说明与公式 / 更多参数」两个折叠标题的
+  // 中英切换挂在 onLangChange 上，这里接力调用而不是直接覆盖（否则切 EN 后两个标题仍是中文）
+  var prevLangCb = MSE3D.onLangChange;
+  MSE3D.onLangChange = function (l) {
+    updateTranslations(l);
+    if (typeof prevLangCb === "function" && prevLangCb !== updateTranslations) { try { prevLangCb(l); } catch (e) {} }
+  };
+  MSE3D.onThemeChange = function () { readColors(); draw(); };
+
+  updateTranslations((window.MSE3D && MSE3D.getLang) ? MSE3D.getLang() : "zh");
+  measure();
+  draw();
+  updatePanel();
+  loop();
+
+  var ld = document.getElementById("loading");
+  if (ld) {
+    ld.style.opacity = "0";
+    setTimeout(function () { if (ld.parentNode) ld.parentNode.removeChild(ld); }, 480);
+  }
+}
+
+try {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      try { init(); } catch (err) { fail(err); }
+    });
+  } else { init(); }
+} catch (err) { fail(err); }
+
+function fail(err) {
+  console.error("[mixing_lattice] 启动失败:", err);
+  var ld = document.getElementById("loading");
+  if (ld) {
+    ld.style.opacity = "1";
+    ld.style.color = "#ef4444";
+    ld.style.fontSize = "12px";
+    ld.style.whiteSpace = "pre-wrap";
+    ld.style.padding = "16px";
+    ld.style.textAlign = "left";
+    ld.textContent = "初始化失败 / Init failed:\n" + (err && err.message ? err.message : String(err)) +
+                     "\n\n" + (err && err.stack ? err.stack : "");
+  }
+}
+</script>
+</body>
+</html>

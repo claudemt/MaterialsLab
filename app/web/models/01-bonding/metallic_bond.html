@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  
+  
+
+  <style>/* ========================================================
+       金属键与电子海模型 · 模型专属样式
+       --------------------------------------------------------
+       继承 theme.css 的设计令牌与骨架。本文件仅声明：
+         · 布局（grid 划分 + 顶部行 + 控件区）
+         · 状态面板（标题 / 当前模式 / 描述 / 图例）
+         · 模式按钮组（含各模式激活色）
+         · 移动端断点细化
+       语义色映射：
+         电子气 → --semantic-a (Emerald)
+         电流   → --semantic-b (Violet)
+         离子/滑移 → --semantic-c (Amber)
+       ======================================================== */
+
+    /* —— 页面布局：左大画布 + 右侧信息列 —— */
+    #app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+button#btn-normal.active span.sub { color: var(--semantic-a); }
+button#btn-electric.active span.sub { color: var(--semantic-b); }
+button#btn-slip.active span.sub { color: var(--semantic-c); }
+/* —— 移动端 —— */
+    @media (max-width: 768px) {
+      #app-layout {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          max(8px, env(safe-area-inset-bottom))
+          max(8px, env(safe-area-inset-left));
+        overflow: hidden;
+      }
+
+      .top-row { flex-direction: column; }
+
+      #header {
+        padding: 10px 55px 10px 12px;
+        border-radius: var(--radius-md);
+        flex-shrink: 0;
+      }
+
+      h1 {
+        font-size: 17px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      p.subtitle {
+        font-size: 12px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      #status-panel {
+        padding: 10px 16px;
+        border-radius: var(--radius-md);
+        border-top-width: 1px !important;
+        border-left-width: 4px !important;
+        align-items: flex-start;
+        text-align: left;
+        flex-shrink: 0;
+      }
+
+      .status-title { font-size: 12px; margin-bottom: 2px; }
+      .status-value { font-size: 16px; }
+      .status-desc {
+        font-size: 12px;
+        margin-top: 4px;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .legend-container {
+        align-items: flex-end;
+        padding-top: 0;
+        border-top: none;
+        gap: 6px;
+      }
+      .legend-item { font-size: 12px; }
+      .dot { width: 10px; height: 10px; }
+
+      #graph-wrapper {
+        flex: 1 1 0;
+        height: auto;
+        min-height: 180px;
+      }
+
+      #controls-bottom {
+        padding: 12px;
+        border-radius: var(--radius-md);
+        flex-shrink: 0;
+      }
+
+      .btn-group-container {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+      button.toggle-btn {
+        padding: 8px 2px;
+        border-radius: var(--radius-sm);
+        font-size: 12px;
+        max-width: none;
+        min-width: 0;
+        width: auto;
+      }
+      button.toggle-btn span.sub {
+        font-size: 9px;
+        margin-top: 4px;
+        letter-spacing: -0.5px;
+      }
+    }
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">电子气初始化中...</div>
+
+  
+
+  <div id="app-layout">
+    <div class="top-row">
+      <div id="header" class="glass-panel">
+        <h1 id="t-title">金属键与电子海模型</h1>
+      </div>
+
+      <div id="status-panel" class="glass-panel">
+        <div class="status-title" id="t-status">当前物理状态</div>
+        <div class="status-value" id="current-mode-name">常态热运动</div>
+        <div class="status-desc" id="current-mode-desc">金属离子在格点附近微小振动。价电子脱离原子形成"电子气"，在晶格间做无规则的热运动。</div>
+        <div class="legend-container">
+          <div class="legend-item"><div class="dot ion"></div><span id="t-leg-ion">金属正离子阵列</span></div>
+          <div class="legend-item"><div class="dot elec"></div><span id="t-leg-elec">自由电子气</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper"></div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="btn-group-container">
+        <button class="toggle-btn active" id="btn-normal">
+          <span id="t-btn-normal">常态热运动</span><span class="sub" id="t-btn-normal-sub">无向自由分布</span>
+        </button>
+        <button class="toggle-btn" id="btn-electric">
+          <span id="t-btn-electric">施加外电场</span><span class="sub" id="t-btn-electric-sub">产生定向电流</span>
+        </button>
+        <button class="toggle-btn" id="btn-slip">
+          <span id="t-btn-slip">晶面受力滑移</span><span class="sub" id="t-btn-slip-sub">形变但不破裂</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /** 安全设置元素 innerHTML（元素不存在时静默跳过） */
+    function safeSetHTML(id, html) {
+      var el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    }
+
+    /** 刷新 MathJax 排版（MathJax 可能尚未加载，做容错） */
+    function refreshMathJax() {
+      if (window.MathJax && MathJax.typesetPromise) {
+        MathJax.typesetPromise().catch(function (e) { console.log("MathJax error:", e); });
+      }
+    }
+
+    /** 三种模式的中英文说明 */
+    var MODE_INFO = {
+      normal: {
+        zh: {
+          name: "常态热运动",
+          desc: "金属离子在格点附近微小振动。价电子脱离原子形成“电子气”，在晶格间做无规则的热运动。"
+        },
+        en: {
+          name: "Thermal Motion",
+          desc: "Ions vibrate slightly. Valence electrons form an 'electron gas' with random thermal motion."
+        }
+      },
+      electric: {
+        zh: {
+          name: "宏观导电性",
+          desc: "施加外加电场后，原本杂乱无章的自由电子海发生沿着电场方向的强制定向漂移，形成宏观电流。"
+        },
+        en: {
+          name: "Conductivity",
+          desc: "Under an electric field, the electron sea drifts directionally, forming a macroscopic current."
+        }
+      },
+      slip: {
+        zh: {
+          name: "形变延展性",
+          desc: "金属晶面受力发生滑移。即便原子相对位置改变，无方向性的“电子海”依然能像胶水一样把它们黏合。"
+        },
+        en: {
+          name: "Malleability",
+          desc: "Crystal planes slip under force. The non-directional 'electron sea' keeps atoms tightly bonded."
+        }
+      }
+    };
+
+    /** UI 文案字典 */
+    var LANG_DICT = {
+      zh: {
+        loading: "电子气初始化中...",
+        title: "金属键与电子海模型",infoTitle: "当前物理状态",
+        legIon: "金属正离子阵列",
+        legElec: "自由电子气",
+        btnNormal: "常态热运动", btnNormalSub: "无向自由分布",
+        btnElectric: "施加外电场", btnElectricSub: "产生定向电流",
+        btnSlip: "晶面受力滑移", btnSlipSub: "形变但不破裂"
+      },
+      en: {
+        loading: "Initializing electron sea...",
+        title: "Metallic Bond & Electron Sea",infoTitle: "Physical State",
+        legIon: "Metal Cations",
+        legElec: "Free Electron Gas",
+        btnNormal: "Thermal Motion", btnNormalSub: "Random Distr.",
+        btnElectric: "Electric Field", btnElectricSub: "Directed Current",
+        btnSlip: "Plane Slip", btnSlipSub: "Deform w/o Fracture"
+      }
+    };
+
+    var currentMode = "normal";
+
+    /** 应用当前语言的全部 UI 文案 */
+    function updateTranslations() {
+      var lang = MSE3D.lang;
+      var t = LANG_DICT[lang];
+
+      var loading = document.getElementById("loading");
+      if (loading) loading.innerHTML = t.loading;
+
+      safeSetHTML("t-title", t.title);safeSetHTML("t-status", t.infoTitle);
+      safeSetHTML("t-leg-ion", t.legIon);
+      safeSetHTML("t-leg-elec", t.legElec);
+      safeSetHTML("t-btn-normal", t.btnNormal);
+      safeSetHTML("t-btn-normal-sub", t.btnNormalSub);
+      safeSetHTML("t-btn-electric", t.btnElectric);
+      safeSetHTML("t-btn-electric-sub", t.btnElectricSub);
+      safeSetHTML("t-btn-slip", t.btnSlip);
+      safeSetHTML("t-btn-slip-sub", t.btnSlipSub);
+
+      var info = MODE_INFO[currentMode][lang];
+      safeSetHTML("current-mode-name", info.name);
+      safeSetHTML("current-mode-desc", info.desc);
+
+      refreshMathJax();
+    }
+
+    /** 根据当前模式更新状态面板的主题色边框与按钮配色 */
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+
+      // 模式 → 语义色映射
+      var themeColor = "var(--semantic-a)";               // normal: 电子气 (Emerald)
+      if (currentMode === "electric") themeColor = "var(--semantic-b)";   // 电流 (Violet)
+      if (currentMode === "slip") themeColor = "var(--semantic-c)";       // 离子/滑移 (Amber)
+
+      document.documentElement.style.setProperty("--theme-color", themeColor);
+
+      // 桌面：顶边强调；移动：左边强调
+      var isMobile = window.innerWidth <= 768;
+      if (isMobile) {
+        panel.style.borderLeftColor = themeColor;
+        panel.style.borderTopColor = "var(--panel-border)";
+      } else {
+        panel.style.borderTopColor = themeColor;
+        panel.style.borderLeftColor = "var(--panel-border)";
+      }
+    };
+
+    // 注册语言切换回调（注册即触发初始翻译）
+    MSE3D.onLangChange = updateTranslations;
+
+    // 窗口尺寸变化时重算面板边框方向
+    window.addEventListener("resize", window.updatePanelBorder);
+  </script>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../../deps/three/three.module.min.js",
+      "three/addons/": "../../deps/three/addons/"
+    }
+  }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<link rel="modulepreload" href="../../deps/three/addons/environments/RoomEnvironment.js">
+
+
+  <script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    /* —— 配置 —— */
+    var CONFIG = {
+      colorIon: 0xfca311,          // 离子色 (Amber)
+      colorIonLight: 0xd9941f,
+      colorElec: 0x00f5d4,         // 电子气色 (Cyan)
+      colorElecLight: 0x0d9488,
+      metalness: 0.8,
+      roughness: 0.15,
+      clearcoat: 1,
+      particleCount: 3000,
+      particleSize: 0.18,
+      particleSizeLight: 0.13,
+      rows: 3, cols: 4, depth: 3,
+      spacing: 2.5
+    };
+
+    /* —— 场景 / 相机 / 渲染器 —— */
+    var scene = new THREE.Scene();
+    var wrapper = document.getElementById("graph-wrapper");
+
+    var width = wrapper.clientWidth;
+    var height = wrapper.clientHeight;
+    var aspect = width / height;
+
+    var camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 100);
+    var renderer = new ScientificRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+    renderer.setSize(width, height);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    wrapper.appendChild(renderer.domElement);
+
+    /* —— 环境光照 —— */
+    var pmremGenerator = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    var ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+    scene.add(ambientLight);
+
+    var dirLight = new THREE.DirectionalLight(0xffffff, 1.8);
+    dirLight.position.set(10, 15, 10);
+    scene.add(dirLight);
+
+    var backLight = new THREE.DirectionalLight(CONFIG.colorElec, 0.8);
+    backLight.position.set(-10, -10, -10);
+    scene.add(backLight);
+
+    /* —— 轨道控制器 —— */
+    var controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.autoRotate = true;
+    window.__mse3dSpin = controls;
+    controls.autoRotateSpeed = 0.8;
+
+    /* —— 几何参数 —— */
+    var ionGroup = new THREE.Group();
+    var topLayerGroup = new THREE.Group();
+    var bottomLayerGroup = new THREE.Group();
+    var particleSystem, ionMat, particleMat;
+    var slipOffset = 0, targetSlipOffset = 0;
+    var particlesData = [];
+
+    /* —— 构建金属离子阵列（rows × cols × depth 立方） —— */
+    function buildIons() {
+      ionMat = new THREE.MeshPhysicalMaterial({
+        color: CONFIG.colorIon,
+        metalness: CONFIG.metalness,
+        roughness: CONFIG.roughness,
+        clearcoat: CONFIG.clearcoat,
+        clearcoatRoughness: 0.1,
+        emissive: 0x554433
+      });
+      var geo = new THREE.SphereGeometry(0.7, 32, 32);
+      for (var y = 0; y < CONFIG.rows; y++) {
+        for (var x = 0; x < CONFIG.cols; x++) {
+          for (var z = 0; z < CONFIG.depth; z++) {
+            var ion = new THREE.Mesh(geo, ionMat);
+            ion.position.set(x * CONFIG.spacing, y * CONFIG.spacing, z * CONFIG.spacing);
+            if (y >= CONFIG.rows - 1) topLayerGroup.add(ion); else bottomLayerGroup.add(ion);
+          }
+        }
+      }
+    }
+
+    /* —— 构建自由电子海粒子系统 —— */
+    function buildElectronSea() {
+      var geo = new THREE.BufferGeometry();
+      var positions = new Float32Array(3 * CONFIG.particleCount);
+      var boundX = (CONFIG.cols - 1) * CONFIG.spacing + 2;
+      var boundY = (CONFIG.rows - 1) * CONFIG.spacing + 2;
+      var boundZ = (CONFIG.depth - 1) * CONFIG.spacing + 2;
+      for (var i = 0; i < CONFIG.particleCount; i++) {
+        positions[3 * i] = Math.random() * boundX - 1;
+        positions[3 * i + 1] = Math.random() * boundY - 1;
+        positions[3 * i + 2] = Math.random() * boundZ - 1;
+        particlesData.push({
+          velocity: new THREE.Vector3(
+            0.12 * (Math.random() - 0.5),
+            0.12 * (Math.random() - 0.5),
+            0.12 * (Math.random() - 0.5)
+          )
+        });
+      }
+      geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      particleMat = new THREE.PointsMaterial({
+        color: CONFIG.colorElec,
+        size: CONFIG.particleSize,
+        transparent: true,
+        opacity: 0.8,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      particleSystem = new THREE.Points(geo, particleMat);
+      ionGroup.add(particleSystem);
+    }
+
+    /* —— 主题切换回调：刷新离子/粒子/光照材质 —— */
+    window.updateThemeAssets = function (theme) {
+      var isLight = (theme === "light");
+
+      renderer.setClearColor(isLight ? 0xf1f5f9 : 0x0b0c10, 1);
+
+      if (ionMat) {
+        if (isLight) {
+          ionMat.color.setHex(CONFIG.colorIonLight);
+          ionMat.emissive.setHex(0x000000);
+        } else {
+          ionMat.color.setHex(CONFIG.colorIon);
+          ionMat.emissive.setHex(0x554433);
+        }
+        ionMat.needsUpdate = true;
+      }
+
+      if (particleMat) {
+        if (isLight) {
+          particleMat.color.setHex(CONFIG.colorElecLight);
+          particleMat.blending = THREE.NormalBlending;
+          particleMat.opacity = 0.95;
+          particleMat.size = CONFIG.particleSizeLight;
+        } else {
+          particleMat.color.setHex(CONFIG.colorElec);
+          particleMat.blending = THREE.AdditiveBlending;
+          particleMat.opacity = 0.8;
+          particleMat.size = CONFIG.particleSize;
+        }
+        particleMat.needsUpdate = true;
+      }
+
+      if (backLight) {
+        backLight.color.setHex(isLight ? CONFIG.colorElecLight : CONFIG.colorElec);
+        backLight.intensity = isLight ? 0.4 : 0.8;
+      }
+    };
+
+    MSE3D.onThemeChange = window.updateThemeAssets;
+
+    buildIons();
+    buildElectronSea();
+    ionGroup.add(topLayerGroup);
+    ionGroup.add(bottomLayerGroup);
+    scene.add(ionGroup);
+    ionGroup.position.set(
+      -(CONFIG.cols - 1) * CONFIG.spacing / 2,
+      -(CONFIG.rows - 1) * CONFIG.spacing / 2,
+      -(CONFIG.depth - 1) * CONFIG.spacing / 2
+    );
+    window.updateThemeAssets(document.body.classList.contains("light-theme") ? "light" : "dark");
+
+    /* —— 切换模式（按钮 addEventListener 绑定） —— */
+    function setMode(mode) {
+      MSE3D.vibrate(10);
+      currentMode = mode;
+
+      if (mode === "normal" || mode === "electric") {
+        targetSlipOffset = 0;
+      } else if (mode === "slip") {
+        targetSlipOffset = 1.5 * CONFIG.spacing;
+      }
+
+      var info = MODE_INFO[mode][MSE3D.lang];
+      safeSetHTML("current-mode-name", info.name);
+      safeSetHTML("current-mode-desc", info.desc);
+
+      document.querySelectorAll(".toggle-btn").forEach(function (btn) { btn.classList.remove("active"); });
+      var activeBtn = document.getElementById("btn-" + mode);
+      if (activeBtn) activeBtn.classList.add("active");
+
+      window.updatePanelBorder();
+      refreshMathJax();
+    }
+
+    document.getElementById("btn-normal").addEventListener("click", function () { setMode("normal"); });
+    document.getElementById("btn-electric").addEventListener("click", function () { setMode("electric"); });
+    document.getElementById("btn-slip").addEventListener("click", function () { setMode("slip"); });
+
+    /* —— 画布尺寸自适应 —— */
+    var resizeObserver = new ResizeObserver(function () {
+      if (!wrapper || !wrapper.clientWidth) return;
+      width = wrapper.clientWidth;
+      height = wrapper.clientHeight;
+      if (width === 0 || height === 0) return;
+
+      aspect = width / height;
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+      window.dispatchEvent(new Event("resize"));
+    });
+
+    /* —— 主渲染循环（离子微振 + 电子海运动 + 滑移） —— */
+    function animate() {
+      requestAnimationFrame(animate);
+
+      // 上层滑移过渡
+      if (Math.abs(slipOffset - targetSlipOffset) > 0.01) {
+        slipOffset = THREE.MathUtils.lerp(slipOffset, targetSlipOffset, 0.05);
+        topLayerGroup.position.x = slipOffset;
+      }
+
+      // 离子在格点附近微振
+      var t = 0.005 * Date.now();
+      topLayerGroup.children.forEach(function (ion, i) {
+        ion.position.y = (CONFIG.rows - 1) * CONFIG.spacing + 0.03 * Math.sin(t + i);
+      });
+      bottomLayerGroup.children.forEach(function (ion, i) {
+        var baseY = Math.floor(i / (CONFIG.cols * CONFIG.depth)) * CONFIG.spacing;
+        ion.position.y = baseY + 0.03 * Math.sin(t + 0.5 * i);
+      });
+
+      // 电子海粒子运动
+      var pos = particleSystem.geometry.attributes.position.array;
+      var boundX = (CONFIG.cols - 1) * CONFIG.spacing + 2 + slipOffset;
+      var boundY = (CONFIG.rows - 1) * CONFIG.spacing + 2;
+      var boundZ = (CONFIG.depth - 1) * CONFIG.spacing + 2;
+      for (var i = 0; i < CONFIG.particleCount; i++) {
+        var d = particlesData[i];
+        var px = pos[3 * i], py = pos[3 * i + 1], pz = pos[3 * i + 2];
+        if (currentMode === "normal" || currentMode === "slip") {
+          // 布朗式无规则运动
+          px += d.velocity.x; py += d.velocity.y; pz += d.velocity.z;
+          if (px > boundX || px < -1) d.velocity.x *= -1;
+          if (py > boundY || py < -1) d.velocity.y *= -1;
+          if (pz > boundZ || pz < -1) d.velocity.z *= -1;
+        } else if (currentMode === "electric") {
+          // 沿 +x 方向定向漂移
+          px += 0.35; py += d.velocity.y; pz += d.velocity.z;
+          if (px > boundX) {
+            px = -1;
+            py = Math.random() * boundY - 1;
+            pz = Math.random() * boundZ - 1;
+          }
+        }
+        px = Math.max(-1, Math.min(boundX, px));
+        py = Math.max(-1, Math.min(boundY, py));
+        pz = Math.max(-1, Math.min(boundZ, pz));
+        pos[3 * i] = px; pos[3 * i + 1] = py; pos[3 * i + 2] = pz;
+      }
+      particleSystem.geometry.attributes.position.needsUpdate = true;
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    /* —— 启动 —— */
+    try {
+      resizeObserver.observe(wrapper);
+      if (window.innerWidth <= 768) {
+        camera.position.set(12, 10, 18);
+      } else {
+        camera.position.set(8, 7, 12);
+      }
+      controls.target.set(0, 0, 0);
+      controls.update();
+      setMode("normal");
+      animate();
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[metallic_bond] 启动失败:", initErr);
+    }
+
+    // 淡出 loading 层
+    setTimeout(function () {
+      var loading = document.getElementById("loading");
+      if (loading) {
+        loading.style.opacity = "0";
+        setTimeout(function () { loading.remove(); }, 600);
+      }
+    }, 600);
+  </script>
+
+</body>
+</html>

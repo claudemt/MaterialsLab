@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang=zh-CN>
+<head>
+<meta charset=UTF-8>
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "../../deps/three/three.module.min.js",
+    "three/addons/": "../../deps/three/addons/"
+  }
+}
+</script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<script>window.addEventListener("error",(function(e){if(e.message&&e.message.includes("域名未授权"))return;const t=document.getElementById("loading");t&&(t.innerHTML='<div style="text-align:left; padding: 20px; font-size:14px; color:#ff0054; line-height:1.5; background:#000; width:100%; height:100%; box-sizing:border-box; overflow:auto;"><b>💥 代码执行异常:</b> '+(e.message||"未知错误")+"<br><br><b>📍 行号:</b> "+(e.lineno||"N/A")+'<br><br><b>📝 堆栈:</b><br><pre style="white-space:pre-wrap; color:#a0aab5; font-size:12px;">'+(e.error?e.error.stack:"无")+"</pre></div>")})),document.addEventListener("contextmenu",(e=>e.preventDefault())),document.addEventListener("keydown",(e=>{if("F12"===e.key||e.ctrlKey&&e.shiftKey&&("I"===e.key||"J"===e.key)||e.ctrlKey&&"U"===e.key)return e.preventDefault(),!1}))</script>
+
+
+<style>:root {--bg-dark:#060812;--panel-bg:rgba(14, 18, 28, 0.65);--panel-bg-strong:rgba(14, 18, 28, 0.85);--panel-border:rgba(255, 255, 255, 0.08);--panel-border-hover:rgba(255, 255, 255, 0.15);--text-main:#ffffff;--text-sub:#8b9bb4;--text-dim:#5a6478;--bg-radial-start:#1a1f35;--bg-radial-end:#060812;--grid-line-color:rgba(255, 255, 255, 0.02);--c-valid:#00f5d4;--c-valid-soft:rgba(0, 245, 212, 0.15);--c-invalid:#fca311;--c-invalid-soft:rgba(252, 163, 17, 0.15);--theme-accent:#ff0054;--color-c:#fca311;--theme-color:var(--c-invalid);--theme-color-glow:rgba(252, 163, 17, 0.5);--theme-color-soft:rgba(252, 163, 17, 0.1);--btn-bg:rgba(14, 18, 28, 0.85);--btn-border:var(--theme-color);--btn-text:var(--theme-color);--btn-hover-bg:rgba(255, 255, 255, 0.06);--val-display-bg:rgba(255, 255, 255, 0.04);--slider-track-bg:linear-gradient(90deg, var(--theme-color-soft), rgba(255, 255, 255, 0.15));--thumb-border:#fff;--shadow-glow:0 8px 32px rgba(0, 0, 0, 0.5),0 0 0 1px rgba(255, 255, 255, 0.03) inset;--shadow-soft:0 4px 20px rgba(0, 0, 0, 0.3);--radius-lg:18px;--radius-md:12px;--radius-sm:8px;--ease-bounce:cubic-bezier(0.34, 1.56, 0.64, 1);--ease-smooth:cubic-bezier(0.4, 0, 0.2, 1)}
+.light-theme {--bg-dark:#eef1f6;--panel-bg:rgba(255, 255, 255, 0.75);--panel-bg-strong:rgba(255, 255, 255, 0.9);--panel-border:rgba(0, 0, 0, 0.08);--panel-border-hover:rgba(0, 0, 0, 0.15);--text-main:#0f1428;--text-sub:#4b5563;--text-dim:#6b7280;--bg-radial-start:#e8edf5;--bg-radial-end:#f5f7fb;--grid-line-color:rgba(0, 0, 0, 0.04);--c-valid:#0d9488;--c-valid-soft:rgba(13, 148, 136, 0.12);--c-invalid:#b45309;--c-invalid-soft:rgba(180, 83, 9, 0.12);--theme-accent:#be185d;--color-c:#b45309;--btn-bg:rgba(255, 255, 255, 0.9);--btn-hover-bg:rgba(0, 0, 0, 0.04);--val-display-bg:rgba(0, 0, 0, 0.04);--slider-track-bg:linear-gradient(90deg, var(--theme-color-soft), rgba(0, 0, 0, 0.12));--thumb-border:#fff;--shadow-glow:0 8px 32px rgba(15, 20, 40, 0.08),0 0 0 1px rgba(0, 0, 0, 0.02) inset;--shadow-soft:0 4px 20px rgba(15, 20, 40, 0.06);--theme-color-glow:rgba(180, 83, 9, 0.35)}
+* {box-sizing:border-box}
+body,html {margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background:var(--bg-dark);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI","PingFang SC",sans-serif;color:var(--text-main);user-select:none;-webkit-tap-highlight-color:transparent;transition:background .5s var(--ease-smooth),color .5s var(--ease-smooth)}
+body::before {content:"";position:fixed;inset:0;background:radial-gradient(ellipse at 20% 0,var(--theme-color-soft) 0,transparent 50%),radial-gradient(ellipse at 80% 100%,var(--c-valid-soft) 0,transparent 50%),radial-gradient(circle at 50% 50%,var(--bg-radial-start) 0,var(--bg-radial-end) 100%);z-index:-2;transition:background .5s var(--ease-smooth)}
+body::after {content:"";position:fixed;inset:0;background-image:linear-gradient(var(--grid-line-color) 1px,transparent 1px),linear-gradient(90deg,var(--grid-line-color) 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse at center,black 30%,transparent 80%);-webkit-mask-image:radial-gradient(ellipse at center,black 30%,transparent 80%);z-index:-1;transition:background .5s var(--ease-smooth)}
+.loader-spinner {width:48px;height:48px;border:3px solid var(--theme-color-soft);border-top-color:var(--theme-color);border-radius:50%;animation:spin .8s linear infinite;box-shadow:0 0 20px var(--theme-color-glow)}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes pulse{0%,100%{opacity:.6}50%{opacity:1}}#app-layout {display:grid;grid-template-columns:minmax(0,3fr) minmax(300px,1fr);grid-template-rows:min-content minmax(0,1fr) minmax(0,auto);gap:14px;height:100%;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));position:relative;z-index:10}
+.math-alert {background:linear-gradient(135deg,var(--theme-color-soft),transparent);border:1px solid var(--theme-color);color:var(--text-main);padding:11px 14px;border-radius:var(--radius-sm);font-weight:600;font-size:15px;font-family:"Times New Roman",serif;font-style:italic;box-shadow:inset 0 0 12px rgba(0,0,0,.3);transition:all .4s var(--ease-smooth);text-align:center;position:relative;z-index:1}
+.light-theme .math-alert {box-shadow:inset 0 0 12px rgba(0,0,0,.04)}
+canvas {display:block;width:100%;height:100%;outline:0}
+.axis-label {position:absolute;font-family:"Times New Roman",serif;font-size:26px;font-weight:700;font-style:italic;text-shadow:0 0 12px rgba(0,0,0,.9),0 0 4px #000;transform:translate(-50%,-50%);pointer-events:none;z-index:5;transition:opacity .2s,color .4s var(--ease-smooth);letter-spacing:.5px}
+.light-theme .axis-label {text-shadow:0 0 12px rgba(255,255,255,.95),0 0 4px #fff,0 0 2px #fff}
+#lbl-a {color:var(--theme-accent)}
+#lbl-b {color:var(--c-valid)}
+#lbl-c {color:var(--color-c)}
+.ctrl-section {width:100%;display:flex;flex-direction:column;gap:12px}
+.slider-stack {display:flex;flex-direction:column;gap:14px;width:100%;background:rgba(0,0,0,.15);padding:14px 16px;border-radius:var(--radius-md);border:1px solid var(--panel-border)}
+.light-theme .slider-stack {background:rgba(0,0,0,.03)}
+::-webkit-scrollbar {width:6px;height:6px}
+::-webkit-scrollbar-track {background:0 0}
+::-webkit-scrollbar-thumb {background:var(--panel-border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover {background:var(--theme-color)}
+@media (max-width:768px){#app-layout {display:flex;flex-direction:column;gap:10px;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) calc(max(10px,env(safe-area-inset-bottom)) + 20px) max(10px,env(safe-area-inset-left));overflow-y:auto;overflow-x:hidden}
+.math-alert {font-size:14px;padding:8px 12px;word-break:break-all}
+.slider-stack {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;padding:14px 12px;align-items:center}
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+<div id="t-drag" class="hidden" aria-hidden="true"></div>
+
+
+
+<div id=loading>
+<div class=loader-spinner></div>
+<div>CRYSTAL ENGINE LOADING</div>
+</div>
+<div class=top-right-buttons>
+</div>
+<div id=app-layout>
+<div id=header class=glass-panel>
+<h1 id=t-title>3D晶系演化</h1>
+</div>
+<div id=status-panel class=glass-panel>
+<div class=status-title id=t-status>实时探测晶系与物理约束</div>
+<div class=status-value>
+<span id=current-name>三斜晶系</span>
+<span class=dof-badge id=current-dof>DoF: 6</span>
+</div>
+<div class=math-alert id=current-result>完全自由态</div>
+<div class=status-desc id=current-desc>三斜度量有六个独立参数，但晶胞须满足正定性。</div>
+</div>
+<div id=graph-wrapper>
+<div id=lbl-a class=axis-label>\(a\)</div>
+<div id=lbl-b class=axis-label>\(b\)</div>
+<div id=lbl-c class=axis-label>\(c\)</div>
+</div>
+<div id=controls-bottom class=glass-panel>
+<div class=ctrl-section>
+<div class=ctrl-label id=l-sys>晶系预设</div>
+<div class=chip-group-sys>
+<div class="chip active" id=chip-tri onclick='setPreset("tri")'>三斜</div>
+<div class=chip id=chip-mono onclick='setPreset("mono")'>单斜</div>
+<div class=chip id=chip-orth onclick='setPreset("orth")'>正交</div>
+<div class=chip id=chip-tet onclick='setPreset("tet")'>四方</div>
+<div class=chip id=chip-cub onclick='setPreset("cub")'>立方</div>
+<div class=chip id=chip-hex onclick='setPreset("hex")'>六方</div>
+<div class=chip id=chip-trig onclick='setPreset("trig")'>三方</div>
+<div class="chip cam-toggle" id=btn-cam-toggle onclick=toggleCamera()>透视视角</div>
+</div>
+</div>
+<div class=ctrl-section>
+<div class=ctrl-label id=l-param>独立自由度</div>
+<div class=slider-stack>
+<div class=slider-item>
+<span class=math-label style=color:var(--theme-accent)>\(a\)</span>
+<input type=range id=sl-a min=0.8 max=2.4 step=0.01 oninput='onSl("a")'>
+<span class=val-display id=v-a>1.20</span>
+</div>
+<div class=slider-item>
+<span class=math-label style=color:var(--c-valid)>\(b\)</span>
+<input type=range id=sl-b min=0.8 max=2.4 step=0.01 oninput='onSl("b")'>
+<span class=val-display id=v-b>1.50</span>
+</div>
+<div class=slider-item>
+<span class=math-label style=color:var(--color-c)>\(c\)</span>
+<input type=range id=sl-c min=0.8 max=2.4 step=0.01 oninput='onSl("c")'>
+<span class=val-display id=v-c>1.80</span>
+</div>
+<div class=slider-item>
+<span class=math-label>\(\alpha\)</span>
+<input type=range id=sl-al min=45 max=135 step=1 oninput='onSl("al")'>
+<span class=val-display id=v-al>\(90^\circ\)</span>
+</div>
+<div class=slider-item>
+<span class=math-label>\(\beta\)</span>
+<input type=range id=sl-be min=45 max=135 step=1 oninput='onSl("be")'>
+<span class=val-display id=v-be>\(90^\circ\)</span>
+</div>
+<div class=slider-item>
+<span class=math-label>\(\gamma\)</span>
+<input type=range id=sl-ga min=45 max=135 step=1 oninput='onSl("ga")'>
+<span class=val-display id=v-ga>\(90^\circ\)</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+
+
+
+
+<script type="module">
+import * as THREE from 'three';
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+import { validCellMetric, classifyCellMetric, METRIC_DEFAULTS } from '../../assets/crystal-metric.mjs';
+/* ============ CONFIG & 颜色 ============ */
+const CONFIG = {
+  camera: { posX: 4.2, posY: 3, posZ: 5, fov: 35, orthoSize: 3.4 },
+  anim: { easeSpeed: 0.12, autoRotate: 0.6 },
+  geometry: { edgeR: 0.014, atomR: 0.075 },
+  colors: {
+    dark:  { bg:0x0b1020, face:0x88aaff, faceOp:0.10, edge:0xffffff, edgeOp:0.55, atom:0x9fb4ff, axisX:0xff4d6d, axisY:0x4ade80, axisZ:0x60a5fa, ambient:1.0, dir:1.6 },
+    light: { bg:0xeef2f9, face:0x3b6fd4, faceOp:0.10, edge:0x1f2937, edgeOp:0.55, atom:0x4b6cce, axisX:0xe11d48, axisY:0x16a34a, axisZ:0x2563eb, ambient:1.2, dir:1.3 }
+  }
+};
+
+/* ============ 晶系数据字典（中英文 + DoF + 标准参数 + 描述） ============ */
+const SYS_DB = {
+  invalid: {zh:"无效晶胞", en:"Invalid cell", dof:"—",
+    dzh:"三组晶胞角不满足正定 Gram 矩阵；请调整角度。", den:"Cell angles do not form a positive-definite metric."},
+  tri:  { zh:"三斜晶系", en:"Triclinic",  dof:6, p:{a:1.2,b:1.5,c:1.8,al:75,be:85,ga:90}, dzh:"六个独立度量参数；须满足正定性，才能形成非退化晶胞。", den:"Six independent metric parameters; a nondegenerate cell requires a positive-definite metric." },
+  mono: { zh:"单斜晶系", en:"Monoclinic", dof:4, p:{a:1.2,b:1.8,c:1.5,al:90,be:100,ga:90}, dzh:"α=γ=90°，唯一独立角 β。", den:"α=γ=90°; only β independent." },
+  orth: { zh:"正交晶系", en:"Orthorhombic", dof:3, p:{a:1.2,b:1.7,c:2.1,al:90,be:90,ga:90}, dzh:"三轴正交，三边各不相等。", den:"3 orthogonal axes, all unequal." },
+  tet:  { zh:"四方晶系", en:"Tetragonal",  dof:2, p:{a:1.4,b:1.4,c:2.0,al:90,be:90,ga:90}, dzh:"a=b≠c，α=β=γ=90°。", den:"a=b≠c; α=β=γ=90°." },
+  hex:  { zh:"六方晶系", en:"Hexagonal",   dof:2, p:{a:1.4,b:1.4,c:2.2,al:90,be:90,ga:120}, dzh:"a=b≠c，γ=120°。", den:"a=b≠c; γ=120°." },
+  trig: { zh:"三方晶系", en:"Trigonal",    dof:2, p:{a:1.5,b:1.5,c:1.5,al:80,be:80,ga:80}, dzh:"a=b=c，α=β=γ≠90°。", den:"a=b=c; α=β=γ≠90°." },
+  cub:  { zh:"立方晶系", en:"Cubic",       dof:1, p:{a:1.6,b:1.6,c:1.6,al:90,be:90,ga:90}, dzh:"a=b=c，α=β=γ=90°，最高对称。", den:"a=b=c; α=β=γ=90°; highest symmetry." }
+};
+const SYS_ORDER = ["tri","mono","orth","tet","hex","trig","cub"];
+
+/* ============ 状态 ============ */
+const pState = { a:1.2, b:1.5, c:1.8, al:75, be:85, ga:90 };
+let smoothState = { ...pState };
+let curSys = "tri", isPerspective = true, activeCamera, controls;
+
+;
+
+/* ============ Three.js 场景脚手架 ============ */
+const graphEl = document.getElementById("graph-wrapper");
+const scene = new THREE.Scene();
+const renderer = new ScientificRenderer({ alpha:true, antialias:true });
+renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+renderer.domElement.style.position = "absolute";
+renderer.domElement.style.top = "0";
+renderer.domElement.style.left = "0";
+renderer.domElement.style.width = "100%";
+renderer.domElement.style.height = "100%";
+graphEl.appendChild(renderer.domElement);
+
+/* 晶胞组（居中处理：整体平移使几何中心落在原点） */
+const cellGroup = new THREE.Group();
+scene.add(cellGroup);
+
+/* 双相机：透视 + 正交，共用同一位置/目标 */
+function makePerspective(){
+  const aspect = (graphEl.clientWidth||800)/(graphEl.clientHeight||600);
+  const c = new THREE.PerspectiveCamera(CONFIG.camera.fov, aspect, 0.1, 100);
+  c.position.set(CONFIG.camera.posX, CONFIG.camera.posY, CONFIG.camera.posZ);
+  c.lookAt(0,0,0);
+  return c;
+}
+function makeOrthographic(){
+  const aspect = (graphEl.clientWidth||800)/(graphEl.clientHeight||600);
+  const s = CONFIG.camera.orthoSize;
+  const c = new THREE.OrthographicCamera(-s*aspect/2, s*aspect/2, s/2, -s/2, 0.1, 100);
+  c.position.set(CONFIG.camera.posX, CONFIG.camera.posY, CONFIG.camera.posZ);
+  c.lookAt(0,0,0);
+  return c;
+}
+const pCamera = makePerspective();
+const oCamera = makeOrthographic();
+activeCamera = pCamera;
+
+/* OrbitControls */
+controls = new OrbitControls(activeCamera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.05;
+controls.autoRotate = false;
+window.__mse3dSpin = controls;
+controls.autoRotateSpeed = CONFIG.anim.autoRotate;
+controls.enableZoom = true;
+controls.enablePan = false;
+controls.target.set(0,0,0);
+
+/* 灯光 */
+const ambientLight = new THREE.AmbientLight(0xffffff, 1.0);
+scene.add(ambientLight);
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.6);
+dirLight.position.set(6, 10, 8);
+scene.add(dirLight);
+const fillLight = new THREE.DirectionalLight(0xffffff, 0.4);
+fillLight.position.set(-6, 4, -6);
+scene.add(fillLight);
+
+/* 材质（颜色由主题回调注入） */
+let COLORS = CONFIG.colors.dark;
+const matFace = new THREE.MeshPhysicalMaterial({ color:COLORS.face, transparent:true, opacity:COLORS.faceOp, roughness:0.2, side:THREE.DoubleSide, depthWrite:false });
+const matEdge = new THREE.LineBasicMaterial({ color:COLORS.edge, transparent:true, opacity:COLORS.edgeOp });
+const matAtom = new THREE.MeshPhysicalMaterial({ color:COLORS.atom, metalness:0.5, roughness:0.3, clearcoat:0.8 });
+
+/* 晶胞网格（面 + 线框） */
+const cellMesh = new THREE.Mesh(new THREE.BufferGeometry(), matFace);
+const cellWire = new THREE.LineSegments(new THREE.BufferGeometry(), matEdge);
+cellGroup.add(cellMesh, cellWire);
+
+/* 顶点原子（8 个角） */
+const atomGeo = new THREE.SphereGeometry(CONFIG.geometry.atomR, 24, 24);
+const atomGroup = new THREE.Group();
+cellGroup.add(atomGroup);
+
+/* 直角参考坐标轴（细线，帮助观察是否正交） */
+const axisGroup = new THREE.Group();
+const axisLen = 1.6;
+function makeAxisLine(color, dir){
+  const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), dir.clone().multiplyScalar(axisLen)]);
+  return new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent:true, opacity:0.35 }));
+}
+axisGroup.add(makeAxisLine(0xff4d6d, new THREE.Vector3(1,0,0)));
+axisGroup.add(makeAxisLine(0x4ade80, new THREE.Vector3(0,1,0)));
+axisGroup.add(makeAxisLine(0x60a5fa, new THREE.Vector3(0,0,1)));
+scene.add(axisGroup);
+
+;
+
+/* 晶胞角必须定义正定 Gram 矩阵；拒绝几何上不存在的六参数输入。
+   metricDeterminant / validCellMetric 由共享内核 ../../assets/crystal-metric.mjs 提供。 */
+
+/* ============ 晶胞几何构建 ============ */
+/* 由 (a,b,c,α,β,γ) 计算三个直角坐标基矢 va/vb/vc */
+const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+function calcBasis(a,b,c,al,be,ga){
+  const D = Math.PI/180, sg=Math.sin(ga*D), cg=Math.cos(ga*D), cb=Math.cos(be*D), ca=Math.cos(al*D);
+  if(!validCellMetric(a,b,c,al,be,ga)) return false;
+  va.set(a,0,0);
+  vb.set(b*cg, b*sg, 0);
+  const cx = c*cb;
+  const cy = c*(ca - cb*cg)/sg;
+  const cz2 = c*c - cx*cx - cy*cy;
+  if(!(cz2>0)) return false;
+  vc.set(cx, cy, Math.sqrt(cz2));
+  return true;
+}
+
+/* 用三个基矢重建平行六面体的面 + 线框 + 8 顶点原子 */
+function rebuildCell(){
+  const {a,b,c,al,be,ga} = smoothState;
+  if(!calcBasis(a,b,c,al,be,ga)) { cellGroup.visible=false; return false; }
+  cellGroup.visible=true;
+  /* 8 个顶点：o, a, b, c, a+b, a+c, b+c, a+b+c */
+  const o = new THREE.Vector3(0,0,0);
+  const A=va.clone(), B=vb.clone(), C=vc.clone();
+  const AB=(new THREE.Vector3()).addVectors(A,B), AC=(new THREE.Vector3()).addVectors(A,C), BC=(new THREE.Vector3()).addVectors(B,C), ABC=(new THREE.Vector3()).addVectors(AB,C);
+  const verts=[o,A,B,C,AB,AC,BC,ABC];
+  /* 6 个四边形面，每面拆成 2 个三角形 */
+  const quadFaces=[[o,A,AB,B],[o,B,BC,C],[o,C,AC,A],[A,AB,ABC,AC],[B,BC,ABC,AB],[C,AC,ABC,BC]];
+  const pos=[];
+  for(const qf of quadFaces){
+    const [p1,p2,p3,p4]=qf;
+    pos.push(p1.x,p1.y,p1.z, p2.x,p2.y,p2.z, p3.x,p3.y,p3.z,  p1.x,p1.y,p1.z, p3.x,p3.y,p3.z, p4.x,p4.y,p4.z);
+  }
+  cellMesh.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pos),3));
+  cellMesh.geometry.computeVertexNormals();
+  /* 12 条棱（线框） */
+  const edges=[[o,A],[o,B],[o,C],[A,AB],[A,AC],[B,AB],[B,BC],[C,AC],[C,BC],[AB,ABC],[AC,ABC],[BC,ABC]];
+  const epos=[];
+  for(const e of edges){ epos.push(e[0].x,e[0].y,e[0].z, e[1].x,e[1].y,e[1].z); }
+  cellWire.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(epos),3));
+  /* 8 顶点原子 */
+  while(atomGroup.children.length){ const ch=atomGroup.children[0]; atomGroup.remove(ch); }
+  for(const v of verts){
+    const m = new THREE.Mesh(atomGeo, matAtom);
+    m.position.copy(v);
+    atomGroup.add(m);
+  }
+  /* 居中：整体平移使中心（ABC/2）落到原点 */
+  const center = (new THREE.Vector3()).addVectors(o, ABC).multiplyScalar(0.5);
+  cellGroup.position.set(-center.x, -center.y, -center.z);
+  return true;
+}
+
+;
+
+/* ============ 晶系判定 + 滑块 + UI ============ */
+/* 判定内核按「长度相对容差 + 角度容差」分类，对轴置换与基矢反号不变，
+   不再依赖 a=b、b=c 的固定轴序或 c==a 这类偶然相等。 */
+const SYSTEM_KEYS = { invalid:"invalid", cubic:"cub", hexagonal:"hex", trigonal:"trig", tetragonal:"tet", orthorhombic:"orth", monoclinic:"mono", triclinic:"tri" };
+function detectSystem(a,b,c,al,be,ga){
+  return SYSTEM_KEYS[classifyCellMetric(a,b,c,al,be,ga,{lengthTolerance:METRIC_DEFAULTS.lengthTolerance,angleTolerance:METRIC_DEFAULTS.angleTolerance})];
+}
+function v(id){ return document.getElementById(id); }
+function fmtDeg(x){ return Math.round(x*10)/10 + "°"; }
+function refreshMathJax(){ if(window.MathJax&&MathJax.typesetPromise) MathJax.typesetPromise().catch(()=>{}); }
+
+/* 根据当前语言返回字典键 */
+function langKey(){ return (MSE3D.lang==="en")?"en":"zh"; }
+
+function updateUI(){
+  const sys = detectSystem(smoothState.a,smoothState.b,smoothState.c,smoothState.al,smoothState.be,smoothState.ga);
+  curSys = sys;
+  const info = SYS_DB[sys];
+  const lk = langKey();
+  /* 状态面板：晶系名 + DoF */
+  v("current-name").textContent = info[lk];
+  v("current-dof").textContent = (lk==="en"?"DoF: ":"自由度 ")+info.dof;
+  /* 数学关系式 */
+  const rel = relationText(sys);
+  v("current-result").innerHTML = rel;
+  v("current-desc").textContent = info[lk==="en"?"den":"dzh"];
+  /* 高亮当前晶系预设 chip */
+  document.querySelectorAll("#controls-bottom .chip-group-sys .chip").forEach(ch=>{
+    ch.classList.toggle("active", ch.id==="chip-"+sys);
+  });
+  refreshMathJax();
+}
+/* 各晶系约束关系的 LaTeX 表示 */
+function relationText(sys){
+  const m={
+    invalid:"\\det G>0\\quad (\\text{此处不满足})",
+    tri:"a\\neq b\\neq c,\\ \\alpha\\neq\\beta\\neq\\gamma",
+    mono:"\\alpha=\\gamma=90^{\\circ}",
+    orth:"\\alpha=\\beta=\\gamma=90^{\\circ}",
+    tet:"a=b\\neq c,\\ \\alpha=\\beta=\\gamma=90^{\\circ}",
+    hex:"a=b\\neq c,\\ \\gamma=120^{\\circ}",
+    trig:"a=b=c,\\ \\alpha=\\beta=\\gamma\\neq90^{\\circ}",
+    cub:"a=b=c,\\ \\alpha=\\beta=\\gamma=90^{\\circ}"
+  };
+  return "\\("+m[sys]+"\\)";
+}
+
+/* 滑块输入处理 */
+window.onSl = function(key){
+  const el = v("sl-"+key);
+  if(!el) return;
+  const val = parseFloat(el.value);
+  pState[key] = val;
+  /* 更新数值显示 */
+  const disp = v("v-"+key);
+  if(disp){
+    if(key==="a"||key==="b"||key==="c") disp.textContent = val.toFixed(2);
+    else disp.innerHTML = "\\("+Math.round(val)+"^{\\circ}\\)";
+  }
+  refreshMathJax();
+};
+
+;
+
+/* Keep initial controls and preset changes on the same parameter state. */
+function syncParameterInputs(){
+  ["a","b","c","al","be","ga"].forEach(k=>{
+    const el=v("sl-"+k); if(el) el.value=pState[k];
+    const disp=v("v-"+k);
+    if(disp){
+      if(k==="a"||k==="b"||k==="c") disp.textContent=pState[k].toFixed(2);
+      else disp.innerHTML="\\("+Math.round(pState[k])+"^{\\circ}\\)";
+    }
+  });
+  refreshMathJax();
+}
+
+/* ============ 预设吸附 + 相机切换 ============ */
+window.setPreset = function(sys){
+  try{ navigator.userActivation&&navigator.userActivation.hasBeenActive&&navigator.vibrate(10); }catch(e){}
+  const info = SYS_DB[sys];
+  if(!info) return;
+  const p = info.p;
+  Object.assign(pState, p);
+  syncParameterInputs();
+};
+
+window.toggleCamera = function(){
+  try{ navigator.userActivation&&navigator.userActivation.hasBeenActive&&navigator.vibrate(10); }catch(e){}
+  isPerspective = !isPerspective;
+  const newPos = activeCamera.position.clone();
+  const newTarget = controls.target.clone();
+  const newUp = activeCamera.up.clone();
+  activeCamera = isPerspective ? pCamera : oCamera;
+  activeCamera.position.copy(newPos);
+  activeCamera.up.copy(newUp);
+  controls.object = activeCamera;
+  controls.target.copy(newTarget);
+  handleResize();
+  /* 更新按钮文案 */
+  const btn = v("btn-cam-toggle");
+  if(btn) btn.textContent = isPerspective ? (langKey()==="en"?"Ortho View":"正交视角") : (langKey()==="en"?"Perspective":"透视视角");
+};
+
+;
+
+/* ============ 渲染循环 + 尺寸 + 初始化 ============ */
+function syncState(){
+  let changed=false;
+  for(const k of ["a","b","c","al","be","ga"]){
+    if(Math.abs(pState[k]-smoothState[k])>0.005){
+      smoothState[k]+=(pState[k]-smoothState[k])*CONFIG.anim.easeSpeed;
+      changed=true;
+    }
+  }
+  return changed;
+}
+function animate(){
+  const changed = syncState();
+  if(changed){ rebuildCell(); updateUI(); }
+  const cameraChanged = controls.update();
+  renderer.render(scene, activeCamera);
+  updateLabels();
+  return changed || cameraChanged;
+}
+const lblMap = { a:{el:v("lbl-a"),get:()=>va}, b:{el:v("lbl-b"),get:()=>vb}, c:{el:v("lbl-c"),get:()=>vc} };
+function updateLabels(){
+  const valid=validCellMetric(smoothState.a,smoothState.b,smoothState.c,
+    smoothState.al,smoothState.be,smoothState.ga);
+  if(!valid){for(const key in lblMap) if(lblMap[key].el)lblMap[key].el.style.opacity=0;return;}
+  const w=graphEl.clientWidth, h=graphEl.clientHeight;
+  const center = cellGroup.position;
+  for(const key in lblMap){
+    const o=lblMap[key]; if(!o.el) continue;
+    const p=o.get().clone().add(center);
+    p.add(o.get().clone().normalize().multiplyScalar(0.18));
+    p.project(activeCamera);
+    if(p.z>1){ o.el.style.opacity=0; continue; }
+    o.el.style.opacity=1;
+    o.el.style.left=(p.x*0.5+0.5)*w+"px";
+    o.el.style.top=(-p.y*0.5+0.5)*h+"px";
+  }
+}
+function handleResize(){
+  const w=graphEl.clientWidth, h=graphEl.clientHeight;
+  if(!w||!h) return;
+  renderer.setSize(w,h);
+  const aspect=w/h;
+  pCamera.aspect=aspect; pCamera.updateProjectionMatrix();
+  const s=CONFIG.camera.orthoSize;
+  oCamera.left=-s*aspect/2; oCamera.right=s*aspect/2; oCamera.top=s/2; oCamera.bottom=-s/2;
+  oCamera.updateProjectionMatrix();
+}
+new ResizeObserver(()=>handleResize()).observe(graphEl);
+
+/* 主题回调：注入颜色 */
+MSE3D.onThemeChange = function(theme){
+  const c = (theme==="light") ? CONFIG.colors.light : CONFIG.colors.dark;
+  COLORS = c;
+  renderer.setClearColor(c.bg, 1);
+  ambientLight.intensity = c.ambient;
+  dirLight.intensity = c.dir;
+  matFace.color.setHex(c.face); matFace.opacity=c.faceOp; matFace.needsUpdate=true;
+  matEdge.color.setHex(c.edge); matEdge.opacity=c.edgeOp; matEdge.needsUpdate=true;
+  matAtom.color.setHex(c.atom); matAtom.needsUpdate=true;
+};
+/* i18n 回调：刷新 UI 文案 */
+MSE3D.onLangChange = function(lang){
+  const lk = (lang==="en")?"en":"zh";
+  const d = (lk==="en") ? {
+    title:"3D Crystal Systems",status:"Real-time crystal system detection",
+    lsys:"Crystal System Presets", lparam:"Degrees of Freedom", drag:"← Drag to rotate",
+    cam:isPerspective?"Ortho View":"Perspective"
+  } : {
+    title:"3D晶系演化",status:"实时探测晶系与物理约束",
+    lsys:"晶系预设", lparam:"独立自由度", drag:"← ",
+    cam:isPerspective?"正交视角":"透视视角"
+  };
+  v("t-title").textContent=d.title;
+  v("t-sub").innerHTML=d.sub;
+  v("t-status").textContent=d.status;
+  v("l-sys").textContent=d.lsys;
+  v("l-param").textContent=d.lparam;
+  const dv=v("t-drag"); if(dv) dv.textContent=d.drag;
+  const cb=v("btn-cam-toggle"); if(cb) cb.textContent=d.cam;
+  updateUI();
+};
+
+/* 初始化 */
+setTimeout(()=>{
+  syncParameterInputs();
+  handleResize();
+  rebuildCell();
+  updateUI();
+  const btn=v("btn-cam-toggle"); if(btn) btn.textContent = isPerspective?"正交视角":"透视视角";
+  const loading=v("loading");
+  if(loading){ loading.style.opacity="0"; setTimeout(()=>loading.remove(),600); }
+  window.__mlRenderLoop = window.MLRenderLoop.start(({controls:controls,step:animate}));
+}, 120);
+
+</script>
+
+</body>
+</html>

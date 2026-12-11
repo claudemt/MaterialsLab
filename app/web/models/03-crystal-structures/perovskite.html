@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  
+  
+
+  <style>/* ========================================================
+       钙钛矿铁电相变 · 模型专属样式
+       --------------------------------------------------------
+       语义色映射：
+         立方相 cubic → --semantic-a (Emerald/Cyan)
+         四方相 polar → --semantic-b (Violet)
+         Ti⁴⁺         → --semantic-c (Amber)
+         O²⁻          → --semantic-danger (Red)
+       ======================================================== */
+
+    :root {
+      --color-polar: #c77dff;
+      --color-cubic: #00f5d4;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.data-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: var(--text-sub);
+      align-items: center;
+      gap: 8px;
+    }
+.data-row span.val {
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--text-main);
+      white-space: nowrap;
+      transition: color var(--duration-hover) var(--ease-smooth);
+    }
+#status-tag {
+      display: block;
+      padding: 10px;
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      font-weight: 700;
+      transition: all var(--duration-theme) var(--ease-smooth);
+      text-align: center;
+      width: 100%;
+      box-sizing: border-box;
+      margin-top: 6px;
+      border: 1px solid transparent;
+    }
+.math-alert-box {
+      margin-top: 8px;
+      width: 100%;
+    }
+.math-alert {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      background: color-mix(in srgb, var(--theme-color, var(--accent)) 10%, transparent);
+      border: 1px solid color-mix(in srgb, var(--theme-color, var(--accent)) 55%, transparent);
+      color: var(--text-main);
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      text-align: center;
+      width: 100%;
+      box-sizing: border-box;
+      transition: border-color var(--duration-theme) var(--ease-smooth),
+                  background var(--duration-theme) var(--ease-smooth);
+    }
+.math-alert .ratio-tag {
+      font-size: 12px;
+      font-weight: 700;
+      font-style: normal;
+      color: var(--theme-color, var(--accent));
+    }
+.ctrl-title {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text-main);
+      letter-spacing: 1px;
+      border-bottom: 2px solid var(--panel-border);
+      padding-bottom: 6px;
+      width: 100%;
+      text-align: left;
+    }
+.slider-marks {
+      display: flex;
+      position: relative;
+      width: 100%;
+      height: 18px;
+      font-weight: 600;
+      color: var(--text-sub);
+      font-size: 12px;
+      margin-top: 6px;
+    }
+.slider-marks span { white-space: nowrap; }
+button#btn-ortho.active span.sub { color: var(--accent); }
+@media (max-width: 768px){#app-layout {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          calc(max(8px, env(safe-area-inset-bottom)) + 12px)
+          max(8px, env(safe-area-inset-left));
+        overflow: hidden;
+      }
+.data-row { font-size: 12px; margin-bottom: 5px; flex-wrap: nowrap; }
+.data-row span.val { font-size: 14px; }
+#status-tag { font-size: 12px; padding: 6px 8px; margin-top: 4px; }
+.math-alert-box { margin-top: 6px; }
+.math-alert { font-size: 13px; padding: 5px 10px; justify-content: flex-start; text-align: left; }
+.math-alert .ratio-tag { font-size: 12px; }
+.ctrl-title { font-size: 12px; border: none; padding-bottom: 0; }
+.slider-marks { font-size: 10px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<div id="lang-toggle" class="hidden" aria-hidden="true"></div>
+<div id="theme-toggle" class="hidden" aria-hidden="true"></div>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">计算晶格相变与极化矢量中...</div>
+
+  
+
+  <div id="app-layout">
+    <div class="top-row">
+      <div id="header" class="glass-panel">
+        <h1 id="t-title">钙钛矿铁电相变</h1>
+      </div>
+
+      <div id="status-panel" class="glass-panel">
+        <div class="status-title" id="t-status">当前物理参量</div>
+        <div class="data-row"><span id="t-phase-label">当前晶相:</span> <span class="val" id="val-phase">立方相</span></div>
+        <div class="data-row"><span id="t-ti-shift">\(\mathrm{Ti}^{4+}\) 位移:</span> <span class="val" id="val-shift-ti" style="color:var(--semantic-c)">+0.00 Å</span></div>
+        <div class="data-row"><span id="t-o-shift">\(\mathrm{O}^{2-}\) 平均位移:</span> <span class="val" id="val-shift-o" style="color:var(--semantic-danger)">0.00 Å</span></div>
+        <div id="status-tag">空间反演对称性</div>
+        <div class="math-alert-box">
+          <div class="math-alert" id="math-tol">t = <span id="v-tol">1.06</span> · <span class="ratio-tag" id="t-tol-tag">容忍因子（铁电钙钛矿）</span></div>
+        </div>
+        <div class="legend-container">
+          <div class="legend-item"><div class="dot a-site"></div><span id="t-leg-ba">\(\mathrm{Ba}^{2+}\) (顶点)</span></div>
+          <div class="legend-item"><div class="dot b-site"></div><span id="t-leg-ti">\(\mathrm{Ti}^{4+}\) (体心)</span></div>
+          <div class="legend-item"><div class="dot o-site"></div><span id="t-leg-o">\(\mathrm{O}^{2-}\) (面心)</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper"></div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-title" id="t-slider-title">系统温度 (T) 调节</div>
+      <div style="width:100%;position:relative">
+        <input type="range" id="temp-slider" min="0" max="1" step="0.01" value="1">
+        <div class="slider-marks">
+          <span id="t-mark-room" style="color:var(--color-polar);position:absolute;left:0">室温</span>
+          <span id="t-mark-tc" style="position:absolute;left:70%;transform:translateX(-50%)">\(T_{C}\)</span>
+          <span id="t-mark-high" style="color:var(--color-cubic);position:absolute;right:0">高温</span>
+        </div>
+      </div>
+      <div class="btn-group-container">
+        <button class="toggle-btn" id="btn-ortho">
+          <span id="t-btn-view">视图</span><span class="sub" id="ortho-label">开启正交</span>
+        </button>
+        <button class="toggle-btn" id="btn-reset-view" type="button" aria-label="复位视角" title="复位视角">↺</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function safeSetHTML(id, html) {
+      var el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    }
+
+    var LANG_DICT = {
+      zh: {
+        loading: "计算晶格相变与极化矢量中...",
+        title: "钙钛矿铁电相变",status: "当前物理参量",
+        legBa: "\\(\\text{Ba}^{2+}\\) (顶点)",
+        legTi: "\\(\\text{Ti}^{4+}\\) (体心)",
+        legO: "\\(\\text{O}^{2-}\\) (面心)",
+        phaseLabel: "当前晶相:",
+        tiShift: "\\(\\text{Ti}^{4+}\\) 位移:",
+        oShift: "\\(\\text{O}^{2-}\\) 平均位移:",
+        phaseCubic: "立方相 (Pm\\(\\bar{3}\\)m)",
+        phaseTetra: "四方相 (P4mm)",
+        statusSym: "空间反演对称性 (\\(P = 0\\))",
+        statusAsym: "空间反演对称性破缺(\\(P \\neq 0\\))",
+        sliderTitle: "系统温度 (\\(T\\)) 调节",
+        markRoom: "室温 (四方相)",
+        markTc: "\\(T_C\\) 居里点",
+        markHigh: "高温 (立方相)",
+        btnView: "视图", btnViewOrtho: "开启正交", btnViewPersp: "开启透视",
+        tolTag: "容忍因子（铁电钙钛矿）"
+      },
+      en: {
+        loading: "Calculating lattice transition...",
+        title: "Perovskite Phase Transition",status: "Physical Parameters",
+        legBa: "\\(\\text{Ba}^{2+}\\) (Corner)",
+        legTi: "\\(\\text{Ti}^{4+}\\) (Body)",
+        legO: "\\(\\text{O}^{2-}\\) (Face)",
+        phaseLabel: "Phase:",
+        tiShift: "\\(\\text{Ti}^{4+}\\) Shift:",
+        oShift: "\\(\\text{O}^{2-}\\) Avg Shift:",
+        phaseCubic: "Cubic (Pm\\(\\bar{3}\\)m)",
+        phaseTetra: "Tetragonal (P4mm)",
+        statusSym: "Symmetric (\\(P = 0\\))",
+        statusAsym: "Charge Centers Separated (Polar)",
+        sliderTitle: "System Temperature (\\(T\\))",
+        markRoom: "Room Temp",
+        markTc: "\\(T_C\\) Curie Point",
+        markHigh: "High Temp",
+        btnView: "Camera", btnViewOrtho: "Ortho. View", btnViewPersp: "Persp. View",
+        tolTag: "Tolerance Factor (Ferroelectric)"
+      }
+    };
+
+    window.isOrthoView = false;
+    window.lastPhase = "cubic";
+
+    function updateTranslations() {
+      var lang = MSE3D.lang;
+      var t = LANG_DICT[lang];
+
+      var loading = document.getElementById("loading");
+      if (loading && loading.innerHTML.indexOf("Error") === -1) loading.innerHTML = t.loading;
+
+      safeSetHTML("t-title", t.title);safeSetHTML("t-status", t.status);
+      safeSetHTML("t-leg-ba", t.legBa);
+      safeSetHTML("t-leg-ti", t.legTi);
+      safeSetHTML("t-leg-o", t.legO);
+      safeSetHTML("t-phase-label", t.phaseLabel);
+      safeSetHTML("t-ti-shift", t.tiShift);
+      safeSetHTML("t-o-shift", t.oShift);
+      safeSetHTML("t-slider-title", t.sliderTitle);
+      safeSetHTML("t-mark-room", t.markRoom);
+      safeSetHTML("t-mark-tc", t.markTc);
+      safeSetHTML("t-mark-high", t.markHigh);
+      safeSetHTML("t-btn-view", t.btnView);
+      safeSetHTML("ortho-label", window.isOrthoView ? t.btnViewPersp : t.btnViewOrtho);
+      safeSetHTML("t-tol-tag", t.tolTag);
+
+      if (window.updatePhase) window.updatePhase(true);
+
+      if (window.MathJax && typeof MathJax.typesetPromise === "function") {
+        var els = [
+          document.getElementById("t-sub"),
+          document.getElementById("t-leg-ba"),
+          document.getElementById("t-leg-ti"),
+          document.getElementById("t-leg-o"),
+          document.getElementById("t-slider-title"),
+          document.getElementById("t-mark-tc")
+        ].filter(function (e) { return e !== null; });
+        if (els.length > 0) MathJax.typesetPromise(els).catch(function () {});
+      }
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      var themeColor = document.documentElement.style.getPropertyValue("--theme-color") || "var(--color-cubic)";
+      var isMobile = window.innerWidth <= 768;
+      if (isMobile) {
+        panel.style.borderLeftColor = themeColor;
+        panel.style.borderTopColor = "var(--panel-border)";
+      } else {
+        panel.style.borderTopColor = themeColor;
+        panel.style.borderLeftColor = "var(--panel-border)";
+      }
+      var langBtn = document.getElementById("lang-toggle");
+      if (langBtn) { langBtn.style.borderColor = themeColor; langBtn.style.color = themeColor; }
+      var themeBtn = document.getElementById("theme-toggle");
+      if (themeBtn) { themeBtn.style.borderColor = themeColor; themeBtn.style.color = themeColor; }
+    };
+
+    MSE3D.onLangChange = updateTranslations;
+    window.addEventListener("resize", window.updatePanelBorder);
+  </script>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../../deps/three/three.module.min.js",
+      "three/addons/": "../../deps/three/addons/"
+    }
+  }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<link rel="modulepreload" href="../../deps/three/addons/environments/RoomEnvironment.js">
+
+
+  <script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    var CONFIG = {
+      colorBa: 0x00f5d4, colorTi: 0xfca311, colorO: 0xff0054, colorPolar: 0xc77dff,
+      colorWireDark: 0x6493ab, colorWireLight: 0x334455,
+      metalness: 0.15, roughness: 0.25, clearcoat: 1,
+      curieTemp: 0.7, latticeA: 5
+    };
+
+    var scene = new THREE.Scene();
+    var wrapper = document.getElementById("graph-wrapper");
+
+    var width = wrapper.clientWidth;
+    var height = wrapper.clientHeight;
+    var aspect = width / height;
+
+    var camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 100);
+    var orthoCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+    var frustumSize = 5.5;
+    var cameraInitialized = false;
+
+    var renderer = new ScientificRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+    renderer.setSize(width, height);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    wrapper.appendChild(renderer.domElement);
+
+    window.updateRendererBg = function () {
+      var isLight = document.body.classList.contains("light-theme");
+      renderer.setClearColor(isLight ? 0xf1f5f9 : 0x0b0c10, 1);
+    };
+    window.updateRendererBg();
+
+    var pmremGenerator = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+
+    var dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+    dirLight.position.set(10, 20, 10);
+    scene.add(dirLight);
+
+    var polarLight = new THREE.PointLight(CONFIG.colorPolar, 1.5, 20);
+    polarLight.position.set(0, -8, 0);
+    scene.add(polarLight);
+
+    var controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.autoRotate = false;
+    window.__mse3dSpin = controls;
+    controls.autoRotateSpeed = 0.8;
+
+    var mainGroup = new THREE.Group();
+    scene.add(mainGroup);
+    var polarArrowGroup = new THREE.Group();
+    scene.add(polarArrowGroup);
+
+    var tiMesh, boxWire;
+    var baMeshes = [], oMeshes = [], cageLines = [];
+    var temperature = 1;
+
+    var solidProps = { roughness: CONFIG.roughness, metalness: CONFIG.metalness, clearcoat: CONFIG.clearcoat, clearcoatRoughness: 0.1 };
+    var matBa = new THREE.MeshPhysicalMaterial({ color: CONFIG.colorBa, transmission: 0.7, opacity: 1, roughness: 0.1, metalness: 0.1, ior: 1.4, clearcoat: 1 });
+    var matTi = new THREE.MeshPhysicalMaterial({ color: CONFIG.colorTi, metalness: 0.8, roughness: 0.1, emissive: 0x554433 });
+    var matO = new THREE.MeshPhysicalMaterial({ color: CONFIG.colorO, ...solidProps });
+    var matWire = new THREE.LineDashedMaterial({ color: CONFIG.colorWireDark, dashSize: 0.2, gapSize: 0.1, transparent: true, opacity: 0.4 });
+    window.matWire = matWire;
+    var matCageLine = new THREE.LineBasicMaterial({ color: CONFIG.colorO, opacity: 0.6, transparent: true, linewidth: 2 });
+    var arrowMat = new THREE.MeshPhysicalMaterial({ color: CONFIG.colorPolar, emissive: 0x4c0080, metalness: 0.3, roughness: 0.2 });
+
+    function buildCrystal() {
+      var geo = new THREE.SphereGeometry(1, 32, 32);
+      var lat = CONFIG.latticeA;
+      var pos = [-lat / 2, lat / 2];
+
+      // 8 个顶点 Ba²⁺
+      pos.forEach(function (x) {
+        pos.forEach(function (y) {
+          pos.forEach(function (z) {
+            var ba = new THREE.Mesh(geo, matBa);
+            ba.scale.setScalar(0.9);
+            ba.userData.basePos = new THREE.Vector3(x, y, z);
+            ba.position.copy(ba.userData.basePos);
+            mainGroup.add(ba);
+            baMeshes.push(ba);
+          });
+        });
+      });
+
+      // 晶胞边框（虚线）
+      var box = new THREE.BoxGeometry(lat, lat, lat);
+      boxWire = new THREE.LineSegments(new THREE.EdgesGeometry(box), matWire);
+      boxWire.computeLineDistances();
+      mainGroup.add(boxWire);
+
+      // 体心 Ti⁴⁺
+      tiMesh = new THREE.Mesh(geo, matTi);
+      tiMesh.scale.setScalar(0.4);
+      tiMesh.userData.basePos = new THREE.Vector3(0, 0, 0);
+      tiMesh.position.copy(tiMesh.userData.basePos);
+      mainGroup.add(tiMesh);
+
+      // 6 个面心 O²⁻
+      var oPos = [
+        new THREE.Vector3(lat / 2, 0, 0), new THREE.Vector3(-lat / 2, 0, 0),
+        new THREE.Vector3(0, lat / 2, 0), new THREE.Vector3(0, -lat / 2, 0),
+        new THREE.Vector3(0, 0, lat / 2), new THREE.Vector3(0, 0, -lat / 2)
+      ];
+      oPos.forEach(function (p) {
+        var o = new THREE.Mesh(geo, matO);
+        o.scale.setScalar(0.45);
+        o.userData.basePos = p.clone();
+        o.position.copy(p);
+        mainGroup.add(o);
+        oMeshes.push(o);
+      });
+
+      // 12 条八面体笼连线
+      [[0, 2], [0, 3], [0, 4], [0, 5], [1, 2], [1, 3], [1, 4], [1, 5], [2, 4], [2, 5], [3, 4], [3, 5]].forEach(function (pair) {
+        var line = new THREE.Line(new THREE.BufferGeometry(), matCageLine);
+        line.userData.p1Idx = pair[0];
+        line.userData.p2Idx = pair[1];
+        mainGroup.add(line);
+        cageLines.push(line);
+      });
+
+      window.updatePhase(true);
+    }
+
+    function updatePolarizationArrow(oShift, tiShift) {
+      while (polarArrowGroup.children.length > 0) polarArrowGroup.remove(polarArrowGroup.children[0]);
+      if (tiShift < 0.01) return;
+
+      var totalLen = 4 * tiShift;
+      var cylLen = Math.max(totalLen - 0.5, 0.01);
+      var cylGeo = new THREE.CylinderGeometry(0.08, 0.08, cylLen, 16);
+      cylGeo.translate(0, cylLen / 2, 0);
+      polarArrowGroup.add(new THREE.Mesh(cylGeo, arrowMat));
+
+      var coneGeo = new THREE.ConeGeometry(0.22, 0.5, 16);
+      coneGeo.translate(0, cylLen + 0.25, 0);
+      polarArrowGroup.add(new THREE.Mesh(coneGeo, arrowMat));
+
+      polarArrowGroup.position.set(0, oShift, 0);
+    }
+
+    /* —— 主题切换回调：刷新晶胞线材颜色 —— */
+    window.updateThemeMaterials = function () {
+      var isLight = document.body.classList.contains("light-theme");
+      matWire.color.set(isLight ? CONFIG.colorWireLight : CONFIG.colorWireDark);
+    };
+    MSE3D.onThemeChange = function (theme) {
+      window.updateRendererBg();
+      window.updateThemeMaterials();
+      window.updatePanelBorder();
+    };
+
+    /* —— 相变核心：根据温度刷新晶格畸变 + 极化 + UI 标签 —— */
+    window.updatePhase = function (force) {
+      var t = 0;
+      if (temperature <= CONFIG.curieTemp) {
+        t = (CONFIG.curieTemp - temperature) / CONFIG.curieTemp;
+      }
+      // c 轴拉长，ab 轴收缩
+      var cy = 1 + 0.06 * t;
+      var cxz = 1 - 0.02 * t;
+      boxWire.scale.set(cxz, cy, cxz);
+      baMeshes.forEach(function (ba) {
+        var bp = ba.userData.basePos;
+        ba.position.set(bp.x * cxz, bp.y * cy, bp.z * cxz);
+      });
+
+      var tiShift = t * (0.06 * CONFIG.latticeA);
+      var oShift = 0.04 * CONFIG.latticeA * -t;
+      tiMesh.position.set(0, tiShift, 0);
+      oMeshes.forEach(function (o) {
+        var bp = o.userData.basePos;
+        o.position.set(bp.x * cxz, bp.y * cy + oShift, bp.z * cxz);
+      });
+      cageLines.forEach(function (line) {
+        var p1 = oMeshes[line.userData.p1Idx].position;
+        var p2 = oMeshes[line.userData.p2Idx].position;
+        line.geometry.setFromPoints([p1, p2]);
+      });
+      updatePolarizationArrow(oShift, tiShift - oShift);
+
+      var tiVal = document.getElementById("val-shift-ti");
+      var oVal = document.getElementById("val-shift-o");
+      if (tiVal) tiVal.innerText = "+" + tiShift.toFixed(2) + " Å";
+      if (oVal) oVal.innerText = oShift.toFixed(2) + " Å";
+
+      var dict = LANG_DICT[MSE3D.lang];
+      var tag = document.getElementById("status-tag");
+      var phaseVal = document.getElementById("val-phase");
+      var phaseChanged = false;
+
+      if (temperature > CONFIG.curieTemp) {
+        // 立方相
+        if (window.lastPhase !== "cubic" || force) {
+          safeSetHTML("val-phase", dict.phaseCubic);
+          safeSetHTML("status-tag", dict.statusSym);
+          phaseChanged = true;
+          window.lastPhase = "cubic";
+        }
+        document.documentElement.style.setProperty("--theme-color", "var(--color-cubic)");
+        if (tag) {
+          tag.style.background = "rgba(0, 245, 212, 0.15)";
+          tag.style.color = "var(--color-cubic)";
+          tag.style.borderColor = "rgba(0, 245, 212, 0.4)";
+          tag.style.boxShadow = "0 0 10px rgba(0, 245, 212, 0.1)";
+        }
+      } else {
+        // 四方相
+        if (window.lastPhase !== "tetra" || force) {
+          safeSetHTML("val-phase", dict.phaseTetra);
+          safeSetHTML("status-tag", dict.statusAsym);
+          phaseChanged = true;
+          window.lastPhase = "tetra";
+        }
+        document.documentElement.style.setProperty("--theme-color", "var(--color-polar)");
+        if (tag) {
+          tag.style.background = "rgba(199, 125, 255, 0.2)";
+          tag.style.color = "var(--color-polar)";
+          tag.style.borderColor = "rgba(199, 125, 255, 0.5)";
+          tag.style.boxShadow = "0 0 15px rgba(199, 125, 255, 0.2)";
+        }
+      }
+
+      if (phaseChanged && window.MathJax && typeof MathJax.typesetPromise === "function") {
+        var els = [phaseVal, tag].filter(function (e) { return e !== null; });
+        if (els.length > 0) MathJax.typesetPromise(els).catch(function () {});
+      }
+
+      window.updatePanelBorder();
+    };
+
+    /* —— 温度滑块 —— */
+    document.getElementById("temp-slider").addEventListener("input", function (e) {
+      var v = parseFloat(e.target.value);
+      if (Math.abs(v - CONFIG.curieTemp) < 0.03) {
+        v = CONFIG.curieTemp;
+        e.target.value = v;
+        MSE3D.vibrate(15);
+      }
+      temperature = v;
+      if ((temperature > CONFIG.curieTemp ? "cubic" : "tetra") !== window.lastPhase) MSE3D.vibrate(20);
+      window.updatePhase();
+    });
+
+    /* —— 正交/透视相机切换 —— */
+    var orthoBtn = document.getElementById("btn-ortho");
+    orthoBtn.addEventListener("click", function () {
+      MSE3D.vibrate(10);
+      window.isOrthoView = !window.isOrthoView;
+      orthoBtn.classList.toggle("active", window.isOrthoView);
+      safeSetHTML("ortho-label", window.isOrthoView ? LANG_DICT[MSE3D.lang].btnViewPersp : LANG_DICT[MSE3D.lang].btnViewOrtho);
+
+      if (window.isOrthoView) {
+        orthoCamera.position.copy(camera.position);
+        orthoCamera.quaternion.copy(camera.quaternion); orthoCamera.up.copy(camera.up);
+        var dist = camera.position.distanceTo(controls.target);
+        orthoCamera.zoom = frustumSize / (dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+        orthoCamera.updateProjectionMatrix();
+        controls.object = orthoCamera;
+      } else {
+        camera.position.copy(orthoCamera.position);
+        camera.quaternion.copy(orthoCamera.quaternion); camera.up.copy(orthoCamera.up);
+        var d = frustumSize / orthoCamera.zoom / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        camera.position.copy(controls.target).add(new THREE.Vector3().subVectors(orthoCamera.position, controls.target).normalize().multiplyScalar(d));
+        camera.updateProjectionMatrix();
+        controls.object = camera;
+      }
+    });
+
+    document.getElementById("btn-reset-view").addEventListener("click", function () {
+      if (window.isOrthoView) orthoBtn.click();
+      controls.reset();
+      window.__msRequestSceneRender?.();
+    });
+
+    function adjustCameras() {
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      var isMobile = window.innerWidth <= 768;
+      frustumSize = isMobile ? 8 : 5.5;
+      orthoCamera.left = -frustumSize * aspect;
+      orthoCamera.right = frustumSize * aspect;
+      orthoCamera.top = frustumSize;
+      orthoCamera.bottom = -frustumSize;
+      orthoCamera.updateProjectionMatrix();
+      if (!cameraInitialized) {
+        var k = isMobile ? 17 : 16;
+        camera.position.set(0.8 * k, 0.35 * k, 0.8 * k);
+        orthoCamera.position.copy(camera.position);
+        controls.target.set(0, isMobile ? 0.3 : 0, 0);
+        controls.update();
+        controls.saveState();
+        cameraInitialized = true;
+      }
+      controls.update();
+    }
+
+    var resizeObserver = new ResizeObserver(function () {
+      if (!wrapper || !wrapper.clientWidth) return;
+      width = wrapper.clientWidth;
+      height = wrapper.clientHeight;
+      if (width === 0 || height === 0) return;
+      aspect = width / height;
+      renderer.setSize(width, height);
+      adjustCameras();
+      window.updatePanelBorder();
+    });
+
+    
+    // Render only while the user manipulates the scene or the camera damps.
+    // Original geometry updates remain managed by the model's own handlers.
+    let sceneFramePending = false;
+    function requestSceneRender() {
+      if (sceneFramePending || document.hidden) return;
+      sceneFramePending = true;
+      requestAnimationFrame(() => { sceneFramePending = false; animate(); });
+    }
+    function wakeScene() { requestSceneRender(); }
+    window.__msRequestSceneRender = requestSceneRender;
+    controls.addEventListener('change', requestSceneRender);
+    document.addEventListener('input', wakeScene, { passive: true });
+    document.addEventListener('change', wakeScene, { passive: true });
+    document.addEventListener('click', wakeScene, { passive: true });
+    window.addEventListener('resize', requestSceneRender, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) requestSceneRender(); });
+function animate() {
+      
+      controls.update();
+      renderer.render(scene, window.isOrthoView ? orthoCamera : camera);
+    
+      if (controls.autoRotate) requestSceneRender();
+    }
+
+    try {
+      resizeObserver.observe(wrapper);
+      buildCrystal();
+      adjustCameras();
+      animate();
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[perovskite] 启动失败:", initErr);
+    }
+
+    setTimeout(function () {
+      var loading = document.getElementById("loading");
+      if (loading && loading.innerHTML.indexOf("Error") === -1) {
+        loading.style.opacity = "0";
+        setTimeout(function () { loading.remove(); }, 600);
+      }
+    }, 300);
+  </script>
+</body>
+</html>

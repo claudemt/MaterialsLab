@@ -1,0 +1,1488 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       烧结颈部：源头定生死 · 模型专属样式（纯 Canvas 2D）
+       --------------------------------------------------------
+       教材依据（9.9 烧结）：
+         驱动力    Δμ = γΩ(2/a + 1/ρ) ≈ γΩ/ρ        （式 eq:sintering_neck）
+         界面能账本 ΔG_v = γ_sv·S_V = 6γ_sv/D_p       （式 eq:sintering_driving_force）
+         激活能次序 Q_gb ≈ 0.5–0.7 Q_b，Q_surf ≈ 0.4–0.5 Q_b（式 eq:gb_activation）
+         六条通道与源头判据                            （表 tab:sintering_paths）
+       语义色：
+         颗粒本体      → --c-solid
+         颈部新填的料  → --c-neck
+         源在外表面组  → --c-coarse （只粗化）
+         源在晶界组    → --c-dense  （致密化）
+         晶界          → --c-gb
+       ======================================================== */
+
+    :root {
+      --c-solid: #64748b;
+      --c-neck: #22d3ee;
+      --c-coarse: #f59e0b;
+      --c-dense: #10b981;
+      --c-gb: #a78bfa;
+      --c-ghost: #94a3b8;
+      --theme-color: var(--c-neck);
+    }
+.light-theme {
+      --c-solid: #94a3b8;
+      --c-neck: #0e7490;
+      --c-coarse: #b45309;
+      --c-dense: #047857;
+      --c-gb: #6d28d9;
+      --c-ghost: #64748b;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(316px, 340px);
+      grid-template-rows: min-content minmax(0, auto) minmax(0, 1fr);
+      gap: 14px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(14px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.goal-box { font-size: 12.5px; line-height: 1.55; color: var(--text-main); background: var(--accent-soft); border: 1px solid var(--panel-border); border-left: 3px solid var(--c-neck); border-radius: var(--radius-sm); padding: 8px 10px; }
+.goal-box b { color: var(--c-neck); }
+.stage-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--text-main); }
+.badge { padding: 3px 9px; border-radius: var(--radius-sm); font-size: 12.5px; font-weight: 800; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.35); color: var(--text-main); }
+.badge.coarse { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.5); color: var(--c-coarse); }
+.badge.dense { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.5); color: var(--c-dense); }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 9px; row-gap: 3px; font-size: 12.5px; color: var(--text-sub); line-height: 1.45; }
+.readout .k { font-weight: 700; white-space: nowrap; }
+.readout .v { font-family: var(--font-serif); font-weight: 700; color: var(--text-main); }
+.readout .v.hi { color: var(--c-dense); }
+.readout .v.zero { color: var(--c-coarse); }
+.tiny { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 8px 12px; padding-top: 8px; border-top: 1px dashed var(--panel-border); }
+.swatch { width: 12px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+.sw-solid { background: var(--c-solid); }
+.sw-neck { background: var(--c-neck); }
+.sw-coarse { background: var(--c-coarse); }
+.sw-dense { background: var(--c-dense); }
+.sw-gb { background: var(--c-gb); }
+.sw-ghost { background: transparent; border: 1px dashed var(--c-ghost); }
+.canvas-card { position: relative; border-radius: var(--radius-lg); border: 1px solid var(--panel-border); background: var(--canvas-bg); box-shadow: var(--canvas-shadow); overflow: hidden; min-height: 0; }
+#scene-card { flex: 1 1 58%; }
+#chart-card { flex: 1 1 42%; }
+canvas { display: block; width: 100%; height: 100%; outline: 0; touch-action: pan-y; }
+/* ---------- 控件 ---------- */
+    .ctrl-section { display: flex; flex-direction: column; gap: 7px; flex-shrink: 0; }
+/* 六条通道：两栏 */
+    .path-group { border: 1px solid var(--panel-border); border-radius: var(--radius-sm); padding: 7px 8px; display: flex; flex-direction: column; gap: 5px; }
+.path-group.dash { border-left: 3px solid var(--c-coarse); }
+.path-group.solid { border-left: 3px solid var(--c-dense); }
+.pg-head { font-size: 12px; font-weight: 800; line-height: 1.35; }
+.path-group.dash  .pg-head { color: var(--c-coarse); }
+.path-group.solid .pg-head { color: var(--c-dense); }
+.pg-head span.sub { display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.mech { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; column-gap: 7px; row-gap: 2px; min-height: 46px; padding: 3px 4px; border-radius: var(--radius-sm); cursor: pointer; border: 1px solid transparent; user-select: none; }
+.mech:active { transform: scale(0.98); }
+.mech.on { background: rgba(128,128,128,0.12); border-color: var(--panel-border); }
+.mech.muted { opacity: 0.55; }
+.mech .num { font-family: var(--font-mono); font-size: 12px; font-weight: 800; text-align: center; color: var(--text-muted); }
+.mech.on .num { color: var(--text-main); }
+.mech .nm { font-size: 12.5px; font-weight: 700; color: var(--text-sub); line-height: 1.25; }
+.mech.on .nm { color: var(--text-main); }
+.mech .cum { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); text-align: right; white-space: nowrap; }
+.mech .bar { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: rgba(128,128,128,0.22); overflow: hidden; }
+.mech .bar > i { display: block; height: 100%; width: 0%; border-radius: 2px; background: var(--c-coarse); transition: width 0.15s linear; }
+.path-group.solid .mech .bar > i { background: var(--c-dense); }
+.mech .note { grid-column: 1 / 4; font-size: 9.5px; color: var(--text-muted); line-height: 1.35; }
+.warnbox { font-size: 12px; line-height: 1.5; color: var(--text-muted); border: 1px dashed var(--panel-border); border-radius: var(--radius-sm); padding: 7px 8px; }
+.warnbox b { color: var(--c-coarse); }
+/* 桌面：两块画布在绝对定位的 #graph-wrapper 里纵向排开（此前是未设 flex 的块级堆叠，
+   每块画布按 2:1 固有比例撑高，曲线卡被裁掉）。 */
+@media (min-width: 769px){
+      #graph-wrapper { display: flex; flex-direction: column; gap: 10px; }
+      #scene-card { flex: 1.45 1 0; min-height: 0; }
+      #chart-card { flex: 1 1 0; min-height: 0; }
+      #graph-wrapper canvas { height: 100%; }
+      body.ms-minimal-layout #app-layout > #controls-bottom { max-height: 100% !important; }
+      /* 状态面板被统一布局隐藏：读数、阶段与图例搬进右栏 */
+      #controls-bottom .stage-row { padding-top: 1px; }
+      #controls-bottom .stage-name { font-size: 17px; }
+      #controls-bottom .readout { row-gap: 2px; }
+      #controls-bottom > .legend-row { padding-top: 6px; }
+      /* 六条通道行压紧，仍保留每个通道的说明 */
+      #controls-bottom .mech { min-height: 40px; padding: 2px 4px; }
+      /* 滑块两行：标签与数值同行，滑轨独占一行 */
+      body:has(#graph-wrapper) #controls-bottom .slider-item { padding: 2px 0 !important; row-gap: 2px !important; }
+      body:has(#graph-wrapper) #controls-bottom .slider-item > :is(.lab, .math-label) { flex: 0 0 auto !important; }
+      body:has(#graph-wrapper) #controls-bottom .slider-item > .val-display { order: 2; margin-left: auto; }
+      body:has(#graph-wrapper) #controls-bottom .slider-item > input[type=range] { order: 3; margin: 0 !important; min-height: 24px !important; }
+}
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+#scene-card { flex: 1 1 58%; min-height: 34vh; }
+#chart-card { flex: 1 1 42%; min-height: 21vh; }
+.mech { min-height: 50px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<script defer src="../../assets/canvas-resize-bridge.js" data-ms-canvas-resize="1"></script>
+
+  
+  
+  
+  
+
+  
+  
+  
+  
+
+  <link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">颈部几何计算中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">烧结颈部：源头定生死</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+      <div class="goal-box" id="s-goal"></div>
+      <div class="stage-row">
+        <span class="stage-name" id="s-stage">只粗化</span>
+        <span class="badge coarse" id="s-badge" data-no-math="1">\(\Delta L\)/L ≡ 0</span>
+      </div>
+      
+      <div class="readout">
+        <span class="k" id="k-x">颈半径</span><span class="v">x/a = <span id="s-x">0.000</span></span>
+        <span class="k" id="k-dl">中心距收缩</span><span class="v" id="s-dl" data-no-math="1">\(\Delta L/L = 0.00 \%\)</span>
+        <span class="k" id="k-rd">相对密度</span><span class="v"><span id="s-rd">0.600</span></span>
+      </div>
+      <div class="status-desc callout" id="s-desc" data-no-math="1"></div>
+      <div class="status-desc" id="s-compare" data-no-math="1" hidden></div>
+      <div class="readout mp-fold">
+        <span class="k" id="k-tau">归一化时间</span><span class="v"><span id="s-tau">0.00</span> \(\tau\)</span>
+        <span class="k" id="k-T">温度</span><span class="v"><span id="s-T">0.80</span> T<sub>m</sub></span>
+        <span class="k" id="k-rho">颈部曲率半径</span><span class="v">\(\rho =\) <span id="s-rho">—</span> \(\mu m\)</span>
+        <span class="k" id="k-sig">颈下等效张应力</span><span class="v">\(\gamma/\rho =\) <span id="s-sig">—</span> MPa</span>
+        <span class="k" id="k-dgv">界面能账本</span><span class="v">\(\Delta G\)<sub>v</sub> = <span id="s-dgv">6.0</span> MPa</span>
+        <span class="k" id="k-frac">致密化占比</span><span class="v"><span id="s-frac">0 %</span></span>
+        <span class="k" id="k-thin">外表面减薄</span><span class="v">\(\Delta a/a =\) <span id="s-thin">0.000</span> %</span>
+      </div>
+      <div class="legend-row">
+        <div class="legend-item"><div class="swatch sw-neck"></div><span id="t-lgNeck">颈部新料</span></div>
+        <div class="legend-item"><div class="swatch sw-coarse"></div><span id="t-lgCoarse">外表面搬走</span></div>
+        <div class="legend-item"><div class="swatch sw-dense"></div><span id="t-lgDense">晶界间挖走</span></div>
+        <div class="legend-item"><div class="swatch sw-gb"></div><span id="t-lgGb">晶界</span></div>
+      </div>
+      <div class="legend-row mp-fold">
+        <div class="legend-item"><div class="swatch sw-solid"></div><span id="t-lgSolid">颗粒本体</span></div>
+        <div class="legend-item"><div class="swatch sw-ghost"></div><span id="t-lgGhost">初始外轮廓</span></div>
+      </div>
+      <div class="warnbox mp-fold" id="t-warn"></div>
+    </div>
+
+    <div id="graph-wrapper">
+      <div class="canvas-card" id="scene-card"><canvas id="scene-canvas"></canvas></div>
+      <div class="canvas-card" id="chart-card"><canvas id="chart-canvas"></canvas></div>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+
+      
+      <div class="ctrl-section">
+        <div class="ctrl-label m-hide"><span id="l-steps">三步主线</span></div>
+        <div class="chip-row" id="step-row">
+          <div class="chip" id="chip-step1" onclick="doStep(1)"><span id="t-step1">① 仅表面扩散</span></div>
+          <div class="chip" id="chip-step2" onclick="doStep(2)"><span id="t-step2">② 加晶界扩散</span></div>
+          <div class="chip" id="chip-step3" onclick="doStep(3)"><span id="t-step3">③ 只留体扩散</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label"><span id="l-paths">六条通道</span><span class="hint" id="l-pathsHint">条 = 相对速率（对数，跨 4 个数量级）</span></div>
+
+        <div class="path-group dash">
+          <div class="pg-head"><span id="t-gDash">源在颗粒外表面 · 不致密化</span><span class="sub" id="t-gDashSub">画面上半场，虚线</span></div>
+          <div class="mech" id="m-surf" onclick="toggleMech('surf')">
+            <span class="num">①</span><span class="nm" id="t-mSurf">表面扩散</span><span class="cum" id="c-surf">0.00%</span>
+            <span class="bar"><i id="b-surf"></i></span>
+          </div>
+          <div class="mech" id="m-evap" onclick="toggleMech('evap')">
+            <span class="num">②</span><span class="nm" id="t-mEvap">蒸发—凝聚</span><span class="cum" id="c-evap">0.00%</span>
+            <span class="bar"><i id="b-evap"></i></span>
+            <span class="note" id="t-nEvap">仅对蒸气压高的物质（ZnO、NaCl、冰）显著</span>
+          </div>
+          <div class="mech" id="m-volS" onclick="toggleMech('volS')">
+            <span class="num">③</span><span class="nm" id="t-mVolS">体扩散（表面 → 颈部）</span><span class="cum" id="c-volS">0.00%</span>
+            <span class="bar"><i id="b-volS"></i></span>
+            <span class="note" id="t-nVolS">路径换了，源头没换，颗粒中心距不变</span>
+          </div>
+        </div>
+
+        <div class="path-group solid">
+          <div class="pg-head"><span id="t-gSolid">源在晶界或颗粒内部 · 致密化</span><span class="sub" id="t-gSolidSub">画面下半场，实线</span></div>
+          <div class="mech" id="m-gb" onclick="toggleMech('gb')">
+            <span class="num">④</span><span class="nm" id="t-mGb">晶界扩散</span><span class="cum" id="c-gb">0.00%</span>
+            <span class="bar"><i id="b-gb"></i></span>
+          </div>
+          <div class="mech" id="m-volG" onclick="toggleMech('volG')">
+            <span class="num">⑤</span><span class="nm" id="t-mVolG">体扩散（晶界 → 颈部）</span><span class="cum" id="c-volG">0.00%</span>
+            <span class="bar"><i id="b-volG"></i></span>
+            <span class="note" id="t-nVolG">高温（T &gt; 0.7 \(T_{m}\)）下与晶界扩散并列</span>
+          </div>
+          <div class="mech" id="m-plast" onclick="toggleMech('plast')">
+            <span class="num">⑥</span><span class="nm" id="t-mPlast">塑性流动与位错蠕变</span><span class="cum" id="c-plast">0.00%</span>
+            <span class="bar"><i id="b-plast"></i></span>
+            <span class="note" id="t-nPlast">金属粉末以及热压、热等静压中重要；要求局部应力越过屈服或蠕变阈值</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-label"><span id="l-temp">温度</span><span class="hint" id="l-tempHint">常用保温区 0.5–0.8</span></div>
+        <div class="slider-item">
+          <span class="lab">T/T<sub>m</sub></span>
+          <input type="range" id="slider-T" min="0.40" max="0.90" step="0.005" value="0.80" aria-label="T/Tm">
+          <span class="val-display" id="val-T">0.800 Tₘ</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label"><span id="l-dp">粉体粒径 \(D_{p}\)</span><span class="hint" id="l-dpHint">只改物理单位读数</span></div>
+        <div class="slider-item">
+          <span class="lab">D<sub>p</sub></span>
+          <input type="range" id="slider-Dp" min="0.2" max="5" step="0.1" value="1.0" aria-label="Dp">
+          <span class="val-display" id="val-Dp">1.0 \(\mu m\)</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-label m-hide"><span id="l-heat">热历程</span><span class="hint" id="l-heatHint">总时间预算相同</span></div>
+        <div class="chip-row" id="heat-row">
+          <div class="chip active" id="chip-manual" onclick="setHeat('manual')"><span id="t-hManual">手动恒温</span></div>
+          <div class="chip" id="chip-slow" onclick="setHeat('slow')"><span id="t-hSlow">慢升温</span></div>
+          <div class="chip" id="chip-fast" onclick="setHeat('fast')"><span id="t-hFast">快升温</span></div>
+          <div class="chip run active" id="chip-play" onclick="togglePlay()"><span id="t-play">⏸</span></div>
+          <div class="chip run" id="chip-reset" onclick="resetRun(true)"><span>↺</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="chip-row">
+          <div class="chip" id="chip-speed" onclick="cycleSpeed()"><span id="t-speed">速度 1×</span></div>
+          <div class="chip" id="chip-inset" onclick="toggleInset()"><span id="t-inset">颈部放大</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+"use strict";
+(function () {
+
+/* ============================================================
+   0. 多语言字典
+   ============================================================ */
+var LANG = {
+  zh: {
+    loading: "颈部几何计算中...",
+    title: "烧结颈部：源头定生死",status: "当前状态",
+    goal: "<b>这个模型想让你看懂什么：</b>判致密化，看的不是颈部粗细，而是<b>物质的源头</b>与<b>颗粒中心距</b>。源在外表面，颈部照样长粗、中心距纹丝不动；源在晶界或颗粒内部，料是从两心之间挖走的，中心才靠拢。",
+    kTau: "归一化时间", kT: "温度", kX: "颈半径", kDl: "中心距收缩", kRd: "相对密度",
+    kRho: "颈部曲率半径", kSig: "颈下等效张应力", kDgv: "界面能账本", kFrac: "致密化占比", kThin: "外表面减薄",
+    stIdle: "尚未传质", stCoarse: "只粗化", stDense: "致密化进行中", stDone: "本程跑完",
+    bgZero: "ΔL/L ≡ 0", bgMove: "中心距在缩短", bgNone: "无通道开启",
+    lgSolid: "颗粒本体", lgNeck: "颈部新料", lgCoarse: "外表面搬走",
+    lgDense: "晶界间挖走", lgGb: "晶界", lgGhost: "初始外轮廓",
+    lSteps: "三步主线",
+    step1: "① 仅表面扩散", step2: "② 加晶界扩散", step3: "③ 只留体扩散",
+    lPaths: "六条通道", lPathsHint: "条 = 相对速率（对数，跨 4 个数量级）",
+    gDash: "源在颗粒外表面 · 不致密化", gDashSub: "画面上半场，虚线",
+    gSolid: "源在晶界或颗粒内部 · 致密化", gSolidSub: "画面下半场，实线",
+    mSurf: "表面扩散", mEvap: "蒸发—凝聚", mVolS: "体扩散（表面 → 颈部）",
+    mGb: "晶界扩散", mVolG: "体扩散（晶界 → 颈部）", mPlast: "塑性流动与位错蠕变",
+    nEvap: "仅对蒸气压高的物质（ZnO、NaCl、冰）显著",
+    nVolS: "路径换了，源头没换，颗粒中心距不变",
+    nVolG: "高温（T > 0.7 T_m）下与晶界扩散并列",
+    nPlast: "金属粉末以及热压、热等静压中重要；要求局部应力越过屈服或蠕变阈值",
+    lTemp: "温度", lTempHint: "常用保温区 0.5–0.8",
+    lDp: "粉体粒径 D_p", lDpHint: "只改物理单位读数",
+    lHeat: "热历程", lHeatHint: "总时间预算相同", hManual: "手动恒温", hSlow: "慢升温", hFast: "快升温",
+    speed: "速度", insetBtn: "颈部放大",
+    warn: "<b>速率为示意。</b>各通道的速率常数与幂指数未在此给定，本页只固定两条约束：激活能次序 Q<sub>surf</sub>≈0.4–0.5 Q<sub>b</sub> &lt; Q<sub>gb</sub>≈0.5–0.7 Q<sub>b</sub> &lt; Q<sub>b</sub>，以及体扩散在 T = 0.7 T<sub>m</sub> 与晶界扩散等速。取 Q<sub>b</sub>/(RT<sub>m</sub>) ≈ 18（由 Cu 自扩散 Q<sub>b</sub> = 200 kJ/mol、T<sub>m</sub> = 1358 K 折得）。τ 无绝对单位，不作定量预测。几何与质量守恒是严格的：颈部填进多少料、外表面削掉多少、两心之间挖走多少，三者恒等，x 与 ΔL/L 都是解出来的，不是写死的。相对密度按各向同性收缩 ρ<sub>rel</sub> = 0.60/(1−ΔL/L)<sup>3</sup> 换算，压制态 0.60 取自常用的 0.5–0.6；两球模型只刻画<b>烧结初期</b>（初期末约 0.65），中后期请参考三阶段孔隙形貌。外轮廓的削薄量与中心距标尺刻度均已按标注倍数放大，真实数值见左侧读数。",
+    dIdle: "六条通道全关，物质不动。打开任意一条看它把料搬到哪里去。",
+    dCoarse: "只有源在外表面的通道在跑：颈部在长粗、外轮廓在被削薄，而两个圆心钉死不动 —— 下面那条 ΔL/L 曲线贴着零线。这就是粗化。",
+    dDense: "有源在晶界／颗粒内部的通道在跑：料是从两心之间挖走的，两个圆可见地相互截交，中心距标尺开始走 —— 密度这才抬头。",
+    dBoth: "两组通道在抢同一批物质：上半场把料摊到颈部外缘、只长粗；下半场把料从两心之间挖走、才换来密度。看「致密化占比」。",
+    dStep3: "只剩两条体扩散：同一条穿晶格的路，③ 的源在颗粒表面、⑤ 的源在晶界。看两行的累计搬运量与 ΔL/L —— 判据认的是源，不是路，所以表 9.2 里体扩散必须拆成两行。",
+    dSlow: "慢升温：低温区只有表面扩散醒着，颈部先被养粗、曲率半径 ρ 变大，γΩ/ρ 的驱动力被白白花掉。",
+    dFast: "快升温：尽快越过表面扩散独大的温区，把界面能账本留给能致密化的通道去结。",
+    cmp: function (s, f) {
+      return "<b>终点对比（总时间预算相同）：</b>慢升温 ΔL/L = " + s.dl.toFixed(2) + " %、相对密度 " + s.rd.toFixed(3) +
+             "；快升温 ΔL/L = " + f.dl.toFixed(2) + " %、相对密度 " + f.rd.toFixed(3) +
+             "。进入保温时的颈部曲率半径：慢 ρ/a = " + s.rhoHold.toFixed(3) + "，快 ρ/a = " + f.rhoHold.toFixed(3) +
+             "（驱动力 γΩ/ρ 相差约 " + Math.round(s.rhoHold / Math.max(f.rhoHold, 1e-6)) + " 倍）。慢升温花的时间不少，密度反而更低。";
+    },
+    /* 画布内文字 */
+    cvUpper: "外表面源 → 只粗化",
+    cvLower: "晶界／内部源 → 致密化",
+    cvGhost: "初始外轮廓（削薄量 ×{M} 画出）",
+    cvGb: "晶界",
+    cvNeck: "新填到颈部的料",
+    cvDug: "从两心之间挖走的料",
+    cvRuler: "中心距收缩 ΔL/L",
+    cvZoom: "颈部等比放大",
+    cvPinned: "圆心纹丝不动",
+    cvDrive: "Δμ ≈ γΩ/ρ",
+    cvNoFlow: "六条通道全关",
+    chTau: "归一化时间 τ（示意）",
+    chX: "颈半径 x/a",
+    chDl: "中心距收缩 ΔL/L",
+    chT: "T/T_m",
+    chGhost: "上一程",
+    chFlat: "ΔL/L ≡ 0"
+  },
+  en: {
+    loading: "Solving neck geometry...",
+    title: "Sintering Neck: the Source Decides",status: "Current State",
+    goal: "<b>What this model is for:</b> densification is judged not by how thick the neck looks, but by <b>where the matter comes from</b> and whether the <b>particle centres approach</b>. Sourced from the outer surface, the neck still thickens while the centres stay pinned; sourced from the grain boundary or particle interior, matter is dug from between the centres, so they close in.",
+    kTau: "Reduced time", kT: "Temperature", kX: "Neck radius", kDl: "Centre approach", kRd: "Relative density",
+    kRho: "Neck curvature", kSig: "Stress under neck", kDgv: "Interfacial budget", kFrac: "Densifying share", kThin: "Surface thinning",
+    stIdle: "No transport", stCoarse: "Coarsening only", stDense: "Densifying", stDone: "Run complete",
+    bgZero: "ΔL/L ≡ 0", bgMove: "centres closing in", bgNone: "all paths off",
+    lgSolid: "Particle body", lgNeck: "Neck fill", lgCoarse: "From surface",
+    lgDense: "Dug at GB", lgGb: "Grain boundary", lgGhost: "Initial outline",
+    lSteps: "Walkthrough",
+    step1: "1 Surface only", step2: "2 Add GB", step3: "3 Volume only",
+    lPaths: "Six transport paths", lPathsHint: "bar = relative rate (log, 4 decades)",
+    gDash: "Source: outer surface — no densification", gDashSub: "upper half, dashed",
+    gSolid: "Source: GB or particle interior — densifying", gSolidSub: "lower half, solid",
+    mSurf: "Surface diffusion", mEvap: "Evaporation–condensation", mVolS: "Volume diffusion (surface → neck)",
+    mGb: "GB diffusion", mVolG: "Volume diffusion (GB → neck)", mPlast: "Plastic flow / dislocation creep",
+    nEvap: "Significant only for high vapour-pressure solids (ZnO, NaCl, ice)",
+    nVolS: "Path changed, source unchanged — centre distance does not move",
+    nVolG: "Comparable to GB diffusion at high T (T > 0.7 T_m)",
+    nPlast: "Important for metal powders and in hot pressing / HIP; needs local stress above yield or creep threshold",
+    lTemp: "Temperature", lTempHint: "typical window 0.5–0.8",
+    lDp: "Powder size D_p", lDpHint: "affects physical-unit readouts only",
+    lHeat: "Schedule", lHeatHint: "same total time budget", hManual: "Isothermal", hSlow: "Slow ramp", hFast: "Fast ramp",
+    speed: "Speed", insetBtn: "Neck zoom",
+    warn: "<b>Rates are schematic.</b> The rate constants and exponents of the six paths are not specified here. Only two constraints are enforced: the activation-energy order Q<sub>surf</sub>≈0.4–0.5 Q<sub>b</sub> &lt; Q<sub>gb</sub>≈0.5–0.7 Q<sub>b</sub> &lt; Q<sub>b</sub>, and volume diffusion matching GB diffusion at T = 0.7 T<sub>m</sub>. Q<sub>b</sub>/(RT<sub>m</sub>) ≈ 18 is taken from Cu self-diffusion data (200 kJ/mol, T<sub>m</sub> = 1358 K). τ has no absolute unit; no quantitative prediction is claimed. The geometry and mass conservation are exact: matter added at the neck, skimmed off the free surface and dug from between the centres balance identically, and both x and ΔL/L are solved for, not hard-coded. Relative density follows isotropic shrinkage, ρ<sub>rel</sub> = 0.60/(1−ΔL/L)<sup>3</sup>, with the green-body value 0.60 from the usual range 0.5–0.6. The two-sphere model describes the <b>initial stage</b> only (about 0.65 at its end); for later stages see the three-stage pore morphology. The outer-profile thinning and the centre-approach gauge are drawn at the stated magnifications; true values are in the readouts.",
+    dIdle: "All six paths are off; nothing moves. Switch one on and watch where it puts the matter.",
+    dCoarse: "Only surface-sourced paths are running: the neck thickens and the outer profile is skimmed, yet both centres stay pinned — the ΔL/L curve hugs zero. That is coarsening.",
+    dDense: "A GB / interior-sourced path is running: matter is dug from between the centres, the two circles visibly interpenetrate, and the centre-distance gauge starts to move — only now does density rise.",
+    dBoth: "Both groups compete for the same matter: the upper half only fattens the neck, the lower half buys density. Watch the densifying share.",
+    dStep3: "Two volume-diffusion paths only: the same route through the lattice, but path 3 is sourced at the particle surface and path 5 at the grain boundary. Compare their cumulative transport and ΔL/L — the criterion reads the source, not the route, which is why volume diffusion occupies two rows of Table 9.2.",
+    dSlow: "Slow heating: at low temperature only surface diffusion is awake, the neck is blunted first, ρ grows and the γΩ/ρ driving force is squandered.",
+    dFast: "Fast heating: cross the surface-diffusion-dominated window quickly and leave the interfacial-energy budget to the densifying paths.",
+    cmp: function (s, f) {
+      return "<b>End-point comparison (same total time budget):</b> slow heating ΔL/L = " + s.dl.toFixed(2) + " %, relative density " + s.rd.toFixed(3) +
+             "; fast heating ΔL/L = " + f.dl.toFixed(2) + " %, relative density " + f.rd.toFixed(3) +
+             ". Neck curvature on entering the hold: slow ρ/a = " + s.rhoHold.toFixed(3) + ", fast ρ/a = " + f.rhoHold.toFixed(3) +
+             " (γΩ/ρ differs by about " + Math.round(s.rhoHold / Math.max(f.rhoHold, 1e-6)) + "×). Slow heating spends no less time and ends less dense.";
+    },
+    cvUpper: "Surface source → coarsening only",
+    cvLower: "GB/interior source → densifying",
+    cvGhost: "initial outline (thinning drawn ×{M})",
+    cvGb: "grain boundary",
+    cvNeck: "matter added at neck",
+    cvDug: "dug from between centres",
+    cvRuler: "centre approach ΔL/L",
+    cvZoom: "neck, true-scale zoom",
+    cvPinned: "centres pinned",
+    cvDrive: "Δμ ≈ γΩ/ρ",
+    cvNoFlow: "all six paths off",
+    chTau: "reduced time τ (schematic)",
+    chX: "neck radius x/a",
+    chDl: "centre approach ΔL/L",
+    chT: "T/T_m",
+    chGhost: "previous run",
+    chFlat: "ΔL/L ≡ 0"
+  }
+};
+function T() { return LANG[MSE3D.lang] || LANG.zh; }
+
+/* ============================================================
+   1. 严格几何：两球 + 颈部倒角环（旋转对称）
+   ------------------------------------------------------------
+   z 沿两心连线，r 为径向。球半径 a，半心距 h，颈半径 x。
+   倒角环（tube circle）圆心在 (z=0, r=x+ρ)，半径 ρ，与两球外切：
+       (x+ρ)² + h² = (a+ρ)²   =>   ρ = (x² + h² − a²) / (2(a − x))
+   切点   z_t = ρh/(a+ρ)，  r_t = (x+ρ)a/(a+ρ)
+   体积（解析）：V = 2π[ ∫₀^{z_t} r_fillet² dz + ∫_{z_t}^{h+a} (a²−(z−h)²) dz ]
+   质量守恒：V(a,h,x) ≡ V₀ = (8/3)πa₀³ 恒成立，x 由此解出，不是写死的。
+   ============================================================ */
+var A0 = 1.0;
+var V0 = (8 / 3) * Math.PI;
+
+function rhoOf(a, h, x) {
+  var d = 2 * (a - x);
+  if (d <= 1e-9) return 0;
+  var v = (x * x + h * h - a * a) / d;
+  return v > 0 ? v : 0;
+}
+function Vbody(a, h, x) {
+  var rho = rhoOf(a, h, x);
+  var c = x + rho;
+  var zt = (a + rho) > 0 ? rho * h / (a + rho) : 0;
+  var u1 = zt - h;
+  var t1 = 0, t2 = 0, t3 = 0;
+  if (rho > 1e-12) {
+    var s2 = rho * rho - zt * zt;
+    var s = s2 > 0 ? Math.sqrt(s2) : 0;
+    var q = zt / rho; if (q > 1) q = 1; if (q < -1) q = -1;
+    t1 = c * c * zt;
+    t2 = -2 * c * (zt * s / 2 + (rho * rho / 2) * Math.asin(q));
+    t3 = rho * rho * zt - zt * zt * zt / 3;
+  }
+  var t4 = (2 / 3) * a * a * a;
+  var t5 = -a * a * u1;
+  var t6 = u1 * u1 * u1 / 3;
+  return 2 * Math.PI * (t1 + t2 + t3 + t4 + t5 + t6);
+}
+/* 由「从外表面搬走的体积 Vs」与「从两心之间挖走的体积 Vg」求全部几何 */
+function solveGeom(Vs, Vg) {
+  var f = 1 - Vs / V0; if (f < 0.2) f = 0.2;
+  var a = Math.pow(f, 1 / 3) * A0;                 /* 两球等体积均匀减薄 */
+  /* 挖走的料 = 两球交叠透镜（= 两个球冠）体积： Vg = (2π/3)δ²(3a₀−δ) */
+  var lo = 0, hi = A0, m;
+  for (var i = 0; i < 48; i++) {
+    m = 0.5 * (lo + hi);
+    if ((2 * Math.PI / 3) * m * m * (3 * A0 - m) < Vg) lo = m; else hi = m;
+  }
+  var delta = 0.5 * (lo + hi);
+  var h = A0 - delta;                              /* 心距只被「源在晶界」的料买动 */
+  var xlo = Math.sqrt(Math.max(0, a * a - h * h));
+  var xhi = 0.965 * a;
+  var x;
+  if (Vbody(a, h, xhi) < V0) { x = xhi; }
+  else {
+    var l = xlo, r = xhi;
+    for (var j = 0; j < 40; j++) {
+      var mm = 0.5 * (l + r);
+      if (Vbody(a, h, mm) < V0) l = mm; else r = mm;
+    }
+    x = 0.5 * (l + r);
+  }
+  return { a: a, h: h, x: x, rho: rhoOf(a, h, x), delta: delta };
+}
+
+/* ============================================================
+   2. 速率模型（示意；只锁死教材给的两条定标）
+   ============================================================ */
+var BQ = 18.0;                                   /* Q_b/(R T_m)，由书中 Cu：200 kJ/mol，T_m=1358 K */
+var PV = Math.exp(BQ * (1.0 - 0.6) / 0.7);       /* 体扩散前因子：在 0.7 T_m 与晶界扩散等速 */
+var MECH = [
+  { id: "surf",  q: 0.45, P: 1.0,       src: "s" },
+  { id: "evap",  q: 0.50, P: 0.5,       src: "s" },
+  { id: "volS",  q: 1.00, P: PV,        src: "s" },
+  { id: "gb",    q: 0.60, P: 1.0,       src: "g" },
+  { id: "volG",  q: 1.00, P: PV,        src: "g" },
+  { id: "plast", q: 1.00, P: 0.3 * PV,  src: "g" }
+];
+var GRATE = 4.5;            /* 全局时间标度：τ∈[0,1] 走完烧结初期 */
+var RHO_FLOOR = 0.005;      /* 接触点 ρ→0 时驱动力发散，作上限截断 */
+function rateOf(m, th) { return GRATE * m.P * Math.exp(-BQ * m.q / th); }
+
+/* ============================================================
+   3. 运行状态
+   ============================================================ */
+var on = { surf: true, evap: false, volS: false, gb: false, volG: false, plast: false };
+var cum = { surf: 0, evap: 0, volS: 0, gb: 0, volG: 0, plast: 0 };   /* 各通道累计搬运体积 */
+var Vs = 0, Vg = 0, tau = 0;
+var TAU_MAX = 1.0;
+var Tset = 0.80, Dp = 1.0;
+var heat = "manual";
+var playing = true, speedIdx = 0;
+var SPEEDS = [0.09, 0.22, 0.45];
+var geo = solveGeom(0, 0);
+var hist = [];                 /* {tau, xa, dl, th} */
+var ghost = null;              /* 上一程曲线 */
+var finals = { slow: null, fast: null };
+var rhoHoldMark = null;        /* 进入保温时的 ρ/a */
+var mode = "free";             /* free | step1 | step2 | step3 */
+
+function schedT(t) {
+  if (heat === "manual") return Tset;
+  var ramp = (heat === "fast") ? 0.04 : 0.75;
+  return t < ramp ? (0.40 + 0.45 * t / ramp) : 0.85;
+}
+
+function resetRun(archive) {
+  if (archive && hist.length > 3) ghost = hist.slice();
+  Vs = 0; Vg = 0; tau = 0; hist = []; rhoHoldMark = null;
+  for (var k in cum) cum[k] = 0;
+  geo = solveGeom(0, 0);
+  hist.push({ tau: 0, xa: 0, dl: 0, th: schedT(0) });
+  playing = true;
+  syncPlayBtn();
+  updatePanel();
+}
+window.resetRun = resetRun;
+
+function step(dt) {
+  var th = schedT(tau);
+  var f = A0 / Math.max(geo.rho, RHO_FLOOR);
+  var any = false;
+  for (var i = 0; i < MECH.length; i++) {
+    var m = MECH[i];
+    if (!on[m.id]) continue;
+    any = true;
+    var dV = rateOf(m, th) * f * dt * V0;
+    cum[m.id] += dV;
+    if (m.src === "s") Vs += dV; else Vg += dV;
+  }
+  tau += dt;
+  if (tau > TAU_MAX) tau = TAU_MAX;
+  if (any) geo = solveGeom(Vs, Vg);
+  var ramp = (heat === "fast") ? 0.04 : 0.75;
+  if (heat !== "manual" && rhoHoldMark === null && tau >= ramp) rhoHoldMark = geo.rho / geo.a;
+  var last = hist[hist.length - 1];
+  if (!last || tau - last.tau > 0.004 || tau >= TAU_MAX) {
+    hist.push({ tau: tau, xa: geo.x / geo.a, dl: geo.delta / A0, th: th });
+  }
+  if (tau >= TAU_MAX) {
+    playing = false; syncPlayBtn();
+    if (heat === "slow" || heat === "fast") {
+      finals[heat] = { dl: 100 * geo.delta / A0, rd: relDensity(), rhoHold: rhoHoldMark === null ? geo.rho / geo.a : rhoHoldMark };
+    }
+  }
+}
+function relDensity() {
+  var e = geo.delta / A0;
+  var r = 0.60 / Math.pow(1 - e, 3);
+  return r > 0.999 ? 0.999 : r;
+}
+
+/* ============================================================
+   4. 画布（配色随主题重取）
+   ============================================================ */
+var SCHEME_DARK = {
+  bg: "rgba(0,0,0,0)", textMain: "#f8fafc", textSub: "#94a3b8", textMuted: "#64748b",
+  solid: "#64748b", solidFill: "rgba(100,116,139,0.55)",
+  neck: "#22d3ee", neckFill: "rgba(34,211,238,0.42)",
+  coarse: "#f59e0b", coarseFill: "rgba(245,158,11,0.30)",
+  dense: "#10b981", denseFill: "rgba(16,185,129,0.38)",
+  gb: "#a78bfa", ghost: "#94a3b8",
+  axis: "#cbd5e1", grid: "rgba(255,255,255,0.07)", ghostLine: "rgba(148,163,184,0.55)"
+};
+var SCHEME_LIGHT = {
+  bg: "rgba(0,0,0,0)", textMain: "#1a1a2e", textSub: "#4b5563", textMuted: "#5f6b7a",
+  solid: "#7b8794", solidFill: "rgba(148,163,184,0.50)",
+  neck: "#0e7490", neckFill: "rgba(14,116,144,0.30)",
+  coarse: "#b45309", coarseFill: "rgba(180,83,9,0.24)",
+  dense: "#047857", denseFill: "rgba(4,120,87,0.28)",
+  gb: "#6d28d9", ghost: "#64748b",
+  axis: "#334155", grid: "rgba(0,0,0,0.07)", ghostLine: "rgba(100,116,139,0.55)"
+};
+var SC = SCHEME_DARK;
+var FUI = "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif";
+function refreshFont() {
+  try {
+    var v = getComputedStyle(document.body).getPropertyValue("--font-ui");
+    if (v && v.trim()) FUI = v.trim();
+  } catch (e) {}
+}
+
+var sceneCv = document.getElementById("scene-canvas");
+var sctx = sceneCv.getContext("2d");
+var chartCv = document.getElementById("chart-canvas");
+var cctx = chartCv.getContext("2d");
+var sceneW = 600, sceneH = 340, chartW = 600, chartH = 240;
+
+function fitCanvas(cv, ctx, card) {
+  var w = card.clientWidth, h = card.clientHeight;
+  if (!w || !h) return null;
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.scale(dpr, dpr);
+  return { w: w, h: h };
+}
+function handleResize() {
+  var a = fitCanvas(sceneCv, sctx, document.getElementById("scene-card"));
+  if (a) { sceneW = a.w; sceneH = a.h; }
+  var b = fitCanvas(chartCv, cctx, document.getElementById("chart-card"));
+  if (b) { chartW = b.w; chartH = b.h; }
+  syncInsetChip();
+}
+
+/* 颈部放大镜：宽屏默认显示；手机端画布窄，默认只画主图，放大镜由「更多参数」里的「颈部放大」开关调出 */
+var insetPref = null;                /* null = 按画布宽度自动；点过开关后记住选择 */
+function insetShown() { return insetPref === null ? sceneW >= 520 : insetPref; }
+function syncInsetChip() {
+  var c = document.getElementById("chip-inset");
+  if (!c) return;
+  if (insetShown()) c.classList.add("active"); else c.classList.remove("active");
+}
+window.toggleInset = function () {
+  MSE3D.vibrate(10);
+  insetPref = !insetShown();
+  syncInsetChip();
+};
+
+/* ---------- 颗粒剖面 ---------- */
+var MAG_THIN = 80;   /* 外轮廓削薄量放大倍数（教材图亦作放大处理，见 fig:sintering_stages 题注） */
+
+function outlineUpper(a, h, x, rho, K) {
+  /* 返回上半侧（r≥0）轮廓点列，从 (h+a,0) 走到 (−h−a,0) */
+  var pts = [], i;
+  var zt, rt;
+  if (rho > 1e-9) { zt = rho * h / (a + rho); rt = (x + rho) * a / (a + rho); }
+  else { zt = 0; rt = x; }
+  var phiR = Math.atan2(rt, zt - h);
+  for (i = 0; i <= K; i++) { var t = phiR * i / K; pts.push([h + a * Math.cos(t), a * Math.sin(t)]); }
+  if (rho > 1e-9) {
+    var cR = x + rho;
+    var at = Math.atan2(rt - cR, zt);
+    var ae = -Math.PI - at;
+    var N = 26;
+    for (i = 1; i <= N; i++) { var u = at + (ae - at) * i / N; pts.push([rho * Math.cos(u), cR + rho * Math.sin(u)]); }
+  }
+  var phiL = Math.PI - phiR;
+  for (i = 0; i <= K; i++) { var s = phiL + (Math.PI - phiL) * i / K; pts.push([-h + a * Math.cos(s), a * Math.sin(s)]); }
+  return pts;
+}
+function pathFromUpper(ctx, pts, PX, PY) {
+  ctx.beginPath();
+  var i;
+  for (i = 0; i < pts.length; i++) {
+    var p = pts[i];
+    if (i === 0) ctx.moveTo(PX(p[0]), PY(p[1])); else ctx.lineTo(PX(p[0]), PY(p[1]));
+  }
+  for (i = pts.length - 1; i >= 0; i--) { var q = pts[i]; ctx.lineTo(PX(q[0]), PY(-q[1])); }
+  ctx.closePath();
+}
+function arrowHead(ctx, x1, y1, x2, y2, size, col) {
+  var ang = Math.atan2(y2 - y1, x2 - x1);
+  ctx.save(); ctx.setLineDash([]); ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - size * Math.cos(ang - 0.42), y2 - size * Math.sin(ang - 0.42));
+  ctx.lineTo(x2 - size * Math.cos(ang + 0.42), y2 - size * Math.sin(ang + 0.42));
+  ctx.closePath(); ctx.fill(); ctx.restore();
+}
+function curveArrow(ctx, pts, col, lw, dash) {
+  if (pts.length < 2) return;
+  ctx.save();
+  ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.setLineDash(dash || []);
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.stroke(); ctx.restore();
+  var n = pts.length;
+  arrowHead(ctx, pts[n - 2][0], pts[n - 2][1], pts[n - 1][0], pts[n - 1][1], 4.6 + lw, col);
+}
+function bez(p0, p1, p2, p3, n) {
+  var out = [];
+  for (var i = 0; i <= n; i++) {
+    var t = i / n, u = 1 - t;
+    out.push([
+      u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+      u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]
+    ]);
+  }
+  return out;
+}
+function lineWidthFor(id, th) {
+  var mx = -1e30, i, r;
+  for (i = 0; i < MECH.length; i++) { r = Math.log(rateOf(MECH[i], th)); if (r > mx) mx = r; }
+  for (i = 0; i < MECH.length; i++) if (MECH[i].id === id) {
+    var f = (Math.log(rateOf(MECH[i], th)) - mx) / (4 * Math.LN10) + 1;
+    if (f < 0.05) f = 0.05; if (f > 1) f = 1;
+    return { lw: 1.1 + 5.4 * f, f: f };
+  }
+  return { lw: 1, f: 0 };
+}
+
+function drawScene() {
+  var t = T();
+  sctx.clearRect(0, 0, sceneW, sceneH);
+  var pad = 14;
+  var rulerH = 44;
+  var topBand = 22, botBand = 20;            /* 留给上／下半场标题与「纹丝不动」标注 */
+  var availH = sceneH - rulerH - 6;
+  var narrow = sceneW < 520;
+  var insetW = insetShown() ? (narrow ? 74 : 104) : 0;
+  var sx = (sceneW - insetW - 2 * pad) / (narrow ? 4.35 : 4.8);
+  var sy = (availH - topBand - botBand - 2 * pad) / 2.3;
+  var S = Math.max(8, Math.min(sx, sy));
+  var cx = (sceneW - insetW) / 2, cy = pad + topBand + (availH - topBand - botBand - 2 * pad) / 2;
+  function PX(z) { return cx + z * S; }
+  function PY(r) { return cy - r * S; }
+
+  var a = geo.a, h = geo.h, x = geo.x, rho = geo.rho;
+  var th = schedT(tau);
+  var anyOn = false; for (var kk in on) if (on[kk]) anyOn = true;
+
+  /* 半场分隔与标题 */
+  sctx.save();
+  sctx.setLineDash([3, 5]); sctx.strokeStyle = SC.grid; sctx.lineWidth = 1;
+  sctx.beginPath(); sctx.moveTo(pad, PY(0)); sctx.lineTo(sceneW - pad, PY(0)); sctx.stroke();
+  sctx.restore();
+  sctx.font = "700 10.5px " + FUI;
+  /* 两个半场的标题：宽屏放左侧空白贴中线，窄屏放上下角，均避开颗粒轮廓 */
+  sctx.textAlign = "left";
+  if (narrow) {
+    sctx.textBaseline = "top";
+    sctx.fillStyle = SC.coarse; wrapText(sctx, t.cvUpper, pad, 3, sceneW - insetW - 2 * pad, 11, 1);
+    sctx.textBaseline = "bottom";
+    sctx.fillStyle = SC.dense; wrapText(sctx, t.cvLower, pad, availH - 6, sceneW - insetW - 2 * pad, 11, -1);
+  } else {
+    /* 宽屏：标题宽度用足左侧空白（到放大后的初始外轮廓左缘为止），不在词中间折行；空白不足时仍按 96px 折行 */
+    var tMax = Math.max(96, PX(-h - (a + MAG_THIN * (A0 - a))) - pad - 8);
+    sctx.textBaseline = "bottom";
+    sctx.fillStyle = SC.coarse; wrapText(sctx, t.cvUpper, pad, PY(0) - 7, tMax, 12, -1);
+    sctx.textBaseline = "top";
+    sctx.fillStyle = SC.dense; wrapText(sctx, t.cvLower, pad, PY(0) + 7, tMax, 12, 1);
+  }
+
+  /* 初始外轮廓（削薄量放大） */
+  if (Vs > 1e-9) {
+    var aG = a + MAG_THIN * (A0 - a);
+    sctx.save();
+    sctx.setLineDash([4, 4]); sctx.lineWidth = 1.2; sctx.strokeStyle = SC.ghost;
+    sctx.beginPath(); sctx.arc(PX(h), PY(0), aG * S, 0, 2 * Math.PI); sctx.stroke();
+    sctx.beginPath(); sctx.arc(PX(-h), PY(0), aG * S, 0, 2 * Math.PI); sctx.stroke();
+    sctx.restore();
+    /* 削薄环着色 */
+    sctx.save();
+    sctx.fillStyle = SC.coarseFill;
+    for (var gi = 0; gi < 2; gi++) {
+      var gc = PX(gi === 0 ? h : -h);
+      sctx.beginPath();
+      sctx.arc(gc, PY(0), aG * S, 0, 2 * Math.PI);
+      sctx.moveTo(gc + a * S, PY(0));
+      sctx.arc(gc, PY(0), a * S, 0, 2 * Math.PI, true);
+      sctx.fill("evenodd");
+    }
+    sctx.restore();
+  }
+
+  /* 本体（含颈部倒角） */
+  var pts = outlineUpper(a, h, x, rho, 60);
+  pathFromUpper(sctx, pts, PX, PY);
+  sctx.fillStyle = SC.neckFill; sctx.fill();
+  /* 两个球本体盖回去，剩下的青色新月即「填到颈部的料」 */
+  sctx.save();
+  sctx.fillStyle = SC.solidFill;
+  sctx.beginPath(); sctx.arc(PX(h), PY(0), a * S, 0, 2 * Math.PI); sctx.fill();
+  sctx.beginPath(); sctx.arc(PX(-h), PY(0), a * S, 0, 2 * Math.PI); sctx.fill();
+  sctx.restore();
+  /* 交叠透镜 = 从两心之间挖走的料 */
+  if (h < a - 1e-9) {
+    sctx.save();
+    sctx.beginPath(); sctx.arc(PX(h), PY(0), a * S, 0, 2 * Math.PI); sctx.clip();
+    sctx.fillStyle = SC.denseFill;
+    sctx.beginPath(); sctx.arc(PX(-h), PY(0), a * S, 0, 2 * Math.PI); sctx.fill();
+    sctx.strokeStyle = SC.dense; sctx.lineWidth = 1.4; sctx.stroke();
+    sctx.restore();
+    sctx.save();
+    sctx.beginPath(); sctx.arc(PX(-h), PY(0), a * S, 0, 2 * Math.PI); sctx.clip();
+    sctx.strokeStyle = SC.dense; sctx.lineWidth = 1.4;
+    sctx.beginPath(); sctx.arc(PX(h), PY(0), a * S, 0, 2 * Math.PI); sctx.stroke();
+    sctx.restore();
+  }
+  /* 轮廓线 */
+  pathFromUpper(sctx, pts, PX, PY);
+  sctx.strokeStyle = SC.solid; sctx.lineWidth = 1.8; sctx.stroke();
+
+  /* 晶界：跨颈部截面 */
+  sctx.save();
+  sctx.strokeStyle = SC.gb; sctx.lineWidth = 2.6; sctx.lineCap = "round";
+  sctx.beginPath(); sctx.moveTo(PX(0), PY(x)); sctx.lineTo(PX(0), PY(-x)); sctx.stroke();
+  sctx.restore();
+  sctx.font = "700 10px " + FUI;
+  sctx.fillStyle = SC.gb; sctx.textAlign = "center"; sctx.textBaseline = "bottom";
+  sctx.fillText(t.cvGb, PX(0), PY(x) - 4);
+
+  /* 颈半径标注 */
+  sctx.save();
+  sctx.strokeStyle = SC.neck; sctx.lineWidth = 1; sctx.setLineDash([2, 3]);
+  sctx.beginPath(); sctx.moveTo(PX(0) + 10, PY(0)); sctx.lineTo(PX(0) + 10, PY(x)); sctx.stroke();
+  sctx.restore();
+  sctx.fillStyle = SC.neck; sctx.textAlign = "left"; sctx.textBaseline = "middle";
+  sctx.fillText("x", PX(0) + 13, PY(x / 2));
+
+  /* 曲率半径 ρ 的示意圆 */
+  if (rho > 1e-4 && rho * S > 3) {
+    sctx.save();
+    sctx.strokeStyle = SC.neck; sctx.lineWidth = 1; sctx.setLineDash([2, 3]); sctx.globalAlpha = 0.85;
+    sctx.beginPath(); sctx.arc(PX(0), PY(x + rho), rho * S, 0, 2 * Math.PI); sctx.stroke();
+    sctx.setLineDash([]); sctx.globalAlpha = 1;
+    sctx.beginPath(); sctx.moveTo(PX(0) + rho * S * 0.7, PY(x + rho) - rho * S * 0.7);
+    sctx.lineTo(PX(0) + 34, PY(x + rho) - 26); sctx.stroke();
+    sctx.restore();
+    sctx.font = "700 11px " + FUI;
+    sctx.fillStyle = SC.neck; sctx.textAlign = "left"; sctx.textBaseline = "bottom";
+    sctx.fillText("ρ", PX(0) + 36, PY(x + rho) - 26);
+    sctx.font = "700 10px " + FUI;
+    sctx.fillStyle = SC.textSub; sctx.textBaseline = "top";
+    sctx.fillText(t.cvDrive, PX(0) + 36, PY(x + rho) - 24);
+  }
+
+  /* 圆心与中心距 */
+  var pinned = (geo.delta < 1e-6);
+  sctx.save();
+  sctx.fillStyle = SC.textMain;
+  sctx.beginPath(); sctx.arc(PX(h), PY(0), 3.2, 0, 2 * Math.PI); sctx.fill();
+  sctx.beginPath(); sctx.arc(PX(-h), PY(0), 3.2, 0, 2 * Math.PI); sctx.fill();
+  sctx.strokeStyle = SC.ghost; sctx.lineWidth = 1; sctx.setLineDash([2, 2]);
+  sctx.beginPath(); sctx.arc(PX(A0), PY(0), 5.5, 0, 2 * Math.PI); sctx.stroke();
+  sctx.beginPath(); sctx.arc(PX(-A0), PY(0), 5.5, 0, 2 * Math.PI); sctx.stroke();
+  sctx.restore();
+  if (Vs > 1e-9) {
+    var gTxt = t.cvGhost.replace("{M}", MAG_THIN);
+    sctx.fillStyle = SC.textMuted;
+    sctx.font = "700 10px " + FUI;
+    if (narrow) {
+      /* 手机：底行留给下半场标题，这条放顶行右侧，右端让开右上角的返回 / EN / 主题按钮；与上半场标题相撞就下移一行 */
+      var gRight = sceneW - 44;
+      var gW = sctx.measureText(gTxt).width;
+      sctx.font = "700 10.5px " + FUI;
+      var uW = sctx.measureText(t.cvUpper).width;
+      sctx.font = "700 10px " + FUI;
+      sctx.textAlign = "right"; sctx.textBaseline = "top";
+      sctx.fillText(gTxt, gRight, (pad + uW + 10 > gRight - gW) ? 16 : 3);
+    } else {
+      sctx.textAlign = "center"; sctx.textBaseline = "bottom";
+      sctx.fillText(gTxt, cx, availH - 2);
+    }
+  }
+  sctx.textAlign = "center"; sctx.textBaseline = "top";
+  sctx.font = "800 10.5px " + FUI;
+  if (pinned && Vs > 1e-9) {
+    sctx.fillStyle = SC.coarse;
+    sctx.fillText("◄ " + t.cvPinned + " ►", PX(0), PY(0) + a * S + 6);
+  } else if (!pinned) {
+    sctx.fillStyle = SC.dense;
+    sctx.fillText(t.cvDug, PX(0), PY(0) + a * S + 6);
+  }
+
+  /* 六条流线 */
+  drawFlows(PX, PY, S, a, h, x, th);
+
+  if (!anyOn) {
+    sctx.fillStyle = SC.textMuted; sctx.textAlign = "center"; sctx.textBaseline = "middle";
+    sctx.font = "800 13px " + FUI;
+    sctx.fillText(t.cvNoFlow, cx, pad + 14);
+  }
+
+  if (insetW > 0) {
+    var bw = insetW - 22;
+    var bh = Math.max(120, availH - topBand - botBand - 2 * pad);
+    drawInset(sceneW - insetW + 8, cy - bh / 2, bw, bh, a, h, x, rho, S);
+  }
+  drawRuler(rulerH);
+}
+
+/* 颈部放大镜：真实几何的等比放大，倍率标在框上，不作任何形变 */
+function drawInset(bx, by, bw, bh, a, h, x, rho, S) {
+  var t = T();
+  var span = 2.35 * Math.max(x + rho, 0.09 * a);   /* 视场高度（模型单位），等比不变形 */
+  var Z = bh / span;
+  var icx = bx + bw / 2, icy = by + bh / 2;
+  function QX(z) { return icx + z * Z; }
+  function QY(r) { return icy - r * Z; }
+  sctx.save();
+  sctx.beginPath();
+  var rr = 8;
+  sctx.moveTo(bx + rr, by); sctx.lineTo(bx + bw - rr, by); sctx.quadraticCurveTo(bx + bw, by, bx + bw, by + rr);
+  sctx.lineTo(bx + bw, by + bh - rr); sctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - rr, by + bh);
+  sctx.lineTo(bx + rr, by + bh); sctx.quadraticCurveTo(bx, by + bh, bx, by + bh - rr);
+  sctx.lineTo(bx, by + rr); sctx.quadraticCurveTo(bx, by, bx + rr, by);
+  sctx.closePath();
+  sctx.strokeStyle = SC.grid; sctx.lineWidth = 1; sctx.stroke();
+  sctx.clip();
+
+  var ipts = outlineUpper(a, h, x, rho, 70);
+  pathFromUpper(sctx, ipts, QX, QY);
+  sctx.fillStyle = SC.neckFill; sctx.fill();
+  sctx.fillStyle = SC.solidFill;
+  sctx.beginPath(); sctx.arc(QX(h), QY(0), a * Z, 0, 2 * Math.PI); sctx.fill();
+  sctx.beginPath(); sctx.arc(QX(-h), QY(0), a * Z, 0, 2 * Math.PI); sctx.fill();
+  if (h < a - 1e-9) {
+    sctx.save();
+    sctx.beginPath(); sctx.arc(QX(h), QY(0), a * Z, 0, 2 * Math.PI); sctx.clip();
+    sctx.fillStyle = SC.denseFill;
+    sctx.beginPath(); sctx.arc(QX(-h), QY(0), a * Z, 0, 2 * Math.PI); sctx.fill();
+    sctx.strokeStyle = SC.dense; sctx.lineWidth = 1.6; sctx.stroke();
+    sctx.restore();
+  }
+  pathFromUpper(sctx, ipts, QX, QY);
+  sctx.strokeStyle = SC.solid; sctx.lineWidth = 1.6; sctx.stroke();
+  sctx.strokeStyle = SC.gb; sctx.lineWidth = 2.4; sctx.lineCap = "round";
+  sctx.beginPath(); sctx.moveTo(QX(0), QY(x)); sctx.lineTo(QX(0), QY(-x)); sctx.stroke();
+  /* 颈部新料的指示：颈鞍处画一小段高亮 */
+  if (rho > 1e-5) {
+    sctx.strokeStyle = SC.neck; sctx.lineWidth = 2;
+    sctx.beginPath(); sctx.arc(QX(0), QY(x + rho), rho * Z, Math.PI * 0.62, Math.PI * 1.38); sctx.stroke();
+    sctx.beginPath(); sctx.arc(QX(0), QY(-(x + rho)), rho * Z, -Math.PI * 0.38, Math.PI * 0.38); sctx.stroke();
+  }
+  sctx.restore();
+
+  sctx.save();
+  sctx.font = "700 10px " + FUI;
+  sctx.textAlign = "center"; sctx.textBaseline = "top";
+  /* 标注不贴画布右缘：按实测字宽把中心往左挪，右侧至少留 6px */
+  var lx = bx + bw / 2;
+  var halfW = sctx.measureText(t.cvZoom).width / 2;
+  if (lx + halfW > sceneW - 6) lx = sceneW - 6 - halfW;
+  sctx.fillStyle = SC.textSub;
+  sctx.fillText(t.cvZoom, lx, by + bh + 4);
+  sctx.fillStyle = SC.textMain;
+  sctx.fillText("×" + (Z / S).toFixed(1), lx, by + bh + 16);
+  sctx.restore();
+  /* 指向放大区的引线 */
+  sctx.save();
+  sctx.strokeStyle = SC.grid; sctx.lineWidth = 1; sctx.setLineDash([3, 3]);
+  sctx.beginPath(); sctx.moveTo(bx, by + bh * 0.5); sctx.lineTo(bx - 26, by + bh * 0.5); sctx.stroke();
+  sctx.restore();
+}
+
+function drawFlows(PX, PY, S, a, h, x, th) {
+  var neckR = [PX(0) + 2, PY(x * 0.82)];
+  var neckRb = [PX(0) + 2, PY(-x * 0.82)];
+  var neckL = [PX(0) - 2, PY(x * 0.82)];
+  var neckLb = [PX(0) - 2, PY(-x * 0.82)];
+
+  function surfPt(sign, angDeg, off) {
+    var A = angDeg * Math.PI / 180;
+    var rr = (a + (off || 0));
+    return [PX(sign * h + sign * rr * Math.cos(A)), PY(rr * Math.sin(A))];
+  }
+  var side, sgn;
+  for (side = 0; side < 2; side++) {
+    sgn = side === 0 ? 1 : -1;
+    var nk = side === 0 ? neckR : neckL;
+    var nkb = side === 0 ? neckRb : neckLb;
+
+    /* ① 表面扩散：贴着外表面滑向颈部（上半场，虚线） */
+    if (on.surf) {
+      var w = lineWidthFor("surf", th);
+      var p = [];
+      for (var i = 0; i <= 22; i++) {
+        var ang = 42 + (168 - 42) * i / 22;   /* 由颗粒外表面走向颈部（cos<0 一侧） */
+        p.push(surfPt(sgn, ang, 0.035));
+      }
+      p.push(nk);
+      curveArrow(sctx, p, SC.coarse, w.lw, [5, 4]);
+      tagFlow(p[8], "①", SC.coarse);
+    }
+    /* ② 蒸发—凝聚：走气相 */
+    if (on.evap) {
+      var w2 = lineWidthFor("evap", th);
+      var s0 = surfPt(sgn, 62, 0.05);
+      var p2 = bez(s0, [s0[0] + sgn * 4, s0[1] - 30], [PX(sgn * 0.46), PY(x + 0.55)], nk, 26);
+      curveArrow(sctx, p2, SC.coarse, w2.lw, [2, 5]);
+      tagFlow(p2[9], "②", SC.coarse);
+    }
+    /* ③ 体扩散（表面 → 颈部）：从外表面切入晶格内部 */
+    if (on.volS) {
+      var w3 = lineWidthFor("volS", th);
+      var s3 = surfPt(sgn, 118, -0.02);
+      var p3 = bez(s3, [PX(sgn * (h - a * 0.30)), PY(a * 0.55)], [PX(sgn * (h - a * 0.72)), PY(x + 0.10)], nk, 26);
+      curveArrow(sctx, p3, SC.coarse, w3.lw, [7, 4]);
+      tagFlow(p3[12], "③", SC.coarse);
+    }
+    /* ④ 晶界扩散：沿晶界面从轴心向外（下半场，实线） */
+    if (on.gb && side === 0) {
+      var w4 = lineWidthFor("gb", th);
+      var p4 = [[PX(0.012), PY(-x * 0.06)], [PX(0.012), PY(-x * 0.45)], [PX(0.012), PY(-x * 0.92)]];
+      curveArrow(sctx, p4, SC.dense, w4.lw, []);
+      var p4b = [[PX(-0.012), PY(-x * 0.06)], [PX(-0.012), PY(-x * 0.45)], [PX(-0.012), PY(-x * 0.92)]];
+      curveArrow(sctx, p4b, SC.dense, w4.lw, []);
+      tagFlow([PX(0) - 13, PY(-x * 0.55)], "④", SC.dense, 0);
+    }
+    /* ⑤ 体扩散（晶界 → 颈部）：从晶界钻入晶格、绕一小段回到颈部凹面 */
+    if (on.volG) {
+      var w5 = lineWidthFor("volG", th);
+      var st5 = [PX(sgn * 0.015), PY(-x * 0.35)];
+      var p5 = bez(st5,
+                   [PX(sgn * 0.30 * a), PY(-x * 0.45)],
+                   [PX(sgn * 0.26 * a), PY(-(x + 0.14))],
+                   [PX(sgn * 0.055 * a), PY(-(x + 0.035))], 26);
+      curveArrow(sctx, p5, SC.dense, w5.lw, []);
+      tagFlow(p5[14], "⑤", SC.dense, 12);
+    }
+    /* ⑥ 塑性流动：颗粒内部整体压向接触面（长斜箭头） */
+    if (on.plast) {
+      var w6 = lineWidthFor("plast", th);
+      var st6 = [PX(sgn * (h + a * 0.42)), PY(-a * 0.52)];
+      var p6 = bez(st6,
+                   [PX(sgn * (h - a * 0.05)), PY(-a * 0.52)],
+                   [PX(sgn * (h - a * 0.55)), PY(-(x + 0.30))],
+                   [PX(sgn * 0.10 * a), PY(-(x + 0.06))], 26);
+      curveArrow(sctx, p6, SC.dense, w6.lw + 1.0, []);
+      tagFlow(p6[9], "⑥", SC.dense, 13);
+    }
+  }
+}
+function wrapText(ctx, txt, x, y, maxW, lh, dir) {
+  var lines = [], cur = "";
+  for (var i = 0; i < txt.length; i++) {
+    var ch = txt.charAt(i);
+    if (ctx.measureText(cur + ch).width > maxW && cur.length) {
+      /* 有空格时在空格处折行，不把英文单词拆开；没有空格才逐字折 */
+      var sp = (ch === " ") ? cur.length : cur.lastIndexOf(" ");
+      if (sp > 0) { lines.push(cur.slice(0, sp)); cur = (ch === " ") ? "" : cur.slice(sp + 1) + ch; }
+      else { lines.push(cur); cur = ch; }
+    }
+    else cur += ch;
+  }
+  if (cur.length) lines.push(cur);
+  for (var k = 0; k < lines.length; k++) {
+    var idx = dir < 0 ? (lines.length - 1 - k) : k;
+    ctx.fillText(lines[idx], x, y + dir * k * lh);
+  }
+}
+function tagFlow(pt, label, col, dy) {
+  sctx.save();
+  sctx.font = "800 10px " + FUI;
+  sctx.fillStyle = col; sctx.textAlign = "center"; sctx.textBaseline = "middle";
+  sctx.fillText(label, pt[0], pt[1] + (dy || -9));
+  sctx.restore();
+}
+
+/* 中心距标尺（刻度放大） */
+function drawRuler(hgt) {
+  var t = T();
+  var y = sceneH - hgt + 16;
+  var x0 = 54, x1 = sceneW - 24;
+  if (x1 - x0 < 60) return;
+  var FS = 0.06;                       /* 满量程 ΔL/L = 6% */
+  var val = geo.delta / A0;
+  sctx.save();
+  sctx.strokeStyle = SC.axis; sctx.lineWidth = 1.4;
+  sctx.beginPath(); sctx.moveTo(x0, y); sctx.lineTo(x1, y); sctx.stroke();
+  sctx.font = "700 10px " + FUI;
+  sctx.fillStyle = SC.textMuted; sctx.textAlign = "center"; sctx.textBaseline = "top";
+  for (var i = 0; i <= 6; i++) {
+    var px = x0 + (x1 - x0) * i / 6;
+    sctx.beginPath(); sctx.moveTo(px, y - 4); sctx.lineTo(px, y + 4); sctx.stroke();
+    sctx.fillText(i + "%", px, y + 6);
+  }
+  /* 0 处的钉死标记 */
+  sctx.fillStyle = SC.coarse;
+  sctx.beginPath(); sctx.moveTo(x0, y - 12); sctx.lineTo(x0 - 4.5, y - 5); sctx.lineTo(x0 + 4.5, y - 5); sctx.closePath(); sctx.fill();
+  /* 当前值 */
+  var f = Math.min(1, val / FS);
+  var pxv = x0 + (x1 - x0) * f;
+  sctx.strokeStyle = SC.dense; sctx.lineWidth = 4; sctx.lineCap = "round";
+  sctx.beginPath(); sctx.moveTo(x0, y); sctx.lineTo(pxv, y); sctx.stroke();
+  sctx.fillStyle = SC.dense;
+  sctx.beginPath(); sctx.arc(pxv, y, 5, 0, 2 * Math.PI); sctx.fill();
+  sctx.textAlign = "left"; sctx.textBaseline = "bottom";
+  sctx.font = "700 10px " + FUI;
+  sctx.fillStyle = SC.textSub;
+  sctx.fillText(t.cvRuler, x0, y - 12);
+  sctx.textAlign = "right"; sctx.textBaseline = "middle";
+  sctx.font = "800 11px " + FUI;
+  sctx.fillStyle = val < 1e-6 ? SC.coarse : SC.dense;
+  sctx.fillText((100 * val).toFixed(2) + "%", x0 - 6, y);
+  sctx.restore();
+}
+
+/* ---------- 双轴曲线 ---------- */
+function niceMax(v, base) {
+  var steps = [base, base * 2, base * 3, base * 5, base * 8, base * 12, base * 20];
+  for (var i = 0; i < steps.length; i++) if (v <= steps[i]) return steps[i];
+  return steps[steps.length - 1];
+}
+function drawChart() {
+  var t = T();
+  cctx.clearRect(0, 0, chartW, chartH);
+  var ml = 46, mr = 52, mt = 24, mb = 30;
+  var pw = chartW - ml - mr, ph = chartH - mt - mb;
+  if (pw < 40 || ph < 30) return;
+  var fam = FUI;
+
+  var maxX = 0.6, maxD = 0.06, i;
+  var all = hist.concat(ghost || []);
+  for (i = 0; i < all.length; i++) { if (all[i].xa > maxX) maxX = all[i].xa; if (all[i].dl > maxD) maxD = all[i].dl; }
+  maxX = niceMax(maxX, 0.2); maxD = niceMax(maxD, 0.02);
+
+  function X(tv) { return ml + pw * tv / TAU_MAX; }
+  function YL(v) { return mt + ph * (1 - v / maxX); }
+  function YR(v) { return mt + ph * (1 - v / maxD); }
+  function YT(v) { return mt + ph * (1 - (v - 0.35) / 0.60); }
+
+  /* 网格与坐标 */
+  cctx.save();
+  cctx.strokeStyle = SC.grid; cctx.lineWidth = 1;
+  for (i = 0; i <= 4; i++) { var yy = mt + ph * i / 4; cctx.beginPath(); cctx.moveTo(ml, yy); cctx.lineTo(ml + pw, yy); cctx.stroke(); }
+  for (i = 0; i <= 5; i++) { var xx = ml + pw * i / 5; cctx.beginPath(); cctx.moveTo(xx, mt); cctx.lineTo(xx, mt + ph); cctx.stroke(); }
+  cctx.restore();
+  cctx.strokeStyle = SC.axis; cctx.lineWidth = 1.3;
+  cctx.beginPath(); cctx.moveTo(ml, mt); cctx.lineTo(ml, mt + ph); cctx.lineTo(ml + pw, mt + ph); cctx.stroke();
+  cctx.beginPath(); cctx.moveTo(ml + pw, mt); cctx.lineTo(ml + pw, mt + ph); cctx.stroke();
+
+  cctx.font = "700 10px " + fam; cctx.fillStyle = SC.textMuted;
+  cctx.textAlign = "right"; cctx.textBaseline = "middle";
+  for (i = 0; i <= 4; i++) cctx.fillText((maxX * (4 - i) / 4).toFixed(2), ml - 5, mt + ph * i / 4);
+  cctx.textAlign = "left";
+  for (i = 0; i <= 4; i++) cctx.fillText((100 * maxD * (4 - i) / 4).toFixed(1) + "%", ml + pw + 5, mt + ph * i / 4);
+  cctx.textAlign = "center"; cctx.textBaseline = "top";
+  for (i = 0; i <= 5; i++) cctx.fillText((TAU_MAX * i / 5).toFixed(1), ml + pw * i / 5, mt + ph + 5);
+  cctx.fillStyle = SC.textSub; cctx.font = "700 10px " + fam;
+  cctx.fillText(t.chTau, ml + pw / 2, mt + ph + 16);
+  cctx.save(); cctx.translate(13, mt + ph / 2); cctx.rotate(-Math.PI / 2);
+  cctx.textAlign = "center"; cctx.textBaseline = "middle"; cctx.fillStyle = SC.neck;
+  cctx.fillText(t.chX, 0, 0); cctx.restore();
+  cctx.save(); cctx.translate(chartW - 10, mt + ph / 2); cctx.rotate(Math.PI / 2);
+  cctx.textAlign = "center"; cctx.textBaseline = "middle"; cctx.fillStyle = SC.dense;
+  cctx.fillText(t.chDl, 0, 0); cctx.restore();
+
+  function poly(arr, key, mapY, col, lw, dash, alpha) {
+    if (!arr || arr.length < 2) return;
+    cctx.save();
+    cctx.globalAlpha = alpha === undefined ? 1 : alpha;
+    cctx.strokeStyle = col; cctx.lineWidth = lw; cctx.setLineDash(dash || []);
+    cctx.lineJoin = "round"; cctx.lineCap = "round";
+    cctx.beginPath();
+    for (var k = 0; k < arr.length; k++) {
+      var px = X(arr[k].tau), py = mapY(arr[k][key]);
+      if (k === 0) cctx.moveTo(px, py); else cctx.lineTo(px, py);
+    }
+    cctx.stroke(); cctx.restore();
+  }
+  /* 温度曲线 */
+  {
+    poly(hist, "th", YT, SC.textMuted, 1.1, [2, 4], 0.85);
+    if (hist.length > 1) {
+      var lastp = hist[hist.length - 1];
+      cctx.font = "700 10px " + fam; cctx.fillStyle = SC.textMuted;
+      cctx.textAlign = "right"; cctx.textBaseline = "bottom";
+      cctx.fillText(t.chT + " = " + lastp.th.toFixed(2), ml + pw - 4, YT(lastp.th) - 3);
+    }
+  }
+  /* 上一程残影 */
+  if (ghost) {
+    poly(ghost, "xa", YL, SC.ghostLine, 1.4, [4, 4], 0.75);
+    poly(ghost, "dl", YR, SC.ghostLine, 1.4, [4, 4], 0.75);
+    cctx.font = "700 10px " + fam; cctx.fillStyle = SC.textMuted;
+    cctx.textAlign = "left"; cctx.textBaseline = "top";
+    cctx.fillText(t.chGhost, ml + 5, mt + 3);
+  }
+  /* 本程 */
+  poly(hist, "xa", YL, SC.neck, 2.2, [], 1);
+  poly(hist, "dl", YR, SC.dense, 2.2, [], 1);
+
+  var cur = hist[hist.length - 1];
+  if (cur) {
+    cctx.save();
+    cctx.strokeStyle = SC.grid; cctx.lineWidth = 1; cctx.setLineDash([2, 3]);
+    cctx.beginPath(); cctx.moveTo(X(cur.tau), mt); cctx.lineTo(X(cur.tau), mt + ph); cctx.stroke();
+    cctx.restore();
+    cctx.fillStyle = SC.neck; cctx.beginPath(); cctx.arc(X(cur.tau), YL(cur.xa), 3.4, 0, 2 * Math.PI); cctx.fill();
+    cctx.fillStyle = SC.dense; cctx.beginPath(); cctx.arc(X(cur.tau), YR(cur.dl), 3.4, 0, 2 * Math.PI); cctx.fill();
+  }
+  /* 「一条涨、一条平」的当场提示 */
+  if (cur && cur.xa > 0.05 && cur.dl < 1e-6) {
+    cctx.font = "800 10px " + fam; cctx.fillStyle = SC.coarse;
+    cctx.textAlign = "left"; cctx.textBaseline = "bottom";
+    cctx.fillText(t.chFlat, ml + 6, mt + ph - 5);
+  }
+}
+
+/* ============================================================
+   5. 读数面板
+   ============================================================ */
+function fmt(v, n) { return (isFinite(v) ? v.toFixed(n) : "—"); }
+function setTxt(id, s) { var e = document.getElementById(id); if (e) e.textContent = s; }
+
+function updatePanel() {
+  var t = T();
+  var th = schedT(tau);
+  var anyS = on.surf || on.evap || on.volS;
+  var anyG = on.gb || on.volG || on.plast;
+  var dl = geo.delta / A0;
+
+  setTxt("s-tau", tau.toFixed(2));
+  setTxt("s-T", th.toFixed(3));
+  setTxt("s-x", (geo.x / geo.a).toFixed(3));
+  var dlEl = document.getElementById("s-dl");
+  dlEl.textContent = "ΔL/L = " + (100 * dl).toFixed(2) + " %";
+  dlEl.className = "v " + (dl < 1e-6 ? "zero" : "hi");
+  setTxt("s-rd", relDensity().toFixed(3));
+
+  /* 物理单位换算：a = D_p/2，γ_sv = 1 J/m²（教材 §9.9.1 取值） */
+  var aPhys = Dp / 2;                                  /* μm */
+  var rhoPhys = (geo.rho / geo.a) * aPhys;             /* μm */
+  setTxt("s-rho", geo.rho > 1e-5 ? rhoPhys.toFixed(4) : "—");
+  setTxt("s-sig", geo.rho > 1e-5 ? (1.0 / (rhoPhys * 1e-6) / 1e6).toFixed(1) : "—");
+  setTxt("s-dgv", (6.0 / Dp).toFixed(1));
+
+  var tot = Vs + Vg;
+  setTxt("s-frac", tot > 0 ? (100 * Vg / tot).toFixed(1) + " %" : "0 %");
+  setTxt("s-thin", (100 * (A0 - geo.a) / A0).toFixed(3));
+
+  var stg, bg, bgc;
+  if (!anyS && !anyG) { stg = t.stIdle; bg = t.bgNone; bgc = "badge"; }
+  else if (dl < 1e-6) { stg = t.stCoarse; bg = t.bgZero; bgc = "badge coarse"; }
+  else { stg = t.stDense; bg = t.bgMove; bgc = "badge dense"; }
+  if (tau >= TAU_MAX) stg = stg + " · " + t.stDone;
+  setTxt("s-stage", stg);
+  var b = document.getElementById("s-badge"); b.textContent = bg; b.className = bgc;
+
+  var d;
+  if (mode === "step3") d = t.dStep3;
+  else if (!anyS && !anyG) d = t.dIdle;
+  else if (anyS && anyG) d = t.dBoth;
+  else if (anyG) d = t.dDense;
+  else d = t.dCoarse;
+  if (heat === "slow") d = t.dSlow + " " + d;
+  if (heat === "fast") d = t.dFast + " " + d;
+  document.getElementById("s-desc").textContent = d;
+
+  var cmp = document.getElementById("s-compare");
+  if (finals.slow && finals.fast) { cmp.innerHTML = t.cmp(finals.slow, finals.fast); cmp.hidden = false; }
+  else cmp.hidden = true;
+
+  for (var i = 0; i < MECH.length; i++) {
+    var m = MECH[i];
+    var row = document.getElementById("m-" + m.id);
+    if (on[m.id]) row.classList.add("on"); else row.classList.remove("on");
+    if (m.id === "evap" || m.id === "plast") row.classList.add("muted"); else row.classList.remove("muted");
+    var w = lineWidthFor(m.id, th);
+    document.getElementById("b-" + m.id).style.width = (100 * w.f).toFixed(1) + "%";
+    setTxt("c-" + m.id, (100 * cum[m.id] / V0).toFixed(2) + "%");
+  }
+}
+
+/* ============================================================
+   6. 交互
+   ============================================================ */
+window.toggleMech = function (id) {
+  MSE3D.vibrate(10);
+  on[id] = !on[id];
+  mode = "free";
+  syncStepChips();
+  updatePanel();
+};
+window.doStep = function (n) {
+  MSE3D.vibrate(12);
+  var sets = {
+    1: { surf: true, evap: false, volS: false, gb: false, volG: false, plast: false },
+    2: { surf: true, evap: false, volS: false, gb: true, volG: false, plast: false },
+    3: { surf: false, evap: false, volS: true, gb: false, volG: true, plast: false }
+  };
+  if (n === 1 || n === 3 || tau >= 0.85) resetRun(true);
+  var s = sets[n];
+  for (var k in s) on[k] = s[k];
+  mode = "step" + n;
+  playing = true; syncPlayBtn(); syncStepChips();
+  updatePanel();
+};
+function syncStepChips() {
+  for (var n = 1; n <= 3; n++) {
+    var c = document.getElementById("chip-step" + n);
+    if (mode === "step" + n) c.classList.add("active"); else c.classList.remove("active");
+  }
+}
+window.setHeat = function (mode2) {
+  MSE3D.vibrate(12);
+  heat = mode2;
+  ["manual", "slow", "fast"].forEach(function (k) {
+    var c = document.getElementById("chip-" + k);
+    if (k === heat) c.classList.add("active"); else c.classList.remove("active");
+  });
+  if (heat !== "manual") {
+    /* 热历程是主线：默认打开教材表里最主要的四条，两组各两条，公平对照 */
+    on.surf = true; on.volS = true; on.gb = true; on.volG = true; on.evap = false; on.plast = false;
+    mode = "free"; syncStepChips();
+  }
+  resetRun(true);
+};
+window.togglePlay = function () {
+  MSE3D.vibrate(10);
+  if (tau >= TAU_MAX) { resetRun(true); return; }
+  playing = !playing;
+  syncPlayBtn();
+};
+function syncPlayBtn() {
+  var c = document.getElementById("chip-play");
+  document.getElementById("t-play").textContent = playing ? "⏸" : "▶";
+  if (playing) c.classList.add("active"); else c.classList.remove("active");
+}
+window.cycleSpeed = function () {
+  MSE3D.vibrate(10);
+  speedIdx = (speedIdx + 1) % SPEEDS.length;
+  document.getElementById("t-speed").textContent = T().speed + " " + [1, 2.5, 5][speedIdx] + "×";
+};
+
+var sT = document.getElementById("slider-T");
+var sDp = document.getElementById("slider-Dp");
+sT.addEventListener("input", function () {
+  Tset = parseFloat(sT.value);
+  document.getElementById("val-T").textContent = Tset.toFixed(3) + " Tₘ";
+  if (heat !== "manual") window.setHeat("manual");
+  updatePanel();
+});
+sDp.addEventListener("input", function () {
+  Dp = parseFloat(sDp.value);
+  document.getElementById("val-Dp").textContent = Dp.toFixed(1) + " μm";
+  updatePanel();
+});
+
+/* ============================================================
+   7. 双语 / 主题回调
+   ============================================================ */
+function updateTranslations() {
+  var t = T();
+  var el = document.getElementById("loading");
+  if (el) el.textContent = t.loading;
+  document.getElementById("t-title").textContent = t.title;
+  
+  document.getElementById("t-status").textContent = t.status;
+  document.getElementById("s-goal").innerHTML = t.goal;
+  var pairs = [
+    ["k-tau", t.kTau], ["k-T", t.kT], ["k-x", t.kX], ["k-dl", t.kDl], ["k-rd", t.kRd],
+    ["k-rho", t.kRho], ["k-sig", t.kSig], ["k-dgv", t.kDgv], ["k-frac", t.kFrac], ["k-thin", t.kThin],
+    ["t-lgSolid", t.lgSolid], ["t-lgNeck", t.lgNeck], ["t-lgCoarse", t.lgCoarse],
+    ["t-lgDense", t.lgDense], ["t-lgGb", t.lgGb], ["t-lgGhost", t.lgGhost],
+    ["l-steps", t.lSteps], ["t-step1", t.step1], ["t-step2", t.step2], ["t-step3", t.step3],
+    ["l-paths", t.lPaths], ["l-pathsHint", t.lPathsHint],
+    ["t-gDash", t.gDash], ["t-gDashSub", t.gDashSub], ["t-gSolid", t.gSolid], ["t-gSolidSub", t.gSolidSub],
+    ["t-mSurf", t.mSurf], ["t-mEvap", t.mEvap], ["t-mVolS", t.mVolS],
+    ["t-mGb", t.mGb], ["t-mVolG", t.mVolG], ["t-mPlast", t.mPlast],
+    ["t-nEvap", t.nEvap], ["t-nVolS", t.nVolS], ["t-nVolG", t.nVolG], ["t-nPlast", t.nPlast],
+    ["l-temp", t.lTemp], ["l-tempHint", t.lTempHint], ["l-dp", t.lDp], ["l-dpHint", t.lDpHint],
+    ["l-heat", t.lHeat], ["l-heatHint", t.lHeatHint], ["t-hManual", t.hManual], ["t-hSlow", t.hSlow], ["t-hFast", t.hFast],
+    ["t-inset", t.insetBtn]
+  ];
+  for (var i = 0; i < pairs.length; i++) {
+    var e = document.getElementById(pairs[i][0]);
+    if (e) e.textContent = pairs[i][1];
+  }
+  document.getElementById("t-warn").innerHTML = t.warn;
+  document.getElementById("t-speed").textContent = t.speed + " " + [1, 2.5, 5][speedIdx] + "×";
+  updatePanel();
+}
+MSE3D.onLangChange = updateTranslations;
+MSE3D.onThemeChange = function (theme) {
+  SC = (theme === "light") ? SCHEME_LIGHT : SCHEME_DARK;
+  refreshFont();
+  var panel = document.getElementById("status-panel");
+  if (panel) {
+    var tc = "var(--c-neck)";
+    if (window.innerWidth <= 768) { panel.style.borderLeftColor = tc; panel.style.borderTopColor = "var(--panel-border)"; }
+    else { panel.style.borderTopColor = tc; panel.style.borderLeftColor = "var(--panel-border)"; }
+  }
+  drawScene(); drawChart();
+};
+
+/* ============================================================
+   8. 主循环
+   ============================================================ */
+var lastTs = 0, drawErr = 0;
+function loop(ts) {
+  if (!isFinite(ts)) ts = lastTs + 16;
+  var dt = lastTs ? (ts - lastTs) / 1000 : 0;
+  lastTs = ts;
+  if (!isFinite(dt) || dt < 0) dt = 0;
+  if (dt > 0.05) dt = 0.05;
+
+  if (playing && tau < TAU_MAX) {
+    var dtau = SPEEDS[speedIdx] * dt;
+    var sub = 4, i;
+    for (i = 0; i < sub; i++) { if (tau < TAU_MAX) step(dtau / sub); }
+    updatePanel();
+  }
+  try {
+    drawScene();
+    drawChart();
+  } catch (e) {
+    drawErr++;
+    if (drawErr <= 3) console.error("[sintering_neck_source] 渲染异常:", e);
+    if (drawErr === 1) {
+      sctx.clearRect(0, 0, sceneW, sceneH);
+      sctx.fillStyle = "#ff0054"; sctx.font = "13px monospace";
+      sctx.textAlign = "left"; sctx.textBaseline = "top";
+      sctx.fillText("渲染异常: " + (e.message || e), 16, 16);
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ============================================================
+   9. 启动
+   ============================================================ */
+try {
+  window.addEventListener("resize", function () { handleResize(); });
+  handleResize();
+  refreshFont();
+  SC = (MSE3D.theme === "light") ? SCHEME_LIGHT : SCHEME_DARK;
+  document.getElementById("val-T").textContent = Tset.toFixed(3) + " Tₘ";
+  document.getElementById("val-Dp").textContent = Dp.toFixed(1) + " μm";
+  hist.push({ tau: 0, xa: 0, dl: 0, th: schedT(0) });
+  updateTranslations();
+  syncPlayBtn();
+  syncStepChips();
+  requestAnimationFrame(loop);
+  setTimeout(function () {
+    var ld = document.getElementById("loading");
+    if (ld) { ld.style.opacity = "0"; setTimeout(function () { if (ld.parentNode) ld.remove(); }, 600); }
+  }, 300);
+} catch (initErr) {
+  var loadingEl = document.getElementById("loading");
+  if (loadingEl) {
+    /* 全部走 textContent，不用 innerHTML 拼字符串 */
+    var box = document.createElement("div");
+    box.style.cssText = "text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;" +
+      "background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;";
+    var h1e = document.createElement("b");
+    h1e.textContent = "💥 启动失败: ";
+    var msg = document.createElement("span");
+    msg.textContent = String(initErr.message || initErr);
+    var h2e = document.createElement("b");
+    h2e.textContent = "📝 堆栈:";
+    var pre = document.createElement("pre");
+    pre.style.cssText = "white-space:pre-wrap;color:#a0aab5;font-size:12px;";
+    pre.textContent = String(initErr.stack || "无堆栈");
+    box.appendChild(h1e); box.appendChild(msg);
+    box.appendChild(document.createElement("br"));
+    box.appendChild(document.createElement("br"));
+    box.appendChild(h2e); box.appendChild(pre);
+    loadingEl.textContent = "";
+    loadingEl.appendChild(box);
+  }
+  console.error("[sintering_neck_source] 启动失败:", initErr);
+}
+
+window.addEventListener("load", handleResize, {once:true});
+
+})();
+</script>
+</body>
+</html>

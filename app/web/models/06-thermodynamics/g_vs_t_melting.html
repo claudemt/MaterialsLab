@@ -1,0 +1,1086 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>:root {
+      --c-solid: #38bdf8;
+      --c-liquid: #f472b6;
+      --c-gap: #f59e0b;
+      --c-lin: #a78bfa;
+      --c-warn: #f87171;
+      --theme-color: var(--c-solid);
+    }
+.light-theme {
+      --c-solid: #0284c7;
+      --c-liquid: #db2777;
+      --c-gap: #b45309;
+      --c-lin: #7c3aed;
+      --c-warn: #dc2626;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      /* 状态面板行留 150px 下限：「更多参数」展开后控件区在自己的滚动条里滚，免得把状态面板挤没 */
+      grid-template-rows: min-content minmax(150px, 1fr) minmax(0, auto);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.goal { font-size: 12.5px; line-height: 1.55; color: var(--text-sub); background: rgba(128,128,128,0.10); border-left: 3px solid var(--theme-color); border-radius: var(--radius-sm); padding: 8px 10px; }
+.goal b { color: var(--text-main); }
+.stage-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--text-main); }
+.stage-badge { padding: 3px 10px; border-radius: var(--radius-sm); font-size: 12px; font-family: var(--font-ui); font-weight: 800; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.3); color: var(--text-main); }
+.stage-badge.stable { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.45); color: #34d399; }
+.light-theme .stage-badge.stable { color: #059669; }
+.stage-badge.meta { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.45); color: #fbbf24; }
+.light-theme .stage-badge.meta { color: #b45309; }
+.stage-badge.bad { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.5); color: #f87171; }
+.light-theme .stage-badge.bad { color: #dc2626; }
+#warn-row { display: none; font-size: 12px; font-weight: 700; line-height: 1.5; color: var(--c-warn); border: 1px dashed var(--c-warn); border-radius: var(--radius-sm); padding: 7px 9px; }
+#warn-row.on { display: block; }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; font-size: 13px; color: var(--text-sub); line-height: 1.5; }
+.readout .k { font-weight: 700; white-space: nowrap; }
+.readout .v { font-family: var(--font-mono); font-weight: 700; color: var(--text-main); word-break: break-word; }
+.readout .v.hi { color: var(--c-gap); }
+.note { font-size: 12.5px; color: var(--text-muted); line-height: 1.5; border-top: 1px dashed var(--panel-border); padding-top: 8px; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 8px; border-top: 1px dashed var(--panel-border); }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cursor: ew-resize; touch-action: none; }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.stage-name { font-size: 16px; }
+.readout { font-size: 12px; }
+.goal { font-size: 12.5px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<script defer src="../../assets/canvas-resize-bridge.js" data-ms-canvas-resize="1"></script>
+
+  
+  
+  
+  
+
+  
+  
+  
+  
+
+  <link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">自由能计算中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">G-T 曲线与过冷度</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+      <div class="goal" id="t-goal"></div>
+
+      <div class="stage-row">
+        <span class="stage-name" id="s-stage">固相 \(\alpha\) 稳定</span>
+        <span class="stage-badge meta" id="s-badge">液相亚稳（过冷）</span>
+      </div>
+
+      <div id="warn-row"></div>
+
+      
+      <div class="readout">
+        <span class="k" id="k-dT">过冷度</span><span class="v" id="s-dT">200 K</span>
+        <span class="k" id="k-Dex">落差（精确）</span><span class="v hi" id="s-Dex">1915 J/mol</span>
+        <span class="k" id="k-Dlin">线性近似</span><span class="v" id="s-Dlin">1915 J/mol</span>
+      </div>
+      <div class="readout mp-fold">
+        <span class="k" id="k-Tm">熔点（派生）</span><span class="v" id="s-Tm">1358 K</span>
+        <span class="k" id="k-T">游标温度</span><span class="v" id="s-T">1158 K</span>
+        <span class="k" id="k-err">近似偏差</span><span class="v" id="s-err">0.0 %</span>
+        <span class="k" id="k-dS">当前 \(\Delta S\)</span><span class="v" id="s-dS">9.57 J/(mol·K)</span>
+        <span class="k" id="k-Dv">换算单位体积</span><span class="v" id="s-Dv">2.7e8 \(J/m^{3}\)</span>
+      </div>
+
+      <div class="legend-row">
+        <div class="legend-item"><div class="dot s"></div><span id="t-legS">G_\(\alpha\)（固相）</span></div>
+        <div class="legend-item"><div class="dot l"></div><span id="t-legL">\(G_{L}\)（液相）</span></div>
+        <div class="legend-item"><div class="dot g"></div><span id="t-legGap">落差 D</span></div>
+      </div>
+      
+      <div class="legend-row mp-fold">
+        <div class="legend-item"><div class="dot n"></div><span id="t-legLin">线性近似</span></div>
+      </div>
+
+      <div class="note" id="s-note"></div>
+      
+      <div class="note" id="t-defs"></div>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="render-canvas"></canvas>
+    </div>
+
+    
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-preset">材料预设</div>
+        <div class="chip-row">
+          <div class="chip preset active" id="chip-cu" data-act="preset:cu"><span id="p-cu">纯铜 Cu</span></div>
+          <div class="chip preset" id="chip-ice" data-act="preset:ice"><span id="p-ice">水—冰 \(H_{2}\)O</span></div>
+          <div class="chip danger" id="chip-cx" data-act="counter"><span id="p-cx">反例</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-tc">温度游标</div>
+        <div class="slider-item">
+          <span class="lab">T</span>
+          <input type="range" id="sl-tc" min="900" max="1500" step="1" value="1158">
+          <span class="val-display" id="val-tc">1158 K</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-cp">热容差（示意）</div>
+        <div class="slider-item">
+          <span class="lab">\(\Delta C_{p}\)</span>
+          <input type="range" id="sl-cp" min="-20" max="20" step="0.5" value="0">
+          <span class="val-display" id="val-cp">0.0 J/(mol·K)</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-hm">熔化焓</div>
+        <div class="slider-item">
+          <span class="lab">\(\Delta H_{m}\)</span>
+          <input type="range" id="sl-hm" min="0.5" max="40" step="0.1" value="13">
+          <span class="val-display" id="val-hm">13.0 kJ/mol</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-sm">熔化熵</div>
+        <div class="slider-item">
+          <span class="lab">\(\Delta S_{m}\)</span>
+          <input type="range" id="sl-sm" min="-6" max="32" step="0.05" value="9.57">
+          <span class="val-display" id="val-sm">9.57 J/(mol·K)</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-win">温度窗口</div>
+        <div class="chip-row">
+          <div class="chip" id="chip-w50" data-act="win:50"><span id="w-50">\(\pm 50\) K</span></div>
+          <div class="chip active" id="chip-w300" data-act="win:300"><span id="w-300">\(\pm 300\) K</span></div>
+          <div class="chip" id="chip-wpan" data-act="win:pan"><span id="w-pan">全景</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-view">显示要素</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-sub" data-act="v:sub"><span id="c-sub">减基线放大</span></div>
+          <div class="chip active" id="chip-meta" data-act="v:meta"><span id="c-meta">亚稳延伸</span></div>
+          <div class="chip active" id="chip-gap" data-act="v:gap"><span id="c-gap">落差条</span></div>
+          <div class="chip active" id="chip-slope" data-act="v:slope"><span id="c-slope">斜率 −S</span></div>
+          <div class="chip active" id="chip-dsub" data-act="v:dsub"><span id="c-dsub">D–\(\Delta T\) 图</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+"use strict";
+(function () {
+
+  /* ==========================================================
+     物理口径（全部以为准）
+     · (∂G/∂T)_p = −S               —— eq:G_partial
+     · ∂²G/∂T² = −C_p/T < 0，G-T 线上凸
+     · T_eq = ΔH/ΔS                 —— eq:teq
+     · D ≈ ΔH_m·ΔT/T_m              —— eq:dGv_undercooling
+     · 大过冷需精确式 ΔG = ∫ΔC_p dT − T∫(ΔC_p/T) dT
+     以 T_ref 处给定的 ΔH_m、ΔS_m 与常数 ΔC_p 写出：
+       ΔH(T) = ΔH_m + ΔC_p (T − T_ref)
+       ΔS(T) = ΔS_m + ΔC_p ln(T/T_ref)
+       ΔG(T) = G_L − G_α = ΔH(T) − T·ΔS(T)
+     ΔC_p = 0 时 ΔG(T) = ΔH_m·(T_m−T)/T_m，正是教材的线性式；
+     教材式里的「≈」，其内容恰恰就是 ΔC_p = 0 这一条假定。
+     ========================================================== */
+
+  var FUI = '"Inter","Segoe UI",Roboto,"Helvetica Neue","PingFang SC","Microsoft YaHei",Arial,sans-serif';
+  var FMONO = '"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace';
+
+  /* 仅影响绝对 G 曲线的整体位置与弯曲，不影响任何落差 D（示意值） */
+  var CP_A = 25;   /* J/(mol·K)，≈3R（杜隆—珀蒂），示意 */
+  var S_A  = 60;   /* J/(mol·K)，固相在 T_ref 处的熵，示意 */
+
+  var PRESETS = {
+    cu:  { Tref: 1358, dHm: 13000, Vm: 7.1e-6, dT0: 200,
+           checks: [{ dT: 10, k: "ckCu1" }, { dT: 200, k: "ckCu2" }] },
+    ice: { Tref: 273,  dHm: 6010,  Vm: 18.0e-6, dT0: 40,
+           checks: [{ dT: 40, k: "ckIce" }] }
+  };
+
+  var LANG = {
+    zh: {
+      title: "G-T 曲线与过冷度",status: "当前状态",
+      goal: "过冷度 ΔT 的单位为 K；凝固驱动力 D = G_L − G_α 的单位为 J/mol。近熔点 D ≈ ΔH_m ΔT/T_m；ΔC_p = 0 时该关系在此模型中精确成立。",
+      kTm: "熔点（派生）", kT: "游标温度", kdT: "过冷度",
+      kDex: "落差（精确）", kDlin: "线性近似", kerr: "近似偏差",
+      kdS: "当前 ΔS(T)", kDv: "换算单位体积",
+      legS: "G_α（固相）", legL: "G_L（液相）", legGap: "落差 D", legLin: "线性近似",
+      note: "绝对 G 的零点、固相熵 S_α 与 C_p,α（取 3R，示意）只决定曲线整体位置与弯曲程度，不影响落差 D。ΔC_p 未在此给定，为示意参数；取 0 时本模型精确复算基准数据。J/m³ 为按摩尔体积的换算，属次要读数。",
+      defs: "落差 D = G_L − G_α；线性近似 ΔH_mΔT/T_m；熔化熵 ΔS_m = S_L − S_α；热容差 ΔC_p = C_p,L − C_p,α（示意）；反例：ΔS_m < 0；减基线放大：两相自由能（已减去公共斜基线）。",
+      lPreset: "材料预设", lHm: "熔化焓",
+      lSm: "熔化熵",
+      lCp: "热容差（示意）",
+      lTc: "温度游标", lWin: "温度窗口", lView: "显示要素",
+      pCu: "纯铜 Cu", pIce: "水—冰 H₂O", pCx: "反例",
+      w50: "±50 K", w300: "±300 K", wpan: "全景",
+      cSub: "减基线放大", cMeta: "亚稳延伸", cGap: "落差条", cSlope: "斜率 −S", cDstSolid: "固相 α 稳定", stLiquid: "液相 L 稳定", stEq: "两相平衡", stNone: "无熔点",
+      bdSuper: "液相亚稳：过冷液体", bdOver: "固相亚稳：过热固体", bdEq: "G_α = G_L", bdNone: "搜索温区内无交点",
+      warnNoTm: "当前搜索温区内未找到自由能交点。当 ΔC_p = 0、ΔH_m > 0 且 ΔS_m ≤ 0 时，D 在全部正温下为正；有热容差时不能据 ΔS_m 的符号作这一全局判断。",
+      warnCp: "ΔC_p ≠ 0（示意）：精确落差已偏离直线。小 ΔT 两者几乎重合，ΔT 越大偏差越大——这就是线性近似里「≈」的适用边界。",
+      axT: "温度 T (K)", axG: "G (J/mol)", axDT: "过冷度 ΔT (K)", axD: "驱动力 D (J/mol)",
+      lbSolidStable: "固相稳定", lbLiquidStable: "液相稳定",
+      lbTm: "T_m", lbExact: "精确", lbLin: "线性 ΔH_mΔT/T_m",
+      lbMeta: "亚稳延伸", lbSteeper: "更陡：S_L > S_α",
+      lbNoCross: "搜索温区内无交点", lbDrag: "拖动画布可移动温度游标",
+      ckCu1: "经典算例 ΔT=10 K → 96 J/mol",
+      ckCu2: "经典算例 ΔT=200 K → 1.9 kJ/mol",
+      ckIce: "水的过冷极限 ΔT≈40 K",
+      unitK: " K", solidPhase: "固相 α", liquidPhase: "液相 L"
+    },
+    en: {
+      title: "G-T Curves and Undercooling",status: "CURRENT STATE",
+      goal: "Undercooling ΔT is measured in K; the driving force D = G_L − G_α is measured in J/mol. Near melting, D ≈ ΔH_m ΔT/T_m; this model gives equality when ΔC_p = 0.",
+      kTm: "Melting point (derived)", kT: "Cursor temperature", kdT: "Undercooling",
+      kDex: "Gap (exact)", kDlin: "Linear approx.", kerr: "Deviation",
+      kdS: "Current ΔS(T)", kDv: "Per unit volume",
+      legS: "G_α (solid)", legL: "G_L (liquid)", legGap: "Gap D", legLin: "Linear approx.",
+      note: "The zero of absolute G, the solid entropy S_α and C_p,α (taken as 3R, illustrative) only shift and bend the curves as a whole; they never change the gap D. ΔC_p is not specified here and is illustrative; at ΔC_p = 0 the model reproduces the reference numbers exactly. The J/m³ figure is a molar-volume conversion and is secondary.",
+      defs: "Gap D = G_L − G_α; linear approximation ΔH_mΔT/T_m; entropy of fusion ΔS_m = S_L − S_α; heat-capacity difference ΔC_p = C_p,L − C_p,α (illustrative); counter-example: ΔS_m < 0; subtract baseline: free energies with the common sloping baseline removed.",
+      lPreset: "Presets", lHm: "Fusion enthalpy",
+      lSm: "Fusion entropy",
+      lCp: "ΔC_p (illustrative)",
+      lTc: "Temperature cursor", lWin: "T window", lView: "Display",
+      pCu: "Copper Cu", pIce: "Water–ice H₂O", pCx: "Counter-ex.",
+      w50: "±50 K", w300: "±300 K", wpan: "Panorama",
+      cSub: "Subtract baseline", cMeta: "Metastable arms", cGap: "Gap bar", cSlope: "Slope −S", cDstSolid: "Solid α stable", stLiquid: "Liquid L stable", stEq: "Two-phase equilibrium", stNone: "No melting point",
+      bdSuper: "Liquid metastable: undercooled", bdOver: "Solid metastable: superheated", bdEq: "G_α = G_L", bdNone: "No crossing in range",
+      warnNoTm: "No free-energy crossing was found in the searched temperature interval. For ΔC_p = 0, ΔH_m > 0 and ΔS_m ≤ 0, D is positive at every positive temperature; a nonzero heat-capacity difference invalidates that global inference from ΔS_m alone.",
+      warnCp: "ΔC_p ≠ 0 (illustrative): the exact gap has left the straight line. The two agree at small ΔT and diverge as ΔT grows — that is the validity limit of the linear approximation.",
+      axT: "Temperature T (K)", axG: "G (J/mol)", axDT: "Undercooling ΔT (K)", axD: "Driving force D (J/mol)",
+      lbSolidStable: "solid stable", lbLiquidStable: "liquid stable",
+      lbTm: "T_m", lbExact: "exact", lbLin: "linear ΔH_mΔT/T_m",
+      lbMeta: "metastable", lbSteeper: "steeper: S_L > S_α",
+      lbNoCross: "no crossing in range", lbDrag: "drag the plot to move the cursor",
+      ckCu1: "classic case ΔT=10 K → 96 J/mol",
+      ckCu2: "classic case ΔT=200 K → 1.9 kJ/mol",
+      ckIce: "supercooling limit of water ΔT≈40 K",
+      unitK: " K", solidPhase: "solid α", liquidPhase: "liquid L"
+    }
+  };
+
+  function T() { return LANG[(window.MSE3D && MSE3D.lang) || "zh"] || LANG.zh; }
+
+  /* ---------------- 状态 ---------------- */
+  var presetKey = "cu";
+  var P = PRESETS.cu;
+  var Tref = P.Tref;
+  var dHm = P.dHm;
+  var dSm = P.dHm / P.Tref;
+  var dCp = 0;
+  var Tcur = P.Tref - P.dT0;
+  var winMode = 300;            /* 50 | 300 | "pan" */
+  var show = { sub: true, meta: true, gap: true, slope: true, dsub: true };
+  /* 手机端画布只放主图；D–ΔT 小图默认收起，在「更多参数 → 显示要素」里一键打开（只在启动时判断一次，不覆盖用户之后的选择） */
+  try {
+    if (window.matchMedia && window.matchMedia("(max-width: 768px)").matches) {
+      show.dsub = false;
+      var chipD0 = document.getElementById("chip-dsub");
+      if (chipD0) chipD0.classList.remove("active");
+    }
+  } catch (mqErr) {}
+  var Tm = null;
+  var win = { lo: 0, hi: 1 };
+
+  var canvas = document.getElementById("render-canvas");
+  var ctx = canvas.getContext("2d");
+  var plotMain = { x: 0, y: 0, w: 10, h: 10 };
+  var plotSub = { x: 0, y: 0, w: 10, h: 10 };
+  var yRange = { min: -1, max: 1 };
+  var subRange = { min: 0, max: 1 };
+  var CSSW = 300, CSSH = 200;
+
+  var SC = {};
+  function readScheme() {
+    var cs = getComputedStyle(document.body);
+    function g(n, fb) { var v = cs.getPropertyValue(n); v = v && v.trim(); return v || fb; }
+    SC.solid = g("--c-solid", "#38bdf8");
+    SC.liquid = g("--c-liquid", "#f472b6");
+    SC.gap = g("--c-gap", "#f59e0b");
+    SC.lin = g("--c-lin", "#a78bfa");
+    SC.warn = g("--c-warn", "#f87171");
+    SC.text = g("--text-main", "#e6edf3");
+    SC.sub = g("--text-sub", "#a0aab5");
+    SC.muted = g("--text-muted", "#7d8794");
+    SC.border = g("--panel-border", "rgba(128,128,128,0.3)");
+    SC.accent = g("--accent", "#00f5d4");
+    SC.grid = (document.body.classList.contains("light-theme")) ? "rgba(20,30,45,0.10)" : "rgba(200,220,255,0.10)";
+    SC.bandS = (document.body.classList.contains("light-theme")) ? "rgba(2,132,199,0.07)" : "rgba(56,189,248,0.07)";
+    SC.bandL = (document.body.classList.contains("light-theme")) ? "rgba(219,39,119,0.07)" : "rgba(244,114,182,0.07)";
+    SC.bubble = (document.body.classList.contains("light-theme")) ? "rgba(255,255,255,0.92)" : "rgba(8,14,22,0.86)";
+  }
+
+  /* ---------------- 热力学 ---------------- */
+  function dH(t) { return dHm + dCp * (t - Tref); }
+  function dS(t) { return dSm + dCp * Math.log(t / Tref); }
+  function dG(t) { if (!(t > 0)) t = 1e-3; return dH(t) - t * dS(t); }
+
+  function findTm() {
+    if (dCp === 0) {
+      if (!(dSm > 1e-9)) return null;
+      var t0 = dHm / dSm;
+      return (t0 > 1 && isFinite(t0)) ? t0 : null;
+    }
+    var lo = Math.max(1, Tref * 0.02), hi = Tref * 4, n = 700;
+    var pT = lo, pV = dG(lo), best = null, i, k;
+    for (i = 1; i <= n; i++) {
+      var t = lo + (hi - lo) * i / n, v = dG(t);
+      if ((pV > 0 && v < 0) || (pV < 0 && v > 0)) {
+        var a = pT, b = t, sa = (dG(a) > 0);
+        for (k = 0; k < 60; k++) { var m = 0.5 * (a + b); if ((dG(m) > 0) === sa) a = m; else b = m; }
+        var r = 0.5 * (a + b);
+        if (best === null || Math.abs(r - Tref) < Math.abs(best - Tref)) best = r;
+      }
+      pT = t; pV = v;
+    }
+    return best;
+  }
+
+  /* 绝对 G（示意的零点与 S_A）与公共斜基线 */
+  function Galpha(t) { return Tref * S_A + CP_A * (t - Tref) - t * (S_A + CP_A * Math.log(t / Tref)); }
+  function Gbase(t) { return -S_A * (t - Tref); }
+  function yA(t) { return show.sub ? (Galpha(t) - Gbase(t)) : Galpha(t); }
+  function yL(t) { return yA(t) + dG(t); }
+  function slopeA(t) { return show.sub ? (-CP_A * Math.log(t / Tref)) : (-(S_A + CP_A * Math.log(t / Tref))); }
+  function slopeL(t) { return slopeA(t) - dS(t); }
+
+  /* 线性近似：教材式，ΔH_m 取熔点处的值 */
+  function Dlin(t) { if (Tm === null) return NaN; return dH(Tm) * (Tm - t) / Tm; }
+
+  function computeWindow() {
+    var anchor = (Tm !== null) ? Tm : Tref;
+    var lo, hi;
+    if (winMode === "pan") { lo = anchor * 0.45; hi = anchor * 1.25; }
+    else { lo = anchor - winMode; hi = anchor + winMode * 0.45; }
+    lo = Math.max(20, lo);
+    if (hi < lo + 20) hi = lo + 20;
+    win.lo = lo; win.hi = hi;
+  }
+
+  function recompute() {
+    Tm = findTm();
+    computeWindow();
+    if (Tcur < win.lo) Tcur = win.lo;
+    if (Tcur > win.hi) Tcur = win.hi;
+    var sl = document.getElementById("sl-tc");
+    sl.min = Math.round(win.lo); sl.max = Math.round(win.hi); sl.value = Math.round(Tcur);
+  }
+
+  /* ---------------- 画布 ---------------- */
+  function handleResize() {
+    var wrap = document.getElementById("graph-wrapper");
+    if (!wrap) return;
+    var w = wrap.clientWidth, h = wrap.clientHeight;
+    if (!w || !h) return;
+    CSSW = w; CSSH = h;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.scale(dpr, dpr);
+    layout(w, h);
+  }
+  function layout(W, H) {
+    var narrow = W < 520;
+    var ml = narrow ? 52 : 68, mr = narrow ? 16 : 26, mt = 34, mb = 40;
+    var innerW = Math.max(60, W - ml - mr);
+    var innerH = Math.max(80, H - mt - mb);
+    if (show.dsub) {
+      var gap = narrow ? 44 : 52;
+      var subH = Math.max(56, Math.min(narrow ? 82 : 150, innerH * (narrow ? 0.24 : 0.30)));
+      var mainH = Math.max(70, innerH - subH - gap);
+      plotMain = { x: ml, y: mt, w: innerW, h: mainH };
+      plotSub = { x: ml, y: mt + mainH + gap, w: innerW, h: subH };
+    } else {
+      plotMain = { x: ml, y: mt, w: innerW, h: innerH };
+      plotSub = null;
+    }
+  }
+
+  function mx(t) { return plotMain.x + (t - win.lo) / (win.hi - win.lo) * plotMain.w; }
+  function my(v) { return plotMain.y + (yRange.max - v) / (yRange.max - yRange.min) * plotMain.h; }
+  function xInv(px) { return win.lo + (px - plotMain.x) / plotMain.w * (win.hi - win.lo); }
+
+  var NPT = 260;
+  function computeYRange() {
+    var lo = win.lo, hi = win.hi, i, t, a, b;
+    var mn = Infinity, mx2 = -Infinity;
+    for (i = 0; i <= NPT; i++) {
+      t = lo + (hi - lo) * i / NPT;
+      a = yA(t); b = yL(t);
+      if (isFinite(a)) { if (a < mn) mn = a; if (a > mx2) mx2 = a; }
+      if (isFinite(b)) { if (b < mn) mn = b; if (b > mx2) mx2 = b; }
+    }
+    if (!isFinite(mn) || !isFinite(mx2) || mx2 - mn < 1e-9) { mn = -1; mx2 = 1; }
+    var pad = (mx2 - mn) * 0.12;
+    yRange.min = mn - pad; yRange.max = mx2 + pad;
+  }
+
+  function fmtE(v) {
+    if (!isFinite(v)) return "—";
+    var a = Math.abs(v);
+    if (a >= 10000) return (v / 1000).toFixed(1) + " kJ/mol";
+    if (a >= 1000) return (v / 1000).toFixed(2) + " kJ/mol";
+    if (a >= 100) return v.toFixed(0) + " J/mol";
+    if (a >= 10) return v.toFixed(1) + " J/mol";
+    return v.toFixed(2) + " J/mol";
+  }
+  function fmtEshort(v) {
+    if (!isFinite(v)) return "—";
+    var a = Math.abs(v);
+    if (a >= 1000) return (v / 1000).toFixed(2) + " kJ";
+    return v.toFixed(a >= 100 ? 0 : 1) + " J";
+  }
+  function fmtSci(v) {
+    if (!isFinite(v) || v === 0) return "0";
+    var e = Math.floor(Math.log10(Math.abs(v)));
+    var m = v / Math.pow(10, e);
+    return m.toFixed(1) + "×10" + supDigits(e);
+  }
+  var SUP = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "-": "⁻" };
+  function supDigits(n) { var s = String(n), o = "", i; for (i = 0; i < s.length; i++) o += (SUP[s[i]] || s[i]); return o; }
+
+  function niceTicks(lo, hi, want) {
+    var span = hi - lo;
+    if (!(span > 0)) return [lo];
+    var raw = span / want;
+    var mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    var norm = raw / mag, step;
+    if (norm <= 1) step = 1; else if (norm <= 2) step = 2; else if (norm <= 5) step = 5; else step = 10;
+    step *= mag;
+    var out = [], v = Math.ceil(lo / step) * step, guard = 0;
+    while (v <= hi + step * 1e-6 && guard++ < 40) { out.push(v); v += step; }
+    return out;
+  }
+
+  function bubble(x, y, lines, col, align) {
+    ctx.font = "700 11.5px " + FUI;
+    var i, w = 0;
+    for (i = 0; i < lines.length; i++) w = Math.max(w, ctx.measureText(lines[i]).width);
+    var padx = 7, pady = 5, lh = 14;
+    var bw = w + padx * 2, bh = lines.length * lh + pady * 2 - 2;
+    var bx = (align === "right") ? x - bw : (align === "center" ? x - bw / 2 : x);
+    var by = y - bh / 2;
+    if (bx < 2) bx = 2;
+    if (bx + bw > CSSW - 2) bx = CSSW - 2 - bw;
+    if (by < 2) by = 2;
+    if (by + bh > CSSH - 2) by = CSSH - 2 - bh;
+    ctx.fillStyle = SC.bubble;
+    ctx.strokeStyle = col; ctx.lineWidth = 1;
+    ctx.beginPath();
+    if (ctx.roundRect) { ctx.roundRect(bx, by, bw, bh, 5); } else { ctx.rect(bx, by, bw, bh); }
+    ctx.fill(); ctx.stroke();
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    for (i = 0; i < lines.length; i++) {
+      ctx.fillStyle = (i === 0) ? col : SC.sub;
+      ctx.fillText(lines[i], bx + padx, by + pady + i * lh);
+    }
+  }
+
+  function drawMain() {
+    var t = T(), p = plotMain, i, v, px, py;
+
+    /* 稳定区着色 */
+    if (Tm !== null && Tm > win.lo && Tm < win.hi) {
+      var xm = mx(Tm);
+      ctx.fillStyle = SC.bandS; ctx.fillRect(p.x, p.y, xm - p.x, p.h);
+      ctx.fillStyle = SC.bandL; ctx.fillRect(xm, p.y, p.x + p.w - xm, p.h);
+    } else if (Tm === null) {
+      ctx.fillStyle = SC.bandS; ctx.fillRect(p.x, p.y, p.w, p.h);
+    }
+
+    /* 网格与刻度 */
+    var xt = niceTicks(win.lo, win.hi, CSSW < 520 ? 4 : 6);
+    var yt = niceTicks(yRange.min, yRange.max, 5);
+    ctx.lineWidth = 1; ctx.strokeStyle = SC.grid;
+    ctx.beginPath();
+    for (i = 0; i < xt.length; i++) { px = Math.round(mx(xt[i])) + 0.5; ctx.moveTo(px, p.y); ctx.lineTo(px, p.y + p.h); }
+    for (i = 0; i < yt.length; i++) { py = Math.round(my(yt[i])) + 0.5; ctx.moveTo(p.x, py); ctx.lineTo(p.x + p.w, py); }
+    ctx.stroke();
+
+    ctx.font = "600 10.5px " + FMONO;
+    ctx.fillStyle = SC.muted; ctx.textAlign = "center"; ctx.textBaseline = "top";
+    for (i = 0; i < xt.length; i++) ctx.fillText(String(Math.round(xt[i])), mx(xt[i]), p.y + p.h + 6);
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    for (i = 0; i < yt.length; i++) ctx.fillText(fmtEshort(yt[i]), p.x - 7, my(yt[i]));
+
+    /* 轴 */
+    ctx.strokeStyle = SC.border; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y + p.h); ctx.lineTo(p.x + p.w, p.y + p.h);
+    ctx.stroke();
+
+    ctx.font = "700 11.5px " + FUI; ctx.fillStyle = SC.sub;
+    ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+    ctx.fillText(t.axT, p.x + p.w, p.y + p.h + 30);
+    ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+    ctx.fillText(show.sub ? t.axGsub : t.axG, p.x - 6, p.y - 10);
+    /* 图内不画标题：与纵轴名、页面标题重复 */
+
+    /* 曲线：稳定支实线，亚稳支虚线 */
+    function strokeArc(fn, lo, hi, col, dash, wid, alpha) {
+      if (hi - lo < 1e-6) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = col; ctx.lineWidth = wid;
+      ctx.lineJoin = "round"; ctx.lineCap = "round";
+      ctx.setLineDash(dash);
+      ctx.beginPath();
+      var n = 160, k, tt, yy, first = true;
+      for (k = 0; k <= n; k++) {
+        tt = lo + (hi - lo) * k / n;
+        yy = fn(tt);
+        if (!isFinite(yy)) { first = true; continue; }
+        px = mx(tt); py = my(yy);
+        if (first) { ctx.moveTo(px, py); first = false; } else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    var cross = (Tm !== null && Tm > win.lo && Tm < win.hi) ? Tm : null;
+    if (cross === null) {
+      /* 无交点（或交点在窗口外）：按当前窗口内的稳定关系整段绘制 */
+      var solidStable = dG(0.5 * (win.lo + win.hi)) > 0;
+      strokeArc(yA, win.lo, win.hi, SC.solid, solidStable ? [] : [5, 4], solidStable ? 2.6 : 1.7, solidStable ? 1 : (show.meta ? 0.7 : 0));
+      strokeArc(yL, win.lo, win.hi, SC.liquid, solidStable ? [5, 4] : [], solidStable ? 1.7 : 2.6, solidStable ? (show.meta ? 0.7 : 0) : 1);
+    } else {
+      strokeArc(yA, win.lo, cross, SC.solid, [], 2.6, 1);
+      strokeArc(yL, cross, win.hi, SC.liquid, [], 2.6, 1);
+      if (show.meta) {
+        strokeArc(yA, cross, win.hi, SC.solid, [5, 4], 1.7, 0.7);
+        strokeArc(yL, win.lo, cross, SC.liquid, [5, 4], 1.7, 0.75);
+      }
+    }
+
+    /* 熔点标记 */
+    if (cross !== null) {
+      var xm2 = mx(cross), ym2 = my(yA(cross));
+      ctx.save();
+      ctx.setLineDash([3, 4]); ctx.strokeStyle = SC.text; ctx.globalAlpha = 0.45; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(xm2, p.y); ctx.lineTo(xm2, p.y + p.h); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = SC.text;
+      ctx.beginPath(); ctx.arc(xm2, ym2, 4.5, 0, 6.2832); ctx.fill();
+      ctx.font = "700 11px " + FUI; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+      ctx.fillText(t.lbTm + " = " + Math.round(cross) + " K", xm2, p.y + p.h - 4);
+      ctx.font = "700 10.5px " + FUI; ctx.fillStyle = SC.muted;
+      ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText(t.lbSolidStable, p.x + 5, p.y + p.h - 16);
+      ctx.textAlign = "right";
+      ctx.fillText(t.lbLiquidStable, p.x + p.w - 5, p.y + p.h - 16);
+    } else {
+      ctx.font = "700 12px " + FUI; ctx.fillStyle = SC.warn;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(t.lbNoCross, p.x + p.w / 2, p.y + 22);
+    }
+
+    /* 游标与落差条 */
+    var ya = yA(Tcur), yl = yL(Tcur), xc = mx(Tcur);
+    ctx.save();
+    ctx.strokeStyle = SC.accent; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.2;
+    ctx.setLineDash([2, 3]);
+    ctx.beginPath(); ctx.moveTo(xc, p.y); ctx.lineTo(xc, p.y + p.h); ctx.stroke();
+    ctx.restore();
+
+    if (show.slope) {
+      var half = Math.min(46, plotMain.w * 0.12);
+      var kx = (win.hi - win.lo) / p.w;
+      var ky = (yRange.max - yRange.min) / p.h;
+      function tangent(t0, y0, slope, col, label) {
+        var dxT = half * kx;
+        var y1 = y0 - slope * dxT, y2 = y0 + slope * dxT;
+        ctx.save();
+        ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.globalAlpha = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(mx(t0 - dxT), my(y1));
+        ctx.lineTo(mx(t0 + dxT), my(y2));
+        ctx.stroke();
+        ctx.restore();
+        if (label) {
+          ctx.font = "700 10.5px " + FUI; ctx.fillStyle = col;
+          ctx.textAlign = "left"; ctx.textBaseline = "middle";
+          var lx = mx(t0 + dxT) + 5;
+          if (lx > p.x + p.w - 70) { ctx.textAlign = "right"; lx = mx(t0 - dxT) - 5; }
+          ctx.fillText(label, lx, my(y0 + slope * dxT * 0.8));
+        }
+        return ky;
+      }
+      if (show.sub) {
+        tangent(Tcur, ya, slopeA(Tcur), SC.solid, "");
+        tangent(Tcur, yl, slopeL(Tcur), SC.liquid, "−ΔS = " + dS(Tcur).toFixed(2));
+      } else {
+        tangent(Tcur, ya, slopeA(Tcur), SC.solid, "−S_α");
+        tangent(Tcur, yl, slopeL(Tcur), SC.liquid, (dS(Tcur) > 0 ? "−S_L " + t.lbSteeper : "−S_L"));
+      }
+    }
+
+    ctx.fillStyle = SC.solid; ctx.beginPath(); ctx.arc(xc, my(ya), 4, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = SC.liquid; ctx.beginPath(); ctx.arc(xc, my(yl), 4, 0, 6.2832); ctx.fill();
+
+    var D = dG(Tcur);
+    if (show.gap && Math.abs(my(yl) - my(ya)) > 1.5) {
+      ctx.save();
+      ctx.strokeStyle = SC.gap; ctx.lineWidth = 3.2; ctx.lineCap = "butt";
+      ctx.beginPath(); ctx.moveTo(xc, my(ya)); ctx.lineTo(xc, my(yl)); ctx.stroke();
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(xc - 6, my(ya)); ctx.lineTo(xc + 6, my(ya));
+      ctx.moveTo(xc - 6, my(yl)); ctx.lineTo(xc + 6, my(yl));
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (show.gap) {
+      var lines = ["D = " + fmtE(D)];
+      if (Tm !== null) {
+        var dt = Tm - Tcur;
+        lines.push("ΔT = " + (dt >= 0 ? "" : "−") + Math.abs(dt).toFixed(0) + " K");
+        var dl = Dlin(Tcur);
+        if (Math.abs(dCp) > 1e-9 && isFinite(dl)) lines.push(t.lbLin.split(" ")[0] + ": " + fmtE(dl));
+      }
+      bubble(xc + 12, (my(ya) + my(yl)) / 2, lines, SC.gap, "left");
+    }
+
+    if (show.meta && cross !== null) {
+      ctx.font = "600 10px " + FUI; ctx.fillStyle = SC.muted;
+      ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText(t.lbMeta, p.x + 5, p.y + 6);
+    }
+  }
+
+  function drawSub() {
+    if (!plotSub) return;
+    var t = T(), p = plotSub, i, px, py;
+    /* 小图只写纵轴名（横轴名 axDT 在下方） */
+    ctx.font = "700 10.5px " + FUI; ctx.fillStyle = SC.sub;
+    ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+    ctx.fillText(t.axD, p.x - 6, p.y - 8);
+
+    if (Tm === null) {
+      ctx.strokeStyle = SC.border; ctx.lineWidth = 1.2;
+      ctx.strokeRect(p.x, p.y, p.w, p.h);
+      ctx.font = "700 11.5px " + FUI; ctx.fillStyle = SC.warn;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(t.bdNone, p.x + p.w / 2, p.y + p.h / 2);
+      return;
+    }
+
+    var dtMax = Math.max(5, Math.min(Tm - win.lo, Tm - 1));
+    var mn = 0, mx2 = 0, k, dt, tt, ve, vl;
+    for (k = 0; k <= 120; k++) {
+      dt = dtMax * k / 120; tt = Tm - dt;
+      ve = dG(tt); vl = Dlin(tt);
+      if (isFinite(ve)) { if (ve < mn) mn = ve; if (ve > mx2) mx2 = ve; }
+      if (isFinite(vl)) { if (vl < mn) mn = vl; if (vl > mx2) mx2 = vl; }
+    }
+    if (mx2 - mn < 1e-6) mx2 = mn + 1;
+    var pad = (mx2 - mn) * 0.10;
+    subRange.min = mn - pad; subRange.max = mx2 + pad;
+
+    function sx(d) { return p.x + d / dtMax * p.w; }
+    function sy(v) { return p.y + (subRange.max - v) / (subRange.max - subRange.min) * p.h; }
+
+    var xt = niceTicks(0, dtMax, CSSW < 520 ? 3 : 5);
+    ctx.strokeStyle = SC.grid; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (i = 0; i < xt.length; i++) { px = Math.round(sx(xt[i])) + 0.5; ctx.moveTo(px, p.y); ctx.lineTo(px, p.y + p.h); }
+    ctx.stroke();
+    if (subRange.min < 0 && subRange.max > 0) {
+      ctx.beginPath(); py = Math.round(sy(0)) + 0.5;
+      ctx.moveTo(p.x, py); ctx.lineTo(p.x + p.w, py); ctx.stroke();
+    }
+    ctx.strokeStyle = SC.border; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y + p.h); ctx.lineTo(p.x + p.w, p.y + p.h); ctx.stroke();
+
+    ctx.font = "600 10px " + FMONO; ctx.fillStyle = SC.muted;
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    for (i = 0; i < xt.length; i++) ctx.fillText(String(Math.round(xt[i])), sx(xt[i]), p.y + p.h + 5);
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    ctx.fillText(fmtEshort(subRange.max), p.x - 7, p.y + 6);
+    ctx.fillText(fmtEshort(Math.max(0, subRange.min)), p.x - 7, p.y + p.h - 6);
+    ctx.font = "700 10.5px " + FUI; ctx.fillStyle = SC.sub;
+    ctx.textAlign = "right"; ctx.textBaseline = "top";
+    ctx.fillText(t.axDT, p.x + p.w, p.y + p.h + 18);
+
+    /* 线性近似（虚线直线） */
+    ctx.save();
+    ctx.setLineDash([6, 4]); ctx.strokeStyle = SC.lin; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(sx(0), sy(Dlin(Tm))); ctx.lineTo(sx(dtMax), sy(Dlin(Tm - dtMax)));
+    ctx.stroke(); ctx.restore();
+
+    /* 精确曲线 */
+    ctx.strokeStyle = SC.gap; ctx.lineWidth = 2.2; ctx.lineJoin = "round";
+    ctx.beginPath();
+    for (k = 0; k <= 120; k++) {
+      dt = dtMax * k / 120; tt = Tm - dt; ve = dG(tt);
+      if (!isFinite(ve)) continue;
+      if (k === 0) ctx.moveTo(sx(dt), sy(ve)); else ctx.lineTo(sx(dt), sy(ve));
+    }
+    ctx.stroke();
+
+    /* 教材校验点 */
+    var ck = P.checks, j;
+    for (j = 0; j < ck.length; j++) {
+      var cd = ck[j].dT;
+      if (cd > dtMax) continue;
+      var cv = dHm * cd / Tref;   /* 教材原式：以预设的 ΔH_m、T_m 计算 */
+      var cvx = sx(cd), cvy = sy(cv);
+      if (cvy < p.y - 4 || cvy > p.y + p.h + 4) continue;
+      ctx.strokeStyle = SC.text; ctx.lineWidth = 1.3; ctx.globalAlpha = 0.75;
+      ctx.beginPath(); ctx.arc(cvx, cvy, 4.5, 0, 6.2832); ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.font = "600 10px " + FUI; ctx.fillStyle = SC.muted;
+      ctx.textAlign = (cvx > p.x + p.w * 0.62) ? "right" : "left";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(t[ck[j].k], cvx + (ctx.textAlign === "right" ? -7 : 7), cvy - 3);
+    }
+
+    /* 游标同步点 */
+    var dnow = Tm - Tcur;
+    if (dnow >= 0 && dnow <= dtMax) {
+      var gx = sx(dnow), gy = sy(dG(Tcur));
+      ctx.save();
+      ctx.setLineDash([2, 3]); ctx.strokeStyle = SC.accent; ctx.globalAlpha = 0.55; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(gx, p.y); ctx.lineTo(gx, p.y + p.h); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = SC.gap;
+      ctx.beginPath(); ctx.arc(gx, gy, 4.5, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = SC.bubble; ctx.lineWidth = 1.4; ctx.stroke();
+    }
+
+    /* 图例 */
+    ctx.font = "600 10px " + FUI;
+    ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    var lx = p.x + 8, ly = p.y + 10;
+    ctx.strokeStyle = SC.gap; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + 16, ly); ctx.stroke();
+    ctx.fillStyle = SC.sub; ctx.fillText(t.lbExact, lx + 21, ly);
+    var w1 = ctx.measureText(t.lbExact).width + 34;
+    ctx.save(); ctx.setLineDash([5, 3]); ctx.strokeStyle = SC.lin; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(lx + w1, ly); ctx.lineTo(lx + w1 + 16, ly); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = SC.sub; ctx.fillText(t.lbLin, lx + w1 + 21, ly);
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, CSSW, CSSH);
+    computeYRange();
+    drawMain();
+    if (show.dsub) drawSub();
+  }
+
+  var pending = false;
+  function requestDraw() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(function () {
+      pending = false;
+      try { draw(); }
+      catch (e) {
+        console.error("[g_vs_t_melting] 渲染异常:", e);
+        ctx.clearRect(0, 0, CSSW, CSSH);
+        ctx.fillStyle = "#ff0054"; ctx.font = "13px " + FMONO;
+        ctx.textAlign = "left"; ctx.textBaseline = "top";
+        ctx.fillText("渲染异常: " + (e.message || e), 16, 16);
+      }
+    });
+  }
+
+  /* ---------------- 状态面板 ---------------- */
+  function setTx(id, s) { var el = document.getElementById(id); if (el) el.textContent = s; }
+
+  function updateStatus() {
+    var t = T();
+    var D = dG(Tcur);
+    setTx("s-Tm", (Tm === null) ? "—" : (Math.round(Tm) + " K"));
+    setTx("s-T", Math.round(Tcur) + " K");
+    if (Tm === null) { setTx("s-dT", "—"); } else {
+      var dt = Tm - Tcur;
+      setTx("s-dT", (dt >= 0 ? "" : "−") + Math.abs(dt).toFixed(0) + " K"
+        + (dt >= 0 ? "" : "  (" + (T() === LANG.zh ? "过热" : "superheat") + ")"));
+    }
+    setTx("s-Dex", fmtE(D));
+    var dl = Dlin(Tcur);
+    setTx("s-Dlin", isFinite(dl) ? fmtE(dl) : "—");
+    if (isFinite(dl) && Math.abs(dl) > 1e-9) {
+      var pct = (D - dl) / Math.abs(dl) * 100;
+      if (Math.abs(pct) < 0.005) pct = 0;
+      setTx("s-err", pct.toFixed(2) + " %");
+    } else setTx("s-err", (Math.abs(dCp) < 1e-9 && Tm !== null) ? "0.00 %" : "—");
+    setTx("s-dS", dS(Tcur).toFixed(2) + " J/(mol·K)");
+    setTx("s-Dv", fmtSci(D / P.Vm) + " J/m³");
+
+    var stage, badge, cls;
+    if (Tm === null) { stage = t.stNone; badge = t.bdNone; cls = "bad"; }
+    else if (Math.abs(D) < Math.max(1e-6, Math.abs(dHm) * 1e-6)) { stage = t.stEq; badge = t.bdEq; cls = "stable"; }
+    else if (D > 0) { stage = t.stSolid; badge = t.bdSuper; cls = "meta"; }
+    else { stage = t.stLiquid; badge = t.bdOver; cls = "meta"; }
+    setTx("s-stage", stage);
+    var b = document.getElementById("s-badge");
+    b.textContent = badge; b.className = "stage-badge " + cls;
+
+    var wr = document.getElementById("warn-row");
+    if (Tm === null) { wr.textContent = t.warnNoTm; wr.className = "on"; }
+    else if (Math.abs(dCp) > 1e-9) { wr.textContent = t.warnCp; wr.className = "on"; }
+    else { wr.textContent = ""; wr.className = ""; }
+  }
+
+  /* ---------------- 双语 ---------------- */
+  var MAP = {
+    "t-title": "title", "t-sub": "sub", "t-status": "status",
+    "k-Tm": "kTm", "k-T": "kT", "k-dT": "kdT", "k-Dex": "kDex", "k-Dlin": "kDlin",
+    "k-err": "kerr", "k-dS": "kdS", "k-Dv": "kDv",
+    "t-legS": "legS", "t-legL": "legL", "t-legGap": "legGap", "t-legLin": "legLin",
+    "s-note": "note", "t-defs": "defs",
+    "l-preset": "lPreset", "l-hm": "lHm", "l-sm": "lSm", "l-cp": "lCp",
+    "l-tc": "lTc", "l-win": "lWin", "l-view": "lView",
+    "p-cu": "pCu", "p-ice": "pIce", "p-cx": "pCx",
+    "w-50": "w50", "w-300": "w300", "w-pan": "wpan",
+    "c-sub": "cSub", "c-meta": "cMeta", "c-gap": "cGap", "c-slope": "cSlope", "c-dsub": "cDsub"
+  };
+
+  function updateTranslations() {
+    var t = T(), id;
+    for (id in MAP) {
+      if (!Object.prototype.hasOwnProperty.call(MAP, id)) continue;
+      var el = document.getElementById(id);
+      if (el && t[MAP[id]] !== undefined) el.textContent = t[MAP[id]];
+    }
+    document.title = t.title + " (" + (t === LANG.zh ? "G-T Curves and Undercooling" : "G-T 曲线与过冷度") + ")";
+    /* 教学目标一句话：唯一使用富文本的地方，内容为本文件内的常量，无用户输入 */
+    document.getElementById("t-goal").innerHTML = t.goal;
+    updateSliderLabels();
+    updateStatus();
+    requestDraw();
+  }
+
+  /* ---------------- 控件 ---------------- */
+  var slHm = document.getElementById("sl-hm");
+  var slSm = document.getElementById("sl-sm");
+  var slCp = document.getElementById("sl-cp");
+  var slTc = document.getElementById("sl-tc");
+
+  function updateSliderLabels() {
+    setTx("val-hm", (dHm / 1000).toFixed(1) + " kJ/mol");
+    setTx("val-sm", dSm.toFixed(2) + " J/(mol·K)");
+    setTx("val-cp", dCp.toFixed(1) + " J/(mol·K)");
+    setTx("val-tc", Math.round(Tcur) + " K");
+  }
+
+  function afterParamChange() {
+    recompute();
+    updateSliderLabels();
+    updateStatus();
+    requestDraw();
+  }
+
+  slHm.addEventListener("input", function () {
+    dHm = parseFloat(slHm.value) * 1000;
+    afterParamChange();
+  });
+  slSm.addEventListener("input", function () {
+    dSm = parseFloat(slSm.value);
+    afterParamChange();
+  });
+  slCp.addEventListener("input", function () {
+    dCp = parseFloat(slCp.value);
+    afterParamChange();
+  });
+  slTc.addEventListener("input", function () {
+    Tcur = parseFloat(slTc.value);
+    updateSliderLabels();
+    updateStatus();
+    requestDraw();
+  });
+
+  function setActive(ids, onId) {
+    var i;
+    for (i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (el) el.classList.toggle("active", ids[i] === onId);
+    }
+  }
+
+  function applyPreset(k) {
+    presetKey = k; P = PRESETS[k]; Tref = P.Tref;
+    dHm = P.dHm; dSm = P.dHm / P.Tref; dCp = 0;
+    slHm.value = (dHm / 1000).toFixed(1);
+    slSm.value = dSm.toFixed(2);
+    slCp.value = "0";
+    Tm = findTm();
+    Tcur = (Tm !== null ? Tm : Tref) - P.dT0;
+    setActive(["chip-cu", "chip-ice"], k === "cu" ? "chip-cu" : "chip-ice");
+    document.getElementById("chip-cx").classList.remove("active");
+    afterParamChange();
+    if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(12);
+  }
+
+  function applyCounter() {
+    dSm = -2.0;
+    slSm.value = "-2";
+    document.getElementById("chip-cx").classList.add("active");
+    afterParamChange();
+    if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(16);
+  }
+
+  document.getElementById("controls-bottom").addEventListener("click", function (e) {
+    var el = e.target;
+    while (el && el !== this && !el.getAttribute("data-act")) el = el.parentNode;
+    if (!el || el === this) return;
+    var act = el.getAttribute("data-act");
+    if (act === "preset:cu") applyPreset("cu");
+    else if (act === "preset:ice") applyPreset("ice");
+    else if (act === "counter") applyCounter();
+    else if (act.indexOf("win:") === 0) {
+      var v = act.slice(4);
+      winMode = (v === "pan") ? "pan" : parseFloat(v);
+      setActive(["chip-w50", "chip-w300", "chip-wpan"],
+        v === "pan" ? "chip-wpan" : (v === "50" ? "chip-w50" : "chip-w300"));
+      afterParamChange();
+    } else if (act.indexOf("v:") === 0) {
+      var key = act.slice(2);
+      show[key] = !show[key];
+      el.classList.toggle("active", show[key]);
+      if (key === "dsub") handleResize();
+      updateStatus();
+      requestDraw();
+    }
+  });
+
+  /* 画布拖动移动游标 */
+  var dragging = false;
+  function applyPointer(e) {
+    var r = canvas.getBoundingClientRect();
+    var px = e.clientX - r.left;
+    var t2 = xInv(px);
+    if (t2 < win.lo) t2 = win.lo;
+    if (t2 > win.hi) t2 = win.hi;
+    Tcur = t2;
+    slTc.value = Math.round(Tcur);
+    updateSliderLabels();
+    updateStatus();
+    requestDraw();
+  }
+  canvas.addEventListener("pointerdown", function (e) {
+    dragging = true;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    applyPointer(e);
+  });
+  canvas.addEventListener("pointermove", function (e) { if (dragging) applyPointer(e); });
+  canvas.addEventListener("pointerup", function () { dragging = false; });
+  canvas.addEventListener("pointercancel", function () { dragging = false; });
+
+  /* ---------------- 回调 ---------------- */
+  window.updatePanelBorder = function () {
+    var panel = document.getElementById("status-panel");
+    if (!panel) return;
+    if (window.innerWidth <= 768) { panel.style.borderLeftColor = SC.solid; panel.style.borderTopColor = "var(--panel-border)"; }
+    else { panel.style.borderTopColor = SC.solid; panel.style.borderLeftColor = "var(--panel-border)"; }
+  };
+
+  window.MSE3D = window.MSE3D || {};
+  MSE3D.onLangChange = updateTranslations;
+  MSE3D.onThemeChange = function () {
+    readScheme();
+    window.updatePanelBorder();
+    requestDraw();
+  };
+
+  var rzTimer = null;
+  window.addEventListener("resize", function () {
+    if (rzTimer) clearTimeout(rzTimer);
+    rzTimer = setTimeout(function () {
+      handleResize();
+      window.updatePanelBorder();
+      requestDraw();
+    }, 80);
+  });
+
+  /* ---------------- 启动 ---------------- */
+  try {
+    readScheme();
+    recompute();
+    handleResize();
+    updateTranslations();
+    window.updatePanelBorder();
+    draw();
+    /* 布局在 theme.css 注入返回条后可能再变一次，补一帧 */
+    setTimeout(function () { handleResize(); requestDraw(); }, 260);
+    setTimeout(function () {
+      var loading = document.getElementById("loading");
+      if (loading) { loading.style.opacity = "0"; setTimeout(function () { if (loading.parentNode) loading.remove(); }, 600); }
+    }, 320);
+  } catch (initErr) {
+    var loadingEl = document.getElementById("loading");
+    if (loadingEl) {
+      loadingEl.innerHTML =
+        '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+        'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+        '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+        '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+        (initErr.stack || "无堆栈") + '</pre></div>';
+    }
+    console.error("[g_vs_t_melting] 启动失败:", initErr);
+  }
+
+})();
+</script>
+</body>
+</html>

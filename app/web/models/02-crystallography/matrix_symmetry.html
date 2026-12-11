@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>:root {
+      --color-theme: #00f5d4;
+      --color-danger: #ff0054;
+      --color-warn: #fca311;
+      --color-p1: #ff0054;
+      --color-p2: #00f5d4;
+      --color-p3: #3a86ff;
+      --color-p4: #fca311;
+      --matrix-bg: rgba(0,0,0,0.3);
+      --matrix-border: rgba(255,255,255,0.25);
+      --input-bg: rgba(255,255,255,0.05);
+      --input-border: rgba(255,255,255,0.15);
+      --input-focus-bg: rgba(0,245,212,0.1);
+      --input-focus-shadow: rgba(0,245,212,0.3);
+      --btn-action-primary-bg: rgba(0,245,212,0.15);
+      --btn-action-primary-border: rgba(0,245,212,0.5);
+      --btn-action-danger-bg: rgba(255,0,84,0.15);
+      --btn-action-danger-border: rgba(255,0,84,0.5);
+    }
+.light-theme {
+      --color-theme: #0d9488;
+      --color-danger: #be185d;
+      --color-warn: #b45309;
+      --matrix-bg: rgba(255,255,255,0.5);
+      --matrix-border: rgba(0,0,0,0.2);
+      --input-bg: rgba(0,0,0,0.04);
+      --input-border: rgba(0,0,0,0.15);
+      --input-focus-bg: rgba(0,245,212,0.15);
+      --btn-action-primary-bg: rgba(0,245,212,0.2);
+      --btn-action-primary-border: rgba(0,245,212,0.6);
+      --btn-action-danger-bg: rgba(255,0,84,0.2);
+      --btn-action-danger-border: rgba(255,0,84,0.6);
+    }
+#app-layout { display: grid; grid-template-columns: minmax(0,3fr) minmax(280px,1fr); grid-template-rows: min-content min-content minmax(0,1fr); gap: 15px; height: 100%; box-sizing: border-box; padding: max(15px,env(safe-area-inset-top)) max(15px,env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(15px,env(safe-area-inset-left)); position: relative; z-index: 10; }
+.matrix-ui-row { display: flex; flex-direction: column; align-items: stretch; gap: 12px; width: 100%; }
+.matrix-box-wrapper { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.matrix-label { font-size: 22px; font-weight: 700; font-family: var(--font-serif); color: var(--text-main); font-style: italic; }
+.matrix-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: var(--matrix-bg); padding: 12px 16px; border-radius: var(--radius-sm); position: relative; }
+.matrix-grid::after, .matrix-grid::before { content: ''; position: absolute; top: 8px; bottom: 8px; width: 8px; border: 2px solid var(--matrix-border); }
+.matrix-grid::before { left: 4px; border-right: none; border-radius: 4px 0 0 4px; }
+.matrix-grid::after { right: 4px; border-left: none; border-radius: 0 4px 4px 0; }
+input[type=number] { width: 55px; height: 40px; background: var(--input-bg); border: 1px solid var(--input-border); color: var(--text-main); text-align: center; font-size: 18px; font-weight: 700; border-radius: var(--radius-sm); outline: 0; transition: all var(--duration-hover) var(--ease-smooth); font-family: var(--font-mono); }
+input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type=number] { -moz-appearance: textfield; }
+.action-btns { display: flex; gap: 10px; width: 100%; }
+button.btn-action { flex: 1; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: var(--text-main); border-radius: var(--radius-md); font-weight: 700; font-size: 14px; padding: 12px 0; cursor: pointer; transition: all var(--duration-hover) var(--ease-smooth); }
+.light-theme button.btn-action { background: rgba(0,0,0,0.04); border-color: rgba(0,0,0,0.1); }
+button.btn-action.primary { background: var(--btn-action-primary-bg); border-color: var(--btn-action-primary-border); color: var(--color-theme); }
+button.btn-action.danger { background: var(--btn-action-danger-bg); border-color: var(--btn-action-danger-border); color: var(--color-danger); }
+button.btn-action:active { transform: scale(0.95); }
+.preset-btns-container { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; width: 100%; margin-top: 4px; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) calc(max(8px,env(safe-area-inset-bottom)) + 12px) max(8px,env(safe-area-inset-left)); overflow: hidden; }
+input[type=number] { width: 45px; height: 35px; font-size: 16px; }
+.matrix-label { font-size: 18px; }
+button.btn-action { padding: 8px 0; }
+.preset-btns-container { gap: 8px; margin-top: 0; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<div id="lang-toggle" class="hidden" aria-hidden="true"></div>
+<div id="theme-toggle" class="hidden" aria-hidden="true"></div>
+
+
+  <div id="loading">环境准备中...</div>
+
+  
+
+  <div id="app-layout">
+    <div class="top-row">
+      <div id="header" class="glass-panel">
+        <h1 id="t-title">矩阵与对称操作</h1>
+      </div>
+      <div id="status-panel" class="glass-panel">
+        <div class="status-title" id="t-status">变换状态分析</div>
+        <div class="status-value" id="det-value">Det(M) = 1.00</div>
+        <div class="status-desc" id="det-desc" style="color:var(--color-theme)">初始状态：恒等变换 E</div>
+        <div class="legend-container">
+          <div class="legend-item"><div class="dot" style="color:var(--color-p1)"></div><span id="t-leg-p1">左上</span></div>
+          <div class="legend-item"><div class="dot" style="color:var(--color-p2)"></div><span id="t-leg-p2">右上</span></div>
+          <div class="legend-item"><div class="dot" style="color:var(--color-p4)"></div><span id="t-leg-p4">左下</span></div>
+          <div class="legend-item"><div class="dot" style="color:var(--color-p3)"></div><span id="t-leg-p3">右下</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="gl-canvas"></canvas>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="matrix-ui-row">
+        <div class="matrix-box-wrapper">
+          <div class="matrix-label">M =</div>
+          <div class="matrix-grid">
+            <input type="number" id="m11" value="1" step="1">
+            <input type="number" id="m12" value="0" step="1">
+            <input type="number" id="m21" value="0" step="1">
+            <input type="number" id="m22" value="1" step="1">
+          </div>
+        </div>
+        <div class="action-btns">
+          <button class="btn-action danger" onclick="resetToOrigin()" id="t-btn-reset">复原 E</button>
+          <button class="btn-action primary" onclick="applyCustomMatrix()" id="t-btn-apply">执行矩阵</button>
+        </div>
+      </div>
+      <div class="preset-btns-container">
+        <button class="toggle-btn" onclick="setMatrixAndApply(-1,0,0,-1)">
+          <span id="t-btn-c2">\(C_{2}\) 旋转</span><span class="sub" id="t-btn-c2-sub">180°</span>
+        </button>
+        <button class="toggle-btn" onclick="setMatrixAndApply(0,-1,1,0)">
+          <span id="t-btn-c4">\(C_{4}\) 旋转</span><span class="sub" id="t-btn-c4-sub">90°</span>
+        </button>
+        <button class="toggle-btn" onclick="setMatrixAndApply(-1,0,0,1)">
+          <span id="t-btn-my">m 镜面</span><span class="sub" id="t-btn-my-sub">垂直y轴</span>
+        </button>
+        <button class="toggle-btn" onclick="setMatrixAndApply(0,1,1,0)">
+          <span id="t-btn-mdiag">m 镜面</span><span class="sub" id="t-btn-mdiag-sub">对角线</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function safeSetHTML(id, html) { var el = document.getElementById(id); if (el) el.innerHTML = html; }
+
+    var LANG_DICT = {
+      zh: { loading: "环境准备中...", title: "矩阵与对称操作",status: "变换状态分析", legP1: "左上", legP2: "右上", legP3: "右下", legP4: "左下", btnReset: "复原 E", btnApply: "执行矩阵", btnC2: "C₂ 旋转", btnC2Sub: "180°", btnC4: "C₄ 旋转", btnC4Sub: "90°", btnMy: "m 镜面", btnMySub: "垂直y轴", btnMdiag: "m 镜面", btnMdiagSub: "对角线", detRot: "保持手性 (旋转/恒等)", detRef: "改变手性 (镜像反演)", detDef: "非刚性变换（不是点群对称操作）" },
+      en: { loading: "Initializing...", title: "Matrix & Symmetry Ops",status: "Transform Status", legP1: "Top-L", legP2: "Top-R", legP3: "Btm-R", legP4: "Btm-L", btnReset: "Reset E", btnApply: "Apply Matrix", btnC2: "C₂ Rotation", btnC2Sub: "180°", btnC4: "C₄ Rotation", btnC4Sub: "90°", btnMy: "m Mirror", btnMySub: "y-axis normal", btnMdiag: "m Mirror", btnMdiagSub: "diagonal", detRot: "Chirality Kept (Rotation)", detRef: "Chirality Flipped (Mirror)", detDef: "Non-isometric (not a point-group operation)" }
+    };
+
+    function updateTranslations() {
+      var t = LANG_DICT[MSE3D.lang];
+      var loading = document.getElementById("loading");
+      if (loading && !loading.innerHTML.includes("Error")) loading.innerHTML = t.loading;
+      safeSetHTML("t-title", t.title);safeSetHTML("t-status", t.status);
+      safeSetHTML("t-leg-p1", t.legP1); safeSetHTML("t-leg-p2", t.legP2); safeSetHTML("t-leg-p3", t.legP3); safeSetHTML("t-leg-p4", t.legP4);
+      safeSetHTML("t-btn-reset", t.btnReset); safeSetHTML("t-btn-apply", t.btnApply);
+      safeSetHTML("t-btn-c2", t.btnC2); safeSetHTML("t-btn-c2-sub", t.btnC2Sub);
+      safeSetHTML("t-btn-c4", t.btnC4); safeSetHTML("t-btn-c4-sub", t.btnC4Sub);
+      safeSetHTML("t-btn-my", t.btnMy); safeSetHTML("t-btn-my-sub", t.btnMySub);
+      safeSetHTML("t-btn-mdiag", t.btnMdiag); safeSetHTML("t-btn-mdiag-sub", t.btnMdiagSub);
+      var m11 = parseFloat(document.getElementById("m11").value) || 0;
+      var m12 = parseFloat(document.getElementById("m12").value) || 0;
+      var m21 = parseFloat(document.getElementById("m21").value) || 0;
+      var m22 = parseFloat(document.getElementById("m22").value) || 0;
+      updateDetStatus(m11, m12, m21, m22);
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      var tc = window.currentThemeColor || "var(--color-theme)";
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = tc; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = tc; panel.style.borderLeftColor = "var(--panel-border)"; }
+      var langBtn = document.getElementById("lang-toggle");
+      if (langBtn) { langBtn.style.borderColor = tc; langBtn.style.color = tc; }
+      var themeBtn = document.getElementById("theme-toggle");
+      if (themeBtn) { themeBtn.style.borderColor = tc; themeBtn.style.color = themeBtn; }
+    };
+
+    /* 二维点群操作必须保长度与角度：M^T M = I，仅 |det M|=1 不够。 */
+    function isOrthogonal2(a,b,c,d) {
+      var e = 1e-3;
+      return Math.abs(a*a+c*c-1)<e && Math.abs(b*b+d*d-1)<e &&
+        Math.abs(a*b+c*d)<e;
+    }
+
+    window.updateDetStatus = function (a, b, c, d) {
+      var det = a * d - b * c;
+      var dict = LANG_DICT[MSE3D.lang];
+      var descEl = document.getElementById("det-desc");
+      safeSetHTML("det-value", "Det(M) = " + det.toFixed(2));
+      var tc = "var(--color-theme)";
+      if (isOrthogonal2(a,b,c,d) && Math.abs(det - 1) < 0.001) { if (descEl) descEl.innerHTML = dict.detRot; tc = "var(--color-theme)"; }
+      else if (isOrthogonal2(a,b,c,d) && Math.abs(det + 1) < 0.001) { if (descEl) descEl.innerHTML = dict.detRef; tc = "var(--color-warn)"; }
+      else { if (descEl) descEl.innerHTML = dict.detDef; tc = "var(--color-danger)"; }
+      if (descEl) descEl.style.color = tc;
+      window.currentThemeColor = tc;
+      window.updatePanelBorder();
+    };
+
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function (theme) {
+      window.updatePanelBorder();
+      if (window.updateRendererBg) window.updateRendererBg();
+    };
+    window.addEventListener("resize", window.updatePanelBorder);
+  </script>
+
+  <script type="importmap">
+  { "imports": { "three": "../../deps/three/three.module.min.js", "three/addons/": "../../deps/three/addons/" } }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<link rel="modulepreload" href="../../deps/three/addons/environments/RoomEnvironment.js">
+
+
+  <script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    var scene, camera, renderer, controls;
+    var wrapper = document.getElementById("graph-wrapper");
+    var L = 3;
+    var INITIAL_POINTS = [
+      new THREE.Vector3(-3, 3, 0), new THREE.Vector3(3, 3, 0),
+      new THREE.Vector3(3, -3, 0), new THREE.Vector3(-3, -3, 0)
+    ];
+    var NUM_POINTS = INITIAL_POINTS.length;
+    var startPoints = [], currentPoints = [], targetPoints = [];
+    var atoms = [], bonds = [], ghostBonds = [];
+    var gridHelper, isAnimating = false, animProgress = 1, animType = "linear", currentOperation = {};
+
+    function init() {
+      scene = new THREE.Scene();
+      var w = wrapper.clientWidth, h = wrapper.clientHeight;
+      camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
+      renderer = new ScientificRenderer({ antialias:true, canvas: document.getElementById("gl-canvas"), antialias: true, alpha: true });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+      window.updateRendererBg = function () {
+        var isLight = document.body.classList.contains("light-theme");
+        renderer.setClearColor(isLight ? 0xf1f5f9 : 0x0b0c10, 1);
+        if (gridHelper) gridHelper.material.color = new THREE.Color(isLight ? 0x0d9488 : 0x00f5d4);
+      };
+      window.updateRendererBg();
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.enableRotate = true;
+      controls.enablePan = false;
+      controls.minPolarAngle = 0.55;
+      controls.maxPolarAngle = Math.PI - 0.55;
+      window.__mse3dSpin = controls;
+      var pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+      var pLight = new THREE.PointLight(0xffffff, 1.5);
+      pLight.position.set(5, 5, 8);
+      scene.add(pLight);
+
+      gridHelper = new THREE.GridHelper(30, 30, 0x00f5d4, 0x1a202c);
+      gridHelper.rotation.x = Math.PI / 2;
+      gridHelper.material.opacity = 0.2;
+      gridHelper.material.transparent = true;
+      scene.add(gridHelper);
+
+      var solidProps = { roughness: 0.25, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.1 };
+      var mats = [
+        new THREE.MeshPhysicalMaterial({ color: 0xff0054, ...solidProps }),
+        new THREE.MeshPhysicalMaterial({ color: 0x00f5d4, ...solidProps }),
+        new THREE.MeshPhysicalMaterial({ color: 0x3a86ff, ...solidProps }),
+        new THREE.MeshPhysicalMaterial({ color: 0xfca311, ...solidProps })
+      ];
+      var ghostMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, depthWrite: false });
+      var bondGeo = new THREE.CylinderGeometry(0.15, 0.15, 1, 32);
+      bondGeo.translate(0, 0.5, 0);
+      var bondMatSolid = new THREE.MeshPhysicalMaterial({ color: 0x808080, roughness: 0.3, metalness: 0.5, clearcoat: 0.5 });
+
+      for (var i = 0; i < NUM_POINTS; i++) {
+        startPoints.push(new THREE.Vector3());
+        currentPoints.push(INITIAL_POINTS[i].clone());
+        targetPoints.push(INITIAL_POINTS[i].clone());
+        var atom = new THREE.Mesh(new THREE.SphereGeometry(0.6, 32, 32), mats[i]);
+        atom.position.copy(currentPoints[i]);
+        scene.add(atom);
+        atoms.push(atom);
+        var ghost = new THREE.Mesh(new THREE.SphereGeometry(0.6, 32, 32), ghostMat);
+        ghost.position.copy(INITIAL_POINTS[i]);
+        scene.add(ghost);
+        var bond = new THREE.Mesh(bondGeo, bondMatSolid);
+        scene.add(bond);
+        bonds.push(bond);
+        var ghostBond = new THREE.Mesh(bondGeo, ghostMat);
+        scene.add(ghostBond);
+        ghostBonds.push(ghostBond);
+      }
+      updateBondsPosition(true);
+      adjustCameras(w, h);
+      setTimeout(function () {
+        var loading = document.getElementById("loading");
+        if (loading) { loading.style.opacity = "0"; setTimeout(function () { loading.remove(); }, 600); }
+      }, 300);
+    }
+
+    function adjustCameras(w, h) {
+      var asp = w / h;
+      camera.aspect = asp;
+      camera.updateProjectionMatrix();
+      if (asp < 1) { camera.position.set(0.6, 0.45, 16); controls.target.set(0, 0, 0); }
+      else { camera.position.set(0.7, 0.5, 14.5); controls.target.set(0, 0, 0); }
+      controls.update();
+    }
+    function resetView() {
+      adjustCameras(wrapper.clientWidth, wrapper.clientHeight);
+    }
+    wrapper.addEventListener("dblclick", resetView);
+
+    new ResizeObserver(function () {
+      if (!wrapper || !wrapper.clientWidth) return;
+      var w = wrapper.clientWidth, h = wrapper.clientHeight;
+      if (w === 0 || h === 0) return;
+      renderer.setSize(w, h);
+      adjustCameras(w, h);
+    }).observe(wrapper);
+
+    function updateBond3D(mesh, p1, p2) {
+      var dir = new THREE.Vector3().subVectors(p2, p1);
+      var len = dir.length();
+      mesh.position.copy(p1);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      mesh.scale.set(1, len, 1);
+    }
+
+    function updateBondsPosition(updateGhost) {
+      for (var i = 0; i < NUM_POINTS; i++) {
+        var next = (i + 1) % NUM_POINTS;
+        updateBond3D(bonds[i], atoms[i].position, atoms[next].position);
+        if (updateGhost) updateBond3D(ghostBonds[i], INITIAL_POINTS[i], INITIAL_POINTS[next]);
+      }
+    }
+
+    function executeMatrix(a, b, c, d) {
+      if (window.updateDetStatus) window.updateDetStatus(a, b, c, d);
+      for (var i = 0; i < NUM_POINTS; i++) {
+        startPoints[i].copy(currentPoints[i]);
+        var x = currentPoints[i].x, y = currentPoints[i].y;
+        var nx = a * x + b * y, ny = c * x + d * y;
+        nx = Math.round(1e4 * nx) / 1e4;
+        ny = Math.round(1e4 * ny) / 1e4;
+        targetPoints[i].set(nx, ny, 0);
+      }
+      var det = a * d - b * c, eps = 0.001;
+      if (isOrthogonal2(a,b,c,d) && Math.abs(det - 1) < eps) {
+        var angle = Math.atan2(c, a);
+        if (Math.abs(angle) > eps) { animType = "rotate"; currentOperation.angle = angle; }
+        else animType = "linear";
+      } else if (isOrthogonal2(a,b,c,d) && Math.abs(det + 1) < eps) {
+        animType = "reflect";
+        var halfAngle = Math.atan2(c, a) / 2;
+        currentOperation.axis = new THREE.Vector3(Math.cos(halfAngle), Math.sin(halfAngle), 0).normalize();
+      } else { animType = "linear"; }
+      animProgress = 0;
+      isAnimating = true;
+    }
+
+    function animate() {
+      var active = isAnimating;
+      if (isAnimating) {
+        animProgress += 0.035;
+        var e = animProgress;
+        if (e >= 1) { e = 1; isAnimating = false; }
+        var c1 = 1.70158;
+        var eased = 1 + (c1 + 1) * Math.pow(e - 1, 3) + c1 * Math.pow(e - 1, 2);
+        for (var i = 0; i < NUM_POINTS; i++) {
+          if (animType === "rotate") atoms[i].position.copy(startPoints[i]).applyAxisAngle(new THREE.Vector3(0, 0, 1), currentOperation.angle * eased);
+          else if (animType === "reflect") atoms[i].position.copy(startPoints[i]).applyAxisAngle(currentOperation.axis, Math.PI * eased);
+          else atoms[i].position.lerpVectors(startPoints[i], targetPoints[i], eased);
+          currentPoints[i].copy(atoms[i].position);
+        }
+        if (!isAnimating) for (var j = 0; j < NUM_POINTS; j++) { currentPoints[j].copy(targetPoints[j]); atoms[j].position.copy(targetPoints[j]); }
+        updateBondsPosition();
+      }
+      var cameraChanged = controls.update();
+      renderer.render(scene, camera);
+      return active || isAnimating || cameraChanged;
+}
+
+    window.setMatrixAndApply = function (a, b, c, d) {
+      if (isAnimating) return;
+      MSE3D.vibrate(15);
+      document.getElementById("m11").value = a;
+      document.getElementById("m12").value = b;
+      document.getElementById("m21").value = c;
+      document.getElementById("m22").value = d;
+      executeMatrix(a, b, c, d);
+    };
+
+    window.applyCustomMatrix = function () {
+      if (isAnimating) return;
+      MSE3D.vibrate(15);
+      executeMatrix(
+        parseFloat(document.getElementById("m11").value) || 0,
+        parseFloat(document.getElementById("m12").value) || 0,
+        parseFloat(document.getElementById("m21").value) || 0,
+        parseFloat(document.getElementById("m22").value) || 0
+      );
+    };
+
+    window.resetToOrigin = function () {
+      if (isAnimating) return;
+      MSE3D.vibrate(15);
+      document.getElementById("m11").value = 1;
+      document.getElementById("m12").value = 0;
+      document.getElementById("m21").value = 0;
+      document.getElementById("m22").value = 1;
+      if (window.updateDetStatus) window.updateDetStatus(1, 0, 0, 1);
+      for (var i = 0; i < NUM_POINTS; i++) {
+        targetPoints[i].copy(INITIAL_POINTS[i]);
+        startPoints[i].copy(currentPoints[i]);
+      }
+      animType = "linear";
+      animProgress = 0;
+      isAnimating = true;
+    };
+
+    try {
+      init();
+      window.__mlRenderLoop = window.MLRenderLoop.start({controls:controls,step:animate,active:function(){return isAnimating;}});
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML = '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;"><b>💥 启动失败:</b> ' + (initErr.message || initErr) + '</div>';
+      }
+      console.error("[matrix_symmetry] 启动失败:", initErr);
+    }
+  </script>
+
+</body>
+</html>

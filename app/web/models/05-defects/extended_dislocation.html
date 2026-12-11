@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  
+  
+
+  <style>/* ========================================================
+       扩展位错与层错 · 模型专属样式
+       --------------------------------------------------------
+       语义色映射：
+         b₁ 矢量 → --c-blue (Blue)
+         层错 γ  → --c-orange (Orange)
+         弹性力 → --c-red (Red)
+         b₂/b₃  → --c-darkb (Dark Blue)
+       单滑块（层错能 γ 0.1~1）+ Line2 + CSS2D + SVG矢量三角形
+       MathJax 公式 b₁² > b₂² + b₃²
+       ======================================================== */
+
+    :root {
+      --c-blue: #3a86ff;
+      --c-orange: #ffaa00;
+      --c-red: #ff0054;
+      --c-darkb: #1565C0;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.status-text { font-size: 22px; color: var(--c-orange); font-weight: 800; font-family: var(--font-mono); }
+.hud-title { font-size: 12px; color: #64b5f6; margin-bottom: 8px; font-weight: 700; letter-spacing: 1px; }
+.hud-math { font-size: 16px; color: var(--text-main); border-top: 1px dashed rgba(255,255,255,0.2); padding-top: 8px; text-align: center; margin-top: 6px; }
+/* CSS2D 标签 */
+    .latex { font-family: var(--font-serif); font-style: italic; }
+.latex b { font-style: italic; font-weight: 900; }
+.latex sub, .latex sup { font-style: normal; font-weight: 400; font-size: 0.7em; }
+.tag-b1 { color: #64b5f6; font-size: 18px; text-shadow: 0 2px 5px #000; pointer-events: none; }
+.tag-b23 { color: #90caf9; font-size: 17px; text-shadow: 0 2px 5px #000; pointer-events: none; }
+.tag-sf { background: rgba(255,170,0,0.2); border: 1px solid var(--c-orange); color: #ffd54f; padding: 4px 10px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 700; pointer-events: none; }
+.tag-fel { color: var(--c-red); font-size: 16px; text-shadow: 0 2px 5px #000; pointer-events: none; }
+.tag-fgamma { color: #ffca28; font-size: 16px; text-shadow: 0 2px 5px #000; pointer-events: none; }
+.tag-width { color: var(--text-main); font-size: 14px; background: rgba(0,0,0,0.6); padding: 4px 10px; border-radius: var(--radius-sm); pointer-events: none; border: 1px solid rgba(255,255,255,0.15); }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) calc(max(8px, env(safe-area-inset-bottom)) + 12px) max(8px, env(safe-area-inset-left)); overflow: hidden; }
+.status-text { font-size: 18px; margin-top: 2px; }
+.hud-panel { display: none; }
+}
+/* 页面本地修正：矢量分解面板叠加在画布上，画布不再被面板挤下导致底部裁切 */
+#graph-wrapper > canvas {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      z-index: 0 !important;
+    }
+#graph-wrapper > .hud-panel {
+      position: absolute !important;
+      top: 12px !important;
+      left: 12px !important;
+      z-index: 3 !important;
+      width: max-content !important;
+      max-width: min(340px, calc(100% - 74px)) !important;
+      margin: 0 !important;
+      padding: 10px 12px !important;
+      border: 1px solid var(--line) !important;
+      border-radius: 10px !important;
+      background: color-mix(in srgb, var(--panel-bg) 88%, transparent) !important;
+      backdrop-filter: blur(6px);
+    }
+#graph-wrapper > .hud-panel .hud-title { margin: 0 0 7px !important; }
+#graph-wrapper > .hud-panel .hud-math {
+      margin-top: 8px !important;
+      padding-top: 8px !important;
+      font-size: 13px !important;
+      line-height: 1.55 !important;
+      text-align: left !important;
+    }
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<script defer src="../../assets/canvas-resize-bridge.js" data-ms-canvas-resize="1"></script>
+
+  
+  
+  
+  
+
+  
+  
+  
+  
+
+  <link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+<link rel="stylesheet" href="defects-polish.css" data-defects-polish="1">
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">加载晶格动力学模型...</div>
+
+  
+
+  <div id="app-layout">
+    <div class="top-row">
+      <div id="header" class="glass-panel">
+        <h1 id="t-title-container">
+          <span id="t-title-main">扩展位错与层错</span>
+          <span style="font-size:16px;color:var(--c-blue)" id="t-title-sub">(fcc 111)</span>
+        </h1>
+      </div>
+      <div id="status-panel" class="glass-panel">
+        <div class="status-title" id="t-info-title">平衡态层错宽度 \(d\)</div>
+        <div class="status-text" id="step-indicator">计算中...</div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper">
+      <div class="hud-panel" id="hud-panel">
+        <div class="hud-title" id="t-htitle">矢量分解与弗兰克能量准则</div>
+        <div style="position:relative;width:120px;height:120px;margin:10px auto">
+          <svg width="120" height="80" viewBox="0 0 120 80">
+            <polygon points="30,65 90,65 60,13.04" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.15)" />
+            <line x1="30" y1="65" x2="90" y2="65" stroke="#64B5F6" stroke-width="3" marker-end="url(#arrowBlue)" />
+            <line x1="30" y1="65" x2="60" y2="47.68" stroke="#1565C0" stroke-width="2" marker-end="url(#arrowDark)" />
+            <line x1="60" y1="47.68" x2="90" y2="65" stroke="#1565C0" stroke-width="2" marker-end="url(#arrowDark)" />
+          </svg>
+          <div class="latex tag-b1" style="position:absolute;left:50px;top:68px"><b>b</b><sub>1</sub></div>
+          <div class="latex tag-b23" style="position:absolute;left:28px;top:52px"><b>b</b><sub>2</sub></div>
+          <div class="latex tag-b23" style="position:absolute;left:78px;top:52px"><b>b</b><sub>3</sub></div>
+        </div>
+        <div class="hud-math" id="t-math">\(\mathbf{b}_1^2 > \mathbf{b}_2^2 + \mathbf{b}_3^2\)</div>
+      </div>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-row">
+        <div class="ctrl-label" id="t-control">微观控制参数：</div>
+        <div class="slider-group-container">
+          <div class="slider-item">
+            <span class="math-label" id="t-sfe">\(\gamma\)</span>
+            <input type="range" id="anim-slider" min="0.1" max="1" step="0.01" value="0.3">
+            <span class="val-display" id="prog-val">0.30</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <marker id="arrowBlue" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+        <path d="M0,0 L0,6 L9,3 z" fill="#64B5F6" />
+      </marker>
+      <marker id="arrowDark" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+        <path d="M0,0 L0,6 L9,3 z" fill="#1565C0" />
+      </marker>
+    </defs>
+  </svg>
+
+  <script>
+    function safeSetText(id, t) { var el = document.getElementById(id); if (el) el.innerText = t; }
+    function safeSetHTML(id, t) { var el = document.getElementById(id); if (el) el.innerHTML = t; }
+
+    window.LABELS_INITIALIZED = false;
+
+    var LANG = {
+      zh: {
+        title: "扩展位错与层错", titleSub: "(fcc 111)",infoTitle: "平衡态层错宽度 \\(d\\)", control: "控制参数 (层错能)：", hTitle: "矢量分解与弗兰克能量准则",
+        b1: "<b>b</b><sub>1</sub>", b2: "<b>b</b><sub>2</sub>", b3: "<b>b</b><sub>3</sub>",
+        sf: "层错 (γ)", fel: "<i>F</i><sub>el</sub>", fga: "<i>F</i><sub>γ</sub>", width: "<i>d</i> ∝ γ<sup>-1</sup>"
+      },
+      en: {
+        title: "Extended Dislocation", titleSub: "(fcc 111)",infoTitle: "Equilibrium Width \\(d\\)", control: "SFE Control:", hTitle: "Vector Decomposition & Frank's Rule",
+        b1: "<b>b</b><sub>1</sub>", b2: "<b>b</b><sub>2</sub>", b3: "<b>b</b><sub>3</sub>",
+        sf: "Stacking Fault (γ)", fel: "<i>F</i><sub>el</sub>", fga: "<i>F</i><sub>γ</sub>", width: "<i>d</i> ∝ γ<sup>-1</sup>"
+      }
+    };
+
+    function updateTranslations() {
+      var t = LANG[MSE3D.lang];
+      safeSetText("t-title-main", t.title + " ");
+      safeSetText("t-title-sub", t.titleSub);
+      
+      safeSetHTML("t-info-title", t.infoTitle);
+      safeSetHTML("t-control", t.control);
+      safeSetText("t-htitle", t.hTitle);
+      if (window.MathJax && typeof MathJax.typesetPromise === "function") {
+        var els = [document.getElementById("t-info-title"), document.getElementById("t-math"), document.getElementById("t-sfe")].filter(function (x) { return x !== null; });
+        if (els.length > 0) MathJax.typesetPromise(els).catch(function () {});
+      }
+      if (window.LABELS_INITIALIZED && typeof window.update3DLabels === "function") window.update3DLabels(t);
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = "var(--c-orange)"; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = "var(--c-orange)"; panel.style.borderLeftColor = "var(--panel-border)"; }
+    };
+
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function (theme) { window.updatePanelBorder(); };
+    window.addEventListener("resize", window.updatePanelBorder);
+  </script>
+
+  <script type="importmap">
+  { "imports": { "three": "../../deps/three/three.module.min.js", "three/addons/": "../../deps/three/addons/" } }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<link rel="modulepreload" href="../../deps/three/addons/lines/Line2.js">
+<link rel="modulepreload" href="../../deps/three/addons/lines/LineGeometry.js">
+<link rel="modulepreload" href="../../deps/three/addons/lines/LineMaterial.js">
+<link rel="modulepreload" href="../../deps/three/addons/lines/LineSegments2.js">
+<link rel="modulepreload" href="../../deps/three/addons/lines/LineSegmentsGeometry.js">
+<link rel="modulepreload" href="../../deps/three/addons/renderers/CSS2DRenderer.js">
+
+
+  <script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+    import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+    import { LineGeometry } from "three/addons/lines/LineGeometry.js";
+    import { Line2 } from "three/addons/lines/Line2.js";
+    import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+
+    var scene = new THREE.Scene();
+    var wrapper = document.getElementById("graph-wrapper");
+    var W = wrapper.clientWidth, H = wrapper.clientHeight;
+
+    var renderer = new ScientificRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+    renderer.setSize(W, H);
+    wrapper.appendChild(renderer.domElement);
+
+    var labelRend = new CSS2DRenderer();
+    labelRend.setSize(W, H);
+    labelRend.domElement.style.position = "absolute";
+    labelRend.domElement.style.top = "0";
+    labelRend.domElement.style.pointerEvents = "none";
+    wrapper.appendChild(labelRend.domElement);
+
+    var camera = new THREE.PerspectiveCamera(45, W / H, 0.1, 100);
+    camera.position.set(11, 0, 50);
+
+    var controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(11, 0, 0);
+
+    // 竖屏时加宽纵向视场，保证整块晶格横向完整入画（不改变任何物理参数）
+    function fitCameraFov() {
+      var aspect = W / H;
+      var targetWidth = 34; // 晶格横向约 32 个世界单位，留少量边距
+      var half = Math.atan((targetWidth / 2) / (50 * aspect));
+      camera.fov = Math.min(80, Math.max(45, THREE.MathUtils.radToDeg(half) * 2));
+      camera.updateProjectionMatrix();
+    }
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+    var dLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    dLight.position.set(5, 10, 5);
+    scene.add(dLight);
+
+    var a_lc = 1, h_lc = 1 * Math.sqrt(3) / 2, Z_offset = 0.4;
+    var geoSph = new THREE.SphereGeometry(0.25, 32, 32);
+    var matA = new THREE.MeshPhysicalMaterial({ color: 0x90caf9, transparent: true, opacity: 0.85, metalness: 0.2, roughness: 0.2, clearcoat: 0.8 });
+    var matB = new THREE.MeshPhysicalMaterial({ color: 0x3a86ff, metalness: 0.2, roughness: 0.1, clearcoat: 1 });
+    var matC = new THREE.MeshPhysicalMaterial({ color: 0xffaa00, emissive: 0x442200, metalness: 0.2, roughness: 0.1 });
+
+    var gridX = [-4, 26], gridY = [-14, 14];
+    var nx = gridX[1] - gridX[0] + 1, ny = gridY[1] - gridY[0] + 1;
+    var totalAtoms = nx * ny;
+    var meshA = new THREE.InstancedMesh(geoSph, matA, totalAtoms);
+    var meshB = new THREE.InstancedMesh(geoSph, matB, totalAtoms);
+    var meshC = new THREE.InstancedMesh(geoSph, matC, totalAtoms);
+    scene.add(meshA, meshB, meshC);
+
+    var dummy = new THREE.Object3D();
+    var atomCoords = [];
+    var idx = 0;
+    for (var x = gridX[0]; x <= gridX[1]; x++) {
+      for (var y = gridY[0]; y <= gridY[1]; y++) {
+        var px = 1 * x + 1 * Math.abs(y % 2) / 2;
+        var py = y * h_lc;
+        atomCoords.push({ x: px, y: py, id: idx });
+        dummy.position.set(px, py, 0);
+        dummy.updateMatrix();
+        meshA.setMatrixAt(idx++, dummy.matrix);
+      }
+    }
+    meshA.instanceMatrix.needsUpdate = true;
+
+    function getFaultBoundary(x, t) {
+      return x < -1 ? 0 : t / 2 * Math.tanh(0.25 * (x - (-1)));
+    }
+
+    function updateAtoms(t) {
+      var cntB = 0, cntC = 0;
+      atomCoords.forEach(function (r) {
+        var boundary = getFaultBoundary(r.x, t);
+        if (r.x > -1 && Math.abs(r.y) <= boundary) {
+          dummy.position.set(r.x + 1, r.y + 2 * h_lc / 3, Z_offset);
+          dummy.updateMatrix();
+          meshC.setMatrixAt(cntC++, dummy.matrix);
+        } else {
+          dummy.position.set(r.x + 0.5, r.y + h_lc / 3, Z_offset);
+          dummy.updateMatrix();
+          meshB.setMatrixAt(cntB++, dummy.matrix);
+        }
+      });
+      meshB.count = cntB;
+      meshB.instanceMatrix.needsUpdate = true;
+      meshC.count = cntC;
+      meshC.instanceMatrix.needsUpdate = true;
+    }
+
+    var matLine1 = new LineMaterial({ color: 0x3a86ff, linewidth: 8, resolution: new THREE.Vector2(W, H) });
+    var matLine23 = new LineMaterial({ color: 0x1565C0, linewidth: 6, resolution: new THREE.Vector2(W, H) });
+    var line1 = new Line2(new LineGeometry(), matLine1);
+    var line2 = new Line2(new LineGeometry(), matLine23);
+    var line3 = new Line2(new LineGeometry(), matLine23);
+    scene.add(line1, line2, line3);
+
+    function createArrow(c) { return new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 0), 2, c, 0.6, 0.4); }
+    var arrB1 = createArrow(0x3a86ff); scene.add(arrB1);
+    var arrB2 = createArrow(0x1565C0); scene.add(arrB2);
+    var arrB3 = createArrow(0x1565C0); scene.add(arrB3);
+    var arrFelUp = createArrow(0xff0054); scene.add(arrFelUp);
+    var arrFelDn = createArrow(0xff0054); scene.add(arrFelDn);
+    var arrFgaUp = createArrow(0xffaa00); scene.add(arrFgaUp);
+    var arrFgaDn = createArrow(0xffaa00); scene.add(arrFgaDn);
+
+    function createUI(cls, html) {
+      var div = document.createElement("div");
+      div.className = cls;
+      div.innerHTML = html;
+      var obj = new CSS2DObject(div);
+      scene.add(obj);
+      return obj;
+    }
+
+    var l_b1 = createUI("tag-b1 latex", "<b>b</b><sub>1</sub>");
+    var l_b2 = createUI("tag-b23 latex", "<b>b</b><sub>2</sub>");
+    var l_b3 = createUI("tag-b23 latex", "<b>b</b><sub>3</sub>");
+    var l_sf = createUI("tag-sf", "层错 (γ)");
+    var l_felU = createUI("tag-fel latex", "<i>F</i><sub>el</sub>");
+    var l_felD = createUI("tag-fel latex", "<i>F</i><sub>el</sub>");
+    var l_fgaU = createUI("tag-fgamma latex", "<i>F</i><sub>γ</sub>");
+    var l_fgaD = createUI("tag-fgamma latex", "<i>F</i><sub>γ</sub>");
+    var l_width = createUI("tag-width latex", "<i>d</i> ∝ γ<sup>-1</sup>");
+
+    function updateSimulation(gamma) {
+      var t = 1.5 / gamma;
+      safeSetText("prog-val", gamma.toFixed(2));
+      safeSetText("step-indicator", t.toFixed(2) + " nm");
+      updateAtoms(t);
+
+      var n = [], r = [], a = [];
+      n.push(gridX[0], 0, Z_offset, -1, 0, Z_offset);
+      for (var e = -1; e <= gridX[1]; e += 0.5) {
+        var bnd = getFaultBoundary(e, t);
+        r.push(e, bnd, Z_offset);
+        a.push(e, -bnd, Z_offset);
+      }
+      line1.geometry.setPositions(n);
+      line2.geometry.setPositions(r);
+      line3.geometry.setPositions(a);
+
+      arrB1.position.set(-2.5, 0, Z_offset);
+      arrB2.position.set(0.5, getFaultBoundary(0.5, t), Z_offset);
+      arrB2.setDirection(new THREE.Vector3(Math.cos(Math.PI / 6), Math.sin(Math.PI / 6), 0));
+      arrB3.position.set(0.5, -getFaultBoundary(0.5, t), Z_offset);
+      arrB3.setDirection(new THREE.Vector3(Math.cos(-Math.PI / 6), Math.sin(-Math.PI / 6), 0));
+      l_b1.position.set(-2.5, 0.5, Z_offset);
+      l_b2.position.set(0.5, getFaultBoundary(0.5, t) + 0.8, Z_offset);
+      l_b3.position.set(0.5, -getFaultBoundary(0.5, t) - 0.8, Z_offset);
+      l_sf.position.set(6.2, 0, Z_offset);
+
+      var i = getFaultBoundary(7, t);
+      arrFelUp.position.set(7, i, Z_offset);
+      arrFelUp.setDirection(new THREE.Vector3(0, 1, 0));
+      arrFelUp.setLength(1.5, 0.6, 0.4);
+      arrFelDn.position.set(7, -i, Z_offset);
+      arrFelDn.setDirection(new THREE.Vector3(0, -1, 0));
+      arrFelDn.setLength(1.5, 0.6, 0.4);
+      l_felU.position.set(7, i + 1.8, Z_offset);
+      l_felD.position.set(7, -i - 1.8, Z_offset);
+
+      var o = 11, s = getFaultBoundary(o, t);
+      arrFgaUp.position.set(o, s + 1.5, Z_offset);
+      arrFgaUp.setDirection(new THREE.Vector3(0, -1, 0));
+      arrFgaUp.setLength(1.5, 0.6, 0.4);
+      arrFgaDn.position.set(o, -s - 1.5, Z_offset);
+      arrFgaDn.setDirection(new THREE.Vector3(0, 1, 0));
+      arrFgaDn.setLength(1.5, 0.6, 0.4);
+      l_fgaU.position.set(o, s + 1.8, Z_offset);
+      l_fgaD.position.set(o, -s - 1.8, Z_offset);
+      l_width.position.set(15, 0, Z_offset);
+    }
+
+    
+    // Render only while the user manipulates the scene or the camera damps.
+    // Original geometry updates remain managed by the model's own handlers.
+    let sceneFramePending = false;
+    function requestSceneRender() {
+      if (sceneFramePending || document.hidden) return;
+      sceneFramePending = true;
+      requestAnimationFrame(() => { sceneFramePending = false; animate(); });
+    }
+    function wakeScene() {
+      requestSceneRender();
+      setTimeout(requestSceneRender, 90);
+      setTimeout(requestSceneRender, 240);
+    }
+    window.__msRequestSceneRender = requestSceneRender;
+    controls.addEventListener('change', requestSceneRender);
+    document.addEventListener('input', wakeScene, { passive: true });
+    document.addEventListener('change', wakeScene, { passive: true });
+    document.addEventListener('click', wakeScene, { passive: true });
+    window.addEventListener('resize', requestSceneRender, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) requestSceneRender(); });
+function animate() {
+      
+      controls.update();
+      renderer.render(scene, camera);
+      labelRend.render(scene, camera);
+    
+      if (controls.autoRotate) requestSceneRender();
+    }
+
+    window.update3DLabels = function (e) {
+      l_b1.element.innerHTML = e.b1;
+      l_b2.element.innerHTML = e.b2;
+      l_b3.element.innerHTML = e.b3;
+      l_sf.element.innerHTML = e.sf;
+      l_felU.element.innerHTML = e.fel;
+      l_felD.element.innerHTML = e.fel;
+      l_fgaU.element.innerHTML = e.fga;
+      l_fgaD.element.innerHTML = e.fga;
+      l_width.element.innerHTML = e.width;
+    };
+
+    window.LABELS_INITIALIZED = true;
+
+    try {
+      window.addEventListener("resize", function () {
+        if (!wrapper || !wrapper.clientWidth) return;
+        W = wrapper.clientWidth; H = wrapper.clientHeight;
+        renderer.setSize(W, H);
+        labelRend.setSize(W, H);
+        camera.aspect = W / H;
+        fitCameraFov();
+        matLine1.resolution.set(W, H);
+        matLine23.resolution.set(W, H);
+      });
+
+      document.getElementById("anim-slider").addEventListener("input", function (e) {
+        updateSimulation(parseFloat(e.target.value));
+      });
+
+      fitCameraFov();
+      updateSimulation(0.3);
+      window.updatePanelBorder();
+      animate();
+
+      setTimeout(function () {
+        var loading = document.getElementById("loading");
+        if (loading) {
+          loading.style.opacity = "0";
+          setTimeout(function () { loading.remove(); }, 600);
+        }
+      }, 150);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[extended_dislocation] 启动失败:", initErr);
+    }
+  </script>
+</body>
+</html>

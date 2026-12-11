@@ -1,0 +1,1271 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ==========================================================================
+       TTT 冷却路径工作台 · 模型专属样式（纯 Canvas 2D，无 three.js / 无 MathJax）
+       --------------------------------------------------------------------------
+       物理口径全部取自第 11 章 §11.10（图 11.14）：
+         A₁ = 727 ℃      鼻尖 (1 s, 550 ℃)      Ms = 220 ℃      Mf(M90) ≈ 50 ℃
+         奥氏体化 Tₐ = 850 ℃    恒速冷却 T = Tₐ − R·t
+         转变开始线  log₁₀ t_s = 0.001033 (T−550)^1.586    (T > 550 ℃)
+                    log₁₀ t_s = 0.0001945 (550−T)^1.648    (T < 550 ℃)
+         转变终了线  = 开始线右移 0.9 个数量级
+       语义色映射：
+         TTT 开始/终了线 → --c-start / --c-finish
+         CCT（本模型按 Scheil 可加性算出）→ --c-cct
+         冷却路径        → --c-path
+         Ms / Mf 水平线  → --c-ms
+         珠光体型/贝氏体/马氏体/残余奥氏体 → --c-pearl / --c-bain / --c-mart / --c-raust
+       ========================================================================== */
+
+    :root {
+      --c-start: #22d3ee;
+      --c-finish: #0ea5e9;
+      --c-cct: #a78bfa;
+      --c-path: #f59e0b;
+      --c-ms: #ef4444;
+      --c-pearl: #38bdf8;
+      --c-bain: #34d399;
+      --c-mart: #fb7185;
+      --c-raust: #94a3b8;
+      --c-ghost: #64748b;
+      --theme-color: var(--c-path);
+    }
+.light-theme {
+      --c-start: #0891b2;
+      --c-finish: #0369a1;
+      --c-cct: #7c3aed;
+      --c-path: #b45309;
+      --c-ms: #dc2626;
+      --c-pearl: #0284c7;
+      --c-bain: #059669;
+      --c-mart: #e11d48;
+      --c-raust: #64748b;
+      --c-ghost: #94a3b8;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(322px, 1.02fr);
+      grid-template-rows: min-content minmax(0, 1fr) minmax(0, auto);
+      gap: 14px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(14px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.stage-row { display: flex; align-items: center; gap: 3px 8px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--text-main); line-height: 1.2; }
+.badge { padding: 3px 9px; border-radius: var(--radius-sm); font-size: 12px; font-family: var(--font-ui); font-weight: 800; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.3); color: var(--text-sub); }
+.badge.warn { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.45); color: #fbbf24; }
+.light-theme .badge.warn { color: #b45309; }
+.badge.mart { background: rgba(251,113,133,0.14); border-color: rgba(251,113,133,0.45); color: #fb7185; }
+.light-theme .badge.mart { color: #e11d48; }
+.badge.pearl { background: rgba(56,189,248,0.14); border-color: rgba(56,189,248,0.45); color: #38bdf8; }
+.light-theme .badge.pearl { color: #0284c7; }
+.badge.bain { background: rgba(52,211,153,0.14); border-color: rgba(52,211,153,0.45); color: #34d399; }
+.light-theme .badge.bain { color: #059669; }
+/* 相分数堆叠条 */
+    .bar-wrap { margin-top: 2px; }
+.bar-track { display: flex; width: 100%; height: 26px; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--panel-border); background: rgba(128,128,128,0.12); }
+.bar-seg { height: 100%; transition: width 0.18s var(--ease-smooth); }
+.bar-seg.p { background: var(--c-pearl); }
+.bar-seg.b { background: var(--c-bain); }
+.bar-seg.m { background: var(--c-mart); }
+.bar-seg.r { background: var(--c-raust); }
+.bar-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; margin-top: 7px; }
+.bl-item { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-sub); font-weight: 700; }
+.bl-item .sw { width: 11px; height: 11px; border-radius: 3px; flex-shrink: 0; }
+.bl-item .pv { margin-left: auto; font-family: var(--font-mono); color: var(--text-main); font-variant-numeric: tabular-nums; }
+.hrc-row { display: flex; align-items: baseline; gap: 9px; padding: 6px 0 2px 0; border-top: 1px dashed var(--panel-border); margin-top: 0; }
+.hrc-lab { font-size: 12.5px; font-weight: 700; color: var(--text-sub); }
+.hrc-val { font-family: var(--font-mono); font-size: 27px; font-weight: 800; color: var(--theme-color); line-height: 1; font-variant-numeric: tabular-nums; }
+.hrc-unit { font-size: 12px; font-weight: 700; color: var(--text-sub); }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; font-size: 12.2px; color: var(--text-sub); line-height: 1.45; }
+.readout .k { font-weight: 700; white-space: nowrap; }
+.readout .v { font-family: var(--font-mono); font-weight: 700; color: var(--text-main); font-variant-numeric: tabular-nums; word-break: break-word; }
+.note-small { font-size: 12px; color: var(--text-muted); line-height: 1.5; margin-top: 5px; }
+.note-box { margin-top: 2px; }
+.note-box > summary { font-size: 12.5px; font-weight: 700; color: var(--text-sub); cursor: pointer; padding: 6px 0; list-style: revert; user-select: none; }
+.note-box > summary:hover { color: var(--accent); }
+.legend-row { display: flex; flex-wrap: wrap; gap: 8px 12px; padding-top: 8px; border-top: 1px dashed var(--panel-border); }
+.lk { width: 16px; height: 0; border-top-width: 2.5px; border-top-style: solid; flex-shrink: 0; }
+.lk.start { border-color: var(--c-start); }
+.lk.finish { border-color: var(--c-finish); border-top-style: dashed; }
+.lk.cct { border-color: var(--c-cct); }
+.lk.path { border-color: var(--c-path); border-top-width: 3px; }
+.lk.ms { border-color: var(--c-ms); }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; touch-action: none; cursor: crosshair; }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 7px; flex-shrink: 0; }
+/* 桌面端不需要 44px 触控高度：chip 与滑块行压到 36px（与克拉珀龙等页一致），1366×768 下控件区连同「更多参数」标题一屏放下 */
+    @media (min-width: 769px) {
+      .chip { min-height: 36px; }
+      .slider-item { min-height: 36px; }
+      /* 右上角按钮列（返回 / EN / 主题）竖排到 y≈160，右端压在状态面板组织名那一行上：
+         长组织名（如「屈氏体（极细片珠光体）」+ 徽标）会钻到主题按钮下面，这里给这一行让出按钮列的宽度，徽标自动折到下一行 */
+      #status-panel > .stage-row { padding-right: 36px; }
+    }
+/* 矮屏桌面（笔记本浏览器视口常只有 650–720px 高）：外面两组控件的标题行让位（同手机端），「更多参数」标题不被控件区裁掉 */
+    @media (min-width: 769px) and (max-height: 740px) {
+      #controls-bottom > .ctrl-section > .ctrl-label { display: none; }
+    }
+.mobile-tabs { display: none; }
+.desk-only { display: flex; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.stage-name { font-size: 17px; }
+.readout { font-size: 12.5px; }
+.desk-only { display: none !important; }
+.mobile-tabs { display: flex; gap: 6px; width: 100%; }
+.mtab { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); text-align: center; font-size: 12.5px; font-weight: 700; background: rgba(128,128,128,0.12); border: 1px solid var(--panel-border); color: var(--text-sub); cursor: pointer; user-select: none; }
+.mtab:active { transform: scale(0.96); }
+.bar-legend { grid-template-columns: 1fr 1fr; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<script defer src="../../assets/canvas-resize-bridge.js" data-ms-canvas-resize="1"></script>
+
+  
+  
+  
+  
+
+  
+  
+  
+  
+
+  <link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body class="mtab-chart">
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">冷却路径计算中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">TTT 冷却路径工作台</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">终态组织与硬度</div>
+
+      <div class="stage-row">
+        <span class="stage-name" id="s-stage">全马氏体</span>
+        <span class="badge warn" id="s-semi">半定量示意</span>
+      </div>
+
+      <div class="bar-wrap">
+        <div class="bar-track" id="bar-track">
+          <div class="bar-seg p" id="seg-p" style="width:0%"></div>
+          <div class="bar-seg b" id="seg-b" style="width:0%"></div>
+          <div class="bar-seg m" id="seg-m" style="width:100%"></div>
+          <div class="bar-seg r" id="seg-r" style="width:0%"></div>
+        </div>
+        <div class="bar-legend">
+          <div class="bl-item"><div class="sw" style="background:var(--c-pearl)"></div><span id="t-lp">珠光体型</span><span class="pv" id="v-p">0%</span></div>
+          <div class="bl-item"><div class="sw" style="background:var(--c-bain)"></div><span id="t-lb">贝氏体</span><span class="pv" id="v-b">0%</span></div>
+          <div class="bl-item"><div class="sw" style="background:var(--c-mart)"></div><span id="t-lm">马氏体</span><span class="pv" id="v-m">100%</span></div>
+          <div class="bl-item"><div class="sw" style="background:var(--c-raust)"></div><span id="t-lr">残余 \(\gamma\)</span><span class="pv" id="v-r">0%</span></div>
+        </div>
+      </div>
+
+      <div class="hrc-row">
+        <span class="hrc-lab" id="t-hrc">估算硬度</span>
+        <span class="hrc-val" id="s-hrc">64</span>
+        <span class="hrc-unit">HRC</span>
+        <span class="badge" id="s-hardbadge">淬硬性上限 65</span>
+      </div>
+
+      
+      <div class="readout">
+        <span class="k" id="k-vc">临界冷速 \(v_{c}\)</span><span class="v" id="s-vc">TTT 300 / CCT 138 °C/s</span>
+      </div>
+      <div class="readout mp-fold">
+        <span class="k" id="k-steel">钢种</span><span class="v" id="s-steel">共析碳钢 0.77 %C</span>
+        <span class="k" id="k-rate">冷却方式</span><span class="v" id="s-rate">恒速 1000 °C/s（水淬）</span>
+        <span class="k" id="k-ttt">TTT 直读</span><span class="v" id="s-ttt">未穿越开始线 → 全马氏体</span>
+        <span class="k" id="k-cct">CCT 计算</span><span class="v" id="s-cct">未开始转变（\(\Sigma\) \(\Delta t\)/\(t_{s}\) = 0.14）</span>
+        <span class="k" id="k-ms">Ms / Mf</span><span class="v" id="s-ms">220 / 50 °C</span>
+      </div>
+      <div class="legend-row mp-fold">
+        <div class="legend-item"><div class="lk start"></div><span id="t-lgStart">TTT 开始</span></div>
+        <div class="legend-item"><div class="lk finish"></div><span id="t-lgFinish">TTT 终了</span></div>
+        <div class="legend-item"><div class="lk cct"></div><span id="t-lgCct">CCT 开始</span></div>
+        <div class="legend-item"><div class="lk path"></div><span id="t-lgPath">冷却路径</span></div>
+        <div class="legend-item"><div class="lk ms"></div><span id="t-lgMs">Ms / Mf</span></div>
+      </div>
+
+      <div class="status-desc" id="s-desc"></div>
+      <div class="note-small" id="t-austNote">等温淬火：先以 800 °C/s 急冷，再保温</div>
+    </div>
+
+    <div id="graph-wrapper"><canvas id="render-canvas"></canvas></div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="mobile-tabs" id="mobile-tabs">
+        <div class="mtab active" id="mtab-chart" onclick="setMobileTab('chart')"><span id="t-mtChart">TTT 路径图</span></div>
+        <div class="mtab" id="mtab-phase" onclick="setMobileTab('phase')"><span id="t-mtPhase">组织 + HRC</span></div>
+      </div>
+
+      
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-steel">钢种</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-st-eutectoid" onclick="setSteel('eutectoid')"><span id="c-st1">共析碳钢</span></div>
+          <div class="chip" id="chip-st-s1045" onclick="setSteel('s1045')"><span id="c-st2">1045</span></div>
+          <div class="chip" id="chip-st-s4140" onclick="setSteel('s4140')"><span id="c-st3">4140</span></div>
+          <div class="chip" id="chip-st-s4340" onclick="setSteel('s4340')"><span id="c-st4">4340</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-mode">冷却方式</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-md-const" onclick="setMode('const')"><span id="c-md1">恒速冷却</span></div>
+          <div class="chip" id="chip-md-aust" onclick="setMode('aust')"><span id="c-md2">等温淬火</span></div>
+          <div class="chip desk-only" id="chip-md-draw" onclick="setMode('draw')"><span id="c-md3">自由绘制</span></div>
+        </div>
+        <div class="chip-row">
+          <div class="chip wide" id="chip-play" onclick="togglePlay()"><span id="t-play">&#9654; 沿路径推进</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section" id="sec-rate">
+        <div class="ctrl-label" id="l-rate">冷却速率（对数）</div>
+        <div class="slider-item">
+          <span class="lab">R</span>
+          <input type="range" id="slider-rate" min="-2" max="3.3" step="0.01" value="3">
+          <span class="val-display" id="val-rate">1000 °C/s</span>
+        </div>
+        
+        <div class="chip-row presets">
+          <div class="chip preset" id="chip-p-furnace" onclick="applyPreset(0.5)"><span id="c-p1">炉冷</span></div>
+          <div class="chip preset" id="chip-p-air" onclick="applyPreset(10)"><span id="c-p2">空冷</span></div>
+          <div class="chip preset" id="chip-p-oil" onclick="applyPreset(100)"><span id="c-p3">油淬</span></div>
+          <div class="chip preset" id="chip-p-crit" onclick="applyPreset(300)"><span id="c-p4">临界</span></div>
+          <div class="chip preset active" id="chip-p-water" onclick="applyPreset(1000)"><span id="c-p5">水淬</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section" id="sec-aust" style="display:none">
+        <div class="ctrl-label" id="l-aust">保温温度与时长</div>
+        <div class="slider-item">
+          <span class="lab">T<sub>h</sub></span>
+          <input type="range" id="slider-th" min="230" max="545" step="5" value="350">
+          <span class="val-display" id="val-th">350 °C</span>
+        </div>
+        <div class="slider-item">
+          <span class="lab">t<sub>h</sub></span>
+          <input type="range" id="slider-tt" min="0" max="4" step="0.02" value="2.5">
+          <span class="val-display" id="val-tt">316 s</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-carbon">含碳量 w<sub>C</sub></div>
+        <div class="slider-item">
+          <span class="lab">w<sub>C</sub></span>
+          <input type="range" id="slider-c" min="0.20" max="1.20" step="0.01" value="0.77">
+          <span class="val-display" id="val-c">0.77 %</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-grain">奥氏体晶粒（趋势演示）</div>
+        <div class="chip-row">
+          <div class="chip" id="chip-gr-fine" onclick="setGrain('fine')"><span id="c-g1">细</span></div>
+          <div class="chip active" id="chip-gr-mid" onclick="setGrain('mid')"><span id="c-g2">中</span></div>
+          <div class="chip" id="chip-gr-coarse" onclick="setGrain('coarse')"><span id="c-g3">粗</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-view">图上叠加</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-v-ttt" onclick="toggleView('ttt')"><span id="c-v1">TTT 曲线</span></div>
+          <div class="chip active" id="chip-v-cct" onclick="toggleView('cct')"><span id="c-v2">CCT 曲线</span></div>
+          <div class="chip" id="chip-v-ghost" onclick="toggleView('ghost')"><span id="c-v3">对比五条预设</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+"use strict";
+/* =========================================================================
+   TTT 冷却路径工作台 —— 全部计算为代数式与数值积分，无外部依赖
+   ========================================================================= */
+
+/* ---------------- 多语言字典 ---------------- */
+var LANG = {
+  zh: {
+    loading: "冷却路径计算中...",
+    title: "TTT 冷却路径工作台",status: "终态组织与硬度",
+    semi: "半定量示意",
+    lp: "珠光体型", lb: "贝氏体", lm: "马氏体", lr: "残余 γ",
+    hrc: "估算硬度",
+    playRun: "沿路径推进", playStop: "暂停",
+    kSteel: "钢种", kRate: "冷却方式", kTtt: "TTT 直读", kCct: "CCT 计算",
+    kVc: "临界冷速 v_c", kMs: "Ms / Mf",
+    lgStart: "TTT 开始", lgFinish: "TTT 终了", lgCct: "CCT 开始", lgPath: "冷却路径", lgMs: "Ms / Mf",
+    mtChart: "TTT 路径图", mtPhase: "组织 + HRC",
+    /* 控件标签 ≤ 8 字、不带冒号，单位在读数里（晶粒一项保留「奥氏体」限定语：别处没有这句，且它在「更多参数」里，不占外面字数）；「只驱动 Ms 与马氏体硬度」见抽屉 noteBase 末句；
+       等温淬火的急冷速率在抽屉（austNote）里；预设只写名字，冷速数值选中后显示在滑块读数里 */
+    lSteel: "钢种", lMode: "冷却方式",
+    lRate: "冷却速率（对数）",
+    lAust: "保温温度与时长",
+    austNote: "等温淬火：先以 800 °C/s 急冷，再保温",
+    lCarbon: "含碳量 w<sub>C</sub>",
+    lGrain: "奥氏体晶粒（趋势演示）", lView: "图上叠加",
+    st1: "共析碳钢", st2: "1045", st3: "4140", st4: "4340",
+    md1: "恒速冷却", md2: "等温淬火", md3: "自由绘制",
+    p1: "炉冷", p2: "空冷", p3: "油淬", p4: "临界", p5: "水淬",
+    g1: "细", g2: "中", g3: "粗",
+    v1: "TTT 曲线", v2: "CCT 曲线", v3: "对比五条预设",
+    steelName: { eutectoid: "共析碳钢（0.77 %C）", s1045: "1045 / 45 钢", s4140: "4140 / 40Cr 型", s4340: "4340" },
+    quench: { 0.5: "炉冷", 10: "空冷", 100: "油淬", 300: "临界", 1000: "水淬" },
+    modeConst: "恒速", modeAust: "等温淬火", modeDraw: "手绘路径",
+    noCross: "未穿越开始线 → 全马氏体",
+    graze: "恰好擦过鼻尖（临界）",
+    crossAt: "交于 ",
+    noStart: "未开始转变",
+    startAt: "开始于 ",
+    hardCap: "淬硬性上限 ",
+    holdAt: "保温 ",
+    /* 组织名 */
+    stGamma: "过冷 γ（尚未转变）", stAllM: "全马氏体", stCoarseP: "粗珠光体", stFineP: "细珠光体", stSorbite: "索氏体（细片珠光体）",
+    stTroostite: "屈氏体（极细片珠光体）", stPM: "珠光体 + 马氏体", stB: "贝氏体",
+    stLowerB: "下贝氏体", stUpperB: "上贝氏体", stBM: "贝氏体 + 马氏体",
+    stMinor: "马氏体 + 少量非马氏体产物", stMixed: "混合组织", stRA: "马氏体 + 大量残余奥氏体",
+    axT: "温度 T（°C）", axt: "时间 t（s，对数刻度）",
+    labA1: "A₁=727", labMs: "Ms", labMf: "Mf", labNose: "鼻尖",
+    labGamma: "过冷 γ", labPearl: "珠光体", labBain: "贝氏体", labMart: "马氏体",
+    labTTTs: "TTT 开始", labTTTf: "TTT 终了", labCCTs: "CCT 开始", labCCTf: "CCT 终了",
+    drawHint: "按住向右下拖，画冷却路径",
+    tipDesc: "<b>这个模型想让你看懂：</b>组织由冷却路径穿过 C 曲线的位置决定。同一块钢只改冷速，就从粗珠光体一路换到全马氏体；要贝氏体，必须先从鼻尖左侧绕过去、再在贝氏体温区保温。",
+    noteReading: "TTT 直读＝看路径在哪里越过开始线；CCT 计算＝按 Scheil 可加性积分，看转变真正在哪里开始。两者之差就是「CCT 为何在 TTT 右下方」。"
+  },
+  en: {
+    loading: "Computing cooling path...",
+    title: "TTT / CCT Cooling Path Workbench",status: "Final microstructure & hardness",
+    semi: "semi-quantitative",
+    lp: "Pearlitic", lb: "Bainite", lm: "Martensite", lr: "Retained γ",
+    hrc: "Est. hardness",
+    playRun: "Run along path", playStop: "Pause",
+    kSteel: "Steel", kRate: "Cooling", kTtt: "TTT reading", kCct: "CCT (Scheil)",
+    kVc: "Critical rate v_c", kMs: "Ms / Mf",
+    lgStart: "TTT start", lgFinish: "TTT finish", lgCct: "CCT start", lgPath: "Cooling path", lgMs: "Ms / Mf",
+    mtChart: "TTT diagram", mtPhase: "Phases + HRC",
+    lSteel: "Steel", lMode: "Cooling mode",
+    lRate: "Cooling rate (log)",
+    lAust: "Hold T and time",
+    austNote: "Austempering: quench at 800 °C/s, then hold",
+    lCarbon: "Carbon w<sub>C</sub>",
+    lGrain: "Austenite grain (trend only)", lView: "Overlays",
+    st1: "Eutectoid", st2: "1045", st3: "4140", st4: "4340",
+    md1: "Constant rate", md2: "Austemper", md3: "Free draw",
+    p1: "Furnace", p2: "Air", p3: "Oil", p4: "Critical", p5: "Water",
+    g1: "Fine", g2: "Med.", g3: "Coarse",
+    v1: "TTT curves", v2: "CCT curves", v3: "Five presets",
+    steelName: { eutectoid: "Eutectoid steel (0.77 %C)", s1045: "1045 (AISI)", s4140: "4140 (Cr–Mo)", s4340: "4340 (Ni–Cr–Mo)" },
+    quench: { 0.5: "furnace", 10: "air", 100: "oil", 300: "critical", 1000: "water" },
+    modeConst: "constant", modeAust: "austemper", modeDraw: "hand-drawn",
+    noCross: "never crosses start line → all martensite",
+    graze: "grazes the nose (critical)",
+    crossAt: "crosses at ",
+    noStart: "no transformation",
+    startAt: "starts at ",
+    hardCap: "max HRC ",
+    holdAt: "hold ",
+    stGamma: "Undercooled γ (not yet transformed)", stAllM: "All martensite", stCoarseP: "Coarse pearlite", stFineP: "Fine pearlite", stSorbite: "Sorbite (fine pearlite)",
+    stTroostite: "Troostite (very fine pearlite)", stPM: "Pearlite + martensite", stB: "Bainite",
+    stLowerB: "Lower bainite", stUpperB: "Upper bainite", stBM: "Bainite + martensite",
+    stMinor: "Martensite + trace non-martensite", stMixed: "Mixed", stRA: "Martensite + much retained γ",
+    axT: "Temperature T (°C)", axt: "Time t (s, log scale)",
+    labA1: "A₁=727", labMs: "Ms", labMf: "Mf", labNose: "nose",
+    labGamma: "undercooled γ", labPearl: "pearlite", labBain: "bainite", labMart: "martensite",
+    labTTTs: "TTT start", labTTTf: "TTT finish", labCCTs: "CCT start", labCCTf: "CCT finish",
+    drawHint: "Press and drag down-right to draw a path",
+    tipDesc: "<b>What this model is for:</b> the microstructure is decided by where the cooling path crosses the C-curve. Change only the cooling rate and the same steel runs from coarse pearlite to fully martensitic; to get bainite you must first pass left of the nose, then hold in the bainite range.",
+    noteReading: "TTT reading = where the path crosses the start line. CCT (Scheil) = where the transformation actually begins once additivity is integrated. The gap between the two IS the answer to \"why is CCT below and to the right\"."
+  }
+};
+
+/* ---------------- 物理常量（全部取自教材 §11.10 / 图 11.14） ---------------- */
+var TA      = 850;     // 奥氏体化温度 ℃
+var A1      = 727;     // 共析温度 ℃
+var T_NOSE  = 550;     // 鼻尖温度 ℃
+var T_ROOM  = 25;      // 室温 ℃
+var DLOG_F  = 0.9;     // 终了线相对开始线的右移量（数量级）
+var KM_A    = 0.0135;  // Koistinen–Marburger 系数，使 M90 = Ms − 170 ℃
+var AV_C    = 0.01005; // = −ln(1−0.01)，令 u=1 时转变量恰为 1 %
+var R_AUST  = 800;     // 等温淬火急冷段速率（教材图 11.14 绿线）
+var R_AFTER = 10;      // 等温淬火保温后按空冷降到室温
+
+/* 钢种：只做 C 曲线的整体对数平移 + 各自的 Ms 锚点（Andrews 式算得） */
+var STEELS = {
+  eutectoid: { shift: 0.00, wCref: 0.77, msRef: 220, comp: "Fe–0.77C" },
+  s1045:     { shift: 0.10, wCref: 0.45, msRef: 326, comp: "0.45C–0.75Mn" },
+  s4140:     { shift: 1.00, wCref: 0.43, msRef: 318, comp: "0.43C–0.95Cr–0.20Mo" },
+  s4340:     { shift: 1.75, wCref: 0.43, msRef: 292, comp: "0.43C–1.8Ni–0.8Cr–0.25Mo" }
+};
+var GRAIN_SHIFT = { fine: -0.20, mid: 0.0, coarse: 0.20 };
+
+/* ---------------- 状态 ---------------- */
+var steelKey = "eutectoid";
+var grainKey = "mid";
+var mode     = "const";          // const | aust | draw
+var logRate  = 3;                // log10(R)
+var holdT    = 350;              // 等温保温温度 ℃
+var logHold  = 2.5;              // log10(保温时长/s)
+var wC       = 0.77;             // 含碳量 %
+var show     = { ttt: true, cct: true, ghost: false };
+var progress = 1;                // 路径推进比例 0..1
+var playing  = false;
+var drawPts  = null;             // 自由绘制的原始点
+
+var Ms = 220, Mf = 50, shiftTot = 0;
+var tsTable = null;              // t_s 查表（0.5 ℃ 一档）
+var TS_STEP = 0.5, TS_N = 0;
+var cctStart = [], cctFinish = [];
+var U0 = 0;                      // ∫ dT/t_s，= CCT 临界冷速（℃/s）
+var pathCache = null, resultCache = null;
+
+/* ---------------- C 曲线：教材图 11.14 的解析拟合 ---------------- */
+function logTsBase(T) {
+  if (T >= A1) return Infinity;
+  if (T > T_NOSE) return 0.001033 * Math.pow(T - T_NOSE, 1.586);
+  if (T < T_NOSE) return 0.0001945 * Math.pow(T_NOSE - T, 1.648);
+  return 0;
+}
+/* 查表加速：T ∈ [0, 730]，存 t_s（含平移），超出转变窗口存 Infinity */
+function buildTsTable() {
+  shiftTot = STEELS[steelKey].shift + GRAIN_SHIFT[grainKey];
+  TS_N = Math.round(730 / TS_STEP) + 1;
+  tsTable = new Float64Array(TS_N);
+  var k = Math.pow(10, shiftTot);
+  for (var i = 0; i < TS_N; i++) {
+    var T = i * TS_STEP;
+    if (T >= A1 || T <= Ms) { tsTable[i] = Infinity; continue; }
+    tsTable[i] = Math.pow(10, logTsBase(T)) * k;
+  }
+}
+function tsOf(T) {
+  if (T >= A1 || T <= Ms || T < 0) return Infinity;
+  var f = T / TS_STEP, i = Math.floor(f);
+  if (i < 0 || i + 1 >= TS_N) return Infinity;
+  var a = tsTable[i], b = tsTable[i + 1];
+  if (!isFinite(a)) return isFinite(b) ? b : Infinity;
+  if (!isFinite(b)) return a;
+  return a + (b - a) * (f - i);
+}
+/* 画曲线用：不受 Ms 截断以外的限制 */
+function tsCurve(T) { return tsOf(T); }
+
+/* ---------------- Ms / Mf / 各相硬度 ---------------- */
+function updateMs() {
+  var S = STEELS[steelKey];
+  Ms = S.msRef + 423 * (S.wCref - wC);      // Andrews 式的碳系数
+  if (Ms < -50) Ms = -50;
+  if (Ms > 560) Ms = 560;
+  Mf = Ms - 170;                             // 教材：Mf(M90) ≈ Ms − 170 ℃
+}
+/* 纯马氏体硬度（含碳量的经典 100 % 马氏体曲线）。锚点取教材数据：
+   与残余奥氏体按分数混合后，0.45 %C 得 HRC 58（表 11.2 的 45 钢水淬），
+   0.77 %C 得 HRC 65（图 11.13「高碳片状马氏体可达 65」）。 */
+function hrcMart(w) {
+  var h = 18.43 + 57.05 * (1 - Math.exp(-2.68 * w));
+  return Math.max(20, Math.min(70, h));       // HRC 有效量程 20–70（§1.4.4）
+}
+/* 淬硬性上限：该含碳量全淬透时实测能读到的硬度（已含天然残余奥氏体的稀释） */
+function hrcAsQuenched(w) {
+  var msTmp = STEELS[steelKey].msRef + 423 * (STEELS[steelKey].wCref - w);
+  var fRA = (msTmp > T_ROOM) ? Math.exp(-KM_A * (msTmp - T_ROOM)) : 1;
+  return hrcMart(w) * (1 - fRA) + HRC_RA * fRA;
+}
+/* 珠光体硬度随转变温度下降而升高（片层变细）。两个锚点全部来自教材：
+   完全退火（炉冷 50 ℃/h，本模型算得转变始于 700 ℃）→ HRC 15；
+   正火（空冷 10 ℃/s，本模型算得转变始于 592 ℃）→ HRC 22。 */
+function hrcPearl(T) { return Math.max(12, Math.min(40, 15 + 0.0648 * (700 - T))); }
+/* 贝氏体：教材图 11.13 的下贝氏体 HRC 45（约 330 ℃）为锚点 */
+function hrcBain(T)  { return Math.max(37, Math.min(50, 48 - (T - 250) / 30)); }
+var HRC_RA = 20;
+
+/* ---------------- 冷却路径的生成 ---------------- */
+function densify(pts) {
+  /* 把折线细分到 ΔT ≤ 1 ℃；等温段（ΔT=0）保留为单步（u 的累加对等温段是精确的） */
+  var out = [pts[0]];
+  for (var i = 1; i < pts.length; i++) {
+    var p0 = out[out.length - 1], p1 = pts[i];
+    var dT = Math.abs(p1.T - p0.T), n = Math.max(1, Math.ceil(dT / 1));
+    if (n > 900) n = 900;
+    for (var j = 1; j <= n; j++) {
+      out.push({ t: p0.t + (p1.t - p0.t) * j / n, T: p0.T + (p1.T - p0.T) * j / n });
+    }
+  }
+  return out;
+}
+function buildPath() {
+  var pts;
+  if (mode === "aust") {
+    var R1 = R_AUST, Th = Math.min(holdT, TA - 1);
+    var t1 = (TA - Th) / R1;
+    var th = Math.pow(10, logHold);
+    pts = [{ t: 1e-4, T: TA }, { t: t1, T: Th }, { t: t1 + th, T: Th },
+           { t: t1 + th + (Th - T_ROOM) / R_AFTER, T: T_ROOM }];
+  } else if (mode === "draw" && drawPts && drawPts.length > 1) {
+    pts = drawPts.slice();
+  } else {
+    var R = Math.pow(10, logRate);
+    pts = [{ t: 1e-4, T: TA }, { t: (TA - T_ROOM) / R, T: T_ROOM }];
+  }
+  return densify(pts);
+}
+
+/* ---------------- 核心：Scheil 可加性 + Avrami 积分 ----------------
+   等温 Avrami：X(t,T) = 1 − exp[ −0.01005 (t/t_s(T))³ ]
+   在 t = t_s 时 X = 1 %，在 t = t_s·10^0.9 时 X = 99 %（与终了线一致，n = 3）。
+   连续冷却按虚拟时间可加，等价于 u = Σ Δt/t_s(T)，X = 1 − exp(−0.01005 u³)。
+   u = 1 即教材/文献的 Scheil 判据 Σ Δt/t_s = 1。
+--------------------------------------------------------------------- */
+function simulate(path, frac) {
+  var n = path.length;
+  var cut = Math.max(1, Math.round(frac * (n - 1)));
+  var u = 0, X = 0, fP = 0, fB = 0, Tstart = null, tStart = null;
+  var sumT = 0, Tmin = TA, tEnd = path[0].t, Tend = TA;
+  for (var i = 1; i <= cut; i++) {
+    var T = 0.5 * (path[i].T + path[i - 1].T);
+    var dt = path[i].t - path[i - 1].t;
+    tEnd = path[i].t; Tend = path[i].T;
+    if (path[i].T < Tmin) Tmin = path[i].T;
+    if (dt <= 0 || X >= 0.9999) continue;
+    var ts = tsOf(T);
+    if (!isFinite(ts) || ts <= 0) continue;
+    u += dt / ts;
+    var Xn = 1 - Math.exp(-AV_C * u * u * u);
+    if (Xn > 1) Xn = 1;
+    var dX = Xn - X;
+    if (dX > 0) {
+      // 连续冷却可以在高、低温区域各发生部分扩散型转变；按增量分配相分数。
+      // 此处为 Scheil/JMAK 教学近似，并非完整的耦合竞争形核动力学。
+      if (T > T_NOSE) fP += dX; else fB += dX;
+      sumT += dX * T;
+      if (Tstart === null && Xn >= 0.01) { Tstart = T; tStart = path[i].t; }
+    }
+    X = Xn;
+  }
+  if (X < 0.002) { X = 0; fP = 0; fB = 0; }                        // 低于 0.2 % 的痕量不计，读数面板才干净
+  var Tbar = X > 1e-9 ? sumT / X : T_NOSE;
+  /* 组织分数是路径中各温区的转变增量之和，而不是按首次转变温度全部归类。
+     分界 T_NOSE 仅是本教学模型的经验规则；真实珠光体/贝氏体的分界
+     取决于对应材料的转变机制及动力学参数，不由 TTT 鼻尖普适决定。 */
+  var Teff = (Tstart !== null) ? Tstart : Tbar;
+  var isBain = fB > fP;
+  var fM = 0;
+  if (Ms > Tmin) fM = (1 - X) * (1 - Math.exp(-KM_A * (Ms - Tmin)));
+  var fR = 1 - X - fM; if (fR < 0) fR = 0;
+  var hP = hrcPearl(Teff), hB = hrcBain(Teff), hM = hrcMart(wC);
+  var hrc = fP * hP + fB * hB + fM * hM + fR * HRC_RA;
+  return { u: u, X: X, fP: fP, fB: fB, fM: fM, fR: fR, Tbar: Tbar, Teff: Teff, isBain: isBain,
+           Tstart: Tstart, tStart: tStart, hrc: hrc, hP: hP, hB: hB, hM: hM,
+           tEnd: tEnd, Tend: Tend, Tmin: Tmin };
+}
+
+/* TTT 直读：路径在何处越过转变开始线（教材图 11.14 的读法） */
+function tttReading(path) {
+  var best = 1e9, bestT = null, cross = null;
+  for (var i = 1; i < path.length; i++) {
+    var T = path[i].T, t = path[i].t;
+    if (T >= A1 || T <= Ms || t <= 0) continue;
+    var ts = tsOf(T);
+    if (!isFinite(ts)) continue;
+    var m = Math.log(ts / t) / Math.LN10;
+    if (m < best) { best = m; bestT = T; }
+    if (m <= 0 && cross === null) cross = { T: T, t: t };
+  }
+  return { margin: best, marginT: bestT, cross: cross };
+}
+
+/* CCT 曲线：对一族恒速路径按 Scheil 判据求出「开始/终了」轨迹 */
+function buildCCT() {
+  cctStart = []; cctFinish = [];
+  var lo = -2.2, hi = 3.6, N = 64;
+  for (var j = 0; j <= N; j++) {
+    var R = Math.pow(10, lo + (hi - lo) * j / N);
+    var u = 0, X = 0, got1 = false, got99 = false;
+    var Tprev = TA, tprev = 0;
+    var step = 0.5;
+    for (var T = A1 - step; T > Ms; T -= step) {
+      var Tm = T + step / 2;
+      var dt = step / R;
+      var ts = tsOf(Tm);
+      if (!isFinite(ts) || ts <= 0) continue;
+      u += dt / ts;
+      X = 1 - Math.exp(-AV_C * u * u * u);
+      var t = (TA - T) / R;
+      if (!got1 && X >= 0.01) { cctStart.push({ t: t, T: T }); got1 = true; }
+      if (!got99 && X >= 0.99) { cctFinish.push({ t: t, T: T }); got99 = true; break; }
+    }
+  }
+  cctStart.sort(function (a, b) { return b.T - a.T; });
+  cctFinish.sort(function (a, b) { return b.T - a.T; });
+  /* U0 = ∫ dT/t_s，数值上等于「CCT 临界冷速」（℃/s）：u(R) = U0/R，u=1 即临界 */
+  U0 = 0;
+  for (var T2 = A1 - 0.25; T2 > Ms; T2 -= 0.25) {
+    var ts2 = tsOf(T2);
+    if (isFinite(ts2) && ts2 > 0) U0 += 0.25 / ts2;
+  }
+}
+
+/* ---------------- 画布 ---------------- */
+var canvas = document.getElementById("render-canvas");
+var ctx = canvas.getContext("2d");
+var plot = null, isMobile = false;
+var XMIN = -1.5, XMAX = 5.6, YMIN = 0, YMAX = 880;
+var SC = {};
+
+function readScheme() {
+  var cs = getComputedStyle(document.body);
+  function g(n, d) { var v = cs.getPropertyValue(n); return (v && v.trim()) || d; }
+  SC = {
+    start: g("--c-start", "#22d3ee"), finish: g("--c-finish", "#0ea5e9"),
+    cct: g("--c-cct", "#a78bfa"), path: g("--c-path", "#f59e0b"),
+    ms: g("--c-ms", "#ef4444"), pearl: g("--c-pearl", "#38bdf8"),
+    bain: g("--c-bain", "#34d399"), mart: g("--c-mart", "#fb7185"),
+    raust: g("--c-raust", "#94a3b8"), ghost: g("--c-ghost", "#64748b"),
+    textMain: g("--text-main", "#f8fafc"), textSub: g("--text-sub", "#94a3b8"),
+    muted: g("--text-muted", "#64748b"),
+    grid: (MSE3D.theme === "light") ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.07)",
+    fillC: (MSE3D.theme === "light") ? "rgba(8,145,178,0.08)" : "rgba(34,211,238,0.07)",
+    fillM: (MSE3D.theme === "light") ? "rgba(225,29,72,0.06)" : "rgba(251,113,133,0.06)"
+  };
+}
+function handleResize() {
+  var wrap = document.getElementById("graph-wrapper");
+  if (!wrap) return;
+  var w = wrap.clientWidth, h = wrap.clientHeight;
+  if (w <= 0 || h <= 0) return;
+  isMobile = window.innerWidth <= 768;
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.scale(dpr, dpr);
+  var ml = isMobile ? 40 : 54, mr = isMobile ? 14 : 26, mt = isMobile ? 22 : 30, mb = isMobile ? 34 : 42;
+  plot = { x: ml, y: mt, w: Math.max(40, w - ml - mr), h: Math.max(40, h - mt - mb) };
+  XMAX = 5.6 + shiftTot;
+}
+function px(lt) { return plot.x + (lt - XMIN) / (XMAX - XMIN) * plot.w; }
+function py(T)  { return plot.y + (YMAX - T) / (YMAX - YMIN) * plot.h; }
+function invX(x) { return XMIN + (x - plot.x) / plot.w * (XMAX - XMIN); }
+function invY(y) { return YMAX - (y - plot.y) / plot.h * (YMAX - YMIN); }
+function lg(t) { return Math.log(Math.max(t, 1e-6)) / Math.LN10; }
+
+function drawCurve(fn, Tlo, Thi, dlog, color, dash, width) {
+  ctx.save(); ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = width;
+  ctx.setLineDash(dash || []); ctx.lineJoin = "round"; ctx.lineCap = "round";
+  var started = false;
+  for (var T = Tlo; T <= Thi; T += 1) {
+    var ts = fn(T);
+    if (!isFinite(ts) || ts <= 0) { started = false; continue; }
+    var lt = lg(ts) + (dlog || 0);
+    if (lt > XMAX + 0.4) { started = false; continue; }
+    var X = px(lt), Y = py(T);
+    if (!started) { ctx.moveTo(X, Y); started = true; } else ctx.lineTo(X, Y);
+  }
+  ctx.stroke(); ctx.restore();
+}
+function strokePts(pts, color, dash, width) {
+  if (!pts || pts.length < 2) return;
+  ctx.save(); ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = width;
+  ctx.setLineDash(dash || []); ctx.lineJoin = "round"; ctx.lineCap = "round";
+  for (var i = 0; i < pts.length; i++) {
+    var X = px(lg(pts[i].t)), Y = py(pts[i].T);
+    if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+  }
+  ctx.stroke(); ctx.restore();
+}
+function txt(s, x, y, color, size, align, baseline, bold) {
+  ctx.fillStyle = color;
+  ctx.font = (bold ? "700 " : "") + size + "px " + "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif";
+  ctx.textAlign = align || "left"; ctx.textBaseline = baseline || "alphabetic";
+  ctx.fillText(s, x, y);
+}
+
+var GHOSTS = [0.5, 10, 100, 300, 1000];
+function drawFrame() {
+  var t = LANG[MSE3D.lang];
+  var W = canvas.width, H = canvas.height;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H); ctx.restore();
+  if (!plot) return;
+  var fs = isMobile ? 10 : 11.5;   // 画布字号下限 10px
+
+  /* 网格与坐标轴 */
+  ctx.save();
+  ctx.strokeStyle = SC.grid; ctx.lineWidth = 1; ctx.setLineDash([]);
+  for (var d = Math.ceil(XMIN); d <= XMAX; d++) {
+    var X = px(d);
+    ctx.beginPath(); ctx.moveTo(X, plot.y); ctx.lineTo(X, plot.y + plot.h); ctx.stroke();
+    var lab = (d === 0) ? "1" : (d === 1) ? "10" : (d === -1) ? "0.1" : (d < 0 ? "10⁻" + supDigit(-d) : "10" + supDigit(d));
+    txt(lab, X, plot.y + plot.h + 4, SC.muted, fs, "center", "top");
+  }
+  for (var T = 100; T <= 800; T += 100) {
+    var Y = py(T);
+    ctx.beginPath(); ctx.moveTo(plot.x, Y); ctx.lineTo(plot.x + plot.w, Y); ctx.stroke();
+    txt(String(T), plot.x - 5, Y, SC.muted, fs, "right", "middle");
+  }
+  ctx.strokeStyle = SC.textSub; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(plot.x, plot.y); ctx.lineTo(plot.x, plot.y + plot.h);
+  ctx.lineTo(plot.x + plot.w, plot.y + plot.h); ctx.stroke();
+  ctx.restore();
+  txt(t.axt, plot.x + plot.w / 2, plot.y + plot.h + (isMobile ? 17 : 22), SC.textSub, fs + 0.5, "center", "top", true);
+  ctx.save(); ctx.translate(isMobile ? 11 : 15, plot.y + plot.h / 2); ctx.rotate(-Math.PI / 2);
+  txt(t.axT, 0, 0, SC.textSub, fs + 0.5, "center", "middle", true); ctx.restore();
+
+  /* 以下所有曲线一律裁到绘图区内，避免慢冷路径或平移后的 C 曲线溢出边框 */
+  ctx.save();
+  ctx.beginPath(); ctx.rect(plot.x, plot.y, plot.w, plot.h); ctx.clip();
+
+  /* A1 线 */
+  ctx.save(); ctx.strokeStyle = SC.muted; ctx.lineWidth = 1.2; ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.moveTo(plot.x, py(A1)); ctx.lineTo(plot.x + plot.w, py(A1)); ctx.stroke(); ctx.restore();
+  txt(t.labA1, plot.x + plot.w - 3, py(A1) - 3, SC.muted, fs, "right", "bottom");
+
+  /* 相区名：横坐标贴着 C 曲线右侧放，避免与曲线名互相压字 */
+  txt(t.labGamma, px(XMIN + 0.25), py(690), SC.muted, fs, "left", "middle");
+  function fieldX(T, off) {
+    var s = tsCurve(T);
+    if (!isFinite(s)) return null;
+    return Math.min(XMAX - 0.45, lg(s) + off);
+  }
+  if (show.ttt) {
+    var xp = fieldX(655, 1.35);
+    if (xp !== null) txt(t.labPearl, px(xp), py(655), SC.pearl, fs, "center", "middle");
+    if (Ms < T_NOSE - 40) {
+      var Tb0 = (T_NOSE + Math.max(Ms, 230)) / 2, xb = fieldX(Tb0, 1.35);
+      if (xb !== null) txt(t.labBain, px(xb), py(Tb0), SC.bain, fs, "center", "middle");
+    }
+  }
+  if (Ms > 60) txt(t.labMart, px(Math.min(XMAX - 0.5, 3.6 + shiftTot)), py(Math.max(35, (Ms + Math.max(Mf, 25)) / 2)), SC.mart, fs, "center", "middle", true);
+
+  /* TTT 曲线 */
+  var Tlo = Math.max(Math.ceil(Ms) + 1, 1), Thi = A1 - 1;
+  if (show.ttt && Tlo < Thi) {
+    /* 开始—终了之间的浅填充 */
+    ctx.save(); ctx.beginPath(); ctx.fillStyle = SC.fillC;
+    var okA = false;
+    for (var Ta = Tlo; Ta <= Thi; Ta++) {
+      var ts = tsCurve(Ta); if (!isFinite(ts)) continue;
+      var lt = lg(ts); if (lt > XMAX + 0.4) continue;
+      if (!okA) { ctx.moveTo(px(lt), py(Ta)); okA = true; } else ctx.lineTo(px(lt), py(Ta));
+    }
+    for (var Tb = Thi; Tb >= Tlo; Tb--) {
+      var ts2 = tsCurve(Tb); if (!isFinite(ts2)) continue;
+      var lt2 = lg(ts2) + DLOG_F; if (lt2 > XMAX + 0.4) lt2 = XMAX + 0.4;
+      if (okA) ctx.lineTo(px(lt2), py(Tb));
+    }
+    if (okA) { ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+    drawCurve(tsCurve, Tlo, Thi, 0, SC.start, [], 2.2);
+    drawCurve(tsCurve, Tlo, Thi, DLOG_F, SC.finish, [6, 4], 1.8);
+    /* 鼻尖 */
+    if (Ms < T_NOSE) {
+      var nx = px(shiftTot), ny = py(T_NOSE);
+      ctx.save(); ctx.fillStyle = SC.textMain; ctx.beginPath(); ctx.arc(nx, ny, 3.4, 0, 6.2832); ctx.fill(); ctx.restore();
+      txt(t.labNose, nx - 5, ny - 5, SC.textMain, fs, "right", "bottom", true);
+    }
+    if (!isMobile) {
+      var xs = fieldX(700, 0), xf = fieldX(700, DLOG_F);
+      if (xs !== null) txt(t.labTTTs, px(xs) - 4, py(700), SC.start, fs, "right", "middle");
+      if (xf !== null) txt(t.labTTTf, px(xf) + 4, py(700), SC.finish, fs, "left", "middle");
+    }
+  }
+
+  /* CCT 曲线（由 Scheil 可加性算出，故必在 TTT 右下方） */
+  if (show.cct) {
+    strokePts(cctStart, SC.cct, [], 2.0);
+    strokePts(cctFinish, SC.cct, [6, 4], 1.6);
+    if (!isMobile && cctStart.length > 3) {
+      var cp = cctStart[Math.floor(cctStart.length * 0.62)];
+      txt(t.labCCTs, px(lg(cp.t)) + 7, py(cp.T), SC.cct, fs, "left", "middle", true);
+    }
+  }
+
+  /* Ms / Mf（落到图幅下沿以下时不画线，读数面板仍给数值） */
+  ctx.save(); ctx.strokeStyle = SC.ms; ctx.setLineDash([]);
+  if (Ms > YMIN) {
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(plot.x, py(Ms)); ctx.lineTo(plot.x + plot.w, py(Ms)); ctx.stroke();
+  }
+  if (Mf > YMIN) {
+    ctx.setLineDash([6, 5]); ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(plot.x, py(Mf)); ctx.lineTo(plot.x + plot.w, py(Mf)); ctx.stroke();
+  }
+  ctx.restore();
+  if (Ms > YMIN + 8) txt(t.labMs + "=" + Math.round(Ms), plot.x + plot.w - 3, py(Ms) - 3, SC.ms, fs, "right", "bottom", true);
+  if (Mf > YMIN + 20) txt(t.labMf + "≈" + Math.round(Mf), plot.x + plot.w - 3, py(Mf) - 3, SC.ms, fs, "right", "bottom");
+
+  /* 对比五条预设 */
+  if (show.ghost) {
+    for (var g = 0; g < GHOSTS.length; g++) {
+      var R = GHOSTS[g];
+      var gp = [{ t: 1e-4, T: TA }, { t: (TA - T_ROOM) / R, T: T_ROOM }];
+      strokePts(densify(gp), SC.ghost, [3, 3], 1.1);
+      var lx = px(lg((TA - 790) / R)), ly = py(805);
+      txt(String(R), lx, ly, SC.ghost, Math.max(10, fs - 0.5), "center", "bottom");
+    }
+  }
+
+  /* 当前冷却路径 */
+  var path = pathCache, res = resultCache;
+  if (path && path.length > 1) {
+    var cut = Math.max(1, Math.round(progress * (path.length - 1)));
+    strokePts(path, SC.ghost, [2, 4], 1.0);
+    strokePts(path.slice(0, cut + 1), SC.path, [], 3.0);
+    var pe = path[cut];
+    ctx.save(); ctx.fillStyle = SC.path; ctx.beginPath();
+    ctx.arc(px(lg(pe.t)), py(pe.T), 4.5, 0, 6.2832); ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore();
+  }
+
+  /* 两个读法的交点标记 */
+  if (res) {
+    if (res.ttt && res.ttt.cross && show.ttt) {
+      var c1 = res.ttt.cross;
+      ctx.save(); ctx.strokeStyle = SC.start; ctx.lineWidth = 2; ctx.beginPath();
+      ctx.arc(px(lg(c1.t)), py(c1.T), 5.5, 0, 6.2832); ctx.stroke(); ctx.restore();
+    }
+    if (res.sim.Tstart !== null && show.cct) {
+      ctx.save(); ctx.fillStyle = SC.cct; ctx.beginPath();
+      ctx.arc(px(lg(res.sim.tStart)), py(res.sim.Tstart), 5, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.1; ctx.stroke(); ctx.restore();
+    }
+  }
+
+  if (mode === "draw") {
+    txt(LANG[MSE3D.lang].drawHint, plot.x + 8, plot.y + 4, SC.path, fs, "left", "top", true);
+  }
+  ctx.restore();   // 解除绘图区裁剪
+}
+function supDigit(n) {
+  var m = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
+  return String(n).split("").map(function (c) { return m[c] || c; }).join("");
+}
+
+/* ---------------- 状态面板 ---------------- */
+function fmtTime(s) {
+  if (s < 1) return s.toFixed(2) + " s";
+  if (s < 100) return s.toFixed(1) + " s";
+  if (s < 3600) return Math.round(s) + " s";
+  if (s < 86400) return (s / 3600).toFixed(1) + " h";
+  return (s / 86400).toFixed(1) + " d";
+}
+function pct(x) {
+  if (x >= 0.005) return Math.round(x * 100) + "%";
+  return (x >= 0.002) ? "<1%" : "0%";
+}
+
+function microName(s, t) {
+  if (s.X < 0.01 && s.fM < 0.02 && s.fR > 0.97) return t.stGamma;   // 路径推进途中：尚未进入任何转变
+  if (s.X < 0.01 && s.fM > 0.85) return t.stAllM;
+  if (s.fR > 0.35 && s.fM > 0.25) return t.stRA;
+  if (s.X < 0.05 && s.fM > 0.7) return t.stMinor;
+  if (s.fP > 0.02 && s.fB > 0.02) return t.stMixed;
+  if (s.isBain) {
+    if (s.fB > 0.85) return (s.Teff <= 350 ? t.stLowerB : t.stUpperB);
+    if (s.fM > 0.15) return t.stBM;
+    return t.stB;
+  }
+  if (s.fP > 0.85) {
+    if (s.Teff > 640) return t.stCoarseP;   // 炉冷 0.5 ℃/s：始于 650 ℃
+    if (s.Teff > 585) return t.stFineP;     // 空冷 10 ℃/s：始于 592 ℃
+    if (s.Teff > 562) return t.stSorbite;
+    return t.stTroostite;
+  }
+  if (s.fM > 0.15) return t.stPM;
+  return t.stMixed;
+}
+
+function recompute() {
+  updateMs();
+  buildTsTable();
+  if (plot) XMAX = 5.6 + shiftTot;
+  buildCCT();
+  pathCache = buildPath();
+  refresh();
+}
+function refresh() {
+  if (!pathCache) pathCache = buildPath();
+  var sim = simulate(pathCache, progress);
+  var ttt = tttReading(pathCache);
+  resultCache = { sim: sim, ttt: ttt };
+  updateStatus();
+}
+
+function updateStatus() {
+  var t = LANG[MSE3D.lang];
+  if (!resultCache) return;
+  var s = resultCache.sim, rd = resultCache.ttt;
+
+  document.getElementById("seg-p").style.width = (s.fP * 100).toFixed(2) + "%";
+  document.getElementById("seg-b").style.width = (s.fB * 100).toFixed(2) + "%";
+  document.getElementById("seg-m").style.width = (s.fM * 100).toFixed(2) + "%";
+  document.getElementById("seg-r").style.width = (s.fR * 100).toFixed(2) + "%";
+  document.getElementById("v-p").textContent = pct(s.fP);
+  document.getElementById("v-b").textContent = pct(s.fB);
+  document.getElementById("v-m").textContent = pct(s.fM);
+  document.getElementById("v-r").textContent = pct(s.fR);
+
+  document.getElementById("s-stage").textContent = microName(s, t);
+  document.getElementById("s-hrc").textContent = String(Math.round(s.hrc));
+  document.getElementById("s-hardbadge").textContent = t.hardCap + Math.round(hrcAsQuenched(wC));
+
+  var S = STEELS[steelKey];
+  document.getElementById("s-steel").textContent =
+    t.steelName[steelKey] + " · " + S.comp + " · Δlog t = +" + shiftTot.toFixed(2);
+
+  var rateTxt;
+  if (mode === "aust") {
+    rateTxt = t.modeAust + " · " + t.holdAt + Math.round(holdT) + " °C / " + fmtTime(Math.pow(10, logHold));
+  } else if (mode === "draw") {
+    rateTxt = t.modeDraw;
+  } else {
+    var R = Math.pow(10, logRate);
+    var qn = t.quench[nearestPreset(R)];
+    rateTxt = t.modeConst + " " + fmtRate(R) + " °C/s" + (qn && Math.abs(lg(R) - lg(nearestPreset(R))) < 0.02 ? "（" + qn + "）" : "");
+  }
+  document.getElementById("s-rate").textContent = rateTxt;
+
+  var tttTxt;
+  if (rd.margin > 0.03) tttTxt = t.noCross;
+  else if (rd.margin > -0.03) tttTxt = t.graze;
+  else if (rd.cross) tttTxt = t.crossAt + Math.round(rd.cross.T) + " °C / " + fmtTime(rd.cross.t);
+  else tttTxt = t.noCross;
+  document.getElementById("s-ttt").textContent = tttTxt;
+
+  var cctTxt;
+  if (s.Tstart === null) cctTxt = t.noStart + "（Σ Δt/t_s = " + s.u.toFixed(2) + "）";
+  else cctTxt = t.startAt + Math.round(s.Tstart) + " °C / " + fmtTime(s.tStart) + "（Σ = " + s.u.toFixed(2) + "）";
+  document.getElementById("s-cct").textContent = cctTxt;
+
+  var vcTTT = (TA - T_NOSE) / Math.pow(10, shiftTot);
+  document.getElementById("s-vc").textContent =
+    "TTT " + fmtRate(vcTTT) + " / CCT " + fmtRate(U0) + " °C/s";
+  document.getElementById("s-ms").textContent =
+    Math.round(Ms) + " / " + Math.round(Mf) + " °C　(w_C = " + wC.toFixed(2) + " %)";
+
+  document.getElementById("s-desc").innerHTML = t.tipDesc + "<br><br>" + t.noteReading;
+}
+function fmtRate(R) {
+  if (R >= 100) return String(Math.round(R));
+  if (R >= 10) return R.toFixed(0);
+  if (R >= 1) return R.toFixed(1);
+  return R.toFixed(2);
+}
+function nearestPreset(R) {
+  var best = GHOSTS[0], bd = 1e9;
+  for (var i = 0; i < GHOSTS.length; i++) {
+    var d = Math.abs(lg(R) - lg(GHOSTS[i]));
+    if (d < bd) { bd = d; best = GHOSTS[i]; }
+  }
+  return best;
+}
+
+/* ---------------- 控件 ---------------- */
+var sliderRate = document.getElementById("slider-rate");
+var sliderTh = document.getElementById("slider-th");
+var sliderTt = document.getElementById("slider-tt");
+var sliderC = document.getElementById("slider-c");
+
+function markPreset() {
+  var R = Math.pow(10, logRate);
+  var ids = ["chip-p-furnace", "chip-p-air", "chip-p-oil", "chip-p-crit", "chip-p-water"];
+  for (var i = 0; i < ids.length; i++) {
+    var el = document.getElementById(ids[i]);
+    if (!el) continue;
+    if (mode === "const" && Math.abs(lg(R) - lg(GHOSTS[i])) < 0.02) el.classList.add("active");
+    else el.classList.remove("active");
+  }
+}
+sliderRate.addEventListener("input", function () {
+  logRate = parseFloat(sliderRate.value);
+  document.getElementById("val-rate").textContent = fmtRate(Math.pow(10, logRate)) + " °C/s";
+  if (mode === "draw") { setMode("const"); return; }   // 拖动冷速即退出自由绘制
+  markPreset(); stopPlay(); pathCache = buildPath(); refresh();
+});
+sliderTh.addEventListener("input", function () {
+  holdT = parseFloat(sliderTh.value);
+  document.getElementById("val-th").textContent = Math.round(holdT) + " °C";
+  stopPlay(); pathCache = buildPath(); refresh();
+});
+sliderTt.addEventListener("input", function () {
+  logHold = parseFloat(sliderTt.value);
+  document.getElementById("val-tt").textContent = fmtTime(Math.pow(10, logHold));
+  stopPlay(); pathCache = buildPath(); refresh();
+});
+sliderC.addEventListener("input", function () {
+  wC = parseFloat(sliderC.value);
+  document.getElementById("val-c").textContent = wC.toFixed(2) + " %";
+  stopPlay(); recompute();
+});
+
+window.applyPreset = function (R) {
+  MSE3D.vibrate(10);
+  if (mode !== "const") setMode("const");
+  logRate = lg(R); sliderRate.value = logRate;
+  document.getElementById("val-rate").textContent = fmtRate(R) + " °C/s";
+  markPreset(); stopPlay(); pathCache = buildPath(); refresh();
+};
+window.setSteel = function (k) {
+  if (!STEELS[k]) return;
+  MSE3D.vibrate(10); steelKey = k;
+  ["eutectoid", "s1045", "s4140", "s4340"].forEach(function (n) {
+    var el = document.getElementById("chip-st-" + n);
+    if (el) el.classList.toggle("active", n === k);
+  });
+  wC = STEELS[k].wCref; sliderC.value = wC;
+  document.getElementById("val-c").textContent = wC.toFixed(2) + " %";
+  stopPlay(); recompute(); clampHold();
+};
+window.setGrain = function (k) {
+  if (!GRAIN_SHIFT.hasOwnProperty(k)) return;
+  MSE3D.vibrate(10); grainKey = k;
+  ["fine", "mid", "coarse"].forEach(function (n) {
+    var el = document.getElementById("chip-gr-" + n);
+    if (el) el.classList.toggle("active", n === k);
+  });
+  stopPlay(); recompute();
+};
+window.setMode = function (m) {
+  MSE3D.vibrate(10); mode = m;
+  ["const", "aust", "draw"].forEach(function (n) {
+    var el = document.getElementById("chip-md-" + n);
+    if (el) el.classList.toggle("active", n === m);
+  });
+  document.getElementById("sec-rate").style.display = (m === "aust") ? "none" : "flex";
+  document.getElementById("sec-aust").style.display = (m === "aust") ? "flex" : "none";
+  var wrap = document.getElementById("graph-wrapper");
+  if (wrap) wrap.classList.toggle("drawmode", m === "draw");
+  if (m === "draw" && (!drawPts || drawPts.length < 2)) {
+    var R = Math.pow(10, logRate);
+    drawPts = [{ t: 1e-4, T: TA }, { t: (TA - T_ROOM) / R, T: T_ROOM }];
+  }
+  clampHold(); stopPlay(); markPreset(); pathCache = buildPath(); refresh();
+};
+window.toggleView = function (k) {
+  MSE3D.vibrate(10); show[k] = !show[k];
+  var map = { ttt: "chip-v-ttt", cct: "chip-v-cct", ghost: "chip-v-ghost" };
+  var el = document.getElementById(map[k]);
+  if (el) el.classList.toggle("active", show[k]);
+};
+window.setMobileTab = function (tab) {
+  MSE3D.vibrate(10);
+  document.body.classList.remove("mtab-chart", "mtab-phase");
+  document.body.classList.add("mtab-" + tab);
+  ["chart", "phase"].forEach(function (n) {
+    var el = document.getElementById("mtab-" + n);
+    if (el) el.classList.toggle("active", n === tab);
+  });
+  setTimeout(handleResize, 30);
+};
+function clampHold() {
+  var lo = Math.min(545, Math.max(230, Math.round((Ms + 15) / 5) * 5));
+  sliderTh.min = String(lo);
+  if (holdT < lo) { holdT = lo; sliderTh.value = holdT; document.getElementById("val-th").textContent = Math.round(holdT) + " °C"; }
+}
+
+/* 播放：沿路径推进，堆叠条随路径实时长出 */
+window.togglePlay = function () {
+  MSE3D.vibrate(12);
+  if (playing) { stopPlay(); refresh(); return; }
+  playing = true; progress = 0;
+  var b = document.getElementById("chip-play");
+  if (b) b.classList.add("active");
+  var s = document.getElementById("t-play");
+  if (s) s.innerHTML = "&#10074;&#10074; " + LANG[MSE3D.lang].playStop;
+};
+function stopPlay() {
+  playing = false; progress = 1;
+  var b = document.getElementById("chip-play");
+  if (b) b.classList.remove("active");
+  var s = document.getElementById("t-play");
+  if (s) s.innerHTML = "&#9654; " + LANG[MSE3D.lang].playRun;
+}
+
+/* ---------------- 自由绘制（桌面端） ---------------- */
+var drawing = false, rawDraw = null;
+function canvasPt(e) {
+  var r = canvas.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+canvas.addEventListener("pointerdown", function (e) {
+  if (mode !== "draw" || !plot) return;
+  var p = canvasPt(e);
+  if (p.x < plot.x || p.x > plot.x + plot.w || p.y < plot.y || p.y > plot.y + plot.h) return;
+  drawing = true;
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  var T0 = Math.min(TA - 1, Math.max(T_ROOM, invY(p.y)));
+  var t0 = Math.max(1e-3, Math.pow(10, invX(p.x)));
+  rawDraw = [{ t: t0 * 0.02, T: TA }, { t: t0, T: T0 }];
+  drawPts = rawDraw.slice(); pathCache = buildPath(); refresh();
+});
+canvas.addEventListener("pointermove", function (e) {
+  if (!drawing || mode !== "draw") return;
+  var p = canvasPt(e);
+  var last = rawDraw[rawDraw.length - 1];
+  var T = Math.min(last.T, Math.max(T_ROOM, invY(p.y)));
+  var tt = Math.pow(10, invX(p.x));
+  if (tt <= last.t * 1.004) return;
+  rawDraw.push({ t: tt, T: T });
+  if (rawDraw.length > 400) rawDraw.splice(1, 1);
+  drawPts = closeDraw(rawDraw); pathCache = buildPath(); refresh();
+});
+function closeDraw(pts) {
+  var out = pts.slice();
+  var last = out[out.length - 1];
+  if (last.T > T_ROOM + 1) {
+    var prev = out.length > 1 ? out[out.length - 2] : { t: last.t * 0.5, T: TA };
+    var dT = prev.T - last.T, dt = last.t - prev.t;
+    var R = (dT > 0.5 && dt > 0) ? dT / dt : R_AFTER;
+    R = Math.max(0.05, Math.min(5000, R));
+    out.push({ t: last.t + (last.T - T_ROOM) / R, T: T_ROOM });
+  }
+  return out;
+}
+function endDraw() {
+  if (!drawing) return;
+  drawing = false;
+  if (rawDraw && rawDraw.length > 1) { drawPts = closeDraw(rawDraw); pathCache = buildPath(); refresh(); }
+}
+canvas.addEventListener("pointerup", endDraw);
+canvas.addEventListener("pointercancel", endDraw);
+canvas.addEventListener("pointerleave", endDraw);
+
+/* ---------------- 回调注册 ---------------- */
+function updateTranslations() {
+  var t = LANG[MSE3D.lang];
+  function setT(id, v) { var el = document.getElementById(id); if (el) el.innerHTML = v; }
+  setT("loading", t.loading);
+  setT("t-title", t.title); setT("t-sub", t.sub); setT("t-status", t.status);
+  setT("s-semi", t.semi);
+  setT("t-lp", t.lp); setT("t-lb", t.lb); setT("t-lm", t.lm); setT("t-lr", t.lr);
+  setT("t-hrc", t.hrc);
+  setT("t-play", (playing ? "&#10074;&#10074; " + t.playStop : "&#9654; " + t.playRun));
+  setT("k-steel", t.kSteel); setT("k-rate", t.kRate); setT("k-ttt", t.kTtt);
+  setT("k-cct", t.kCct); setT("k-vc", t.kVc); setT("k-ms", t.kMs);
+  setT("t-lgStart", t.lgStart); setT("t-lgFinish", t.lgFinish); setT("t-lgCct", t.lgCct);
+  setT("t-lgPath", t.lgPath); setT("t-lgMs", t.lgMs);
+  setT("t-mtChart", t.mtChart); setT("t-mtPhase", t.mtPhase);
+  setT("l-steel", t.lSteel); setT("l-mode", t.lMode); setT("l-rate", t.lRate);
+  setT("l-aust", t.lAust); setT("l-carbon", t.lCarbon); setT("l-grain", t.lGrain); setT("l-view", t.lView);
+  setT("t-austNote", t.austNote);
+  setT("c-st1", t.st1); setT("c-st2", t.st2); setT("c-st3", t.st3); setT("c-st4", t.st4);
+  setT("c-md1", t.md1); setT("c-md2", t.md2); setT("c-md3", t.md3);
+  setT("c-p1", t.p1); setT("c-p2", t.p2); setT("c-p3", t.p3); setT("c-p4", t.p4); setT("c-p5", t.p5);
+  setT("c-g1", t.g1); setT("c-g2", t.g2); setT("c-g3", t.g3);
+  setT("c-v1", t.v1); setT("c-v2", t.v2); setT("c-v3", t.v3);
+  updateStatus();
+}
+window.updatePanelBorder = function () {
+  var panel = document.getElementById("status-panel");
+  if (!panel) return;
+  if (window.innerWidth <= 768) { panel.style.borderLeftColor = "var(--theme-color)"; panel.style.borderTopColor = "var(--panel-border)"; }
+  else { panel.style.borderTopColor = "var(--theme-color)"; panel.style.borderLeftColor = "var(--panel-border)"; }
+};
+window.addEventListener("resize", function () { handleResize(); window.updatePanelBorder(); });
+
+/* ---------------- 渲染循环 ---------------- */
+var lastTs = 0, drawErrCount = 0;
+function renderLoop(ts) {
+  if (!isFinite(ts)) ts = lastTs + 16;
+  var dt = lastTs ? (ts - lastTs) / 1000 : 0; lastTs = ts;
+  dt = isFinite(dt) ? Math.max(0, Math.min(dt, 0.05)) : 0;
+  if (playing) {
+    progress += dt / 4.2;
+    if (progress >= 1) { progress = 1; stopPlay(); }
+    refresh();
+  }
+  try { drawFrame(); }
+  catch (drawErr) {
+    drawErrCount++;
+    if (drawErrCount <= 3) console.error("[ttt_cct_cooling_path] 渲染异常:", drawErr);
+    if (drawErrCount === 1) {
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#ff0054"; ctx.font = "13px monospace"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText("渲染异常: " + (drawErr.message || drawErr), 18, 18); ctx.restore();
+    }
+  }
+  requestAnimationFrame(renderLoop);
+}
+
+/* ---------------- 启动 ---------------- */
+try {
+  updateMs();
+  buildTsTable();
+  handleResize();
+  readScheme();
+  buildCCT();
+  pathCache = buildPath();
+  refresh();
+  markPreset();
+  document.getElementById("val-rate").textContent = fmtRate(Math.pow(10, logRate)) + " °C/s";
+  document.getElementById("val-th").textContent = Math.round(holdT) + " °C";
+  document.getElementById("val-tt").textContent = fmtTime(Math.pow(10, logHold));
+  document.getElementById("val-c").textContent = wC.toFixed(2) + " %";
+  clampHold();
+
+  MSE3D.onLangChange = updateTranslations;
+  MSE3D.onThemeChange = function () { readScheme(); window.updatePanelBorder(); };
+  window.updatePanelBorder();
+
+  window.dispatchEvent(new Event("resize"));
+  setTimeout(handleResize, 120);
+  requestAnimationFrame(renderLoop);
+  setTimeout(function () {
+    var el = document.getElementById("loading");
+    if (el) { el.style.opacity = "0"; setTimeout(function () { if (el.parentNode) el.remove(); }, 600); }
+  }, 300);
+} catch (initErr) {
+  var loadingEl = document.getElementById("loading");
+  if (loadingEl) {
+    loadingEl.innerHTML =
+      '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+      'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+      '<b>&#128165; 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+      '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+      (initErr.stack || "无堆栈") + '</pre></div>';
+  }
+  console.error("[ttt_cct_cooling_path] 启动失败:", initErr);
+}
+</script>
+</body>
+</html>

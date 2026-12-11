@@ -1,0 +1,1287 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+
+  
+  
+
+<style>/* ========================================================
+       二元包析相图 · 模型专属样式（纯 Canvas 2D）
+       --------------------------------------------------------
+       语义色映射：
+         γ 相    → --c-gamma  (Amber)
+         α 相    → --c-alpha  (Emerald)
+         β 相    → --c-beta   (Pink)
+         包析点 P → --c-eutpt (Amber)
+         γ 相界线 → --c-sol    (Amber)
+         溶解度线 → --c-solv   (Purple)
+       注：包析反应 α + β → γ；自动冷却为播放器式 ▶/⏸。
+       ======================================================== */
+
+    :root {
+      --c-alpha: #34d399;
+      --c-beta: #f472b6;
+      --c-liquid: #38bdf8;
+      --c-gamma: #f59e0b;
+      --c-eut: #a78bfa;
+      --c-liqlus: #22d3ee;
+      --c-sol: #f59e0b;
+      --c-solv: #c4b5fd;
+      --c-eutpt: #fbbf24;
+      --theme-color: var(--c-gamma);
+    }
+.light-theme {
+      --c-alpha: #059669;
+      --c-beta: #db2777;
+      --c-liquid: #0284c7;
+      --c-gamma: #d97706;
+      --c-eut: #7c3aed;
+      --c-liqlus: #0891b2;
+      --c-sol: #d97706;
+      --c-solv: #7c3aed;
+      --c-eutpt: #d97706;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 14px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(14px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.stage-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 21px; font-weight: 700; color: var(--text-main); }
+.stage-badge { padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-family: var(--font-ui); font-weight: 800; letter-spacing: 0.4px; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.3); color: var(--text-main); }
+.readout { display: grid; grid-template-columns: 96px 1fr; column-gap: 10px; row-gap: 4px; font-size: 13px; color: var(--text-sub); line-height: 1.55; }
+.readout .k { font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+.readout .v { font-family: var(--font-serif); font-weight: 700; color: var(--text-main); font-variant-numeric: tabular-nums; }
+.readout .v .math { font-family: var(--font-ui); font-weight: 700; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; padding-top: 12px; border-top: 1px dashed var(--panel-border); justify-content: flex-start; }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cursor: crosshair; touch-action: none; }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 9px; flex-shrink: 0; }
+#slider-t::-webkit-slider-thumb { background: var(--c-sol); box-shadow: 0 0 0 3px rgba(245,158,11,0.16), 0 0 12px var(--c-sol); }
+/* 手机端视图切换 Tab（桌面端隐藏） */
+    .mobile-tabs { display: none; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.stage-name { font-size: 17px; }
+.readout { font-size: 12px; }
+/* 手机端 Tab 条：相图/组织/杠杆 切换 */
+      .mobile-tabs { display: flex; gap: 6px; width: 100%; }
+.mtab { flex: 1; padding: 10px 0; border-radius: var(--radius-sm); text-align: center; font-size: 13px; font-weight: 700; background: rgba(128,128,128,0.12); border: 1px solid var(--panel-border); color: var(--text-sub); cursor: pointer; transition: all var(--duration-hover) var(--ease-smooth); }
+.mtab:active { transform: scale(0.95); }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">固态相变计算中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">二元包析相图与组织演变</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+      <div class="stage-row">
+        <span class="stage-name" id="s-stage">\(\alpha\) + \(\beta\) 两相</span>
+        <span class="stage-badge" id="s-badge">\(\alpha\) + \(\beta\)</span>
+      </div>
+      <div class="readout">
+        <span class="k" id="k-T">温度</span><span class="v"><span id="s-T">950</span> °C</span>
+        <span class="k" id="k-C0">成分</span><span class="v">\(C_{0} =\) <span id="s-C0">40</span> wt%B</span>
+        <span class="k" id="k-tie">结线端</span><span class="v" id="s-tie">—</span>
+        <span class="k" id="k-phase">相分数</span><span class="v" id="s-phase">—</span>
+        <span class="k" id="k-const">组成物</span><span class="v" id="s-const">—</span>
+      </div>
+      <div class="status-desc" id="s-desc">拖动温度或成分，观察 \(\alpha\) + \(\beta\) → \(\gamma\) 包析转变的组织演变。</div>
+      <div class="legend-row">
+        <div class="legend-item"><div class="dot alpha"></div><span id="t-leg-a">\(\alpha\) 相</span></div>
+        <div class="legend-item"><div class="dot beta"></div><span id="t-leg-b">\(\beta\) 相</span></div>
+        <div class="legend-item"><div class="dot gamma"></div><span id="t-leg-g">\(\gamma\) 相</span></div>
+        <div class="legend-item"><div class="dot peri"></div><span id="t-leg-p">包析点 P</span></div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="render-canvas"></canvas>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="mobile-tabs" id="mobile-tabs">
+        <div class="mtab active" id="mtab-pd" onclick='setMobileTab("pd")'>相图</div>
+        <div class="mtab" id="mtab-ms" onclick='setMobileTab("ms")'>组织</div>
+        <div class="mtab" id="mtab-lv" onclick='setMobileTab("lv")'>杠杆</div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-comp">成分 \(C_{0}\) (wt% B)：</div>
+        <div class="slider-item">
+          <span class="lab">\(C_{0}\)</span>
+          <input type="range" id="slider-c" min="0" max="100" step="0.5" value="40">
+          <span class="val-display" id="val-c">40.0</span>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label temp" id="l-temp">温度 T (°C)：</div>
+        <div class="slider-item">
+          <span class="lab">T</span>
+          <input type="range" id="slider-t" min="400" max="1000" step="2" value="950">
+          <span class="val-display" id="val-t">950</span>
+          <div class="play-btn" id="btn-cool" onclick="toggleCool()" title="自动冷却"><span id="t-cool">▶</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- 主题配色 ----------
+    var SCHEME_DARK = {
+      axis: "#b7c2d4", gridline: "rgba(255,255,255,0.05)", textMain: "#f4f7fb", textSub: "#8fa0b5",
+      gammaBound: "#ffb020", sol: "#ffb020", solv: "#c9b6ff", eutpt: "#ffd166",
+      fillG: "rgba(255,176,32,0.13)", fillAG: "rgba(52,211,153,0.16)",
+      fillBG: "rgba(244,114,182,0.16)", fillA: "rgba(52,211,153,0.07)",
+      fillB: "rgba(244,114,182,0.07)", fillAb: "rgba(167,139,250,0.14)",
+      statePt: "#ffffff", tieLine: "rgba(255,255,255,0.75)", compLine: "rgba(255,255,255,0.30)",
+      microG: "#d4a23a", microA: "#7fb09a", microB: "#9d84c9",
+      eutBG: "#202a37", eutLine: "#c9c2b4", ring: "rgba(255,255,255,0.30)", grainBoundary: "rgba(3,10,20,0.78)",
+      levA: "#3ddc97", levB: "#f77ebd", levG: "#ffb020", levTrack: "rgba(255,255,255,0.12)",
+      panelBg: "rgba(255,255,255,0.018)", panelBorder: "rgba(255,255,255,0.10)",
+      vignette: "rgba(2,5,12,0.42)", halo: "rgba(2,5,10,0.72)", capBg: "rgba(8,14,26,0.78)", capText: "#e6edf5"
+    };
+    var SCHEME_LIGHT = {
+      axis: "#33415c", gridline: "rgba(0,0,0,0.055)", textMain: "#18202e", textSub: "#4b5563",
+      gammaBound: "#d97706", sol: "#d97706", solv: "#7c3aed", eutpt: "#b45309",
+      fillG: "rgba(217,119,6,0.13)", fillAG: "rgba(5,150,105,0.13)",
+      fillBG: "rgba(219,39,119,0.13)", fillA: "rgba(5,150,105,0.06)",
+      fillB: "rgba(219,39,119,0.06)", fillAb: "rgba(124,58,237,0.11)",
+      statePt: "#111827", tieLine: "rgba(0,0,0,0.6)", compLine: "rgba(0,0,0,0.3)",
+      microG: "#b9842a", microA: "#79a886", microB: "#8f7ab8",
+      eutBG: "#d9d2c4", eutLine: "#57503f", ring: "rgba(0,0,0,0.30)", grainBoundary: "rgba(45,40,60,0.55)",
+      levA: "#059669", levB: "#db2777", levG: "#d97706", levTrack: "rgba(0,0,0,0.1)",
+      panelBg: "rgba(0,0,0,0.015)", panelBorder: "rgba(0,0,0,0.08)",
+      vignette: "rgba(90,95,110,0.30)", halo: "rgba(255,255,255,0.75)", capBg: "rgba(255,255,255,0.85)", capText: "#18202e"
+    };
+    var scheme = SCHEME_DARK;
+
+    // ---------- 相图物理参数（理想包析，可调常量） ----------
+    // 拓扑：α、β 在 T_P 以上稳定（左/右单相）；
+    //   T_P 处 α(C_αP) + β(C_βP) → γ(C_γP)，C_αP < C_γP < C_βP；
+    //   T_P 以下：γ 低温稳定（中），两侧 α+γ / β+γ；α/β 边界随降温内收
+    var PD = {
+      T_Top: 1000,                 // 顶温（α、β 在此以下稳定存在的起点）
+      T_P: 750,                    // 包析温度
+      CaP: 18, CgP: 50, CbP: 82,   // 包析三相成分：α / γ(=P) / β
+      Ca_low: 8, Cb_high: 92,      // 低温 α / β 溶解度端
+      Tmin: 400, Tmax: 1000
+    };
+
+    // ---------- 边界成分函数（直线段插值） ----------
+    function linterp(T, T0, C0, T1, C1) { return C0 + (C1 - C0) * (T - T0) / (T1 - T0); }
+    // T > T_P 段：α 单相占 C ≤ α|α+β 边界，β 单相占 C ≥ β|α+β 边界，中间 α+β；
+    //   两条边界在 T_P 处分别为 C_αP / C_βP，向 T_Top 线性收到 0 / 100
+    function alphaBoundHigh(T) { return linterp(T, PD.T_P, PD.CaP, PD.T_Top, 0); }
+    function betaBoundHigh(T) { return linterp(T, PD.T_P, PD.CbP, PD.T_Top, 100); }
+    // T < T_P 段：γ 中间相 + α+γ / β+γ 两相区
+    // γ 单相区边界（γ|α+γ 左、γ|β+γ 右），随 T 下降 γ 区略扩（中下三角区）
+    function gammaLeft(T) { return linterp(T, PD.T_P, PD.CgP, PD.Tmin, PD.CgP - 10); }
+    function gammaRight(T) { return linterp(T, PD.T_P, PD.CgP, PD.Tmin, PD.CgP + 10); }
+    // α / β 溶解度线（α|α+γ、β|β+γ），从 (C_αP,T_P)/(C_βP,T_P) 向低温端 Ca_low/Cb_high 收
+    function solvusAlpha(T) { return linterp(T, PD.Tmin, PD.Ca_low, PD.T_P, PD.CaP); }
+    function solvusBeta(T) { return linterp(T, PD.Tmin, PD.Cb_high, PD.T_P, PD.CbP); }
+
+    // 判定相区
+    function regionOf(C0, T) {
+      if (T > PD.T_P) {
+        // T>T_P：α / α+β / β
+        var aH = alphaBoundHigh(T), bH = betaBoundHigh(T);
+        if (C0 <= aH) return "alpha";
+        if (C0 >= bH) return "beta";
+        return "ab";
+      }
+      // T ≤ T_P：α / α+γ / γ / γ+β / β
+      var sa = solvusAlpha(T), gL = gammaLeft(T), gR = gammaRight(T), sb = solvusBeta(T);
+      if (C0 <= sa) return "alpha";
+      if (C0 < gL) return "aG";
+      if (C0 <= gR) return "G";
+      if (C0 < sb) return "bG";
+      return "beta";
+    }
+
+    // 计算（相分数 / 组成物分数 / 结线端成分）
+    function fractions(C0, T) {
+      var reg = regionOf(C0, T);
+      var r = { region: reg, phase: { G: 0, alpha: 0, beta: 0 }, primary: 0, peri: 0,
+                tieLc: null, tieRc: null, primType: null };
+      if (reg === "G") { r.phase.G = 1; }
+      else if (reg === "alpha") { r.phase.alpha = 1; }
+      else if (reg === "beta") { r.phase.beta = 1; }
+      else if (reg === "ab") {
+        // T>T_P 的 α+β 两相区（包析尚未发生）
+        var aH = alphaBoundHigh(T), bH = betaBoundHigh(T);
+        r.phase.alpha = (bH - C0) / (bH - aH); r.phase.beta = (C0 - aH) / (bH - aH);
+        r.tieLc = aH; r.tieRc = bH;
+      } else if (reg === "aG") {
+        var ca = solvusAlpha(T), cg = gammaLeft(T);
+        r.phase.alpha = (cg - C0) / (cg - ca); r.phase.G = (C0 - ca) / (cg - ca);
+        r.tieLc = ca; r.tieRc = cg;
+      } else if (reg === "bG") {
+        var cg2 = gammaRight(T), cb = solvusBeta(T);
+        r.phase.G = (cb - C0) / (cb - cg2); r.phase.beta = (C0 - cg2) / (cb - cg2);
+        r.tieLc = cg2; r.tieRc = cb;
+      }
+      ["G", "alpha", "beta"].forEach(function (k) { r.phase[k] = clamp01(r.phase[k]); });
+      return r;
+    }
+    function clamp01(x) { x = isFinite(x) ? x : 0; return Math.max(0, Math.min(1, x)); }
+
+    // ---------- 状态变量 ----------
+    var C0 = 40, Tnow = 950;
+    var curC0 = 40, curT = 950;
+    var autoCool = false;
+    var lastFullUpd = 0;
+    var mobileTab = "pd";
+    var animClock = 0, lastTs = 0;
+
+    // ---------- 画布与布局 ----------
+    var canvas = document.getElementById("render-canvas");
+    var ctx = canvas.getContext("2d");
+    var isMobile = false;
+    var R = { pd: null, ms: null, lv: null };
+    var plot = null;
+
+    function handleResize() {
+      var wrapper = document.getElementById("graph-wrapper");
+      if (!wrapper) return;
+      var w = wrapper.clientWidth, h = wrapper.clientHeight;
+      if (w === 0 || h === 0) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+      isMobile = window.innerWidth <= 768;
+      layoutRects(w, h);
+    }
+    function layoutRects(W, H) {
+      var pad = 12;
+      if (isMobile) {
+        var cw = W - pad * 2, ch = H - pad * 2;
+        var full = { x: pad, y: pad, w: cw, h: ch };
+        R.pd = (mobileTab === "pd") ? full : null;
+        R.ms = (mobileTab === "ms") ? full : null;
+        R.lv = (mobileTab === "lv") ? full : null;
+      } else {
+        var leftW = Math.round(W * 0.62);
+        var rightX = leftW + pad;
+        var rightW = W - rightX - pad;
+        var avail2 = H - pad * 2;
+        var mh2 = Math.round(avail2 * 0.56);
+        var lh2 = avail2 - mh2 - pad;
+        R.pd = { x: pad, y: pad, w: leftW - pad, h: avail2 };
+        R.ms = { x: rightX, y: pad, w: rightW, h: mh2 };
+        R.lv = { x: rightX, y: pad + mh2 + pad, w: rightW, h: lh2 };
+      }
+      var pl = isMobile ? 46 : 48, pr = isMobile ? 22 : 18, pt = 34, pb = isMobile ? 40 : 38;
+      if (R.pd) plot = { x: R.pd.x + pl, y: R.pd.y + pt, w: Math.max(40, R.pd.w - pl - pr), h: Math.max(40, R.pd.h - pt - pb) };
+    }
+    function px(C) { return plot.x + (C / 100) * plot.w; }
+    function py(T) { return plot.y + (1 - (T - PD.Tmin) / (PD.Tmax - PD.Tmin)) * plot.h; }
+    function invPx(x) { return ((x - plot.x) / plot.w) * 100; }
+    function invPy(y) { return PD.Tmin + (1 - (y - plot.y) / plot.h) * (PD.Tmax - PD.Tmin); }
+
+    new ResizeObserver(handleResize).observe(document.getElementById("graph-wrapper"));
+
+    // ---------- 伪随机（按成分种子化的晶粒布局） ----------
+    function mulberry32(a) {
+      return function () {
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        var t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+    var voroStore = { key: -999, cells: [] };
+    function getVoronoi(C0) {
+      var key = Math.round(C0 * 2);
+      if (voroStore.key === key) return voroStore.cells;
+      voroStore.key = key;
+      var rng = mulberry32(key + 7919);
+      var seeds = [], tries = 0;
+      while (seeds.length < 50 && tries < 3000) {
+        tries++;
+        var ang = rng() * Math.PI * 2;
+        var rad = Math.sqrt(rng()) * 0.96;
+        var sx = Math.cos(ang) * rad, sy = Math.sin(ang) * rad;
+        var ok = true;
+        for (var i = 0; i < seeds.length; i++) {
+          var dx = seeds[i].x - sx, dy = seeds[i].y - sy;
+          if (dx * dx + dy * dy < 0.14 * 0.14) { ok = false; break; }
+        }
+        if (ok) seeds.push({ x: sx, y: sy, orient: rng() * Math.PI, j: rng() });
+      }
+      var nRing = 32;
+      for (var r = 0; r < nRing; r++) {
+        var a = (r / nRing) * Math.PI * 2;
+        seeds.push({ x: Math.cos(a) * 1.55, y: Math.sin(a) * 1.55, orient: rng() * Math.PI, j: rng() });
+      }
+      var cells = [];
+      for (var k = 0; k < seeds.length; k++) {
+        var poly = [[-5, -5], [5, -5], [5, 5], [-5, 5]];
+        var p = seeds[k];
+        for (var m = 0; m < seeds.length; m++) {
+          if (m === k) continue;
+          poly = clipByBisector(poly, p, seeds[m]);
+          if (poly.length === 0) break;
+        }
+        if (poly.length >= 3) cells.push({ seed: p, poly: poly });
+      }
+      voroStore.cells = cells;
+      return cells;
+    }
+    function clipByBisector(poly, a, b) {
+      var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      var nx = a.x - b.x, ny = a.y - b.y;
+      var out = [];
+      for (var i = 0; i < poly.length; i++) {
+        var cur = poly[i], nxt = poly[(i + 1) % poly.length];
+        var dc = (cur[0] - mx) * nx + (cur[1] - my) * ny;
+        var dn = (nxt[0] - mx) * nx + (nxt[1] - my) * ny;
+        if (dc >= 0) {
+          out.push(cur);
+          if (dn < 0) out.push(lineIntersect(cur, nxt, mx, my, nx, ny));
+        } else if (dn >= 0) {
+          out.push(lineIntersect(cur, nxt, mx, my, nx, ny));
+        }
+      }
+      return out;
+    }
+    function lineIntersect(cur, nxt, mx, my, nx, ny) {
+      var dx = nxt[0] - cur[0], dy = nxt[1] - cur[1];
+      var denom = dx * nx + dy * ny;
+      if (Math.abs(denom) < 1e-9) return cur;
+      var t = ((mx - cur[0]) * nx + (my - cur[1]) * ny) / denom;
+      return [cur[0] + dx * t, cur[1] + dy * t];
+    }
+
+    // ---------- ① 相图绘制 ----------
+    function sampleBoundary(fn, T0, T1, steps) {
+      var pts = [];
+      for (var i = 0; i <= steps; i++) {
+        var T = T0 + (T1 - T0) * i / steps;
+        pts.push([px(fn(T)), py(T)]);
+      }
+      return pts;
+    }
+    function drawPhaseDiagram() {
+      var reg = plot; if (!reg) return;
+      ctx.save();
+
+      panelFrame(R.pd, MSE3D.lang === "zh" ? "① 二元包析相图" : "① Binary Peritectoid Diagram");
+
+      // 绘图区底色（圆角面板）
+      ctx.fillStyle = scheme.panelBg;
+      roundRectPath(plot.x, plot.y, plot.w, plot.h, 10); ctx.fill();
+
+      // === 相区填充 ===
+      // T > T_P 段（上半部）：α / α+β / β 三带
+      var aHTop = sampleBoundary(alphaBoundHigh, PD.T_P, PD.T_Top, 14);   // α|α+β 边界
+      var bHTop = sampleBoundary(betaBoundHigh, PD.T_P, PD.T_Top, 14);    // β|α+β 边界
+
+      // α 单相区（左上）
+      ctx.fillStyle = scheme.fillA;
+      ctx.beginPath();
+      ctx.moveTo(px(0), py(PD.T_Top));
+      ctx.lineTo(px(0), py(PD.T_P));
+      for (var i = 0; i < aHTop.length; i++) ctx.lineTo(aHTop[i][0], aHTop[i][1]);
+      ctx.closePath(); ctx.fill();
+
+      // β 单相区（右上）
+      ctx.fillStyle = scheme.fillB;
+      ctx.beginPath();
+      ctx.moveTo(px(100), py(PD.T_Top));
+      ctx.lineTo(px(100), py(PD.T_P));
+      for (var j = 0; j < bHTop.length; j++) ctx.lineTo(bHTop[j][0], bHTop[j][1]);
+      ctx.closePath(); ctx.fill();
+
+      // α+β 区（中上，T>T_P）
+      ctx.fillStyle = scheme.fillAb;
+      ctx.beginPath();
+      ctx.moveTo(aHTop[aHTop.length - 1][0], aHTop[aHTop.length - 1][1]);
+      for (var a = aHTop.length - 2; a >= 0; a--) ctx.lineTo(aHTop[a][0], aHTop[a][1]);
+      ctx.lineTo(px(0), py(PD.T_Top));
+      ctx.lineTo(px(100), py(PD.T_Top));
+      for (var b = bHTop.length - 1; b >= 0; b--) ctx.lineTo(bHTop[b][0], bHTop[b][1]);
+      ctx.lineTo(px(100), py(PD.T_P));
+      ctx.lineTo(px(PD.CbP), py(PD.T_P));
+      ctx.lineTo(px(PD.CaP), py(PD.T_P));
+      ctx.closePath(); ctx.fill();
+
+      // T < T_P 段（下半部）：α / α+γ / γ / γ+β / β
+      var svA = sampleBoundary(solvusAlpha, PD.Tmin, PD.T_P, 12);   // α|α+γ
+      var gL = sampleBoundary(gammaLeft, PD.Tmin, PD.T_P, 8);       // γ 左边界
+      var gR = sampleBoundary(gammaRight, PD.Tmin, PD.T_P, 8);      // γ 右边界
+      var svB = sampleBoundary(solvusBeta, PD.Tmin, PD.T_P, 12);    // β|γ+β
+
+      // α 单相区（左下）
+      ctx.fillStyle = scheme.fillA;
+      ctx.beginPath();
+      ctx.moveTo(px(0), py(PD.T_P));
+      ctx.lineTo(px(0), py(PD.Tmin));
+      for (var e = svA.length - 1; e >= 0; e--) ctx.lineTo(svA[e][0], svA[e][1]);
+      ctx.closePath(); ctx.fill();
+
+      // β 单相区（右下）
+      ctx.fillStyle = scheme.fillB;
+      ctx.beginPath();
+      ctx.moveTo(px(100), py(PD.T_P));
+      ctx.lineTo(px(100), py(PD.Tmin));
+      for (var f = svB.length - 1; f >= 0; f--) ctx.lineTo(svB[f][0], svB[f][1]);
+      ctx.closePath(); ctx.fill();
+
+      // α+γ 两相区
+      ctx.fillStyle = scheme.fillAG;
+      ctx.beginPath();
+      ctx.moveTo(svA[svA.length - 1][0], svA[svA.length - 1][1]);
+      for (var g = svA.length - 2; g >= 0; g--) ctx.lineTo(svA[g][0], svA[g][1]);
+      ctx.lineTo(gL[0][0], gL[0][1]);
+      for (var h = 1; h < gL.length; h++) ctx.lineTo(gL[h][0], gL[h][1]);
+      ctx.closePath(); ctx.fill();
+
+      // γ+β 两相区
+      ctx.fillStyle = scheme.fillBG;
+      ctx.beginPath();
+      ctx.moveTo(gR[gR.length - 1][0], gR[gR.length - 1][1]);
+      for (var ii = gR.length - 2; ii >= 0; ii--) ctx.lineTo(gR[ii][0], gR[ii][1]);
+      ctx.lineTo(svB[0][0], svB[0][1]);
+      for (var kk = 1; kk < svB.length; kk++) ctx.lineTo(svB[kk][0], svB[kk][1]);
+      ctx.closePath(); ctx.fill();
+
+      // γ 单相区（中下三角区）
+      ctx.fillStyle = scheme.fillG;
+      ctx.beginPath();
+      ctx.moveTo(px(PD.CgP), py(PD.T_P));
+      ctx.lineTo(gL[gL.length - 1][0], gL[gL.length - 1][1]);
+      for (var m = gL.length - 2; m >= 0; m--) ctx.lineTo(gL[m][0], gL[m][1]);
+      ctx.lineTo(gR[0][0], gR[0][1]);
+      for (var n = 1; n < gR.length; n++) ctx.lineTo(gR[n][0], gR[n][1]);
+      ctx.lineTo(px(PD.CgP), py(PD.T_P));
+      ctx.closePath(); ctx.fill();
+
+      // 网格 + 坐标轴
+      drawAxes();
+
+      // === 边界线 ===
+      drawLine(aHTop, scheme.solv, 2.1, [7, 5]);   // α|α+β（高 T 段）
+      drawLine(bHTop, scheme.solv, 2.1, [7, 5]);   // β|α+β（高 T 段）
+      // 包析水平线（虚线，T_P 全宽）
+      ctx.save();
+      ctx.strokeStyle = scheme.sol; ctx.lineWidth = 2.1; ctx.setLineDash([7, 5]); ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(px(0), py(PD.T_P)); ctx.lineTo(px(100), py(PD.T_P)); ctx.stroke();
+      ctx.restore();
+      drawLine(svA, scheme.solv, 2.1, []);         // α 溶解度线
+      drawLine(svB, scheme.solv, 2.1, []);         // β 溶解度线
+      drawLine(gL, scheme.gammaBound, 2.6, []);    // γ 左边界
+      drawLine(gR, scheme.gammaBound, 2.6, []);    // γ 右边界
+
+      // 包析水平线三相节点（C_αP / C_γP / C_βP）
+      ctx.save();
+      ctx.fillStyle = scheme.textMain;
+      [PD.CaP, PD.CgP, PD.CbP].forEach(function (cc) {
+        ctx.beginPath(); ctx.arc(px(cc), py(PD.T_P), 3.5, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.restore();
+
+      // 包析点 P（琥珀光点 + 白芯）
+      ctx.save();
+      ctx.fillStyle = scheme.eutpt; ctx.shadowColor = scheme.eutpt; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(px(PD.CgP), py(PD.T_P), 6, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(px(PD.CgP), py(PD.T_P), 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.font = 'italic 700 15px "Times New Roman"';
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.lineWidth = 3; ctx.strokeStyle = scheme.halo; ctx.lineJoin = "round";
+      ctx.strokeText("P", px(PD.CgP) + 10, py(PD.T_P) - 6);
+      ctx.fillStyle = scheme.eutpt;
+      ctx.fillText("P", px(PD.CgP) + 10, py(PD.T_P) - 6);
+      ctx.restore();
+
+      // 三相成分标注
+      ctx.save();
+      ctx.fillStyle = scheme.textSub; ctx.font = 'italic 11px "Times New Roman"';
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText("Cα=" + PD.CaP, px(PD.CaP), py(PD.T_P) + 6);
+      ctx.fillText("Cβ=" + PD.CbP, px(PD.CbP), py(PD.T_P) + 6);
+      ctx.restore();
+
+      // === 相区标注（描边提亮，保证在任何填充上可读） ===
+      ctx.save();
+      ctx.font = 'italic 700 14px "Times New Roman"';
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      function lbl(txt, c, t, col) {
+        ctx.lineWidth = 3; ctx.strokeStyle = scheme.halo; ctx.lineJoin = "round";
+        ctx.strokeText(txt, px(c), py(t));
+        ctx.fillStyle = col;
+        ctx.fillText(txt, px(c), py(t));
+      }
+      lbl("α", 5, 880, scheme.levA);
+      lbl("β", 95, 880, scheme.levB);
+      lbl("α + β", 50, 880, scheme.solv);
+      lbl("α + γ", 28, 580, withAlpha(scheme.gammaBound, 0.95));
+      lbl("γ + β", 72, 580, withAlpha(scheme.gammaBound, 0.95));
+      lbl("γ", 50, 450, scheme.gammaBound);
+      lbl("α", 4, 500, scheme.levA);
+      lbl("β", 96, 500, scheme.levB);
+      ctx.restore();
+
+      // === 当前成分线（垂直虚线）===
+      ctx.save();
+      ctx.strokeStyle = scheme.compLine; ctx.lineWidth = 1.3; ctx.setLineDash([4, 5]); ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(px(curC0), plot.y); ctx.lineTo(px(curC0), plot.y + plot.h); ctx.stroke();
+      ctx.restore();
+
+      // === 结线 + 状态点 ===
+      var fr = fractions(curC0, curT);
+      if (fr.tieLc !== null && fr.tieRc !== null) {
+        ctx.save();
+        ctx.strokeStyle = scheme.tieLine; ctx.lineWidth = 2; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(px(fr.tieLc), py(curT)); ctx.lineTo(px(fr.tieRc), py(curT)); ctx.stroke();
+        ctx.fillStyle = scheme.textMain;
+        [fr.tieLc, fr.tieRc].forEach(function (cc) {
+          ctx.beginPath(); ctx.arc(px(cc), py(curT), 3.5, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.restore();
+      }
+      // 状态点（发光白点 + 外环）
+      ctx.save();
+      ctx.fillStyle = scheme.statePt; ctx.shadowColor = scheme.statePt; ctx.shadowBlur = 9;
+      ctx.beginPath(); ctx.arc(px(curC0), py(curT), 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = scheme.gammaBound; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(px(curC0), py(curT), 9, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      ctx.restore();
+    }
+        function drawAxes() {
+      ctx.save();
+      // 网格线（先画，轴与边界线覆盖其上）
+      ctx.strokeStyle = scheme.gridline; ctx.lineWidth = 1;
+      [0, 20, 40, 60, 80, 100].forEach(function (c) {
+        ctx.beginPath(); ctx.moveTo(px(c), plot.y); ctx.lineTo(px(c), plot.y + plot.h); ctx.stroke();
+      });
+      [400, 600, 750, 850, 1000].forEach(function (t) {
+        if (t < PD.Tmin || t > PD.Tmax) return;
+        ctx.beginPath(); ctx.moveTo(plot.x, py(t)); ctx.lineTo(plot.x + plot.w, py(t)); ctx.stroke();
+      });
+      ctx.strokeStyle = scheme.axis; ctx.fillStyle = scheme.axis;
+      ctx.lineWidth = 1.4; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(plot.x, plot.y); ctx.lineTo(plot.x, plot.y + plot.h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(plot.x, plot.y + plot.h); ctx.lineTo(plot.x + plot.w, plot.y + plot.h); ctx.stroke();
+      // 刻度 + 标签
+      ctx.font = '600 11px -apple-system, sans-serif';
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      var ticksC = [0, 20, 40, 60, 80, 100];
+      ticksC.forEach(function (c) {
+        var x = px(c);
+        ctx.beginPath(); ctx.moveTo(x, plot.y + plot.h); ctx.lineTo(x, plot.y + plot.h + 5); ctx.stroke();
+        ctx.fillText(c, x, plot.y + plot.h + 9);
+      });
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      var ticksT = [400, 600, 750, 850, 1000];
+      ticksT.forEach(function (t) {
+        if (t < PD.Tmin || t > PD.Tmax) return;
+        var y = py(t);
+        ctx.beginPath(); ctx.moveTo(plot.x, y); ctx.lineTo(plot.x - 5, y); ctx.stroke();
+        ctx.fillText(t, plot.x - 9, y);
+      });
+      // 轴标题
+      ctx.fillStyle = scheme.textSub; ctx.font = 'italic 12px "Times New Roman"';
+      ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+      ctx.fillText(MSE3D.lang === "zh" ? "成分 (wt% B)" : "Composition (wt% B)", plot.x + plot.w / 2, plot.y + plot.h + 32);
+      // 组元 A / B
+      ctx.fillStyle = scheme.textMain; ctx.font = 'bold 13.5px "Times New Roman"';
+      ctx.textAlign = "left"; ctx.fillText("A →", plot.x - 8, plot.y + plot.h + 32);
+      ctx.textAlign = "right"; ctx.fillText("← B", plot.x + plot.w + 8, plot.y + plot.h + 32);
+      // 纵轴标题（旋转）
+      ctx.save();
+      ctx.translate(plot.x - 36, plot.y + plot.h / 2); ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = scheme.textSub; ctx.font = 'italic 12px "Times New Roman"';
+      ctx.fillText(MSE3D.lang === "zh" ? "温度 T (°C)" : "Temperature (°C)", 0, 0);
+      ctx.restore();
+      ctx.restore();
+    }
+    function drawLine(pts, color, w, dash) {
+      ctx.save();
+      ctx.strokeStyle = color; ctx.lineWidth = w;
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      if (dash.length) ctx.setLineDash(dash);
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.stroke(); ctx.restore();
+    }
+    function roundRectPath(x, y, w, h, r) {
+      r = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+    function panelFrame(rect, title) {
+      ctx.save();
+      // 卡片底 + 圆角边框
+      ctx.fillStyle = scheme.panelBg;
+      roundRectPath(rect.x, rect.y, rect.w, rect.h, 12); ctx.fill();
+      ctx.strokeStyle = scheme.panelBorder; ctx.lineWidth = 1;
+      roundRectPath(rect.x + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1, 12); ctx.stroke();
+      // 标题：色块 + 文字
+      ctx.fillStyle = scheme.gammaBound;
+      roundRectPath(rect.x + 12, rect.y + 12, 4, 13, 2); ctx.fill();
+      ctx.fillStyle = scheme.textSub; ctx.font = 'bold 11.5px -apple-system, sans-serif';
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText(title, rect.x + 24, rect.y + 18);
+      ctx.restore();
+    }
+
+    // ---------- ② 显微组织视场（圆形金相视窗 + 暗角 + 镜圈） ----------
+    function drawMicrostructure() {
+      var rect = R.ms; if (!rect) return;
+      ctx.save();
+      panelFrame(rect, MSE3D.lang === "zh" ? "② 显微组织演变" : "② Microstructure Evolution");
+
+      // 圆形视窗：留出标题栏和边距
+      var pad = 12, titleH = 26;
+      var vw = rect.w - pad * 2, vh = rect.h - titleH - pad * 2;
+      if (vw < 30 || vh < 30) { ctx.restore(); return; }
+      var vx = rect.x + pad, vy = rect.y + titleH + pad;
+      var cx = vx + vw / 2, cy = vy + vh / 2;
+      var Rr = Math.min(vw, vh) / 2 - 4;
+
+      var fr = fractions(curC0, curT);
+      var reg = fr.region;
+
+      // 圆形 clip
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, Rr, 0, Math.PI * 2); ctx.clip();
+
+      // 视窗底色（γ 基体琥珀渐变，固态相会被晶粒覆盖）
+      var bg = ctx.createRadialGradient(cx, cy, Rr * 0.15, cx, cy, Rr);
+      bg.addColorStop(0, shadeColor(scheme.microG, 1.25));
+      bg.addColorStop(1, shadeColor(scheme.microG, 0.55));
+      ctx.fillStyle = bg; ctx.fillRect(cx - Rr, cy - Rr, Rr * 2, Rr * 2);
+
+      if (reg === "G") {
+        drawSinglePhase(cx, cy, Rr, scheme.microG);
+      } else if (reg === "alpha") {
+        drawSinglePhase(cx, cy, Rr, scheme.microA);
+      } else if (reg === "beta") {
+        drawSinglePhase(cx, cy, Rr, scheme.microB);
+      } else if (reg === "aG") {
+        // γ 基体 + 残留 α（α 是包析反应的反应物，未完全消耗）
+        drawSinglePhase(cx, cy, Rr, scheme.microG);
+        drawResidualPhase(cx, cy, Rr, fr.phase.alpha, scheme.microA);
+      } else if (reg === "bG") {
+        drawSinglePhase(cx, cy, Rr, scheme.microG);
+        drawResidualPhase(cx, cy, Rr, fr.phase.beta, scheme.microB);
+      } else if (reg === "ab") {
+        // T>T_P 的 α+β 两相区（包析尚未发生）：α、β 双相多晶体
+        drawTwoPhaseSolid(cx, cy, Rr, fr);
+      }
+
+      drawEtchNoise(cx, cy, Rr);
+
+      // 暗角（金相视场四周自然压暗）
+      var vg = ctx.createRadialGradient(cx, cy, Rr * 0.55, cx, cy, Rr);
+      vg.addColorStop(0, "rgba(0,0,0,0)");
+      vg.addColorStop(1, scheme.vignette);
+      ctx.fillStyle = vg; ctx.fillRect(cx - Rr, cy - Rr, Rr * 2, Rr * 2);
+      ctx.restore();
+
+      // 镜圈（双环，模拟金相显微镜目镜）
+      ctx.save();
+      ctx.strokeStyle = scheme.ring; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx, cy, Rr + 1.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 0.45; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(cx, cy, Rr + 5.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      // 组织标签胶囊
+      var info = stageInfo(reg);
+      var txt = info[0] + "  ·  " + info[1];
+      ctx.save();
+      ctx.font = 'bold 11.5px -apple-system, sans-serif';
+      var tw = ctx.measureText(txt).width;
+      var pw = tw + 28, ph = 23;
+      var px0 = cx - pw / 2, py0 = cy + Rr - ph / 2 - 13;
+      roundRect(px0, py0, pw, ph, 11.5);
+      ctx.fillStyle = scheme.capBg; ctx.fill();
+      ctx.strokeStyle = scheme.panelBorder; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = scheme.capText; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(txt, cx, py0 + ph / 2);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function u2sx(cx, Rr, u) { return cx + (Array.isArray(u) ? u[0] : u.x) * Rr; }
+    function u2sy(cy, Rr, u) { return cy + (Array.isArray(u) ? u[1] : u.y) * Rr; }
+    function traceCell(cell, cx, cy, Rr) {
+      var gap = 0.018 * Rr;
+      var sx = u2sx(cx, Rr, cell.seed), sy = u2sy(cy, Rr, cell.seed);
+      var p = cell.poly;
+      ctx.beginPath();
+      for (var i = 0; i < p.length; i++) {
+        var vx = u2sx(cx, Rr, p[i]), vy = u2sy(cy, Rr, p[i]);
+        var dx = vx - sx, dy = vy - sy, d = Math.hypot(dx, dy) || 1;
+        vx -= dx / d * gap; vy -= dy / d * gap;
+        if (i === 0) ctx.moveTo(vx, vy); else ctx.lineTo(vx, vy);
+      }
+      ctx.closePath();
+    }
+
+    // γ 基体中残留 α/β（包析反应未完全消耗的反应物，呈被 γ 包裹的孤岛）
+    function drawResidualPhase(cx, cy, Rr, frac, col) {
+      if (frac <= 0.002) return;
+      var cells = getVoronoi(curC0);
+      var inner = cells.filter(function (c) { return Math.hypot(c.seed.x, c.seed.y) < 0.95; });
+      if (inner.length === 0) inner = cells;
+      // 按目标分数 frac 选择前若干颗晶粒作为残留相
+      var n = Math.max(1, Math.round(inner.length * frac));
+      inner.sort(function (a, b) { return a.seed.j - b.seed.j; });
+      for (var i = 0; i < n && i < inner.length; i++) {
+        fillGrainShrunk(inner[i], cx, cy, Rr, col, 0.92, 0.18);
+      }
+    }
+
+    // T>T_P 的 α+β 两相区：双相多晶体
+    function drawTwoPhaseSolid(cx, cy, Rr, fr) {
+      var cells = getVoronoi(curC0);
+      var inner = cells.filter(function (c) { return Math.hypot(c.seed.x, c.seed.y) < 0.95; });
+      if (inner.length === 0) inner = cells;
+      // 按 α 分数划分：j 小的是 α，j 大的是 β
+      inner.sort(function (a, b) { return a.seed.j - b.seed.j; });
+      var nA = Math.round(inner.length * fr.phase.alpha);
+      inner.forEach(function (cell, idx) {
+        var col = idx < nA ? scheme.microA : scheme.microB;
+        fillGrain(cell, cx, cy, Rr, col, 0.6);
+      });
+      drawGrainBoundaries(inner, cx, cy, Rr);
+    }
+
+    function drawSinglePhase(cx, cy, Rr, col) {
+      var cells = getVoronoi(curC0);
+      var inner = cells.filter(function (c) { return Math.hypot(c.seed.x, c.seed.y) < 0.95; });
+      if (inner.length === 0) inner = cells;
+      inner.forEach(function (cell) { fillGrain(cell, cx, cy, Rr, col, 0.55); });
+      drawGrainBoundaries(inner, cx, cy, Rr);
+    }
+
+        function fillGrain(cell, cx, cy, Rr, col, alpha) {
+      traceCell(cell, cx, cy, Rr);
+      ctx.save();
+      ctx.clip();
+      // 取向衬度：用晶粒取向角调制亮度，相邻晶粒明暗有别
+      var shade = 0.78 + 0.24 * (0.5 + 0.5 * Math.cos(cell.seed.orient * 2));
+      var c = shadeColor(col, shade);
+      var gr = ctx.createLinearGradient(cx - Rr, cy - Rr, cx + Rr * 0.7, cy + Rr * 0.85);
+      gr.addColorStop(0, withAlpha(shadeColor(c, 1.14), Math.min(1, alpha)));
+      gr.addColorStop(1, withAlpha(shadeColor(c, 0.78), alpha * 0.9));
+      ctx.fillStyle = gr; ctx.fillRect(cx - Rr, cy - Rr, Rr * 2, Rr * 2);
+      ctx.restore();
+    }
+    function fillGrainShrunk(cell, cx, cy, Rr, col, alpha, shrinkR) {
+      var sx = u2sx(cx, Rr, cell.seed), sy = u2sy(cy, Rr, cell.seed);
+      var p = cell.poly;
+      var maxD = 0;
+      for (var i = 0; i < p.length; i++) {
+        var d = Math.hypot(p[i][0] - cell.seed.x, p[i][1] - cell.seed.y);
+        if (d > maxD) maxD = d;
+      }
+      var coreR = Math.max(2, maxD * Rr * (1 - shrinkR));
+      ctx.save();
+      ctx.beginPath(); ctx.arc(sx, sy, coreR, 0, Math.PI * 2); ctx.clip();
+      var shade = 0.85 + 0.15 * (0.5 + 0.5 * Math.cos(cell.seed.orient * 2));
+      var c = shadeColor(col, shade);
+      var gr = ctx.createRadialGradient(sx - Rr * 0.06, sy - Rr * 0.06, Rr * 0.03, sx, sy, Rr * 0.5);
+      gr.addColorStop(0, withAlpha(c, Math.min(1, alpha + 0.08)));
+      gr.addColorStop(1, withAlpha(c, alpha * 0.78));
+      ctx.fillStyle = gr; ctx.fillRect(cx - Rr, cy - Rr, Rr * 2, Rr * 2);
+      ctx.restore();
+    }
+
+    function drawGrainBoundaries(cells, cx, cy, Rr) {
+      ctx.save();
+      ctx.strokeStyle = scheme.grainBoundary; ctx.lineWidth = 1.6;
+      ctx.lineJoin = "round"; ctx.lineCap = "round";
+      cells.forEach(function (cell) {
+        traceCell(cell, cx, cy, Rr);
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+    function shadeColor(hex, factor) {
+      var h = hex.replace("#", "");
+      if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+      var r = Math.round(parseInt(h.substr(0, 2), 16) * factor);
+      var g = Math.round(parseInt(h.substr(2, 2), 16) * factor);
+      var b = Math.round(parseInt(h.substr(4, 2), 16) * factor);
+      r = Math.max(0, Math.min(255, r)); g = Math.max(0, Math.min(255, g)); b = Math.max(0, Math.min(255, b));
+      return "#" + (r < 16 ? "0" : "") + r.toString(16) + (g < 16 ? "0" : "") + g.toString(16) + (b < 16 ? "0" : "") + b.toString(16);
+    }
+    var noiseStore = { key: -999, dots: [] };
+    function drawEtchNoise(cx, cy, Rr) {
+      var key = Math.round(Rr);
+      if (noiseStore.key !== key) {
+        noiseStore.key = key;
+        var rng = mulberry32(key * 131 + 17);
+        var dots = [];
+        var n = Math.round(Rr * Rr * 0.18);
+        for (var i = 0; i < n; i++) {
+          var a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 0.98;
+          dots.push([Math.cos(a) * r, Math.sin(a) * r, rng()]);
+        }
+        noiseStore.dots = dots;
+      }
+      ctx.save();
+      var dots = noiseStore.dots;
+      for (var i = 0; i < dots.length; i++) {
+        var d = dots[i];
+        ctx.fillStyle = d[2] > 0.5 ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.06)";
+        ctx.fillRect(cx + d[0] * Rr, cy + d[1] * Rr, 1, 1);
+      }
+      ctx.restore();
+    }
+    function withAlpha(hex, a) {
+      var h = hex.replace("#", "");
+      if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+      var r = parseInt(h.substr(0, 2), 16), g = parseInt(h.substr(2, 2), 16), b = parseInt(h.substr(4, 2), 16);
+      return "rgba(" + r + "," + g + "," + b + "," + a + ")";
+    }
+
+    // ---------- ③ 杠杆定理条 ----------
+        function drawLever() {
+      var rect = R.lv; if (!rect) return;
+      ctx.save();
+      panelFrame(rect, MSE3D.lang === "zh" ? "③ 杠杆定理" : "③ Lever Rule");
+
+      var fr = fractions(curC0, curT);
+      var usable = (fr.tieLc !== null && fr.tieRc !== null);
+
+      var barX = rect.x + 26, barW = rect.w - 52;
+      var barY = rect.y + rect.h / 2 + 8, barH = 22;
+
+      if (!usable) {
+        ctx.fillStyle = scheme.textSub; ctx.font = '13px -apple-system, sans-serif';
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(MSE3D.lang === "zh" ? "单相区：无需杠杆" : "Single phase: no lever",
+          rect.x + rect.w / 2, rect.y + rect.h / 2 + 6);
+        ctx.restore(); return;
+      }
+
+      var cL = fr.tieLc, cR = fr.tieRc, c0 = curC0;
+      function mapX(c) { return barX + (c - cL) / (cR - cL) * barW; }
+      var xFulcrum = mapX(c0);
+
+      // 杠杆法则约定：支点左侧力臂的长度 ∝ 右侧端相的分数，
+      // 因此左段标注/着色的应是“右端相”，右段是“左端相”。
+      var leftFrac, rightFrac, leftCol, rightCol, leftName, rightName;
+      if (fr.region === "aG") { leftFrac = fr.phase.G; rightFrac = fr.phase.alpha; leftCol = scheme.levG; rightCol = scheme.levA; leftName = phaseName("G"); rightName = phaseName("alpha"); }
+      else if (fr.region === "bG") { leftFrac = fr.phase.beta; rightFrac = fr.phase.G; leftCol = scheme.levB; rightCol = scheme.levG; leftName = phaseName("beta"); rightName = phaseName("G"); }
+      else { leftFrac = fr.phase.beta; rightFrac = fr.phase.alpha; leftCol = scheme.levB; rightCol = scheme.levA; leftName = phaseName("beta"); rightName = phaseName("alpha"); }
+
+      // 轨道
+      ctx.fillStyle = scheme.levTrack;
+      roundRect(barX, barY, barW, barH, 9); ctx.fill();
+      // 左段（实色 → 内发光）
+      var gL = ctx.createLinearGradient(barX, 0, xFulcrum, 0);
+      gL.addColorStop(0, withAlpha(leftCol, 0.95));
+      gL.addColorStop(1, withAlpha(leftCol, 0.65));
+      ctx.fillStyle = gL;
+      roundRect(barX, barY, Math.max(2, xFulcrum - barX), barH, 9); ctx.fill();
+      // 右段
+      var gR = ctx.createLinearGradient(xFulcrum, 0, barX + barW, 0);
+      gR.addColorStop(0, withAlpha(rightCol, 0.65));
+      gR.addColorStop(1, withAlpha(rightCol, 0.95));
+      ctx.fillStyle = gR;
+      roundRect(xFulcrum, barY, Math.max(2, barX + barW - xFulcrum), barH, 9); ctx.fill();
+
+      // 端点节点
+      ctx.fillStyle = scheme.textMain;
+      [barX, barX + barW].forEach(function (xx) {
+        ctx.beginPath(); ctx.arc(xx, barY + barH / 2, 4.5, 0, Math.PI * 2); ctx.fill();
+      });
+      // 支点（倒三角，发光）
+      ctx.save();
+      ctx.fillStyle = scheme.statePt; ctx.shadowColor = scheme.statePt; ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.moveTo(xFulcrum, barY - 3); ctx.lineTo(xFulcrum - 7, barY - 15); ctx.lineTo(xFulcrum + 7, barY - 15);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+
+      // 端点成分标注
+      ctx.fillStyle = scheme.textMain; ctx.font = 'italic 12.5px "Times New Roman"';
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(cL.toFixed(1), barX, barY + barH + 6);
+      ctx.fillText(cR.toFixed(1), barX + barW, barY + barH + 6);
+
+      // 分数标注（棒内，带阴影保证对比度）
+      ctx.save();
+      ctx.font = 'bold 12px -apple-system, sans-serif';
+      ctx.textBaseline = "middle";
+      ctx.shadowColor = "rgba(0,0,0,0.65)"; ctx.shadowBlur = 3;
+      if (xFulcrum - barX > 30) {
+        ctx.textAlign = "center"; ctx.fillStyle = "#fff";
+        ctx.fillText((leftFrac * 100).toFixed(0) + "%", (barX + xFulcrum) / 2, barY + barH / 2);
+      }
+      if (barX + barW - xFulcrum > 30) {
+        ctx.textAlign = "center"; ctx.fillStyle = "#fff";
+        ctx.fillText((rightFrac * 100).toFixed(0) + "%", (xFulcrum + barX + barW) / 2, barY + barH / 2);
+      }
+      ctx.restore();
+
+      // 相名标注
+      ctx.fillStyle = scheme.textSub; ctx.font = 'bold 11px -apple-system, sans-serif';
+      ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+      if (xFulcrum - barX > 22) ctx.fillText(leftName, (barX + xFulcrum) / 2, barY - 18);
+      if (barX + barW - xFulcrum > 22) ctx.fillText(rightName, (xFulcrum + barX + barW) / 2, barY - 18);
+
+      ctx.restore();
+    }
+    function roundRect(x, y, w, h, r) {
+      r = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+    }
+    function roundRect2(x, y, off, w, h, r) {
+      var sx = x + off;
+      roundRect(sx, y, w, h, r);
+    }
+    function leftIsWhich(fr) {
+      if (fr.region === "bG") return "G";
+      return "alpha";
+    }
+    function rightIsWhich(fr) {
+      if (fr.region === "aG") return "G";
+      return "beta";
+    }
+    function phaseName(p) {
+      if (p === "alpha") return "α";
+      if (p === "beta") return "β";
+      return "γ";
+    }
+
+    // ---------- 状态栏更新 ----------
+    function refreshMathJax() {
+      if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise().catch(function (e) { console.log("MathJax error:", e); });
+    }
+    function stageInfo(reg) {
+      var zh = {
+        G: ["γ 单相", "γ"], alpha: ["α 单相", "α"], beta: ["β 单相", "β"],
+        aG: ["α+γ 两相", "α + γ"], bG: ["γ+β 两相", "γ + β"], ab: ["α+β 两相", "α + β"]
+      };
+      var en = {
+        G: ["γ single phase", "γ"], alpha: ["α single phase", "α"], beta: ["β single phase", "β"],
+        aG: ["α + γ two-phase", "α + γ"], bG: ["γ + β two-phase", "γ + β"], ab: ["α + β two-phase", "α + β"]
+      };
+      var d = (MSE3D.lang === "zh") ? zh : en;
+      return d[reg] || d.G;
+    }
+    function lightUpdate() {
+      var sT = document.getElementById("s-T");
+      if (sT) sT.textContent = Math.round(Tnow);
+    }
+
+    function updateStatus() {
+      var fr = fractions(C0, Tnow);
+      var info = stageInfo(fr.region);
+      document.getElementById("s-stage").innerHTML = info[0];
+      document.getElementById("s-badge").innerHTML = info[1];
+      document.getElementById("s-T").innerHTML = Math.round(Tnow);
+      document.getElementById("s-C0").innerHTML = C0.toFixed(1);
+
+      var tieEl = document.getElementById("s-tie");
+      if (fr.tieLc !== null) {
+        var lk = leftIsWhich(fr), rk = rightIsWhich(fr);
+        tieEl.innerHTML = "\\(" + ph(lk) + "=" + fr.tieLc.toFixed(1) + "\\%,\\;" + ph(rk) + "=" + fr.tieRc.toFixed(1) + "\\%\\)";
+      } else {
+        tieEl.innerHTML = MSE3D.lang === "zh" ? "单相，无结线" : "single phase";
+      }
+
+      var p = fr.phase;
+      var phParts = [];
+      if (p.alpha > 0.001) phParts.push("\\(f_\\alpha=" + pct(p.alpha) + "\\)");
+      if (p.beta > 0.001) phParts.push("\\(f_\\beta=" + pct(p.beta) + "\\)");
+      if (p.G > 0.001) phParts.push("\\(f_\\gamma=" + pct(p.G) + "\\)");
+      document.getElementById("s-phase").innerHTML = phParts.join("， ") || "—";
+
+      // 组成物：T>T_P 的 α+β 区即将发生包析；T<T_P 的 γ 区为包析产物（含残留 α/β）
+      var constEl = document.getElementById("s-const");
+      if (fr.region === "ab") {
+        constEl.innerHTML = (MSE3D.lang === "zh") ? ("α " + pct(fr.phase.alpha) + " | β " + pct(fr.phase.beta)) : ("α " + pct(fr.phase.alpha) + " | β " + pct(fr.phase.beta));
+      } else if (fr.region === "aG" || fr.region === "bG") {
+        var resSym = (fr.region === "aG") ? "α" : "β";
+        var resF = (fr.region === "aG") ? fr.phase.alpha : fr.phase.beta;
+        var resLab = (MSE3D.lang === "zh") ? ("残留 " + resSym) : ("residual " + resSym);
+        var gLab = (MSE3D.lang === "zh") ? "γ 包析产物" : "γ peritectoid";
+        constEl.innerHTML = resLab + " " + pct(resF) + " | " + gLab + " " + pct(fr.phase.G);
+      } else {
+        constEl.innerHTML = MSE3D.lang === "zh" ? "单相" : "single phase";
+      }
+
+      document.getElementById("s-desc").innerHTML = desc(fr);
+
+      var tc = "var(--c-gamma)";
+      if (fr.region === "aG" || fr.region === "bG") tc = "var(--c-solv)";
+      else if (fr.region === "ab") tc = "var(--c-eut)";
+      else if (fr.region === "alpha") tc = "var(--c-alpha)";
+      else if (fr.region === "beta") tc = "var(--c-beta)";
+      document.documentElement.style.setProperty("--theme-color", tc);
+      window.updatePanelBorder && window.updatePanelBorder();
+
+      refreshMathJax();
+    }
+    function ph(x) {
+      if (x === "alpha") return "C_\\alpha";
+      if (x === "beta") return "C_\\beta";
+      return "C_\\gamma";
+    }
+    function pct(x) { return (x * 100).toFixed(1) + "\\%"; }
+    function desc(fr) {
+      var zh = {
+        G: "合金为包析产物 γ 单相。成分位于 γ 单相区内。",
+        alpha: "α 单相固溶体。成分位于 α 单相区内。",
+        beta: "β 单相固溶体。成分位于 β 单相区内。",
+        aG: "包析反应未完全消耗 α：γ 基体中残留少量 α 晶粒。",
+        bG: "包析反应未完全消耗 β：γ 基体中残留少量 β 晶粒。",
+        ab: "T 高于包析温度：α + β 两相共存，尚未发生包析反应。"
+      };
+      var en = {
+        G: "Single-phase γ (peritectoid product). Composition lies in the γ single-phase field.",
+        alpha: "Single-phase α solid solution.",
+        beta: "Single-phase β solid solution.",
+        aG: "Peritectoid reaction incomplete: residual α grains embedded in γ matrix.",
+        bG: "Peritectoid reaction incomplete: residual β grains embedded in γ matrix.",
+        ab: "Above peritectoid temperature: α + β coexist, reaction has not yet occurred."
+      };
+      return (MSE3D.lang === "zh" ? zh : en)[fr.region];
+    }
+
+    function updateTranslations() {
+      var e = LANG[MSE3D.lang];
+      var loading = document.getElementById("loading");
+      if (loading) loading.innerHTML = e.loading;
+      document.getElementById("t-title").innerHTML = e.title;
+      
+      document.getElementById("t-status").innerHTML = e.status;
+      document.getElementById("k-T").innerHTML = e.kT;
+      document.getElementById("k-C0").innerHTML = e.kC0;
+      document.getElementById("k-tie").innerHTML = e.kTie;
+      document.getElementById("k-phase").innerHTML = e.kPhase;
+      document.getElementById("k-const").innerHTML = e.kConst;
+      document.getElementById("t-leg-a").innerHTML = e.legA;
+      document.getElementById("t-leg-b").innerHTML = e.legB;
+      document.getElementById("t-leg-g").innerHTML = e.legG;
+      document.getElementById("t-leg-p").innerHTML = e.legP;
+      document.getElementById("l-comp").innerHTML = e.lComp;
+      document.getElementById("l-temp").innerHTML = e.lTemp;
+      document.getElementById("mtab-pd").innerHTML = e.tabPd;
+      document.getElementById("mtab-ms").innerHTML = e.tabMs;
+      document.getElementById("mtab-lv").innerHTML = e.tabLv;
+      document.getElementById("t-cool").innerHTML = autoCool ? "&#10074;&#10074;" : "&#9654;";
+      updateStatus();
+    }
+
+    var LANG = {
+      zh: { loading: "固态相变计算中...", title: "二元包析相图与组织演变",status: "当前状态", kT: "温度", kC0: "成分", kTie: "结线端", kPhase: "相分数", kConst: "组成物",
+        legA: "α 相", legB: "β 相", legG: "γ 相", legP: "包析点 P",
+        lComp: "成分 C₀ (wt% B)：", lTemp: "温度 T (°C)：", tabPd: "相图", tabMs: "组织", tabLv: "杠杆" },
+      en: { loading: "Computing solid-state equilibrium...", title: "Binary Peritectoid Phase Diagram",status: "Current State", kT: "Temp.", kC0: "Comp.", kTie: "Tie ends", kPhase: "Phase frac.", kConst: "Constituents",
+        legA: "α phase", legB: "β phase", legG: "γ phase", legP: "Peritectoid P",
+        lComp: "Composition C₀ (wt% B):", lTemp: "Temperature T (°C):", tabPd: "Diagram", tabMs: "Micro.", tabLv: "Lever" }
+    };
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      var tc = document.documentElement.style.getPropertyValue("--theme-color") || "var(--text-sub)";
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = tc; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = tc; panel.style.borderLeftColor = "var(--panel-border)"; }
+    };
+    window.addEventListener("resize", window.updatePanelBorder);
+
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function (theme) {
+      scheme = (theme === "light") ? SCHEME_LIGHT : SCHEME_DARK;
+      window.updatePanelBorder();
+      refreshMathJax();
+    };
+
+    // ---------- 控件 ----------
+    var sliderC = document.getElementById("slider-c");
+    var sliderT = document.getElementById("slider-t");
+    var valC = document.getElementById("val-c");
+    var valT = document.getElementById("val-t");
+
+    sliderC.addEventListener("input", function () {
+      C0 = parseFloat(sliderC.value);
+      valC.innerText = C0.toFixed(1);
+      stopCool();
+      updateStatus();
+    });
+    sliderT.addEventListener("input", function () {
+      Tnow = parseFloat(sliderT.value);
+      valT.innerText = Math.round(Tnow);
+      stopCool();
+      updateStatus();
+    });
+
+    function stopCool() {
+      autoCool = false;
+      var b = document.getElementById("btn-cool");
+      if (b) { b.classList.remove("on"); document.getElementById("t-cool").innerHTML = "&#9654;"; }
+    }
+    window.setMobileTab = function (tab) {
+      MSE3D.vibrate(10);
+      mobileTab = tab;
+      document.querySelectorAll(".mtab").forEach(function (t) { t.classList.remove("active"); });
+      var el = document.getElementById("mtab-" + tab);
+      if (el) el.classList.add("active");
+      handleResize();
+    };
+    window.toggleCool = function () {
+      MSE3D.vibrate(12);
+      autoCool = !autoCool;
+      var b = document.getElementById("btn-cool");
+      b.classList.toggle("on", autoCool);
+      document.getElementById("t-cool").innerHTML = autoCool ? "&#10074;&#10074;" : "&#9654;";
+    };
+
+    // ---------- 相图区指针交互 ----------
+    var dragging = false;
+    function ptInPlot(x, y) {
+      return plot && x >= plot.x && x <= plot.x + plot.w && y >= plot.y && y <= plot.y + plot.h;
+    }
+    function applyPointer(e) {
+      if (!plot) return;
+      var rect = canvas.getBoundingClientRect();
+      var x = (e.clientX - rect.left), y = (e.clientY - rect.top);
+      if (!ptInPlot(x, y)) return;
+      var c = Math.max(0, Math.min(100, invPx(x)));
+      var t = Math.max(PD.Tmin, Math.min(PD.Tmax, invPy(y)));
+      C0 = Math.round(c * 2) / 2; Tnow = Math.round(t);
+      sliderC.value = C0; valC.innerText = C0.toFixed(1);
+      sliderT.value = Tnow; valT.innerText = Math.round(Tnow);
+      stopCool();
+      updateStatus();
+    }
+    canvas.addEventListener("pointerdown", function (e) {
+      var rect = canvas.getBoundingClientRect();
+      if (ptInPlot(e.clientX - rect.left, e.clientY - rect.top)) { dragging = true; applyPointer(e); canvas.setPointerCapture(e.pointerId); }
+    });
+    canvas.addEventListener("pointermove", function (e) { if (dragging) applyPointer(e); });
+    canvas.addEventListener("pointerup", function (e) { dragging = false; });
+    canvas.addEventListener("pointercancel", function () { dragging = false; });
+
+    // ---------- 主渲染循环 ----------
+    var drawErrCount = 0;
+    function renderLoop(ts) {
+      if (!isFinite(ts)) ts = lastTs ? lastTs + 16 : performance.now();
+      var dt = lastTs ? (ts - lastTs) / 1000 : 0; lastTs = ts;
+      dt = isFinite(dt) ? Math.max(0, Math.min(dt, 0.05)) : 0;
+      animClock += dt;
+
+      if (autoCool) {
+        Tnow -= 55 * dt;
+        if (Tnow < PD.Tmin) Tnow = PD.Tmax;
+        sliderT.value = Tnow; valT.innerText = Math.round(Tnow);
+        lightUpdate();
+        lastFullUpd += dt;
+        if (lastFullUpd > 0.18) { updateStatus(); lastFullUpd = 0; }
+      }
+
+      curC0 += (C0 - curC0) * 0.2;
+      curT += (Tnow - curT) * 0.2;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      try {
+        if (isMobile) {
+          if (mobileTab === "pd" && plot) drawPhaseDiagram();
+          else if (mobileTab === "ms") drawMicrostructure();
+          else if (mobileTab === "lv") drawLever();
+        } else {
+          if (plot) { drawPhaseDiagram(); drawMicrostructure(); drawLever(); }
+        }
+      } catch (drawErr) {
+        drawErrCount++;
+        if (drawErrCount <= 3) console.error("[phase_diagram_peritectoid] 渲染异常:", drawErr);
+        if (drawErrCount === 1) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = "#ff0054"; ctx.font = "13px monospace"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+          ctx.fillText("渲染异常: " + (drawErr.message || drawErr), 20, 20);
+        }
+      }
+      requestAnimationFrame(renderLoop);
+    }
+
+    // ---------- 启动 ----------
+    try {
+      handleResize();
+      window.dispatchEvent(new Event("resize"));
+      updateStatus();
+      requestAnimationFrame(renderLoop);
+      setTimeout(function () {
+        var loading = document.getElementById("loading");
+        if (loading) { loading.style.opacity = "0"; setTimeout(function () { loading.remove(); }, 600); }
+      }, 300);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[phase_diagram_peritectoid] 启动失败:", initErr);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+
+.mol-page{color:var(--text)}
+.mol-content,.mol-workspace,.mol-stage-section,.mol-operations{min-width:0}
+.mol-index{border:1px solid var(--line);background:var(--surface-0);border-radius:8px}
+.mol-index-head{display:flex;align-items:center;justify-content:space-between}
+.mol-list button{cursor:pointer;border:1px solid transparent;background:transparent;color:var(--text);text-align:left;border-radius:6px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mol-list button b{font-weight:540}
+.mol-list button span{font:italic 14px Georgia,serif;color:var(--muted);white-space:nowrap}
+.mol-list button:hover,.mol-list button:focus-visible{border-color:var(--line-strong);background:var(--surface-2)}
+.mol-list button.active{border-color:var(--direct,var(--accent));background:var(--surface-2);font-weight:650}
+.mol-pointgroup{font-family:Georgia,serif;font-style:italic;font-weight:650;white-space:nowrap}
+.mol-minibtn{cursor:pointer;color:var(--text);border:1px solid var(--line);border-radius:6px;background:var(--surface-1)}
+.mol-minibtn:hover{background:var(--surface-2)}
+.mol-checkbox{display:flex;align-items:center;cursor:pointer}
+.mol-checkbox input{accent-color:var(--direct,var(--accent));cursor:pointer}
+.mol-permutation{overflow-wrap:anywhere}
+.mol-permutation strong{font-weight:650}
+.mol-permutation small{display:block}
+.mol-operator-matrix{display:flex;align-items:center;justify-content:center}
+.mol-operator-matrix mjx-container{max-width:none}
+#mol-error:not(:empty){padding:20px;color:var(--text);font-size:16px}
+.mol-three-surface{display:none;position:relative;overflow:hidden}
+.mol-three-surface.ready{display:block}
+.mol-three-surface canvas{cursor:grab;touch-action:none}
+.mol-three-surface canvas:active{cursor:grabbing}
+.mol-stage{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mol-stage.dragging{cursor:grabbing}
+.mol-stage.mol-fallback-hidden{display:none!important}
+.mol-stage [data-atom-id]{cursor:crosshair}
+.mol-stage [data-bond-id]{cursor:pointer}
+.mol-stage path,.mol-stage circle:not([data-atom-id]),.mol-stage .mol-action-guide{pointer-events:none}
+.mol-stage .mol-axis{stroke:#90a7b8;stroke-opacity:.25;stroke-width:1.2;stroke-dasharray:4 5}
+.mol-stage .mol-moving-atom{stroke:#223447;stroke-opacity:.35;stroke-width:.85;filter:none}
+.mol-stage .mol-action-chip{fill:var(--ui-scene-text,#f1f5f8);font-size:14px;font-weight:550;paint-order:stroke;stroke:#132330;stroke-width:4px}
+.mol-stage .mol-action-axis{stroke:#b58b55;stroke-width:1.8;stroke-dasharray:6 6;opacity:.65}
+.mol-stage .mol-action-plane{fill:#6eadd5;fill-opacity:.055;stroke:#6eadd5;stroke-opacity:.33;stroke-width:1}
+.mol-stage .mol-action-probe{fill:none;stroke:#d9a45d;stroke-width:2;opacity:.8}
+.mol-stage .mol-action-probe-head{fill:#d9a45d;stroke:none;opacity:.9}
+.mol-stage .mol-action-normal-inset{opacity:.9}
+.mol-stage .mol-moving-structure{pointer-events:none}
+.mol-stage .mol-action-correspondence{fill:none;stroke:#c18d53;stroke-width:2;stroke-linecap:round;stroke-opacity:.86}
+.mol-stage .mol-action-correspondence-head{fill:#c18d53;opacity:.84}
+#mol-display-mode[aria-pressed=true]{color:var(--text);background:var(--surface-2);border-color:var(--direct,var(--accent))}

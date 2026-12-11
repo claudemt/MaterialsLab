@@ -1,0 +1,1249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "../../deps/three/three.module.min.js",
+    "three/addons/": "../../deps/three/addons/"
+  }
+}
+</script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<style>/* ========================================================
+       半径比与配位几何 · 模型专属样式（§4.7.1 鲍林第一规则）
+       语义色：阴离子=蓝、阳离子=红、配位多面体=琥珀、
+              松动缝隙=绿、反事实重叠=品红
+       ======================================================== */
+    :root {
+      --c-anion: #38bdf8;
+      --c-cation: #ff4d6d;
+      --c-poly: #fca311;
+      --c-gap: #34d399;
+      --c-over: #ff0054;
+      --chip-bg: rgba(255, 255, 255, 0.04);
+      --chip-border: rgba(255, 255, 255, 0.1);
+      --chip-text: var(--text-sub);
+      --alert-bg: rgba(255, 77, 109, 0.08);
+      --soft-bg: rgba(255, 255, 255, 0.045);
+    }
+.light-theme {
+      --c-anion: #0369a1;
+      --c-cation: #be123c;
+      --c-poly: #b45309;
+      --c-gap: #047857;
+      --c-over: #be185d;
+      --chip-bg: rgba(0, 0, 0, 0.06);
+      --chip-border: rgba(0, 0, 0, 0.12);
+      --chip-text: var(--text-sub);
+      --alert-bg: rgba(190, 18, 60, 0.09);
+      --soft-bg: rgba(0, 0, 0, 0.045);
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.goal {
+      font-size: 12.5px; line-height: 1.55; color: var(--text-sub);
+      background: var(--soft-bg); border-left: 3px solid var(--c-poly);
+      padding: 8px 10px; border-radius: var(--radius-sm);
+    }
+.goal b { color: var(--text-main); }
+.math-alert {
+      background: var(--alert-bg); border: 1px solid var(--c-cation); color: var(--text-main);
+      padding: 8px 12px; border-radius: var(--radius-sm); font-weight: 700; font-size: 17px;
+      font-family: var(--font-serif); font-style: italic; letter-spacing: 1px;
+      white-space: nowrap; text-align: center; width: 100%; box-sizing: border-box;
+      transition: all .3s;
+    }
+.math-alert.snapped { border-color: var(--c-poly); color: var(--c-poly);
+      background: rgba(252,163,17,.14); transform: scale(1.02); }
+/* 状态行：桌面端名称在上、徽标判语在下（右上角主题按钮正好压在面板第一行右侧，
+       并排会压住失稳时较长的判语）；手机端并成一行，见下方媒体查询 */
+    .stat-line { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.verdict { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800;
+      padding: 7px 10px; border-radius: var(--radius-sm); border: 1px solid var(--panel-border);
+      background: var(--soft-bg); }
+.verdict .badge { font-size: 12px; padding: 2px 8px; border-radius: 999px;
+      font-weight: 900; letter-spacing: .5px; flex-shrink: 0; }
+.verdict.ok .badge { background: rgba(52,211,153,.18); color: var(--c-gap); border: 1px solid var(--c-gap); }
+.verdict.bad .badge { background: rgba(255,0,84,.15); color: var(--c-over); border: 1px solid var(--c-over); }
+.kv-list { display: flex; flex-direction: column; gap: 0; }
+.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+      font-size: 12px; color: var(--text-sub); padding: 2px 0; }
+.kv .k { flex: 1; min-width: 0; }
+.kv .v { font-family: var(--font-mono); font-weight: 700; color: var(--text-main);
+      white-space: nowrap; font-size: 12.5px; }
+.kv .v.g { color: var(--c-gap); }
+.kv .v.r { color: var(--c-over); }
+.kv .v.a { color: var(--c-anion); }
+.divider { border-top: 1px dashed var(--panel-border); margin: 4px 0 2px; }
+.note { font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.note.cf { color: var(--c-over); }
+.legend-row { display: flex; flex-wrap: wrap; gap: 6px 12px; padding-top: 8px;
+      border-top: 1px dashed var(--panel-border); }
+#stage { grid-column: 1 / 2; grid-row: 1 / 4; display: flex; flex-direction: column;
+      gap: 10px; min-width: 0; min-height: 0; }
+#sec-canvas { z-index: 3; background: transparent; }
+#view-tag { position: absolute; left: 12px; top: 10px; z-index: 5; font-size: 12px;
+      font-weight: 700; letter-spacing: .5px; color: var(--text-muted);
+      background: var(--soft-bg); padding: 4px 9px; border-radius: 999px;
+      border: 1px solid var(--panel-border); pointer-events: none; }
+/* 数轴高度：指针 30 + 色带 18 + 四行标签 47 ≈ 100 内容 + 上下边框 2 = 102
+       （clientHeight 须 ≥ 100 才画代数式行；手机端两行标签 → 78） */
+    #axis-wrap { flex: 0 0 auto; height: 102px; border-radius: var(--radius-md);
+      border: 1px solid var(--panel-border); background: var(--canvas-bg);
+      position: relative; overflow: hidden; }
+#axis-canvas { display: block; width: 100%; height: 100%; max-width: 100%; }
+/* 滑块两行式：标签左、数值右一行，滑块整行 */
+    .ctrl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+      border-bottom: 2px solid var(--panel-border); padding-bottom: 5px; }
+.slider-group { display: flex; align-items: center; gap: 12px; }
+@keyframes pulseBad{ 0%,100% { box-shadow: 0 0 0 rgba(255,0,84,0); } 50% { box-shadow: 0 0 16px rgba(255,0,84,.45); } }.t-out { font-family: var(--font-mono); font-size: 12px; color: var(--text-sub);
+      background: var(--soft-bg); border: 1px solid var(--panel-border);
+      border-radius: var(--radius-sm); padding: 7px 9px; line-height: 1.6; }
+.t-out b { color: var(--text-main); }
+.t-out.quiz { color: var(--text-main); border-color: var(--c-poly); }
+/* 手机端：一列往下排、整页滚动（滚动由 theme.css 的 #app-layout {overflow-y:auto}
+提供），
+       块顺序 页眉 → 画布(3D + 数轴) → 控件 → 状态面板（状态面板由 theme.js 挪到最后）。
+       不给任何块写 max-height + 内滚动。 */
+    @media (max-width: 768px) {
+      #app-layout {
+        display: flex; flex-direction: column; gap: 8px;
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          calc(max(8px, env(safe-area-inset-bottom)) + 12px)
+          max(8px, env(safe-area-inset-left));
+      }
+      #header { padding: 10px 55px 10px 12px; border-radius: var(--radius-md); flex-shrink: 0; }
+      h1 { font-size: 16px; }
+      p.subtitle { font-size: 12px; }
+      #status-panel { padding: 10px 12px; border-radius: var(--radius-md); flex-shrink: 0;
+        border-top: 1px solid var(--panel-border); border-left: 4px solid var(--c-cation);
+        max-height: none; overflow: visible; }
+      .math-alert { font-size: 15px; padding: 6px 8px; }
+      #status-panel .mp-more > .math-alert.mp-fold { font-size: 15px; }
+      /* 状态行在手机上不要框：名称 + 徽标 + 判语一行（窄了就换行） */
+      .stat-line { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+      .stat-line .verdict { flex: 1 1 auto; min-width: 0; padding: 0; border: 0; background: none; }
+      /* 主滑块一行：滑块左、数值右（「半径比 ρ」标签在手机上省掉，数轴指针与图例已标 ρ）；
+         坍缩/剖面两个按钮占第二行 */
+      #row-rho { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 10px; }
+      #row-rho > .ctrl-head { grid-column: 2; grid-row: 1; border: 0; padding: 0; }
+      #row-rho > .ctrl-head .ctrl-label { display: none; }
+      #row-rho > input[type=range] { grid-column: 1; grid-row: 1; width: 100%; }
+      #row-rho > .chip-group { grid-column: 1 / -1; }
+      /* 预置三个化学式一眼可认，手机上不单占一行标签 */
+      #l-pre { display: none; }
+      /* 两块画布各自撑满宽度；三维画布至少 52vh（theme.css 给的 46vh 是底线），数轴 78px */
+      #stage { flex: 0 0 auto; min-height: 0; width: 100%; }
+      #stage #graph-wrapper { min-height: 52vh; width: 100%; }
+      #graph-wrapper canvas { touch-action: none; }
+      #stage #axis-wrap { height: 78px; width: 100%; }
+      #controls-bottom { padding: 10px 12px; gap: 8px; border-radius: var(--radius-md);
+        flex-shrink: 0; max-height: none; overflow: visible; }
+      .ctrl-label { font-size: 12px; }
+      .chip { font-size: 12px; }
+      /* 预置：外面 3 个、「更多参数」里 5 个，手机端都是三列（一行 ≤3 个） */
+      #preset-group, #preset-group2 { grid-template-columns: repeat(3, 1fr); }
+      .chip-group.g6 { gap: 5px; }
+    }
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">引擎启动中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">半径比与配位几何</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      
+      <div class="stat-line">
+        <div class="status-title" id="t-status">临界半径比</div>
+        <div class="verdict" id="verdict-box">
+          <span class="badge" id="v-badge">可相切</span>
+          <span id="v-verdict">阳离子撑开阴离子</span>
+        </div>
+      </div>
+
+      <div class="kv-list">
+        <div class="kv"><span class="k" id="k-pred">几何分区</span><span class="v" id="v-pred">CN = 6</span></div>
+        <div class="kv"><span class="k" id="k-lock">锁定 CN</span><span class="v" id="v-lock">CN = 6（八面体间隙）</span></div>
+        <div class="kv"><span class="k" id="k-rat">松动缝隙 \(\Delta\)</span><span class="v g" id="v-rat">0（阳阴相切）</span></div>
+      </div>
+
+      <div class="legend-row">
+        <div class="legend-item"><div class="dot" style="background:var(--c-anion)"></div><span id="t-leg-an">阴离子 r<sub>−</sub>=1</span></div>
+        <div class="legend-item"><div class="dot" style="background:var(--c-cation)"></div><span id="t-leg-ca">阳离子 r<sub>+</sub>\(=\rho\)</span></div>
+        <div class="legend-item"><div class="dot" style="background:var(--c-poly)"></div><span id="t-leg-poly">配位多面体</span></div>
+        <div class="legend-item"><div class="dot" style="background:var(--c-gap)"></div><span id="t-leg-gap">松动空腔</span></div>
+      </div>
+
+      
+      <div class="goal" id="t-goal"></div>
+      <div class="math-alert mp-fold" id="math-rho">\(\rho = r\)<sub>+</sub>/r<sub>−</sub> = <span id="v-rho">0.714</span></div>
+      <div class="kv mp-fold"><span class="k" id="k-rc">下限 \(\rho\)<sub>c</sub></span><span class="v" id="v-rc">\(\sqrt{2}\) − 1 = 0.4142</span></div>
+      <div class="divider mp-fold"></div>
+      <div class="kv mp-fold"><span class="k" id="k-d">中心距 d</span><span class="v a" id="v-d">1.714 r<sub>−</sub></span></div>
+      <div class="kv mp-fold"><span class="k" id="k-sep">阴离子表面距</span><span class="v a" id="v-sep">0.424 r<sub>−</sub></span></div>
+      <div class="kv mp-fold" id="row-cf" style="display:none"><span class="k" id="k-cf">反事实重叠</span><span class="v r" id="v-cf">—</span></div>
+      <div class="kv mp-fold"><span class="k" id="k-prad">当前半径 r<sub>+</sub> / r<sub>−</sub></span><span class="v" id="v-prad">—</span></div>
+      <div class="note" id="t-hint"></div>
+      <div class="note" id="t-honest"></div>
+      <div class="src-note" id="t-pre-note"></div>
+    </div>
+
+    <div id="stage">
+      <div id="graph-wrapper">
+        <div id="view-tag">3D</div>
+        <canvas id="sec-canvas" hidden></canvas>
+      </div>
+      <div id="axis-wrap"><canvas id="axis-canvas"></canvas></div>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      
+      <div class="ctrl-row" id="row-rho">
+        <div class="ctrl-head">
+          <div class="ctrl-label" id="l-rho">半径比 \(\rho\)</div>
+          <span class="val-display" id="rho-value">0.714</span>
+        </div>
+        <input type="range" id="rho-slider" min="0" max="1.05" step="0.001" value="0.714" aria-label="rho">
+        <div class="chip-group">
+          <div class="chip" id="btn-collapse">CN 自洽</div>
+          <div class="chip tog" id="btn-section">剖面</div>
+        </div>
+      </div>
+
+      <div class="ctrl-row">
+        <div class="ctrl-label" id="l-pre">预置</div>
+        <div class="chip-group g3" id="preset-group"></div>
+      </div>
+
+      
+      <details class="mp-adv-box" id="adv-box">
+        <summary>更多参数</summary>
+        <div class="ctrl-row">
+          <div class="ctrl-label" id="l-cn">锁定配位数 CN</div>
+          <div class="chip-group g6" id="cn-group"></div>
+          <div class="chip-group">
+            <div class="chip tog wide" id="btn-quiz">先猜后验</div>
+          </div>
+          <div class="t-out quiz" id="s-quiz" style="display:none"></div>
+        </div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-label" id="l-pre2">其余预置</div>
+          <div class="chip-group g3" id="preset-group2"></div>
+        </div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-label" id="l-view">视图</div>
+          <div class="chip-group g3" id="view-group">
+            <div class="chip tog" id="btn-cf">重叠<sub>强行相切</sub></div>
+            <div class="chip tog active" id="btn-poly">多面体<sub>线框</sub></div>
+            <div class="chip tog active" id="btn-rot">自动旋转</div>
+          </div>
+        </div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-label" id="l-tol">钙钛矿容忍因子</div>
+          <div class="chip-group" id="tol-group">
+            <div class="chip" id="btn-sto">SrTiO<sub>3</sub></div>
+            <div class="chip" id="btn-bto">BaTiO<sub>3</sub></div>
+          </div>
+          <div class="t-out" id="tol-out"></div>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <script type="module">
+import * as THREE from 'three';
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+/* =========================================================================
+   半径比与配位几何 —— 教材 §4.7.1（鲍林规则与配位多面体的几何起源）
+
+   物理口径（全部解析，无数值求解）：
+     取 r₋ = 1（阴离子刚球半径固定），r₊ = ρ。
+     每种配位多面体由 CN 个单位方向矢 uᵢ 给出，记最近两阴离子方向的弦长
+     k = min|uᵢ−uⱼ|。中心到阴离子中心距记 d。
+       · 阴离子彼此相切  ⟺  k·d = 2  ⟹ d = 2/k
+       · 阳阴相切        ⟺  d = 1 + ρ
+     临界半径比 ρ_c 由两者同时成立给出：ρ_c = 2/k − 1。
+     数值核对（与教材表 4.9 一致）：
+       CN=2  k=2         ρ_c=0       （教材记「—」，区间 0~0.155）
+       CN=3  k=√3        ρ_c=2/√3−1  = 0.1547
+       CN=4  k=2√(2/3)   ρ_c=√(3/2)−1= 0.2247
+       CN=6  k=√2        ρ_c=√2−1    = 0.4142
+       CN=8  k=2/√3      ρ_c=√3−1    = 0.7321
+       CN=12 k=1         ρ_c=1       （理想等径密堆积）
+     ρ ≥ ρ_c：阳阴相切，d=1+ρ，阳离子把阴离子撑开，阴离子表面间距 k·d−2 > 0。
+     ρ < ρ_c：真实晶体里阴离子先相碰并接管约束，d 锁死为 1+ρ_c，
+              阳离子在孔中松动，缝隙 Δ = d−1−ρ = ρ_c−ρ（本模型主读数）。
+              「重叠」只作为反事实标注：若强行维持阳阴相切，
+              阴离子须重叠 2(ρ_c−ρ)/(1+ρ_c)。
+   ========================================================================= */
+
+var LADDER = [2, 3, 4, 6, 8, 12];
+
+function unitVecs(cn) {
+  var a = [], t, s, i;
+  if (cn === 2) return [[0, 1, 0], [0, -1, 0]];
+  if (cn === 3) { s = Math.sqrt(3) / 2; return [[0, 0, 1], [s, 0, -0.5], [-s, 0, -0.5]]; }
+  if (cn === 4) { t = 1 / Math.sqrt(3); return [[t, t, t], [t, -t, -t], [-t, t, -t], [-t, -t, t]]; }
+  if (cn === 6) return [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  if (cn === 8) {
+    t = 1 / Math.sqrt(3);
+    [-1, 1].forEach(function (x) { [-1, 1].forEach(function (y) { [-1, 1].forEach(function (z) { a.push([x * t, y * t, z * t]); }); }); });
+    return a;
+  }
+  // CN = 12：立方八面体（fcc 的 12 个最近邻方向）
+  t = 1 / Math.SQRT2;
+  for (i = 0; i < 3; i++) {
+    [-1, 1].forEach(function (p) {
+      [-1, 1].forEach(function (q) {
+        var v = [0, 0, 0];
+        v[i] = p * t; v[(i + 1) % 3] = q * t;
+        a.push(v);
+      });
+    });
+  }
+  return a;
+}
+
+function dist3(u, v) {
+  var dx = u[0] - v[0], dy = u[1] - v[1], dz = u[2] - v[2];
+  return Math.sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+// 每种 CN 的几何数据表（一次构建，之后只读）
+var GEO = {};
+LADDER.forEach(function (cn) {
+  var u = unitVecs(cn), i, j, k = Infinity;
+  for (i = 0; i < u.length; i++) for (j = i + 1; j < u.length; j++) k = Math.min(k, dist3(u[i], u[j]));
+  var edges = [];
+  for (i = 0; i < u.length; i++) for (j = i + 1; j < u.length; j++) if (dist3(u[i], u[j]) < k * 1.02) edges.push([i, j]);
+  GEO[cn] = { u: u, k: k, rc: 2 / k - 1, edges: edges };
+});
+
+// 教材给出的精确代数式（表 4.9 / 图 4.7.1）
+var RC_TEX = {
+  2: { zh: "—（无）", en: "— (none)" },
+  3: { zh: "2/√3 − 1", en: "2/√3 − 1" },
+  4: { zh: "√(3/2) − 1", en: "√(3/2) − 1" },
+  6: { zh: "√2 − 1", en: "√2 − 1" },
+  8: { zh: "√3 − 1", en: "√3 − 1" },
+  12: { zh: "1", en: "1" }
+};
+var POLY_NAME = {
+  2: { zh: "直线型", en: "linear" },
+  3: { zh: "三角形间隙", en: "triangular" },
+  4: { zh: "四面体间隙", en: "tetrahedral" },
+  6: { zh: "八面体间隙", en: "octahedral" },
+  8: { zh: "立方体间隙", en: "cubic" },
+  12: { zh: "理想等径密堆积", en: "close-packed" }
+};
+var POLY_EX = {
+  2: { zh: "罕见", en: "rare" },
+  3: { zh: "B₂O₃", en: "B₂O₃" },
+  4: { zh: "ZnS, SiO₂", en: "ZnS, SiO₂" },
+  6: { zh: "NaCl, MgO, TiO₂", en: "NaCl, MgO, TiO₂" },
+  8: { zh: "CsCl, CaF₂", en: "CsCl, CaF₂" },
+  12: { zh: "金属合金", en: "metallic alloys" }
+};
+
+// 预置离子半径（nm）
+var PRESETS = [
+  { id: "CaO", lab: "CaO", rp: 0.100, rm: 0.140 },
+  { id: "LiF", lab: "LiF", rp: 0.076, rm: 0.133 },
+  { id: "MgO", lab: "MgO", rp: 0.072, rm: 0.140 },
+  { id: "CsCl", lab: "CsCl", rp: 0.170, rm: 0.181 },
+  { id: "NaCl", lab: "NaCl", rp: 0.102, rm: 0.181 },
+  { id: "CaF2", lab: "CaF₂", rp: 0.100, rm: 0.133 },
+  { id: "TiO", lab: "Ti⁴⁺–O²⁻", rp: 0.0605, rm: 0.140 },
+  { id: "SrO", lab: "Sr²⁺–O²⁻", rp: 0.144, rm: 0.140 }
+];
+// 控件区外面只放这 3 个（CaO 是初始态、NaCl 是常用例、CsCl 给 CN=8），其余收进「更多参数」
+var MAIN_PRESETS = ["CaO", "CsCl", "NaCl"];
+
+var LANG = {
+  zh: {
+    title: "半径比与配位几何",status: "临界半径比",
+    loading: "引擎启动中...",
+    goal: "ρc 是指定硬球配位的接触下限；低于它，中心球不能同时接触所有近邻。",
+    honest: "硬球接触不决定真实晶体稳定性；配位还取决于相互作用、温压与半径定义。",
+    kPred: "几何分区", kLock: "锁定 CN", kRc: "下限 ρ<sub>c</sub>",
+    kD: "中心距 d", kSep: "阴离子表面距", kRat: "松动缝隙 Δ",
+    kCf: "反事实重叠",
+    kPrad: "当前半径 r<sub>+</sub> / r<sub>−</sub>",
+    lRho: "半径比 ρ",
+    lCn: "锁定配位数 CN",
+    lPre: "预置",
+    lPre2: "其余预置",
+    lView: "视图",
+    lTol: "钙钛矿容忍因子",
+    preNote: "CN=4 无预置：ZnS / SiO₂ 的离子半径未收录，请拖滑块或点 CN=4 观察。",
+    cSection: "剖面", cSection2: "回到 3D",
+    cCf: "重叠<sub>强行相切</sub>",
+    cPoly: "多面体<sub>线框</sub>",
+    cRot: "自动旋转",
+    cQuiz: "先猜后验",
+    cQuizOn: "下一题",
+    stable: "可相切", unstable: "有空隙",
+    vStable: "阳离子撑开阴离子",
+    vUnstable: "阴离子相碰，阳离子松动",
+    tangent: "0（阳阴恰相切）",
+    collapseOk: "当前分区",
+    collapseTo: "切换 CN=",
+    expandTo: "切换 CN=",
+    quizAsk: "本接触分区对应哪个 CN？",
+    quizRight: "猜对了 ✓ ", quizWrong: "本几何表对应 CN=",
+    hidden: "？（先猜）",
+    tagS: "剖面", tag3: "3D",
+    tolIdle: "t = (r_A + r_X)/[√2(r_B + r_X)]；仅比较理想几何失配，不判定实际晶相。",
+    tolCubic: "接近 1：理想半径匹配较好",
+    tolTetra: "大于 1：A–X 相对尺度较大，不能单凭 t 判断晶相或偏心",
+    legAn: "阴离子 r<sub>−</sub>=1", legCa: "阳离子 r<sub>+</sub>=ρ",
+    legPoly: "配位多面体", legGap: "松动空腔",
+    caoHint: "CaO 预置：ρ = 0.714，对应本接触表的 CN = 6 分区。"
+  },
+  en: {
+    title: "Radius Ratio & Contact Geometry",status: "Critical Radius Ratio",
+    loading: "Engine Starting...",
+    goal: "ρc is a contact threshold for the selected hard-sphere geometry; below it, the central sphere cannot touch every neighbour.",
+    honest: "Contact geometry does not determine phase stability; coordination also depends on interactions, thermodynamic conditions and the radius convention.",
+    kPred: "Contact interval", kLock: "Locked CN", kRc: "Lower bound ρ<sub>c</sub>",
+    kD: "Centre dist. d", kSep: "Anion surface gap", kRat: "Rattle gap Δ",
+    kCf: "Counterfactual overlap",
+    kPrad: "Current radii r<sub>+</sub> / r<sub>−</sub>",
+    lRho: "Radius ratio ρ",
+    lCn: "Lock CN",
+    lPre: "Presets",
+    lPre2: "More presets",
+    lView: "View",
+    lTol: "Perovskite tolerance",
+    preNote: "No CN=4 preset: ZnS / SiO₂ radii are not listed — drag the slider or press CN=4 instead.",
+    cSection: "Section", cSection2: "Back to 3D",
+    cCf: "Overlap<sub>force contact</sub>",
+    cPoly: "Polyhedron<sub>wireframe</sub>",
+    cRot: "Auto-rotate",
+    cQuiz: "Predict first",
+    cQuizOn: "Next question",
+    stable: "CONTACT", unstable: "GAP",
+    vStable: "Cation props anions apart",
+    vUnstable: "Anions touch, cation rattles",
+    tangent: "0 (exact tangency)",
+    collapseOk: "Current interval",
+    collapseTo: "Switch to CN=",
+    expandTo: "Switch to CN=",
+    quizAsk: "Which CN interval contains this radius ratio?",
+    quizRight: "Correct ✓ ", quizWrong: "This contact table gives CN=",
+    hidden: "? (guess first)",
+    tagS: "Section", tag3: "3D",
+    tolIdle: "t = (r_A + r_X)/[√2(r_B + r_X)]: ideal geometric mismatch, not a phase-stability prediction.",
+    tolCubic: "near 1: good matching of ideal contact distances",
+    tolTetra: "above 1: relatively large A–X scale; t alone does not determine the phase or off-centring",
+    legAn: "Anion r<sub>−</sub>=1", legCa: "Cation r<sub>+</sub>=ρ",
+    legPoly: "Polyhedron", legGap: "Rattle cavity",
+    caoHint: "CaO preset: ρ = 0.714 lies in this contact table’s CN = 6 interval."
+  }
+};
+
+function L() { return LANG[MSE3D.lang] || LANG.zh; }
+function $(id) { return document.getElementById(id); }
+
+/* ---------------- 状态 ---------------- */
+var rho = 0.7143;
+var lockCN = 6;
+var sectionOn = false, cfOn = false, polyOn = true, autoRot = false;
+var quizOn = false, quizAnswered = true, quizMsg = "";
+var activePreset = "CaO";
+var snapActive = false;
+var tolPick = null;
+
+function predictCN(r) {
+  if (r < GEO[3].rc) return 2;
+  if (r < GEO[4].rc) return 3;
+  if (r < GEO[6].rc) return 4;
+  if (r < GEO[8].rc) return 6;
+  if (r < GEO[12].rc) return 8;
+  return 12;
+}
+
+// 当前几何量（纯解析，随时可算）
+function state() {
+  var g = GEO[lockCN], rc = g.rc;
+  var stable = rho >= rc - 1e-9;
+  var d = stable ? (1 + rho) : (1 + rc);
+  return {
+    rc: rc, k: g.k, stable: stable, d: d,
+    sep: g.k * d - 2,                       // 最近阴离子表面间距（≥0）
+    rat: stable ? 0 : (rc - rho),           // 阳离子松动缝隙
+    cf: stable ? 0 : (2 - g.k * (1 + rho))  // 反事实重叠深度
+  };
+}
+// 画面用的中心距（反事实模式下强行阳阴相切）
+function dShow() { return cfOn ? (1 + rho) : state().d; }
+
+var canvasFontUI = 'system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+var canvasFontMono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
+function fUI(w, s) { return w + " " + s + "px " + canvasFontUI; }
+function fMono(w, s) { return w + " " + s + "px " + canvasFontMono; }
+
+function cssv(name, fallback) {
+  try {
+    var v = getComputedStyle(document.body).getPropertyValue(name).trim();
+    return v || fallback;
+  } catch (e) { return fallback; }
+}
+var PAL = {};
+function readPalette() {
+  PAL.text = cssv("--text-main", "#e6edf3");
+  PAL.sub = cssv("--text-sub", "#9aa7b4");
+  PAL.muted = cssv("--text-muted", "#6b7785");
+  PAL.border = cssv("--panel-border", "#2b3440");
+  PAL.anion = cssv("--c-anion", "#38bdf8");
+  PAL.cation = cssv("--c-cation", "#ff4d6d");
+  PAL.poly = cssv("--c-poly", "#fca311");
+  PAL.gap = cssv("--c-gap", "#34d399");
+  PAL.over = cssv("--c-over", "#ff0054");
+}
+function hexNum(c, fb) {
+  var m = /^#?([0-9a-f]{6})$/i.exec(c || "");
+  return m ? parseInt(m[1], 16) : fb;
+}
+
+/* ========================== 三维场景 ========================== */
+var container = $("graph-wrapper");
+var scene = new THREE.Scene();
+var camera, controls, renderer;
+var anionMeshes = [], cationMesh, holeMesh, polyGroup, polyLines = null;
+var matAnion, matAnionOver, matCation, matHole, matPolyLine;
+var dCur = 1 + rho, rCur = rho;
+
+function buildScene() {
+  var asp = (container.clientWidth || 800) / (container.clientHeight || 600);
+  camera = new THREE.PerspectiveCamera(45, asp, 0.1, 200);
+  camera.position.set(5.6, 3.9, 6.6);
+
+  renderer = new ScientificRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.domElement.style.position = "absolute";
+  renderer.domElement.style.top = "0";
+  renderer.domElement.style.left = "0";
+  renderer.domElement.style.borderRadius = "16px";
+  container.appendChild(renderer.domElement);
+
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.autoRotate = false;
+  window.__mse3dSpin = controls;
+  controls.autoRotateSpeed = 0.7;
+  controls.minDistance = 4;
+  controls.maxDistance = 24;
+  // 用户一旦拖过/缩放过，后续尺寸变化不再强制复位取景
+  controls.addEventListener("start", function () { userMoved = true; });
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+  var l1 = new THREE.DirectionalLight(0xffffff, 1.4); l1.position.set(6, 10, 7); scene.add(l1);
+  var l2 = new THREE.DirectionalLight(0x88ccff, 0.45); l2.position.set(-6, -5, -6); scene.add(l2);
+
+  var sphereGeo = new THREE.SphereGeometry(1, 48, 32);
+  matAnion = new THREE.MeshPhysicalMaterial({
+    color: hexNum(PAL.anion, 0x38bdf8), transparent: true, opacity: 0.34,
+    roughness: 0.25, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.1,
+    depthWrite: false, side: THREE.DoubleSide
+  });
+  matAnionOver = new THREE.MeshPhysicalMaterial({
+    color: hexNum(PAL.over, 0xff0054), transparent: true, opacity: 0.42,
+    roughness: 0.25, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide
+  });
+  matCation = new THREE.MeshPhysicalMaterial({
+    color: hexNum(PAL.cation, 0xff4d6d), roughness: 0.22, metalness: 0.15,
+    clearcoat: 1, clearcoatRoughness: 0.1
+  });
+  matHole = new THREE.MeshBasicMaterial({
+    color: hexNum(PAL.gap, 0x34d399), transparent: true, opacity: 0.16,
+    wireframe: true
+  });
+
+  var i;
+  for (i = 0; i < 12; i++) {
+    var m = new THREE.Mesh(sphereGeo, matAnion);
+    m.visible = false;
+    scene.add(m);
+    anionMeshes.push(m);
+  }
+  cationMesh = new THREE.Mesh(sphereGeo, matCation);
+  cationMesh.scale.setScalar(rho);
+  scene.add(cationMesh);
+
+  holeMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), matHole);
+  holeMesh.visible = false;
+  scene.add(holeMesh);
+
+  polyGroup = new THREE.Group();
+  scene.add(polyGroup);
+  matPolyLine = new THREE.LineBasicMaterial({ color: hexNum(PAL.poly, 0xfca311), transparent: true, opacity: 0.95 });
+  rebuildPoly();
+}
+
+function rebuildPoly() {
+  if (polyLines) { polyGroup.remove(polyLines); polyLines.geometry.dispose(); polyLines = null; }
+  var g = GEO[lockCN], pos = [], i;
+  for (i = 0; i < g.edges.length; i++) {
+    var a = g.u[g.edges[i][0]], b = g.u[g.edges[i][1]];
+    pos.push(a[0], a[1], a[2], b[0], b[1], b[2]);
+  }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pos), 3));
+  polyLines = new THREE.LineSegments(geo, matPolyLine);
+  polyGroup.add(polyLines);
+}
+
+// 每帧只写属性，不新建对象
+function applyGeom() {
+  var g = GEO[lockCN], u = g.u, i, s = state();
+  for (i = 0; i < 12; i++) {
+    var m = anionMeshes[i];
+    if (i < u.length) {
+      m.visible = !sectionOn;
+      m.position.set(u[i][0] * dCur, u[i][1] * dCur, u[i][2] * dCur);
+      var over = cfOn && !s.stable;
+      if (m.material !== (over ? matAnionOver : matAnion)) m.material = over ? matAnionOver : matAnion;
+    } else if (m.visible) m.visible = false;
+  }
+  cationMesh.visible = !sectionOn;
+  cationMesh.scale.setScalar(Math.max(rCur, 0.004));
+  polyGroup.visible = polyOn && !sectionOn;
+  polyGroup.scale.setScalar(dCur);
+  var holeR = dCur - 1;
+  holeMesh.visible = !sectionOn && !cfOn && holeR - rCur > 0.004;
+  holeMesh.scale.setScalar(Math.max(holeR, 0.004));
+}
+
+/* ========================== 二维剖面（对应教材截面图） ========================== */
+/* 各 CN 的截面画法与教材截面图一致：
+   CN=3 正三角形；CN=4 过棱截面 + 54.7° 半角；CN=6 赤道正方形；
+   CN=8 过体对角线的 1:√2 长方形 + 两条对角线。 */
+function sec2d(cn) {
+  var s;
+  if (cn === 2) return { u: [[0, 1], [0, -1]], loop: false, order: [0, 1], diag: [] };
+  if (cn === 3) { s = Math.sqrt(3) / 2; return { u: [[0, 1], [s, -0.5], [-s, -0.5]], loop: true, order: [0, 1, 2], diag: [] }; }
+  if (cn === 4) { var a = Math.sqrt(2 / 3), b = 1 / Math.sqrt(3); return { u: [[a, b], [-a, b]], loop: false, order: [], diag: [], tetra: true }; }
+  if (cn === 6) { s = 1 / Math.SQRT2; return { u: [[s, s], [-s, s], [-s, -s], [s, -s]], loop: true, order: [0, 1, 2, 3], diag: [] }; }
+  if (cn === 8) {
+    var p = Math.sqrt(2 / 3), q = 1 / Math.sqrt(3);
+    return { u: [[p, q], [-p, q], [-p, -q], [p, -q]], loop: true, order: [0, 1, 2, 3], diag: [[0, 2], [1, 3]] };
+  }
+  var arr = [], i;
+  for (i = 0; i < 6; i++) arr.push([Math.cos(i * Math.PI / 3), Math.sin(i * Math.PI / 3)]);
+  return { u: arr, loop: true, order: [0, 1, 2, 3, 4, 5], diag: [] };
+}
+
+var secCanvas = $("sec-canvas"), secCtx = secCanvas.getContext("2d");
+
+function drawSection() {
+  var w = container.clientWidth, h = container.clientHeight;
+  if (!w || !h) return;
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (secCanvas.width !== Math.round(w * dpr) || secCanvas.height !== Math.round(h * dpr)) {
+    secCanvas.width = Math.round(w * dpr); secCanvas.height = Math.round(h * dpr);
+    secCanvas.style.width = w + "px"; secCanvas.style.height = h + "px";
+  }
+  var c = secCtx;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, w, h);
+
+  var S = sec2d(lockCN), st = state(), d = dCur;
+  var span = d + 1.15;
+  var unit = Math.min(w * 0.46, (h - 54) * 0.46) / span;
+  var cx = w / 2, cy = (h - 26) / 2 + 8;
+  var P = function (v) { return [cx + v[0] * d * unit, cy - v[1] * d * unit]; };
+
+  // 构造线
+  c.save();
+  c.strokeStyle = PAL.muted; c.lineWidth = 1.1; c.setLineDash([4, 3.2]);
+  c.beginPath();
+  if (S.tetra) {
+    var A = P(S.u[0]), B = P(S.u[1]);
+    c.moveTo(cx, cy); c.lineTo(A[0], A[1]);
+    c.moveTo(cx, cy); c.lineTo(B[0], B[1]);
+    c.moveTo(cx, cy); c.lineTo(cx, cy - d * unit);
+  } else if (S.order.length) {
+    var p0 = P(S.u[S.order[0]]);
+    c.moveTo(p0[0], p0[1]);
+    for (var i = 1; i < S.order.length; i++) { var p = P(S.u[S.order[i]]); c.lineTo(p[0], p[1]); }
+    if (S.loop) c.closePath();
+  }
+  c.stroke();
+  if (S.diag.length) {
+    c.beginPath();
+    S.diag.forEach(function (e) { var a = P(S.u[e[0]]), b = P(S.u[e[1]]); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); });
+    c.stroke();
+  }
+  c.restore();
+
+  // 四面体半角 54.7°（照教材画法）
+  if (S.tetra) {
+    var ang = Math.atan2(Math.sqrt(2 / 3), 1 / Math.sqrt(3)); // 与 +y 轴夹角
+    c.save();
+    c.strokeStyle = PAL.poly; c.lineWidth = 1.4;
+    c.beginPath();
+    c.arc(cx, cy, Math.min(38, d * unit * 0.34), -Math.PI / 2, -Math.PI / 2 + ang);
+    c.stroke();
+    c.fillStyle = PAL.poly; c.font = fUI(700, 12); c.textAlign = "center";
+    c.fillText("54.7°", cx + 34, cy - 6);
+    c.restore();
+  }
+
+  // 阴离子
+  var overlapping = cfOn && !st.stable;
+  c.lineWidth = 1.6;
+  S.u.forEach(function (v) {
+    var p = P(v);
+    c.beginPath(); c.arc(p[0], p[1], unit, 0, Math.PI * 2);
+    c.fillStyle = hexA(overlapping ? PAL.over : PAL.anion, 0.15);
+    c.fill();
+    c.strokeStyle = overlapping ? PAL.over : PAL.anion;
+    c.stroke();
+  });
+
+  // 反事实重叠透镜：用裁剪求交
+  if (overlapping) {
+    var g = GEO[lockCN], kmin = Infinity, ii, jj;
+    for (ii = 0; ii < S.u.length; ii++) for (jj = ii + 1; jj < S.u.length; jj++) {
+      kmin = Math.min(kmin, Math.hypot(S.u[ii][0] - S.u[jj][0], S.u[ii][1] - S.u[jj][1]));
+    }
+    for (ii = 0; ii < S.u.length; ii++) for (jj = ii + 1; jj < S.u.length; jj++) {
+      var dd = Math.hypot(S.u[ii][0] - S.u[jj][0], S.u[ii][1] - S.u[jj][1]);
+      if (dd > kmin * 1.02) continue;
+      var a2 = P(S.u[ii]), b2 = P(S.u[jj]);
+      if (Math.hypot(a2[0] - b2[0], a2[1] - b2[1]) >= 2 * unit) continue;
+      c.save();
+      c.beginPath(); c.arc(a2[0], a2[1], unit, 0, Math.PI * 2); c.clip();
+      c.beginPath(); c.arc(b2[0], b2[1], unit, 0, Math.PI * 2);
+      c.fillStyle = hexA(PAL.over, 0.6); c.fill();
+      c.restore();
+    }
+  }
+
+  // 空腔（阴离子接管后的孔）
+  if (!cfOn && d - 1 - rCur > 0.004) {
+    c.save();
+    c.strokeStyle = PAL.gap; c.lineWidth = 1.3; c.setLineDash([5, 4]);
+    c.beginPath(); c.arc(cx, cy, (d - 1) * unit, 0, Math.PI * 2); c.stroke();
+    c.restore();
+  }
+
+  // 阳离子
+  c.beginPath(); c.arc(cx, cy, Math.max(rCur * unit, 1), 0, Math.PI * 2);
+  c.fillStyle = hexA(PAL.cation, 0.26); c.fill();
+  c.strokeStyle = PAL.cation; c.lineWidth = 1.6; c.stroke();
+
+  // 半径标注 R / r
+  c.save();
+  c.strokeStyle = PAL.anion; c.lineWidth = 1;
+  var an0 = P(S.u[0]);
+  c.beginPath(); c.moveTo(an0[0], an0[1]); c.lineTo(an0[0], an0[1] - unit); c.stroke();
+  c.fillStyle = PAL.anion; c.font = fMono(700, 12);
+  // 标签放不进右边（如 CN=12 时 u[0] 在最右）就改写在左侧
+  var rl = "R = r−", rlw = c.measureText(rl).width;
+  if (an0[0] + 4 + rlw <= w - 6) { c.textAlign = "left"; c.fillText(rl, an0[0] + 4, an0[1] - unit * 0.5); }
+  else { c.textAlign = "right"; c.fillText(rl, an0[0] - 4, an0[1] - unit * 0.5); }
+  c.textAlign = "left";
+  c.strokeStyle = PAL.cation;
+  c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + rCur * unit, cy); c.stroke();
+  c.fillStyle = PAL.cation;
+  c.fillText("r = r+", cx + 3, cy - 6);
+  c.restore();
+
+  // 面板标题（照教材 "(c) CN=6  r/R ≥ 0.414" 的写法）
+  c.fillStyle = PAL.text; c.font = fUI(800, 13); c.textAlign = "center";
+  c.fillText("CN = " + lockCN + "   " + POLY_NAME[lockCN][MSE3D.lang === "en" ? "en" : "zh"]
+    + "   r/R ≥ " + (lockCN === 2 ? "0" : st.rc.toFixed(3)), cx, h - 10);
+}
+
+function hexA(hex, a) {
+  var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
+  if (!m) return "rgba(120,160,200," + a + ")";
+  return "rgba(" + parseInt(m[1], 16) + "," + parseInt(m[2], 16) + "," + parseInt(m[3], 16) + "," + a + ")";
+}
+
+/* ========================== ρ 数轴（0 ~ 1.05 全程） ========================== */
+var axCanvas = $("axis-canvas"), axCtx = axCanvas.getContext("2d");
+var BANDS = [
+  { cn: 2, a: 0, b: GEO[3].rc }, { cn: 3, a: GEO[3].rc, b: GEO[4].rc },
+  { cn: 4, a: GEO[4].rc, b: GEO[6].rc }, { cn: 6, a: GEO[6].rc, b: GEO[8].rc },
+  { cn: 8, a: GEO[8].rc, b: 1 }, { cn: 12, a: 1, b: 1.05 }
+];
+var AXMAX = 1.05;
+
+function drawAxis() {
+  var wrap = $("axis-wrap");
+  var w = wrap.clientWidth, h = wrap.clientHeight;
+  if (!w || !h) return;
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (axCanvas.width !== Math.round(w * dpr) || axCanvas.height !== Math.round(h * dpr)) {
+    axCanvas.width = Math.round(w * dpr); axCanvas.height = Math.round(h * dpr);
+  }
+  var c = axCtx;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, w, h);
+
+  /* 布局从画布顶部往下排，随宽高走：
+       常规画布（桌面 100px）：指针标签 12 / 色带 30–48 / 数字行 62、73 / 代数式行 84、95
+       矮画布（h<100，手机端 78px、含平板/横屏）：不画代数式，色带 30–48 / 数字行 62、73
+     画布里不画说明句（「每个刻度都是右侧配位数的下限」写在抽屉的教学目标里）。
+     标签用 measureText 让位：与前一个标签重叠就退到下一行（0.155 与 0.225 在窄画布上只差 22px） */
+  var compact = h < 100;
+  var padL = 16, padR = 16, barH = 18;
+  var barY = 30;
+  var W = w - padL - padR;
+  var X = function (v) { return padL + v / AXMAX * W; };
+  var pred = predictCN(rho);
+
+  BANDS.forEach(function (bd) {
+    var x0 = X(bd.a), x1 = X(bd.b);
+    var isLock = bd.cn === lockCN, isPred = bd.cn === pred;
+    c.fillStyle = isPred ? hexA(PAL.poly, 0.3) : hexA(PAL.anion, 0.1);
+    c.fillRect(x0, barY, x1 - x0, barH);
+    c.strokeStyle = isLock ? PAL.poly : PAL.border;
+    c.lineWidth = isLock ? 2 : 1;
+    c.strokeRect(x0 + 0.5, barY + 0.5, x1 - x0 - 1, barH - 1);
+    c.fillStyle = isPred ? PAL.text : PAL.sub;
+    c.font = fUI(800, 11); c.textAlign = "center";
+    if (x1 - x0 > 22) c.fillText(String(bd.cn), (x0 + x1) / 2, barY + 13);
+  });
+
+  // 临界刻度 + 精确代数式
+  var ticks = [
+    { v: GEO[3].rc, t: "0.155", e: "2/√3−1" },
+    { v: GEO[4].rc, t: "0.225", e: "√(3/2)−1" },
+    { v: GEO[6].rc, t: "0.414", e: "√2−1" },
+    { v: GEO[8].rc, t: "0.732", e: "√3−1" },
+    { v: 1, t: "1.000", e: "≈1" }
+  ];
+  ticks.forEach(function (tk) {
+    var x = X(tk.v);
+    c.strokeStyle = PAL.sub; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(x, barY); c.lineTo(x, barY + barH + 5); c.stroke();
+  });
+  var rowRight = [];
+  function putLabel(text, x, font, color, firstRow, align) {
+    c.font = font;
+    var tw0 = c.measureText(text).width;
+    var left = align === "left" ? x : x - tw0 / 2;
+    var row = firstRow;
+    while (rowRight[row] !== undefined && left < rowRight[row] + 5) row++;
+    var y = barY + barH + 14 + row * 11;
+    if (y > h - 1) return;
+    rowRight[row] = left + tw0;
+    c.fillStyle = color; c.textAlign = align || "center";
+    c.fillText(text, x, y);
+  }
+  putLabel("0", padL, fMono(600, 10), PAL.muted, 0, "left");
+  ticks.forEach(function (tk) { putLabel(tk.t, X(tk.v), fMono(700, 10.5), PAL.sub, 0); });
+  if (!compact) ticks.forEach(function (tk) { putLabel(tk.e, X(tk.v), fUI(600, 10), PAL.muted, 2); });
+
+  // 当前 ρ 指针
+  var xp = X(Math.min(rho, AXMAX));
+  c.fillStyle = PAL.cation;
+  c.beginPath();
+  c.moveTo(xp, barY - 3); c.lineTo(xp - 6, barY - 13); c.lineTo(xp + 6, barY - 13);
+  c.closePath(); c.fill();
+  c.font = fMono(800, 13); c.textAlign = "center";
+  var lab = "ρ = " + rho.toFixed(3);
+  var tw = c.measureText(lab).width;
+  var lx = Math.max(padL + tw / 2, Math.min(w - padR - tw / 2, xp));
+  c.fillText(lab, lx, barY - 18);
+}
+
+/* ========================== 读数面板 ========================== */
+function setTxt(id, s) { var e = $(id); if (e) e.textContent = s; }
+function setHtml(id, s) { var e = $(id); if (e) e.innerHTML = s; }
+// 教材半径原样显示：三位小数够用就三位（0.100），否则四位（0.0605）
+function fmtR(x) { var k = x * 1000; return Math.abs(k - Math.round(k)) < 1e-6 ? x.toFixed(3) : x.toFixed(4); }
+
+function updateReadout() {
+  var t = L(), st = state(), pred = predictCN(rho), zh = MSE3D.lang !== "en";
+  var pre = activePreset ? PRESETS.filter(function (p) { return p.id === activePreset; })[0] : null;
+  var nm = function (x) { return pre ? " = " + (x * pre.rm).toFixed(4) + " nm" : ""; };
+
+  setTxt("v-rho", rho.toFixed(4));
+  $("rho-value").textContent = rho.toFixed(3);
+  $("rho-value").classList.toggle("snapped", snapActive);
+  $("math-rho").classList.toggle("snapped", snapActive);
+
+  var vb = $("verdict-box");
+  vb.classList.toggle("ok", st.stable);
+  vb.classList.toggle("bad", !st.stable);
+  setTxt("v-badge", st.stable ? t.stable : t.unstable);
+  setTxt("v-verdict", (st.stable ? t.vStable : t.vUnstable));
+
+  // 多面体名只跟锁定行（画面画的就是它），预测行只给数字，少一次重复
+  setTxt("v-pred", (quizOn && !quizAnswered) ? t.hidden : ("CN = " + pred));
+  setTxt("v-lock", "CN = " + lockCN + "（" + POLY_NAME[lockCN][zh ? "zh" : "en"] + "）");
+  setTxt("v-rc", lockCN === 2 ? RC_TEX[2][zh ? "zh" : "en"]
+    : RC_TEX[lockCN][zh ? "zh" : "en"] + " = " + st.rc.toFixed(4));
+
+  setHtml("v-d", st.d.toFixed(4) + " r<sub>−</sub>" + nm(st.d));
+  setHtml("v-sep", st.sep.toFixed(4) + " r<sub>−</sub>" + nm(st.sep));
+  var vr = $("v-rat");
+  if (st.stable) { vr.innerHTML = t.tangent; vr.className = "v g"; }
+  else { vr.innerHTML = st.rat.toFixed(4) + " r<sub>−</sub>" + nm(st.rat); vr.className = "v r"; }
+  setHtml("v-cf", st.stable ? "—" : st.cf.toFixed(4) + " r<sub>−</sub>" + nm(st.cf));
+  // 反事实行只在失稳时有数，稳定时整行收起（.kv 是 flex，不能用 hidden 属性）
+  $("row-cf").style.display = st.stable ? "none" : "";
+  // 预置的教材半径（预置按钮只写名字，半径放在抽屉这一行）
+  setHtml("v-prad", pre ? fmtR(pre.rp) + " / " + fmtR(pre.rm) + " nm" : "—");
+
+  // 说明抽屉：CaO 提示 + 诚实标注，各自一块
+  var hintEl = $("t-hint");
+  hintEl.textContent = activePreset === "CaO" ? t.caoHint : "";
+  hintEl.style.display = activePreset === "CaO" ? "" : "none";
+  setTxt("t-honest", t.honest);
+  // 先猜后验的反馈留在控件区（紧挨 CN 按钮，不进抽屉）
+  var sq = $("s-quiz");
+  sq.textContent = quizOn ? quizMsg : "";
+  sq.style.display = (quizOn && quizMsg) ? "" : "none";
+
+  // 坍缩 / 升级按钮
+  var bc = $("btn-collapse");
+  var idx = LADDER.indexOf(lockCN);
+  bc.classList.remove("act-bad", "act-up", "act-off");
+  if (pred < lockCN && idx > 0) {
+    bc.textContent = t.collapseTo + LADDER[idx - 1];
+    bc.classList.add("act-bad");
+  } else if (pred > lockCN && idx < LADDER.length - 1) {
+    bc.textContent = t.expandTo + LADDER[idx + 1];
+    bc.classList.add("act-up");
+  } else {
+    bc.textContent = t.collapseOk;
+    bc.classList.add("act-off");
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("#cn-group .chip"), function (el) {
+    el.classList.toggle("active", parseInt(el.dataset.cn, 10) === lockCN);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".chip[data-pid]"), function (el) {
+    el.classList.toggle("active", el.dataset.pid === activePreset);
+  });
+
+  $("view-tag").textContent = sectionOn ? t.tagS : t.tag3;
+  drawAxis();
+}
+
+/* ========================== 交互 ========================== */
+var SNAPS = [GEO[3].rc, GEO[4].rc, GEO[6].rc, GEO[8].rc, 1];
+
+function setRho(v, keepPreset) {
+  var snapped = false, i;
+  for (i = 0; i < SNAPS.length; i++) {
+    if (Math.abs(v - SNAPS[i]) < 0.006) { v = SNAPS[i]; snapped = true; break; }
+  }
+  if (snapped && !snapActive) MSE3D.vibrate(18);
+  snapActive = snapped;
+  rho = Math.max(0, Math.min(AXMAX, v));
+  if (!keepPreset) activePreset = null;
+  $("rho-slider").value = rho;
+  syncTargets();
+  updateReadout();
+}
+
+function syncTargets() { /* 目标由 state() 现算，动画在 animate 里插值 */ }
+
+function setCN(cn, fromQuiz) {
+  if (quizOn && !quizAnswered && fromQuiz) {
+    var right = predictCN(rho);
+    var t = L();
+    quizMsg = (cn === right) ? (t.quizRight + "CN=" + right + "。") : (t.quizWrong + right + "。");
+    quizAnswered = true;
+  }
+  lockCN = cn;
+  rebuildPoly();
+  MSE3D.vibrate(10);
+  updateReadout();
+}
+
+function applyPreset(p) {
+  activePreset = p.id;
+  quizMsg = "";
+  var r = p.rp / p.rm;
+  setRho(Math.round(r * 1000) / 1000, true);
+  activePreset = p.id;
+  if (!(quizOn && !quizAnswered)) { lockCN = predictCN(rho); rebuildPoly(); }
+  updateReadout();
+}
+
+function buildChips() {
+  var cg = $("cn-group"), i;
+  for (i = 0; i < LADDER.length; i++) {
+    var el = document.createElement("div");
+    el.className = "chip cn";
+    el.dataset.cn = String(LADDER[i]);
+    el.textContent = String(LADDER[i]);
+    el.addEventListener("click", function () { setCN(parseInt(this.dataset.cn, 10), true); });
+    cg.appendChild(el);
+  }
+  // 预置按钮只写名字：外面放 3 个经典例，其余进「更多参数」；半径数值见抽屉「教材半径」行
+  var pg = $("preset-group"), pg2 = $("preset-group2");
+  PRESETS.forEach(function (p) {
+    var el = document.createElement("div");
+    el.className = "chip";
+    el.dataset.pid = p.id;
+    el.textContent = p.lab;
+    el.addEventListener("click", function () { applyPreset(p); });
+    (MAIN_PRESETS.indexOf(p.id) >= 0 ? pg : pg2).appendChild(el);
+  });
+}
+
+function bindUI() {
+  $("rho-slider").addEventListener("input", function () { quizMsg = ""; setRho(parseFloat(this.value), false); });
+
+  $("btn-collapse").addEventListener("click", function () {
+    var pred = predictCN(rho), idx = LADDER.indexOf(lockCN);
+    if (pred < lockCN && idx > 0) setCN(LADDER[idx - 1], false);
+    else if (pred > lockCN && idx < LADDER.length - 1) setCN(LADDER[idx + 1], false);
+  });
+
+  $("btn-section").addEventListener("click", function () {
+    sectionOn = !sectionOn;
+    this.classList.toggle("active", sectionOn);
+    this.innerHTML = sectionOn ? L().cSection2 : L().cSection;
+    secCanvas.hidden = !sectionOn;
+    if (renderer) renderer.domElement.style.opacity = sectionOn ? "0" : "1";
+    MSE3D.vibrate(10);
+    updateReadout();
+  });
+  $("btn-cf").addEventListener("click", function () {
+    cfOn = !cfOn; this.classList.toggle("active", cfOn); MSE3D.vibrate(10); updateReadout();
+  });
+  $("btn-poly").addEventListener("click", function () {
+    polyOn = !polyOn; this.classList.toggle("active", polyOn); MSE3D.vibrate(10);
+  });
+  $("btn-rot").addEventListener("click", function () {
+    autoRot = !autoRot; this.classList.toggle("active", autoRot);
+    if (controls) controls.autoRotate = autoRot; MSE3D.vibrate(10);
+  });
+  $("btn-quiz").addEventListener("click", function () {
+    quizOn = true; quizAnswered = false; quizMsg = L().quizAsk;
+    this.classList.add("active");
+    this.innerHTML = L().cQuizOn;
+    var v = 0.06 + Math.random() * 0.94;
+    activePreset = null;
+    setRho(Math.round(v * 1000) / 1000, false);
+    quizMsg = L().quizAsk;
+    updateReadout();
+  });
+
+  var TOL = {
+    sto: { A: 0.144, B: 0.0605, X: 0.140, name: "SrTiO₃" },
+    bto: { A: 0.161, B: 0.0605, X: 0.140, name: "BaTiO₃" }
+  };
+  function showTol(key) {
+    tolPick = key;
+    var t = L(), o = TOL[key];
+    var tv = (o.A + o.X) / (Math.SQRT2 * (o.B + o.X));
+    var el = $("tol-out");
+    el.textContent = o.name + "：t = (" + o.A.toFixed(3) + " + " + o.X.toFixed(3) + ") / [√2 × ("
+      + o.B.toFixed(4) + " + " + o.X.toFixed(3) + ")] = " + tv.toFixed(3)
+      + "　→　" + (key === "sto" ? t.tolCubic : t.tolTetra);
+    $("btn-sto").classList.toggle("active", key === "sto");
+    $("btn-bto").classList.toggle("active", key === "bto");
+    MSE3D.vibrate(10);
+  }
+  $("btn-sto").addEventListener("click", function () { showTol("sto"); });
+  $("btn-bto").addEventListener("click", function () { showTol("bto"); });
+}
+
+/* ========================== 语言 / 主题 ========================== */
+function updateTranslations() {
+  var t = L();
+  var ld = $("loading"); if (ld) ld.textContent = t.loading;
+  setHtml("t-title", t.title);
+  setHtml("t-sub", t.sub);
+  setTxt("t-status", t.status);
+  setHtml("t-goal", t.goal);
+  setHtml("k-pred", t.kPred); setHtml("k-lock", t.kLock); setHtml("k-rc", t.kRc);
+  setHtml("k-d", t.kD); setHtml("k-sep", t.kSep); setHtml("k-rat", t.kRat); setHtml("k-cf", t.kCf);
+  setHtml("k-prad", t.kPrad);
+  setHtml("l-rho", t.lRho); setHtml("l-cn", t.lCn); setHtml("l-pre", t.lPre); setHtml("l-pre2", t.lPre2);
+  setHtml("l-view", t.lView); setHtml("l-tol", t.lTol);
+  setTxt("t-pre-note", t.preNote);
+  $("btn-section").innerHTML = sectionOn ? t.cSection2 : t.cSection;
+  $("btn-cf").innerHTML = t.cCf;
+  $("btn-poly").innerHTML = t.cPoly;
+  $("btn-rot").innerHTML = t.cRot;
+  $("btn-quiz").innerHTML = quizOn ? t.cQuizOn : t.cQuiz;
+  setHtml("t-leg-an", t.legAn); setHtml("t-leg-ca", t.legCa);
+  setHtml("t-leg-poly", t.legPoly); setHtml("t-leg-gap", t.legGap);
+  if (!tolPick) setTxt("tol-out", t.tolIdle);
+  updateReadout();
+}
+
+function applyTheme() {
+  readPalette();
+  if (matAnion) matAnion.color.set(hexNum(PAL.anion, 0x38bdf8));
+  if (matAnionOver) matAnionOver.color.set(hexNum(PAL.over, 0xff0054));
+  if (matCation) matCation.color.set(hexNum(PAL.cation, 0xff4d6d));
+  if (matHole) matHole.color.set(hexNum(PAL.gap, 0x34d399));
+  if (matPolyLine) matPolyLine.color.set(hexNum(PAL.poly, 0xfca311));
+  drawAxis();
+  if (sectionOn) drawSection();
+  var panel = $("status-panel");
+  if (panel) {
+    if (window.innerWidth <= 768) {
+      panel.style.borderLeftColor = "var(--c-cation)";
+      panel.style.borderTopColor = "var(--panel-border)";
+    } else {
+      panel.style.borderTopColor = "var(--c-cation)";
+      panel.style.borderLeftColor = "var(--panel-border)";
+    }
+  }
+}
+
+/* ========================== 取景与主循环 ========================== */
+/* 自适应取景（按容器宽高比）：
+     包围球中心 c = 原点（阳离子），半径 R = 1 + d_max = 1 + (1 + ρ_max) = 3.05
+       —— d 随 ρ 变，但相机不跟着 ρ 缩放：阴离子在屏上大小固定，才看得出「撑开」。
+     vfov = fov·π/180，hfov = 2·atan(tan(vfov/2)·aspect)
+     dist = R / sin(min(vfov, hfov)/2) × 边距系数（手机 1.05，桌面 1.10）
+     相机位置 = c + 当前视线方向单位向量 · dist（观察方向固定为 (5.6, 3.9, 6.6)，只改距离）
+   首次布局与每次尺寸变化都跑；用户拖过之后不再复位。 */
+var VIEW_DIR = new THREE.Vector3(5.6, 3.9, 6.6).normalize();
+var FRAME_R = 1 + (1 + AXMAX);
+var userMoved = false;
+
+function frameCamera(w, h, mobile) {
+  var vfov = camera.fov * Math.PI / 180;
+  var hfov = 2 * Math.atan(Math.tan(vfov / 2) * (w / h));
+  var dist = FRAME_R / Math.sin(Math.min(vfov, hfov) / 2) * (mobile ? 1.05 : 1.10);
+  dist = Math.max(controls.minDistance, Math.min(controls.maxDistance, dist));
+  var dir = new THREE.Vector3().subVectors(camera.position, controls.target);
+  if (dir.lengthSq() < 1e-8) dir.copy(VIEW_DIR); else dir.normalize();
+  camera.position.copy(controls.target).addScaledVector(dir, dist);
+}
+
+function handleResize() {
+  if (!container.clientWidth || !container.clientHeight) return;
+  var w = container.clientWidth, h = container.clientHeight;
+  var mobile = window.innerWidth <= 768;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+  controls.enablePan = !mobile;
+  controls.rotateSpeed = 1.12;
+  if (!userMoved) frameCamera(w, h, mobile);
+  controls.update();
+  drawAxis();
+  if (sectionOn) drawSection();
+  applyTheme();
+}
+
+function animate() {
+  var dT = dShow(), rT = rho;
+  var moving = Math.abs(dT - dCur) > 1e-4 || Math.abs(rT - rCur) > 1e-4;
+  dCur += (dT - dCur) * 0.18;
+  rCur += (rT - rCur) * 0.18;
+  if (!moving) { dCur = dT; rCur = rT; }
+  applyGeom();
+  var cameraChanged = controls.update();
+  if (!sectionOn) renderer.render(scene, camera);
+  else if (moving || secDirty) { drawSection(); secDirty = false; }
+  return moving || cameraChanged || (sectionOn && secDirty);
+}
+var secDirty = true;
+
+try {
+  readPalette();
+  buildScene();
+  buildChips();
+  bindUI();
+
+  MSE3D.onLangChange = updateTranslations;
+  MSE3D.onThemeChange = function () { applyTheme(); updateReadout(); };
+
+  var ro = new ResizeObserver(function () { handleResize(); secDirty = true; });
+  ro.observe(container);
+  ro.observe($("axis-wrap"));
+  window.addEventListener("resize", function () { secDirty = true; });
+
+  // 初始：CaO（ρ=0.714，恰在 0.732 下方，专治「近似等于就取 CN=8」）
+  applyPreset(PRESETS[0]);
+  updateTranslations();
+
+  setTimeout(function () {
+    handleResize();
+    secDirty = true;
+    var loading = $("loading");
+    if (loading) {
+      loading.style.opacity = "0";
+      setTimeout(function () { loading.remove(); }, 600);
+    }
+    window.__mlRenderLoop = window.MLRenderLoop.start(({controls:controls,step:animate,active:function(){return Math.abs(dShow()-dCur)>1e-4 || Math.abs(rho-rCur)>1e-4 || (sectionOn && secDirty);}}));
+  }, 100);
+} catch (initErr) {
+  var loadingEl = document.getElementById("loading");
+  if (loadingEl) {
+    loadingEl.innerHTML =
+      '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+      'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+      '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+      '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+      (initErr.stack || "无堆栈") + '</pre></div>';
+  }
+  console.error("[pauling_radius_ratio] 启动失败:", initErr);
+}
+  </script>
+</body>
+</html>

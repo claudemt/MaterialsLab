@@ -1,0 +1,1299 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       空位平衡：焓熵博弈 · 模型专属样式（纯 Canvas 2D）
+       --------------------------------------------------------
+       物理（教材 7.1.1，式 eq:defect_G / eq:omega_state /
+       eq:vacancy_conc / eq:interstitial_conc）：
+         G(n) = G0 + nΔH_v − T(nΔS_v + k_B lnΩ)
+         lnΩ  = N lnN − n ln n − (N−n)ln(N−n) （斯特林；固定格点数 N）
+         C_v  = n/N = w/(1+w)，w=exp(ΔS_v/k_B − ΔH_v/k_BT)
+         稀缺陷极限 w≪1 才有 C_v≈w
+         C_i  = A_i exp(−ΔH_i/k_BT)
+       语义色映射：
+         焓代价 n(ΔH_v−TΔS_v)   → --c-cost   (Amber)
+         组态熵 −T·k_B lnΩ      → --c-config (Violet)
+         总和 ΔG(n)             → --c-sum    (Cyan)
+         自填隙对照 C_i         → --c-inter  (Pink)
+       ======================================================== */
+
+    :root {
+      --c-cost: #f59e0b;
+      --c-config: #a78bfa;
+      --c-sum: #22d3ee;
+      --c-inter: #f472b6;
+      --c-grid: rgba(255, 255, 255, 0.07);
+      --c-axis: #cbd5e1;
+      --c-marker: #ffffff;
+      --c-band: rgba(34, 211, 238, 0.13);
+      --c-liquid: rgba(239, 68, 68, 0.07);
+      --c-rail: rgba(255, 255, 255, 0.10);
+      --theme-color: var(--c-sum);
+    }
+.light-theme {
+      --c-cost: #b45309;
+      --c-config: #6d28d9;
+      --c-sum: #0e7490;
+      --c-inter: #be185d;
+      --c-grid: rgba(0, 0, 0, 0.09);
+      --c-axis: #334155;
+      --c-marker: #0f172a;
+      --c-band: rgba(14, 116, 144, 0.12);
+      --c-liquid: rgba(185, 28, 28, 0.06);
+      --c-rail: rgba(0, 0, 0, 0.08);
+      /* --theme-color 在 :root 里已被解析成深色主题的 --c-sum，浅色主题需重新声明 */
+      --theme-color: var(--c-sum);
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      grid-template-rows: min-content minmax(0, 1fr) minmax(0, auto);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.stage-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--text-main); }
+.badge { padding: 3px 9px; border-radius: var(--radius-sm); font-size: 12px; font-family: var(--font-ui); font-weight: 800; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.32); color: var(--text-sub); }
+.badge.ok { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.45); color: #34d399; }
+.light-theme .badge.ok { color: #047857; }
+.badge.warn { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.45); color: #fbbf24; }
+.light-theme .badge.warn { color: #b45309; }
+.badge.info { background: rgba(139,92,246,0.15); border-color: rgba(139,92,246,0.45); color: #c4b5fd; }
+.light-theme .badge.info { color: #6d28d9; }
+.badge.danger { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.5); color: #f87171; }
+.light-theme .badge.danger { color: #b91c1c; }
+.card-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.big-card { background: rgba(128,128,128,0.10); border: 1px solid var(--panel-border); border-radius: var(--radius-md); padding: 9px 10px; min-width: 0; }
+.bc-k { font-size: 12px; font-weight: 700; color: var(--text-sub); line-height: 1.3; margin-bottom: 3px; }
+.bc-v { font-size: 19px; font-weight: 900; color: var(--text-main); font-family: var(--font-serif); line-height: 1.15; word-break: break-word; }
+.bc-u { font-size: 12px; font-weight: 700; color: var(--text-muted); margin-top: 2px; line-height: 1.3; word-break: break-word; }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 4px; font-size: 12.5px; color: var(--text-sub); line-height: 1.5; }
+.readout .k { font-weight: 700; color: var(--text-sub); white-space: nowrap; }
+.readout .v { font-family: var(--font-serif); font-weight: 700; color: var(--text-main); word-break: break-word; }
+.row-off { display: none !important; }
+.goal { font-size: 12px; font-weight: 700; color: var(--text-main); line-height: 1.5; text-align: left; }
+.src-note { font-size: 12px; color: var(--text-muted); line-height: 1.45; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 2px; padding-top: 9px; border-top: 1px dashed var(--panel-border); justify-content: flex-start; }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cursor: crosshair; touch-action: none; }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+/* 视图切换（①②自由能 / ③④浓度）只在窄画布时出现：由 layout() 按画布宽高加 .on，宽屏四图同屏时不显示 */
+    .ctrl-section.view-sec { display: none; }
+.ctrl-section.view-sec.on { display: flex; }
+/* 关键读数搬进右侧栏后与滑块同一列 */
+#controls-bottom .card-row { width: 100%; }
+#controls-bottom .readout { padding-top: 9px; border-top: 1px dashed var(--panel-border); }
+#controls-bottom .big-card { padding: 8px 9px; }
+#controls-bottom .bc-v { font-size: 18px; }
+@media (min-width: 769px){
+  body.ms-minimal-layout #app-layout:has(> #graph-wrapper):has(> #controls-bottom) > #controls-bottom {
+    align-self: stretch !important; justify-content: space-between; gap: 9px !important;
+  }
+}
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; touch-action: pan-y; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.stage-name { font-size: 16px; }
+.bc-v { font-size: 17px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">空位平衡计算中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">空位平衡：焓熵博弈</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+      <div class="stage-row">
+        <span class="stage-name" id="s-mat">Cu 铜</span>
+        <span class="badge ok" id="s-badgeType">金属</span>
+        <span class="badge" id="s-badgeSrc">典型值</span>
+        <span class="badge danger row-off" id="s-badgeWarn">稀释近似失效</span>
+      </div>
+
+      <div class="card-row">
+        <div class="big-card">
+          <div class="bc-k" id="k-card1">每 \(cm^{3}\) 空位数</div>
+          <div class="bc-v" id="s-card1">2.3×\(10^{19}\)</div>
+          <div class="bc-u" id="s-card1u">\(cm^{-3}\)</div>
+        </div>
+        <div class="big-card">
+          <div class="bc-k" id="k-card2">含 1 个空位的晶体</div>
+          <div class="bc-v" id="s-card2">3.5 nm</div>
+          <div class="bc-u" id="s-card2u">边长 \(\approx\) 15 个原子间距</div>
+        </div>
+      </div>
+
+      
+      <div class="readout">
+        <span class="k" id="k-cv">\(C_{v}\)</span><span class="v" id="s-cv">2.7×\(\mathrm{10^{-4}}\)</span>
+        <span class="k row-off" id="k-inter">自填隙 \(C_{i}\)</span><span class="v row-off" id="s-inter">1.3×\(\mathrm{10^{-}}\)\(\mathrm{^{12}}\)</span>
+      </div>
+
+      
+      <div class="legend-row mp-fold" id="leg-row">
+        <div class="legend-item" id="leg-cost"><div class="dot cost"></div><span id="t-legCost">焓代价 n\(\Delta H_{v}\)</span></div>
+        <div class="legend-item" id="leg-conf"><div class="dot config"></div><span id="t-legConf">组态熵 −T·\(k_{B}\) ln\(\Omega\)</span></div>
+        <div class="legend-item" id="leg-sum"><div class="dot sum"></div><span id="t-legSum">总和 \(\Delta G\)</span></div>
+        <div class="legend-item row-off" id="leg-inter"><div class="dot inter"></div><span id="t-legInter">自填隙 \(C_{i}\)</span></div>
+      </div>
+      <div class="readout mp-fold">
+        <span class="k" id="k-lgcv">lg \(C_{v}\)</span><span class="v" id="s-lgcv">−3.56</span>
+        <span class="k" id="k-tt">\(\frac{T}{T_{m}}\)</span><span class="v" id="s-tt">1273 K / 1358 K = 0.94</span>
+        <span class="k" id="k-cvtm">\(C_{v}\)(\(T_{m}\))</span><span class="v" id="s-cvtm">4.6×\(\mathrm{10^{-4}}\)</span>
+        <span class="k" id="k-h">\(\Delta H_{v}\)/\(k_{BT}\)</span><span class="v" id="s-h">8.20（= −ln \(C_{v}\) + \(\Delta S_{v}\)/\(k_{B}\)）</span>
+        <span class="k" id="k-slope">斜率</span><span class="v" id="s-slope">−\(\Delta H_{v}\)/\(k_{B}\) = −1.04×\(10^{4}\) K</span>
+        <span class="k" id="k-ratio">与 300 K 之比</span><span class="v" id="s-ratio">3.6×\(10^{11}\) 倍</span>
+      </div>
+      <div class="goal" id="t-goal"></div>
+      <div class="status-desc" id="s-desc"></div>
+      <div class="note" id="t-read"></div>
+      <div class="src-note" id="s-src"></div>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="render-canvas" tabindex="0" aria-label="空位化学势和浓度，拖动化学势图选择浓度"></canvas>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      
+      <div class="ctrl-section view-sec" id="view-sec">
+        <div class="chip-row">
+          <div class="chip active" id="view-g" onclick="setView('g')"><span id="v-g">化学势</span></div>
+          <div class="chip" id="view-c" onclick="setView('c')"><span id="v-c">③④ 浓度</span></div>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-preset">材料预设</div>
+        <div class="chip-row">
+          <div class="chip preset active" id="preset-cu" onclick="applyPreset('cu')"><span id="p-cu">Cu 铜</span></div>
+          <div class="chip preset" id="preset-al" onclick="applyPreset('al')"><span id="p-al">Al 铝</span></div>
+          <div class="chip preset" id="preset-w" onclick="applyPreset('w')"><span id="p-w">W 钨</span></div>
+          <div class="chip preset" id="preset-si" onclick="applyPreset('si')"><span id="p-si">Si 硅</span></div>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-temp">温度 T</div>
+        <div class="slider-item">
+          <span class="lab">T</span>
+          <input type="range" id="slider-t" min="293" max="1358" step="1" value="1273" aria-label="温度 T">
+          <span class="val-display" id="val-t">1273 K</span>
+          <div class="play-btn" id="btn-heat" onclick="toggleHeat()" title="自动升温"><span id="t-heat">▶</span></div>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-dh">形成焓 \(\Delta H_{v}\)</div>
+        <div class="slider-item">
+          <span class="lab">\(\Delta H\)</span>
+          <input type="range" id="slider-dh" min="0.5" max="3.6" step="0.01" value="0.9" aria-label="空位形成焓">
+          <span class="val-display" id="val-dh">0.90 eV</span>
+        </div>
+      </div>
+      
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-ds">振动熵 \(\Delta S_{v}\)/\(k_{B}\)</div>
+        <div class="slider-item">
+          <span class="lab">\(\Delta S\)</span>
+          <input type="range" id="slider-ds" min="0" max="3" step="0.05" value="0" aria-label="振动熵">
+          <span class="val-display" id="val-ds">0.00 → A=1.0</span>
+        </div>
+      </div>
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-view">显示要素</div>
+        <div class="chip-row">
+          <div class="chip" id="chip-comp" onclick="toggleChip('comp')"><span id="c-comp">焓/熵分量图</span></div>
+          <div class="chip" id="chip-inter" onclick="toggleChip('inter')"><span id="c-inter">自填隙对照</span></div>
+          <div class="chip" id="chip-refs" onclick="toggleChip('refs')"><span id="c-refs">四材料参考线</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+  "use strict";
+
+  // ===================== 多语言字典 =====================
+  var LANG = {
+    zh: {
+      loading: "空位平衡计算中...",
+      title: "空位平衡：焓熵博弈",status: "当前状态",
+      kCard1: "每 cm³ 空位数", kCard2: "含 1 个空位的晶体",
+      cubeEdge: "边长", atomSpacing: "个原子间距", lessThanOne: "（连 1 个都不到）",
+      kCv: "C_v", kLg: "lg C_v", kTT: "T / T_m", kCvTm: "C_v(T_m)",
+      kH: "ΔH_v/k_BT", kSlope: "斜率", kRatio: "与 300 K 之比", kInter: "自填隙 C_i",
+      lPreset: "材料预设", lTemp: "温度 T",
+      lDh: "形成焓 ΔH_v", lDs: "振动熵 ΔS_v/k_B", lView: "显示要素",
+      vG: "化学势", vC: "③④ 浓度",
+      pCu: "Cu 铜", pAl: "Al 铝", pW: "W 钨", pSi: "Si 硅",
+      cComp: "焓/熵分量图", cInter: "自填隙对照", cRefs: "四材料参考线",
+      legCost: "焓代价 nΔH_v", legCostS: "焓代价 n(ΔH_v−TΔS_v)", legConf: "组态熵 −T·k_B lnΩ",
+      legSum: "总和 ΔG(n)", legInter: "自填隙 C_i",
+      bMetal: "金属", bCovalent: "共价晶体",
+      bBook: "基准值", bLit: "典型值", bCustom: "已改参数", bWarn: "稀释近似失效",
+      ruleOk: "符合 ≈10⁻⁴ 规律", ruleNo: "不符 ≈10⁻⁴ 规律", ruleNA: "规律仅限金属",
+      times: " 倍",
+      uEarth: "个地球直径", uAu: "天文单位（日地距离）", uLy: "光年",
+      // 画布上的图名只写名字：解说在 desc，横轴说明与两侧解读在抽屉的 readHint
+      t1: "① 焓代价与组态熵",
+      t2: "化学势 μᵥ(c)",
+      t3: "ln cᵥ",
+      t4: "cᵥ",
+      axU: "lg C_v",
+      axG: "μᵥ / eV",
+      axX3: "1000 / T   (K⁻¹)", axY3: "ln C_v", axT: "T (K)",
+      magn: "纵向放大 ×",
+      minLabel: "极小点 n*", depth: "深度 ≈ −1（与 T 无关）",
+      readHint: "μᵥ(c)=ΔHᵥ−TΔSᵥ+kBT ln[c/(1−c)]。固定坐标上，μᵥ=0 给出平衡浓度；μᵥ<0 时增加空位会降低自由能，μᵥ>0 时减少空位会降低自由能。拖动化学势图选择 c；浓度导轨跨 64 个数量级。",
+      slopeArrow: "斜率 h = −ln C_v* =",
+      liquid: "T > T_m（已熔化）",
+      tmMark: "T_m", rule4: "10⁻⁴（多数金属熔点处）",
+      onePerCm3: "每 cm³ 只剩 1 个",
+      vacDot: "空位 C_v",
+      dragHint: "← 左右拖动设定 T →",
+      goal: "升温不改变造空位的代价 ΔH_v，只放大熵的权重，把 G(n) 极小点推向更大的 n。",
+      desc: "固定坐标直接比较温度与形成焓。化学势的零点与阿伦尼乌斯图、浓度导轨取自同一个有界平衡分数 c*=w/(1+w)。焓熵分量图仅在展开后显示。",
+      noteW: "W 若取 A=1，熔点处只有 ~10⁻⁵，与「熔点处 ≈10⁻⁴」的规律不符；此处取 ΔS_v/k_B≈2.1（A≈8）以还原该规律，可用滑块改回 0 自行对比。",
+      noteSi: "Si 是共价晶体：ΔH_v=3.6 eV 使它在熔点也只有 ~10⁻¹¹。它是「熔点处 ≈10⁻⁴」这条规律的<b>反例</b>，请勿用它去验证该规律。",
+      noteCu: "1273 K 时 C_v=2.7×10⁻⁴，293 K 时 3.3×10⁻¹⁶，相差十二个数量级；300 K 与 1300 K 之比正体现这一跨度。",
+      noteAl: "Al 键合较弱、ΔH_v 小，阿伦尼乌斯直线比 Cu 平缓；熔点处仍落在 10⁻⁴ 量级。",
+      interNA: "不可比",
+      interNote: "自填隙对照取纯铜值 ΔH_i≈3.2 eV（A_i=1）。",
+      interNANote: "ΔH_i=3.2 eV 是纯铜值；当前 ΔH_v ≥ ΔH_i，两者不可比——切回 Cu 预设才能看到「本征点缺陷以空位为主导」这一结论。",
+      orders: " 个数量级"
+    },
+    en: {
+      loading: "Computing vacancy equilibrium...",
+      title: "Vacancy Equilibrium: Enthalpy vs Entropy",status: "Current State",
+      kCard1: "Vacancies per cm³", kCard2: "Crystal holding 1 vacancy",
+      cubeEdge: "edge", atomSpacing: "atomic spacings", lessThanOne: "(not even one)",
+      kCv: "C_v", kLg: "lg C_v", kTT: "T / T_m", kCvTm: "C_v(T_m)",
+      kH: "ΔH_v/k_BT", kSlope: "Slope", kRatio: "Ratio vs 300 K", kInter: "Interstitial C_i",
+      lPreset: "Material preset", lTemp: "Temperature T",
+      lDh: "Formation ΔH_v", lDs: "Vibrational entropy ΔS_v/k_B", lView: "Display",
+      vG: "Chemical potential", vC: "③④ C_v(T)",
+      pCu: "Cu", pAl: "Al", pW: "W", pSi: "Si",
+      cComp: "Enthalpy / entropy terms", cInter: "Self-interstitial", cRefs: "Four reference lines",
+      legCost: "Enthalpy cost nΔH_v", legCostS: "Cost n(ΔH_v−TΔS_v)", legConf: "Config. entropy −T·k_B lnΩ",
+      legSum: "Sum ΔG(n)", legInter: "Self-interstitial C_i",
+      bMetal: "metal", bCovalent: "covalent",
+      bBook: "reference value", bLit: "typical value", bCustom: "edited", bWarn: "dilute limit fails",
+      ruleOk: "fits ≈10⁻⁴ rule", ruleNo: "breaks ≈10⁻⁴ rule", ruleNA: "metals-only rule",
+      times: "×",
+      uEarth: "Earth diameters", uAu: "AU (Earth-Sun distance)", uLy: "light-years",
+      t1: "① Enthalpy cost vs config. entropy",
+      t2: "Chemical potential μᵥ(c)",
+      t3: "ln cᵥ",
+      t4: "cᵥ",
+      axU: "lg C_v",
+      axG: "ΔG(n)　in units of N·k_BT·C_v*",
+      axX3: "1000 / T   (K⁻¹)", axY3: "ln C_v", axT: "T (K)",
+      magn: "vertical zoom ×",
+      minLabel: "minimum n*", depth: "depth ≈ −1 (independent of T)",
+      readHint: "μᵥ(c)=ΔHᵥ−TΔSᵥ+kBT ln[c/(1−c)]. On fixed axes, μᵥ=0 gives the equilibrium concentration. Increasing c lowers free energy when μᵥ<0; decreasing c lowers it when μᵥ>0. Drag the chemical-potential plot to select c. The concentration rail spans 64 decades.",
+      slopeArrow: "slope h = −ln C_v* =",
+      liquid: "T > T_m (molten)",
+      tmMark: "T_m", rule4: "10⁻⁴ (most metals at T_m)",
+      onePerCm3: "only 1 per cm³",
+      vacDot: "vacancy C_v",
+      dragHint: "← drag to set T →",
+      goal: "Heating leaves the vacancy price ΔH_v alone; it only raises the entropy weight and pushes the minimum of G(n) to larger n.",
+      desc: "<b>Steepness belongs to ΔH_v, position belongs to T.</b> In ① two enormous curves (enthalpy cost, configurational entropy) almost exactly cancel; what survives is the shallow well in ② — that is why the minimum is not at n=0. ③ is the Arrhenius plot; ④ shows how far apart these concentrations really are.",
+      noteW: "With A=1 tungsten would give only ~10⁻⁵ at T_m, contradicting the ≈10⁻⁴ rule. Here ΔS_v/k_B≈2.1 (A≈8) restores it; move the slider back to 0 to compare.",
+      noteSi: "Si is a covalent crystal: ΔH_v=3.6 eV leaves only ~10⁻¹¹ even at T_m. It is a <b>counter-example</b> to the 10⁻⁴ rule, not evidence for it.",
+      noteCu: "C_v=2.7×10⁻⁴ at 1273 K and 3.3×10⁻¹⁶ at 293 K — twelve orders of magnitude apart. The 300 K / 1300 K ratio reflects that span.",
+      noteAl: "Al is weakly bonded, so ΔH_v is small and its Arrhenius line is shallower than Cu's; at T_m it still lands near 10⁻⁴.",
+      interNA: "not comparable",
+      interNote: "Self-interstitial reference uses the pure-Cu value ΔH_i≈3.2 eV (A_i=1).",
+      interNANote: "ΔH_i=3.2 eV is the pure-Cu value. With the present ΔH_v ≥ ΔH_i the two are not comparable — switch back to the Cu preset to see that vacancies dominate.",
+      orders: " orders of magnitude"
+    }
+  };
+
+  // ===================== 物理常量与材料数据 =====================
+  var KB = 8.617333262145e-5;   // eV/K
+  var DHI = 3.2;      // 自填隙形成焓（纯铜值，eV），A_i = 1
+  // nSite: 格点数密度 cm⁻³
+  var MATS = {
+    cu: { name: "Cu 铜", nameEn: "Cu (copper)",    dHv: 0.90, dSk: 0.00, Tm: 1358, nSite: 8.40e22, metal: true,  src: "book", note: "noteCu" },
+    al: { name: "Al 铝", nameEn: "Al (aluminium)", dHv: 0.67, dSk: 0.00, Tm: 933,  nSite: 6.03e22, metal: true,  src: "lit",  note: "noteAl" },
+    w:  { name: "W 钨",  nameEn: "W (tungsten)",   dHv: 3.60, dSk: 2.10, Tm: 3695, nSite: 6.31e22, metal: true,  src: "lit",  note: "noteW" },
+    si: { name: "Si 硅", nameEn: "Si (silicon)",   dHv: 3.60, dSk: 0.00, Tm: 1687, nSite: 5.00e22, metal: false, src: "book", note: "noteSi" }
+  };
+  var PRESET_KEYS = ["cu", "al", "w", "si"];
+
+  // ===================== 数值格式化 =====================
+  var SUPMAP = { "0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹","-":"⁻","−":"⁻" };
+  function supStr(v) {
+    var s = String(v), out = "";
+    for (var i = 0; i < s.length; i++) out += (SUPMAP[s.charAt(i)] || s.charAt(i));
+    return out;
+  }
+  function fmtSci(x, d) {
+    if (!isFinite(x)) return "—";
+    if (x === 0) return "0";
+    if (d === undefined) d = 1;
+    var e = Math.floor(Math.log(Math.abs(x)) / Math.LN10);
+    var m = x / Math.pow(10, e);
+    if (Math.abs(m) >= 9.9995) { m /= 10; e += 1; }
+    if (Math.abs(m) < 1) { m *= 10; e -= 1; }
+    return m.toFixed(d) + "×10" + supStr(e);
+  }
+  function fmtNum(x, d) {
+    if (!isFinite(x)) return "—";
+    if (Math.abs(x) >= 1e5 || (x !== 0 && Math.abs(x) < 1e-3)) return fmtSci(x, d === undefined ? 1 : d);
+    return x.toPrecision(3).replace(/\.?0+$/, "");
+  }
+  // 千分位分组（不依赖 toLocaleString，各引擎结果一致）
+  function group3(n) {
+    var s = String(Math.round(n)), out = "", c = 0;
+    for (var i = s.length - 1; i >= 0; i--) {
+      out = s.charAt(i) + out;
+      if (++c % 3 === 0 && i > 0) out = "," + out;
+    }
+    return out;
+  }
+  // 长度（米）→ 带单位的短字符串
+  function fmtLength(Lm) {
+    if (!isFinite(Lm) || Lm <= 0) return "—";
+    if (Lm >= 1e6)  return fmtSci(Lm / 1e3, 1) + " km";
+    if (Lm >= 1e3)  return (Lm / 1e3).toPrecision(3) + " km";
+    if (Lm >= 1)    return Lm.toPrecision(3) + " m";
+    if (Lm >= 1e-3) return (Lm * 1e3).toPrecision(3) + " mm";
+    if (Lm >= 1e-6) return (Lm * 1e6).toPrecision(3) + " μm";
+    if (Lm >= 1e-9) return (Lm * 1e9).toPrecision(3) + " nm";
+    return (Lm * 1e12).toPrecision(3) + " pm";
+  }
+  // 天文级对照（只在真的大到那一步时才出现）
+  function fmtCompare(Lm, t) {
+    if (!isFinite(Lm) || Lm <= 0) return "";
+    if (Lm >= 9.4607e15) return "≈ " + fmtSci(Lm / 9.4607e15, 1) + " " + t.uLy;
+    if (Lm >= 1e10)      return "≈ " + (Lm / 1.496e11).toPrecision(2) + " " + t.uAu;
+    if (Lm >= 1e5)       return "≈ " + (Lm / 1.2742e7).toPrecision(2) + " " + t.uEarth;
+    return "";
+  }
+
+  // ===================== 物理核心（全部解析式，教材 7.1.1） =====================
+  // 固定 N 个独立格点，两种状态的占位分数：c/(1-c)=exp(s-h)。
+  // 数值稳定的 logistic，避免高形成熵时返回 c>1。
+  function cEq(dH, dS, T) {
+    var q = dS - dH / (KB * T);
+    if (q >= 0) return 1 / (1 + Math.exp(-q));
+    var w = Math.exp(q);
+    return w / (1 + w);
+  }
+  // 教材 eq:interstitial_conc  C_i = A_i exp(−ΔH_i/k_BT)，此处取 A_i = 1
+  function cInterstitial(T) { return Math.exp(-DHI / (KB * T)); }
+
+  // 固定 N 个格点时：g(c)=c(h-s)+c ln c+(1-c) ln(1-c)。
+  // g'(c)=h-s+ln[c/(1-c)]=0 得到上述有界平衡分数。
+  function costTerm(c, h, s) { return c * (h - s); }
+  function confTerm(c) {
+    if (c <= 0 || c >= 1) return 0;
+    return c * Math.log(c) + (1 - c) * Math.log1p(-c);
+  }
+
+  // ===================== 状态 =====================
+  // 温度下限取 293 K（教材 7.1.1 算例的 20 ℃，C_v = 3.3×10⁻¹⁶），学生可直接复现该数字
+  var TMIN = 293;
+  var matKey = "cu";
+  var dHv = MATS.cu.dHv, dSk = MATS.cu.dSk, Tnow = 1273, Tm = MATS.cu.Tm, nSite = MATS.cu.nSite;
+  var show = { comp: false, inter: false, refs: false };
+  var probeLogC = -4;
+  // 窄画布（手机）一次只画一组图："g" = ①②（自由能），"c" = ③④（浓度）；宽屏四图同屏，不看这个值
+  var viewMode = "g", narrowLay = false;
+  var autoHeat = false, lastTs = 0, accUpd = 0;
+  // 只在状态真的变了（改参数 / 换主题 / 换语言 / 改尺寸 / 自动升温）时才重算并重画，
+  // 否则静止时每秒白白新建 60×(261×4) 个采样数组
+  var needsDraw = true;
+
+  // 约化横轴 u = lg(C_v / C_v*)：极小点恒在 u = 0
+  var U0 = -2.6, U1 = 0.65;
+  // ② 放大图的固定纵向窗口（单位 N·k_BT·C_v*）
+  var Y2MIN = -1.5, Y2MAX = 2.6;
+  // ④ 导轨范围：W / Si（ΔH_v=3.6 eV）在 300 K 约 lg C_v ≈ −60，故取 −64
+  var RAIL_MIN = -64, RAIL_MAX = 0;
+  // ③ 阿伦尼乌斯图固定横轴：1000/3695 ≈ 0.271 → 1000/300 ≈ 3.333
+  var X3MIN = 1000 / 3800, X3MAX = 1000 / 292;
+
+  var CURVE = null;   // 当帧的曲线采样
+  var NSAMP = 260;
+
+  function computeCurves() {
+    var h = dHv / (KB * Tnow), s = dSk;
+    var cs = cEq(dHv, dSk, Tnow);
+    var pts = [], y1 = 0;
+    for (var i = 0; i <= NSAMP; i++) {
+      var u = U0 + (U1 - U0) * i / NSAMP;
+      var c = cs * Math.pow(10, u);
+      c = Math.max(Number.MIN_VALUE, Math.min(c, 1 - 1e-12));
+      var P = costTerm(c, h, s) / cs;
+      var S = confTerm(c) / cs;
+      pts.push([u, P, S, P + S]);
+      var m = Math.max(Math.abs(P), Math.abs(S));
+      if (isFinite(m) && m > y1) y1 = m;
+    }
+    CURVE = { pts: pts, cs: cs, h: h, s: s, y1: Math.max(3.2, y1 * 1.07) };
+  }
+
+  // ===================== 画布与主题配色 =====================
+  var canvas = document.getElementById("render-canvas");
+  var ctx = canvas.getContext("2d");
+  var FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+  var scheme = null, REG = {}, fsc = 1, CW = 0, CH = 0;
+
+  function readScheme() {
+    var cs = getComputedStyle(document.body);
+    function g(k, fb) { var v = cs.getPropertyValue(k); v = v ? v.trim() : ""; return v || fb; }
+    scheme = {
+      cost:   g("--c-cost", "#f59e0b"),
+      config: g("--c-config", "#a78bfa"),
+      sum:    g("--c-sum", "#22d3ee"),
+      inter:  g("--c-inter", "#f472b6"),
+      grid:   g("--c-grid", "rgba(255,255,255,0.07)"),
+      axis:   g("--c-axis", "#cbd5e1"),
+      marker: g("--c-marker", "#ffffff"),
+      band:   g("--c-band", "rgba(34,211,238,0.13)"),
+      liquid: g("--c-liquid", "rgba(239,68,68,0.07)"),
+      rail:   g("--c-rail", "rgba(255,255,255,0.10)"),
+      textMain: g("--text-main", "#f8fafc"),
+      textSub: document.body.classList.contains("light-theme") ? "#46566a" : "#bbcdd9",
+      textMuted: document.body.classList.contains("light-theme") ? "#526273" : "#b7c8d4",
+      accent:   g("--accent", "#06b6d4"),
+      good:     g("--semantic-a", "#10b981")
+    };
+  }
+
+  // Main plot labels stay readable on both viewport sizes.
+  function fnt(w, px) { return w + " " + Math.max(14, px * fsc).toFixed(1) + "px " + FONT; }
+
+  function handleResize() {
+    var wrapper = document.getElementById("graph-wrapper");
+    if (!wrapper) return;
+    var w = wrapper.clientWidth, h = wrapper.clientHeight;
+    if (w === 0 || h === 0) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.scale(dpr, dpr);
+    CW = w; CH = h;
+    fsc = (w < 560) ? 0.88 : 1;
+    var wasNarrow = narrowLay;
+    layout(w, h);
+    if (narrowLay !== wasNarrow) updateStatus();   // 转屏跨过宽/窄分界时，图例随画出来的图增减
+    needsDraw = true;
+  }
+
+  // 区域布局：宽屏左右分栏（左 = ①②，右 = ③），导轨④横跨底部；
+  // 窄屏一次只画一组：「自由能」①（可关）+ ②，或「浓度」③ + 导轨④，由控件区的视图切换决定
+  function layout(W, H) {
+    REG = {};
+    // 四图同屏还要够高：平板竖屏（678–768px 宽）走手机样式，画布只有 400px 高，四图会挤成 ② 不足 90px，此时也改用单组视图
+    var wide = W >= 660 && H >= 480;
+    narrowLay = !wide;
+    var vs = document.getElementById("view-sec");
+    if (vs) vs.classList.toggle("on", narrowLay);
+    var railH = wide ? 78 : 72;
+    var padL = 8, padR = 8, padT = 8, padB = 4;
+    var ml = wide ? 58 : 52;          // 左侧刻度留白
+    var mr = 24;          // 右侧副刻度留白
+    var bodyH = H - railH - padT - padB;
+    if (wide) {
+      var colGap = 68, mt = 36, mb = 46, vgap = 44;
+      var innerW = W - padL - padR - ml - colGap - mr;
+      var leftW = Math.max(120, Math.round(innerW * 0.50));
+      var rightW = Math.max(120, innerW - leftW);
+      var colH = Math.max(120, bodyH - mt - mb);
+      if (show.comp) {
+        var topH = Math.max(70, Math.round((colH - vgap) * 0.54));
+        REG.gxTop = { x: padL + ml, y: padT + mt, w: leftW, h: topH };
+        REG.gxBot = { x: padL + ml, y: padT + mt + topH + vgap, w: leftW, h: Math.max(70, colH - vgap - topH) };
+      } else {
+        REG.gxBot = { x: padL + ml, y: padT + mt, w: leftW, h: colH };
+      }
+      REG.arr = { x: padL + ml + leftW + colGap, y: padT + mt + 8, w: rightW, h: Math.max(80, colH - 8) };
+    } else if (viewMode === "c") {
+      var mtC = 42, mbC = 46;
+      REG.arr = { x: padL + ml, y: mtC, w: W - padL - padR - ml - mr, h: Math.max(90, bodyH + padT - mtC - mbC) };
+    } else {
+      var mt2 = 34, mb2 = 46, vg2 = 14;
+      var bands = show.comp ? 2 : 1;
+      var bw = W - padL - padR - ml - mr;
+      var bodyG = H - padT - padB;   // 「自由能」视图不画导轨，整块高度都给 ①②
+      var bh = Math.max(90, Math.floor((bodyG - bands * (mt2 + mb2) - (bands - 1) * vg2) / bands));
+      var y = padT + mt2, gapDown = mb2 + vg2 + mt2;
+      if (show.comp) { REG.gxTop = { x: padL + ml, y: y, w: bw, h: bh }; y += bh + gapDown; }
+      REG.gxBot = { x: padL + ml, y: y, w: bw, h: bh };
+    }
+    if (wide || viewMode === "c") {
+      REG.rail = { x: padL + ml, y: H - railH + 26, w: W - padL - padR - ml - mr, h: 16 };
+    }
+  }
+  window.addEventListener("resize", handleResize);
+
+  // ---- 坐标映射 ----
+  // 参数被拖到稀释近似之外时曲线会飞出画面；统一夹紧到画框外 3000 px 以内，
+  // 交给 clip 处理，避免把非有限值或天文数字丢给光栅化器。
+  function clampY(R, y) {
+    if (!isFinite(y)) return R.y + R.h + 3000;
+    var lo = R.y - 3000, hi = R.y + R.h + 3000;
+    return y < lo ? lo : (y > hi ? hi : y);
+  }
+  function ux(R, u) { return R.x + (u - U0) / (U1 - U0) * R.w; }
+  function y1p(R, v) { var Y = CURVE.y1; return clampY(R, R.y + (1 - (v + Y) / (2 * Y)) * R.h); }
+  function y2p(R, v) { return clampY(R, R.y + (1 - (v - Y2MIN) / (Y2MAX - Y2MIN)) * R.h); }
+  var ARRY = { lo: -40, hi: -5 };
+  function ax(R, x) { return R.x + (x - X3MIN) / (X3MAX - X3MIN) * R.w; }
+  function ay(R, v) { return clampY(R, R.y + (1 - (v - ARRY.lo) / (ARRY.hi - ARRY.lo)) * R.h); }
+  function rx(R, lg) { return R.x + (lg - RAIL_MIN) / (RAIL_MAX - RAIL_MIN) * R.w; }
+
+  function niceTicks(lo, hi, n) {
+    var span = hi - lo, raw = span / Math.max(1, n);
+    if (!(raw > 0)) return [lo];
+    var mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+    var norm = raw / mag;
+    var step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
+    var out = [], v = Math.ceil(lo / step) * step;
+    for (; v <= hi + 1e-9 && out.length < 40; v += step) out.push(v);
+    return out;
+  }
+
+  // ---- 通用绘图小工具 ----
+  function clipR(R) { ctx.save(); ctx.beginPath(); ctx.rect(R.x - 1, R.y - 1, R.w + 2, R.h + 2); ctx.clip(); }
+  function bandTitle(R, text) {
+    ctx.font = fnt(700, 12.5);
+    ctx.fillStyle = scheme.textMain;
+    ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+    ctx.fillText(text, R.x - (fsc < 1 ? 34 : 42), R.y - 13);
+  }
+  function yTitle(R, text) {
+    ctx.save();
+    ctx.translate(R.x - (fsc < 1 ? 34 : 44), R.y + R.h / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.font = fnt(700, 11);
+    ctx.fillStyle = scheme.textSub;
+    ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  }
+  function xTitle(R, text) {
+    ctx.font = fnt(700, 11.5);
+    ctx.fillStyle = scheme.textSub;
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillText(text, R.x + R.w / 2, R.y + R.h + 22);
+  }
+  function frameBox(R) {
+    ctx.save();
+    ctx.strokeStyle = scheme.grid; ctx.lineWidth = 1;
+    ctx.strokeRect(R.x + 0.5, R.y + 0.5, R.w, R.h);
+    ctx.restore();
+  }
+  function poly(pts, color, width, dash, glow) {
+    if (pts.length < 2) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = "round"; ctx.lineCap = "round";
+    if (dash) ctx.setLineDash(dash);
+    if (glow) { ctx.shadowColor = color; ctx.shadowBlur = 9; }
+    ctx.stroke();
+    ctx.restore();
+  }
+  function dot(x, y, r, fill, ring) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI);
+    ctx.fillStyle = fill; ctx.fill();
+    if (ring) { ctx.strokeStyle = ring; ctx.lineWidth = 2; ctx.stroke(); }
+    ctx.restore();
+  }
+  function tag(x, y, text, color, align, baseline, size) {
+    ctx.font = fnt(700, size || 11);
+    ctx.fillStyle = color;
+    ctx.textAlign = align || "left"; ctx.textBaseline = baseline || "middle";
+    ctx.fillText(text, x, y);
+  }
+
+  // ===================== ①② 横轴：整数 lg C_v 刻度随 T 实时平移 =====================
+  function drawUAxis(R, yBase, showTitle) {
+    var t = LANG[MSE3D.lang];
+    var lgcs = Math.log(CURVE.cs) / Math.LN10;
+    var lo = lgcs + U0, hi = lgcs + U1;
+    var step = (hi - lo) > 4.2 ? 2 : 1;
+    var start = Math.ceil(lo / step) * step;
+    ctx.save();
+    for (var g = start; g <= hi + 1e-9; g += step) {
+      var X = ux(R, g - lgcs);
+      ctx.strokeStyle = scheme.grid; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(X, R.y); ctx.lineTo(X, R.y + R.h); ctx.stroke();
+      ctx.font = fnt(600, 10.5);
+      ctx.fillStyle = scheme.textSub;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText("10" + supStr(Math.round(g)), X, yBase + 5);
+    }
+    // 极小点所在的竖线（u = 0）
+    var X0 = ux(R, 0);
+    ctx.strokeStyle = scheme.sum; ctx.lineWidth = 1.4; ctx.setLineDash([4, 4]); ctx.globalAlpha = 0.75;
+    ctx.beginPath(); ctx.moveTo(X0, R.y); ctx.lineTo(X0, R.y + R.h); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    ctx.restore();
+    if (showTitle) xTitle(R, t.axU);
+  }
+
+  // ===================== ① 分量图 =====================
+  function drawComponents() {
+    var R = REG.gxTop; if (!R || !show.comp) return;
+    var t = LANG[MSE3D.lang];
+    bandTitle(R, t.t1);
+    frameBox(R);
+    drawUAxis(R, R.y + R.h, false);
+
+    // 零线
+    ctx.save();
+    ctx.strokeStyle = scheme.axis; ctx.lineWidth = 1; ctx.globalAlpha = 0.6;
+    ctx.beginPath(); ctx.moveTo(R.x, y1p(R, 0)); ctx.lineTo(R.x + R.w, y1p(R, 0)); ctx.stroke();
+    ctx.restore();
+
+    // ② 的纵向窗口在①里有多薄 —— 这就是相消的程度
+    var bTop = y1p(R, Y2MAX), bBot = y1p(R, Y2MIN);
+    if (bBot - bTop < 3) { var mid = (bTop + bBot) / 2; bTop = mid - 1.5; bBot = mid + 1.5; }
+    ctx.save();
+    ctx.fillStyle = scheme.band;
+    ctx.fillRect(R.x, bTop, R.w, bBot - bTop);
+    ctx.strokeStyle = scheme.sum; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.globalAlpha = 0.8;
+    ctx.beginPath(); ctx.moveTo(R.x, bTop); ctx.lineTo(R.x + R.w, bTop); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(R.x, bBot); ctx.lineTo(R.x + R.w, bBot); ctx.stroke();
+    ctx.restore();
+
+    var pts = CURVE.pts, i, aP = [], aS = [], aG = [];
+    for (i = 0; i < pts.length; i++) {
+      var X = ux(R, pts[i][0]);
+      aP.push([X, y1p(R, pts[i][1])]);
+      aS.push([X, y1p(R, pts[i][2])]);
+      aG.push([X, y1p(R, pts[i][3])]);
+    }
+    clipR(R);
+    poly(aS, scheme.config, 2.4, null, true);
+    poly(aP, scheme.cost, 2.4, null, true);
+    poly(aG, scheme.sum, 2.6, null, true);
+    ctx.restore();
+
+    // 曲线端点标注
+    var last = pts[pts.length - 1];
+    var costLbl = (dSk > 0.001) ? t.legCostS : t.legCost;
+    ctx.save();
+    ctx.font = fnt(700, 10.5);
+    ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+    ctx.fillStyle = scheme.cost;
+    ctx.fillText(costLbl, R.x + R.w - 6, Math.max(R.y + 12, y1p(R, last[1]) - 6));
+    ctx.textBaseline = "top";
+    ctx.fillStyle = scheme.config;
+    ctx.fillText(t.legConf, R.x + R.w - 6, Math.min(R.y + R.h - 14, y1p(R, last[2]) + 6));
+    ctx.restore();
+
+    // 斜率读数：h = −ln C_v*
+    tag(R.x + 8, R.y + 12, t.slopeArrow + " " + (CURVE.h - CURVE.s).toFixed(1), scheme.cost, "left", "top", 10.5);
+    // 放大倍数
+    var mag = (2 * CURVE.y1) / (Y2MAX - Y2MIN);
+    tag(R.x + R.w - 6, bBot + 12, "↓ " + t.magn + mag.toFixed(0), scheme.sum, "right", "top", 10.5);
+
+    // 纵轴刻度
+    ctx.save();
+    niceTicks(-CURVE.y1, CURVE.y1, 4).forEach(function (v) {
+      var Y = y1p(R, v);
+      ctx.font = fnt(600, 10);
+      ctx.fillStyle = scheme.textMuted;
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.fillText(Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(0), R.x - 6, Y);
+    });
+    ctx.restore();
+    yTitle(R, LANG[MSE3D.lang].axG);
+  }
+
+  // ===================== ② 总和放大图 =====================
+  function drawSum() {
+    var R = REG.gxBot; if (!R) return;
+    // Fixed physical axes: changing T must move the equilibrium crossing.
+    var lo=-64,hi=-0.01,ylo=-6,yhi=4;
+    var X=function(u){return R.x+(u-lo)/(hi-lo)*R.w;};
+    var Y=function(mu){return R.y+(yhi-mu)/(yhi-ylo)*R.h;};
+    var mu=function(u){var c=Math.pow(10,u);return dHv-KB*Tnow*dSk+KB*Tnow*(Math.log(c)-Math.log1p(-c));};
+    bandTitle(R,"μᵥ / eV");frameBox(R);
+    ctx.save();ctx.font="14px "+FONT;ctx.fillStyle=scheme.textMuted;ctx.textAlign="center";ctx.textBaseline="top";
+    [-64,-48,-32,-16,0].forEach(function(v){var x=X(v);ctx.strokeStyle=scheme.grid;ctx.beginPath();ctx.moveTo(x,R.y);ctx.lineTo(x,R.y+R.h);ctx.stroke();ctx.fillText(v.toString(),x,R.y+R.h+7);});
+    ctx.textAlign="right";ctx.fillText("lg c",R.x+R.w,R.y+R.h+25);ctx.textBaseline="middle";
+    [-6,-4,-2,0,2,4].forEach(function(v){var y=Y(v);ctx.strokeStyle=v===0?scheme.axis:scheme.grid;ctx.beginPath();ctx.moveTo(R.x,y);ctx.lineTo(R.x+R.w,y);ctx.stroke();ctx.fillText(v.toString(),R.x-8,y);});
+    ctx.save();ctx.beginPath();ctx.rect(R.x,R.y,R.w,R.h);ctx.clip();
+    var pts=[];for(var i=0;i<=400;i++){var u=lo+(hi-lo)*i/400;pts.push([X(u),Y(mu(u))]);}poly(pts,scheme.sum,3,null,false);
+    var equilibrium=Math.log10(CURVE.cs),selectedMu=mu(probeLogC);
+    ctx.strokeStyle=scheme.marker;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(X(equilibrium),R.y);ctx.lineTo(X(equilibrium),R.y+R.h);ctx.stroke();ctx.setLineDash([]);
+    dot(X(equilibrium),Y(0),5.5,scheme.marker,scheme.sum);dot(X(probeLogC),Y(selectedMu),5,scheme.cost,scheme.cost);
+    ctx.restore();
+    var label="c* = "+fmtSci(CURVE.cs,1);ctx.font="14px "+FONT;ctx.fillStyle=scheme.textMain;ctx.textAlign=equilibrium>-20?"right":"left";ctx.fillText(label,X(equilibrium)+(equilibrium>-20?-8:8),Y(0)-15);
+    ctx.textAlign="left";ctx.fillText("μᵥ = "+selectedMu.toFixed(3)+" eV",R.x+8,R.y+17);ctx.fillStyle=scheme.textMuted;ctx.font="14px "+FONT;ctx.fillText("c = "+fmtSci(Math.pow(10,probeLogC),1),R.x+8,R.y+37);
+    ctx.restore();
+    canvas.dataset.physicalState=JSON.stringify({T:Tnow,dH:dHv,dS:dSk,Cv:CURVE.cs,probeLogC:probeLogC,mu:selectedMu,equilibriumPixel:[X(equilibrium),Y(0)],plot:{x:R.x,y:R.y,w:R.w,h:R.h}});
+  }
+
+  // ===================== ③ 阿伦尼乌斯图 =====================
+  function arrRange() {
+    var lo = Math.min(Math.log(cEq(dHv, dSk, TMIN)), Math.log(cEq(dHv, dSk, Tm)));
+    var hi = Math.max(Math.log(cEq(dHv, dSk, TMIN)), Math.log(cEq(dHv, dSk, Tm)));
+    if (show.inter) lo = Math.min(lo, Math.log(cInterstitial(TMIN)));
+    if (show.refs) {
+      PRESET_KEYS.forEach(function (k) {
+        var m = MATS[k];
+        lo = Math.min(lo, Math.log(cEq(m.dHv, m.dSk, TMIN)));
+        hi = Math.max(hi, Math.log(cEq(m.dHv, m.dSk, m.Tm)));
+      });
+    }
+    hi = Math.max(hi, Math.log(1e-4) + 1.5);
+    if (!isFinite(lo)) lo = -140;
+    if (!isFinite(hi)) hi = -4;
+    var pad = Math.max(3, (hi - lo) * 0.07);
+    ARRY = { lo: lo - pad, hi: Math.min(0, hi + pad) };
+  }
+
+  function drawArrLine(R, dH, dS, TmX, color, width, dash, label) {
+    var x1 = Math.max(X3MIN, 1000 / TmX), x2 = X3MAX;
+    function yOf(x) { return Math.log(cEq(dH, dS, 1000 / x)); }
+    var p = [];
+    for (var i = 0; i <= 90; i++) {
+      var x = x1 + (x2 - x1) * i / 90;
+      p.push([ax(R, x), ay(R, yOf(x))]);
+    }
+    poly(p, color, width, dash, false);
+    if (label) {
+      var yl = ay(R, yOf(x1));
+      if (yl > R.y + 8 && yl < R.y + R.h - 8) tag(ax(R, x1) + 5, yl - 8, label, color, "left", "bottom", 10);
+    }
+  }
+
+  function drawArrhenius() {
+    var R = REG.arr; if (!R) return;
+    var t = LANG[MSE3D.lang];
+    arrRange();
+    bandTitle(R, "ln cᵥ");
+    frameBox(R);
+
+    // T > T_m 的区域（当前材料）
+    ctx.save();
+    var xTm = ax(R, 1000 / Tm);
+    if (xTm > R.x) {
+      ctx.fillStyle = scheme.liquid;
+      ctx.fillRect(R.x, R.y, xTm - R.x, R.h);
+      ctx.strokeStyle = scheme.grid; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(xTm, R.y); ctx.lineTo(xTm, R.y + R.h); ctx.stroke();
+      // 熔化区通常只有几十像素宽，横排文字会压到左侧纵轴刻度上，故沿带内竖排
+      if (xTm - R.x > 13) {
+        ctx.translate((R.x + xTm) / 2, R.y + 10);
+        ctx.rotate(Math.PI / 2);
+        ctx.font = fnt(700, 9.5);
+        ctx.fillStyle = scheme.textMuted;
+        ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillText("T > Tₘ", 0, 0);
+      }
+    }
+    ctx.restore();
+
+    // 纵向网格与双侧刻度（左：ln C_v；右：对应的 C_v）
+    ctx.save();
+    niceTicks(ARRY.lo, ARRY.hi, 4).forEach(function (v) {
+      var Y = ay(R, v);
+      ctx.strokeStyle = scheme.grid; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(R.x, Y); ctx.lineTo(R.x + R.w, Y); ctx.stroke();
+      ctx.font = fnt(600, 10);
+      ctx.fillStyle = scheme.textMuted;
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.fillText(v.toFixed(0), R.x - 6, Y);
+    });
+    ctx.restore();
+
+    // 底部 1000/T 刻度
+    ctx.save();
+    niceTicks(X3MIN, X3MAX, 4).forEach(function (v) {
+      var X = ax(R, v);
+      ctx.font = fnt(600, 10);
+      ctx.fillStyle = scheme.textSub;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(v.toFixed(1), X, R.y + R.h + 5);
+    });
+    ctx.restore();
+
+    // 10⁻⁴ 参考线（教材「熔点附近浓度规律」）
+    var y4 = Math.log(1e-4);
+    if (y4 > ARRY.lo && y4 < ARRY.hi) {
+      ctx.save();
+      ctx.strokeStyle = scheme.good; ctx.lineWidth = 1.3; ctx.setLineDash([6, 4]); ctx.globalAlpha = 0.85;
+      ctx.beginPath(); ctx.moveTo(R.x, ay(R, y4)); ctx.lineTo(R.x + R.w, ay(R, y4)); ctx.stroke();
+      ctx.restore();
+      tag(R.x + R.w - 5, ay(R, y4) - 6, "10⁻⁴", scheme.good, "right", "bottom", 9.5);
+    }
+
+    clipR(R);
+    // 四材料参考线
+    if (show.refs) {
+      PRESET_KEYS.forEach(function (k) {
+        var m = MATS[k];
+        ctx.save(); ctx.globalAlpha = (k === matKey) ? 0.0 : 0.5;
+        drawArrLine(R, m.dHv, m.dSk, m.Tm, scheme.textSub, 1.3, [5, 4], m.name.split(" ")[0]);
+        ctx.restore();
+      });
+    }
+    // 自填隙对照（教材 eq:interstitial_conc，A_i = 1）
+    if (show.inter) drawArrLine(R, DHI, 0, Tm, scheme.inter, 2, [7, 4], "C_i (Cu, 3.2 eV)");
+    // 当前空位线
+    drawArrLine(R, dHv, dSk, Tm, scheme.sum, 2.8, null, null);
+    ctx.restore();
+
+    // 当前温度动点
+    var xn = 1000 / Tnow, Xn = ax(R, xn), Yn = ay(R, Math.log(cEq(dHv, dSk, Tnow)));
+    ctx.save();
+    ctx.strokeStyle = scheme.marker; ctx.lineWidth = 1; ctx.globalAlpha = 0.4; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(Xn, Yn); ctx.lineTo(Xn, R.y + R.h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(R.x, Yn); ctx.lineTo(Xn, Yn); ctx.stroke();
+    ctx.restore();
+    dot(Xn, Yn, 6.5, scheme.marker, scheme.sum);
+    if (show.inter) {
+      var Yi = ay(R, Math.log(cInterstitial(Tnow)));
+      if (Yi > R.y && Yi < R.y + R.h) dot(Xn, Yi, 5, scheme.inter, scheme.marker);
+    }
+    // T_m 处的点（用来验证「熔点处 ≈10⁻⁴」）
+    var Xtm = ax(R, 1000 / Tm), Ytm = ay(R, Math.log(cEq(dHv, dSk, Tm)));
+    if (Xtm >= R.x - 1 && Ytm > R.y && Ytm < R.y + R.h) {
+      dot(Xtm, Ytm, 4.5, scheme.cost, null);
+      tag(Xtm + 6, Ytm + 10, t.tmMark, scheme.cost, "left", "middle", 10);
+    }
+    xTitle(R, t.axX3);
+  }
+
+  // ===================== ④ 浓度导轨 =====================
+  function drawRail() {
+    var R = REG.rail; if (!R) return;
+    var t = LANG[MSE3D.lang];
+    ctx.save();
+    ctx.font = fnt(700, 11.5);
+    ctx.fillStyle = scheme.textMain;
+    ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+    ctx.fillText("cᵥ", R.x, R.y - 12);
+    ctx.textAlign = "right"; ctx.fillStyle = scheme.sum;
+    ctx.fillText("c* = " + fmtSci(cEq(dHv, dSk, Tnow), 1), R.x + R.w, R.y - 12);
+    ctx.restore();
+
+    // 轨道
+    ctx.save();
+    ctx.fillStyle = scheme.rail;
+    ctx.beginPath();
+    if (ctx.roundRect) { ctx.roundRect(R.x, R.y, R.w, R.h, 8); } else { ctx.rect(R.x, R.y, R.w, R.h); }
+    ctx.fill();
+    ctx.strokeStyle = scheme.grid; ctx.lineWidth = 1; ctx.stroke();
+    ctx.restore();
+
+    // 刻度
+    var step = (R.w < 420) ? 16 : 8;
+    ctx.save();
+    for (var g = RAIL_MIN; g <= RAIL_MAX + 1e-9; g += 4) {
+      var X = rx(R, g);
+      var major = (Math.abs(g % step) < 1e-6);
+      ctx.strokeStyle = scheme.grid; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(X, R.y); ctx.lineTo(X, R.y + R.h); ctx.stroke();
+      if (major) {
+        ctx.font = fnt(600, 9.5);
+        ctx.fillStyle = scheme.textMuted;
+        ctx.textAlign = "center"; ctx.textBaseline = "top";
+        ctx.fillText("10" + supStr(g), X, R.y + R.h + 4);
+      }
+    }
+    ctx.restore();
+
+    // 自填隙点
+    if (show.inter) {
+      var lgi = Math.log(cInterstitial(Tnow)) / Math.LN10;
+      if (lgi > RAIL_MIN) dot(rx(R, lgi), R.y + R.h / 2, 6, scheme.inter, scheme.marker);
+    }
+    // 空位点
+    var lgv = Math.log(cEq(dHv, dSk, Tnow)) / Math.LN10;
+    var Xv = rx(R, Math.max(RAIL_MIN, Math.min(RAIL_MAX, lgv)));
+    dot(Xv, R.y + R.h / 2, 8, scheme.sum, scheme.marker);
+  }
+
+  function drawFrame() {
+    drawComponents();
+    drawSum();
+    drawArrhenius();
+    drawRail();
+  }
+
+  // ===================== 读数面板 =====================
+  function el(id) { return document.getElementById(id); }
+  function setTxt(id, s) { var e = el(id); if (e) e.textContent = s; }
+  function setHtml(id, s) { var e = el(id); if (e) e.innerHTML = s; }   // 仅用于字典中的静态文案
+
+  function isCustom() {
+    var m = MATS[matKey];
+    return Math.abs(dHv - m.dHv) > 0.005 || Math.abs(dSk - m.dSk) > 0.005;
+  }
+
+  function updateStatus() {
+    var t = LANG[MSE3D.lang], m = MATS[matKey];
+    var Cv = cEq(dHv, dSk, Tnow);
+    var Ci = cInterstitial(Tnow);
+    var CvTm = cEq(dHv, dSk, Tm);
+    var Cv300 = cEq(dHv, dSk, 300);
+    var lgCv = Math.log(Cv) / Math.LN10;
+
+    // 材料与徽标
+    setTxt("s-mat", (MSE3D.lang === "zh" ? m.name : m.nameEn) + (isCustom() ? "*" : ""));
+    var bt = el("s-badgeType");
+    bt.textContent = m.metal ? t.bMetal : t.bCovalent;
+    bt.className = "badge " + (m.metal ? "ok" : "info");
+    setTxt("s-badgeSrc", isCustom() ? t.bCustom : (m.src === "book" ? t.bBook : t.bLit));
+    var bw = el("s-badgeWarn");
+    bw.textContent = t.bWarn;
+    bw.classList.toggle("row-off", !(Cv > 0.01));
+
+    // 大读数卡 1：每 cm³ 空位数
+    var nvcm = nSite * Cv;
+    setTxt("s-card1", fmtSci(nvcm, 1));
+    setTxt("s-card1u", "cm⁻³" + (nvcm < 1 ? "  " + t.lessThanOne : ""));
+
+    // 大读数卡 2：撞见 1 个空位所需的晶体尺寸（反向读数）
+    var Lm = null, aSite = Math.pow(1 / (nSite * 1e6), 1 / 3);   // 格点间距（m）
+    if (nvcm > 0 && isFinite(nvcm)) {
+      var Vcm3 = 1 / nvcm;                       // 含 1 个空位所需体积，cm³
+      Lm = Math.pow(Vcm3, 1 / 3) * 0.01;         // 立方体边长，m
+    }
+    setTxt("s-card2", Lm ? fmtLength(Lm) : "—");
+    var nAt = Lm ? Lm / aSite : 0;
+    var cmp = Lm ? fmtCompare(Lm, t) : "";
+    setTxt("s-card2u", t.cubeEdge + " ≈ " +
+      (nAt >= 1e5 ? fmtSci(nAt, 1) : (nAt >= 10 ? group3(Math.round(nAt)) : nAt.toPrecision(2))) +
+      " " + t.atomSpacing + (cmp ? "，" + cmp : ""));
+
+    // 行读数
+    setTxt("s-cv", fmtSci(Cv, 1));
+    setTxt("s-lgcv", lgCv.toFixed(2).replace("-", "−"));
+    setTxt("s-tt", Math.round(Tnow) + " / " + Tm + " K = " + (Tnow / Tm).toFixed(3));
+    var ruleTxt = m.metal
+      ? (CvTm >= 3e-5 && CvTm <= 3e-3 ? t.ruleOk : t.ruleNo)
+      : t.ruleNA;
+    setTxt("s-cvtm", fmtSci(CvTm, 1) + "　" + ruleTxt);
+    setTxt("s-h", (dHv / (KB * Tnow)).toFixed(2) + "，−ln C_v = " + (-Math.log(Cv)).toFixed(2));
+    setTxt("s-slope", "稀空位极限 d(ln C_v)/d(1/T) ≈ −" + fmtSci(dHv / KB, 2) + " K");
+    setTxt("s-ratio", fmtSci(Cv / Cv300, 1) + t.times);
+
+    // ΔH_i 只有教材给出的纯铜值（3.2 eV）。若当前 ΔH_v ≥ ΔH_i（W、Si 预设即如此），
+    // 拿它去比会得出「自填隙多于空位」的反教材结论，故此时不给比值，只标「不可比」，
+    // 原因写进抽屉里的出处注记。
+    var interNA = dHv >= DHI - 0.005;
+    if (interNA) {
+      setTxt("s-inter", fmtSci(Ci, 1) + "　" + t.interNA);
+    } else {
+      var ratioVi = Cv / Ci;
+      setTxt("s-inter", fmtSci(Ci, 1) + "，C_v/C_i = " + fmtSci(ratioVi, 1) +
+        "（" + (Math.log(ratioVi) / Math.LN10).toFixed(1) + t.orders + "）");
+    }
+    el("k-inter").classList.toggle("row-off", !show.inter);
+    el("s-inter").classList.toggle("row-off", !show.inter);
+    // 图例只列出画布上真正存在的线（窄屏一次只画 ①② 或 ③④）
+    var gOn = !narrowLay || viewMode === "g", cOn = !narrowLay || viewMode === "c";
+    el("leg-inter").classList.toggle("row-off", !(show.inter && cOn));
+    el("leg-cost").classList.toggle("row-off", !(show.comp && gOn));
+    el("leg-conf").classList.toggle("row-off", !(show.comp && gOn));
+    el("leg-sum").classList.toggle("row-off", !gOn);
+    el("leg-row").classList.toggle("row-off", !gOn && !(show.inter && cOn));
+
+    // 说明与出处（均在抽屉内）
+    setHtml("t-goal", t.goal);
+    setHtml("s-desc", t.desc);
+    setHtml("t-read", t.readHint);
+    setHtml("s-src", t[m.note] +
+      (show.inter ? "<br>" + (interNA ? t.interNANote : t.interNote) : ""));
+
+    needsDraw = true;
+  }
+
+  function lightUpdate() {
+    setTxt("val-t", Math.round(Tnow) + " K");
+  }
+
+  // ===================== 双语切换 =====================
+  function updateTranslations() {
+    var t = LANG[MSE3D.lang];
+    setTxt("loading", t.loading);
+    setHtml("t-title", t.title);
+    setHtml("t-sub", t.sub);
+    setHtml("t-status", t.status);
+    setHtml("k-card1", t.kCard1); setHtml("k-card2", t.kCard2);
+    setHtml("k-cv", t.kCv); setHtml("k-lgcv", t.kLg); setHtml("k-tt", t.kTT);
+    setHtml("k-cvtm", t.kCvTm); setHtml("k-h", t.kH); setHtml("k-slope", t.kSlope);
+    setHtml("k-ratio", t.kRatio); setHtml("k-inter", t.kInter);
+    setHtml("l-preset", t.lPreset); setHtml("l-temp", t.lTemp);
+    setHtml("l-dh", t.lDh); setHtml("l-ds", t.lDs); setHtml("l-view", t.lView);
+    setHtml("p-cu", t.pCu); setHtml("p-al", t.pAl); setHtml("p-w", t.pW); setHtml("p-si", t.pSi);
+    setHtml("c-comp", t.cComp); setHtml("c-inter", t.cInter); setHtml("c-refs", t.cRefs);
+    setHtml("v-g", t.vG); setHtml("v-c", t.vC);
+    setHtml("t-legCost", dSk > 0.001 ? t.legCostS : t.legCost);
+    setHtml("t-legConf", t.legConf);
+    setHtml("t-legSum", t.legSum);
+    setHtml("t-legInter", t.legInter);
+    setHtml("t-heat", autoHeat ? "&#10074;&#10074;" : "&#9654;");
+    updateStatus();   // t-goal / s-desc / s-src 在这里随语言刷新
+  }
+
+  // ===================== 面板边框方向（桌面/手机） =====================
+  window.updatePanelBorder = function () {
+    var panel = el("status-panel");
+    if (!panel) return;
+    if (window.innerWidth <= 768) {
+      panel.style.borderLeftColor = "var(--theme-color)";
+      panel.style.borderTopColor = "var(--panel-border)";
+    } else {
+      panel.style.borderTopColor = "var(--theme-color)";
+      panel.style.borderLeftColor = "var(--panel-border)";
+    }
+  };
+  window.addEventListener("resize", window.updatePanelBorder);
+
+  // ===================== 控件 =====================
+  var sliderT = el("slider-t"), sliderDh = el("slider-dh"), sliderDs = el("slider-ds");
+
+  function syncSliderLabels() {
+    setTxt("val-t", Math.round(Tnow) + " K");
+    setTxt("val-dh", dHv.toFixed(2) + " eV");
+    setTxt("val-ds", dSk.toFixed(2) + " → A=" + Math.exp(dSk).toFixed(1));
+  }
+
+  sliderT.addEventListener("input", function () {
+    Tnow = parseFloat(sliderT.value);
+    stopHeat();
+    syncSliderLabels();
+    updateStatus();
+  });
+  sliderDh.addEventListener("input", function () {
+    dHv = parseFloat(sliderDh.value);
+    syncSliderLabels();
+    setHtml("t-legCost", dSk > 0.001 ? LANG[MSE3D.lang].legCostS : LANG[MSE3D.lang].legCost);
+    updateStatus();
+  });
+  sliderDs.addEventListener("input", function () {
+    dSk = parseFloat(sliderDs.value);
+    syncSliderLabels();
+    setHtml("t-legCost", dSk > 0.001 ? LANG[MSE3D.lang].legCostS : LANG[MSE3D.lang].legCost);
+    updateStatus();
+  });
+
+  function stopHeat() {
+    autoHeat = false;
+    var b = el("btn-heat");
+    if (b) { b.classList.remove("on"); setHtml("t-heat", "&#9654;"); }
+  }
+  window.toggleHeat = function () {
+    MSE3D.vibrate(12);
+    autoHeat = !autoHeat;
+    var b = el("btn-heat");
+    b.classList.toggle("on", autoHeat);
+    setHtml("t-heat", autoHeat ? "&#10074;&#10074;" : "&#9654;");
+  };
+
+  function setViewMode(v) {
+    viewMode = v;
+    el("view-g").classList.toggle("active", v === "g");
+    el("view-c").classList.toggle("active", v === "c");
+    handleResize();   // 重新分区（layout）并重画
+    updateStatus();   // 图例随当前视图增减
+  }
+  window.setView = function (v) {
+    MSE3D.vibrate(10);
+    if (v !== viewMode) setViewMode(v);
+  };
+
+  window.toggleChip = function (key) {
+    MSE3D.vibrate(10);
+    show[key] = !show[key];
+    el("chip-" + key).classList.toggle("active", show[key]);
+    // 窄屏一次只画一组图：刚打开的要素不在当前这组里，就切到它所在的那组（分量图在 ①，自填隙与参考线在 ③④）
+    if (narrowLay && show[key]) {
+      var want = (key === "comp") ? "g" : "c";
+      if (want !== viewMode) { setViewMode(want); return; }
+    }
+    if (key === "comp") handleResize();
+    updateStatus();
+  };
+
+  window.applyPreset = function (key) {
+    MSE3D.vibrate(12);
+    var m = MATS[key];
+    if (!m) return;
+    matKey = key;
+    dHv = m.dHv; dSk = m.dSk; Tm = m.Tm; nSite = m.nSite;
+    sliderT.max = String(Tm);
+    Tnow = (key === "cu") ? 1273 : Math.min(Math.max(300, Math.round(Tm * 0.75)), Tm);
+    sliderT.value = String(Tnow);
+    sliderDh.value = String(dHv);
+    sliderDs.value = String(dSk);
+    PRESET_KEYS.forEach(function (k) {
+      el("preset-" + k).classList.toggle("active", k === key);
+    });
+    stopHeat();
+    syncSliderLabels();
+    setHtml("t-legCost", dSk > 0.001 ? LANG[MSE3D.lang].legCostS : LANG[MSE3D.lang].legCost);
+    updateStatus();
+  };
+
+  // ===================== 指针：在阿伦尼乌斯图上拖动设定温度 =====================
+  var dragT = false, dragChemical = false;
+  function inArr(x, y) {
+    var R = REG.arr;
+    return R && x >= R.x - 6 && x <= R.x + R.w + 6 && y >= R.y - 6 && y <= R.y + R.h + 6;
+  }
+  function applyPointerT(e) {
+    var R = REG.arr; if (!R) return;
+    var rect = canvas.getBoundingClientRect();
+    var cx = e.clientX - rect.left;
+    var xv = X3MIN + (cx - R.x) / R.w * (X3MAX - X3MIN);
+    if (xv <= 0) return;
+    var Tv = Math.round(Math.max(TMIN, Math.min(Tm, 1000 / xv)));
+    if (Tv === Math.round(Tnow)) return;
+    Tnow = Tv;
+    sliderT.value = String(Tnow);
+    stopHeat();
+    syncSliderLabels();
+    updateStatus();
+  }
+  canvas.addEventListener("pointerdown", function (e) {
+    if(e.button!==0)return;
+    var box=canvas.getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top,R=REG.gxBot;
+    if(R&&x>=R.x&&x<=R.x+R.w&&y>=R.y&&y<=R.y+R.h){probeLogC=-64+(x-R.x)/R.w*63.99;dragChemical=true;canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});needsDraw=true;return;}
+
+    var rect = canvas.getBoundingClientRect();
+    if (inArr(e.clientX - rect.left, e.clientY - rect.top)) {
+      dragT = true;
+      applyPointerT(e);
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    }
+  });
+  canvas.addEventListener("pointermove", function (e) { if (dragT) applyPointerT(e);if(dragChemical&&REG.gxBot){var R=REG.gxBot,box=canvas.getBoundingClientRect();probeLogC=Math.max(-64,Math.min(-.01,-64+(e.clientX-box.left-R.x)/R.w*63.99));needsDraw=true;} });
+  canvas.addEventListener('keydown',function(e){if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)||!REG.gxBot)return;e.preventDefault();probeLogC=e.key==='Home'?-64:e.key==='End'?-.01:Math.max(-64,Math.min(-.01,probeLogC+(e.key==='ArrowRight'?1:-1)*(e.shiftKey?4:1)));needsDraw=true;});
+  canvas.addEventListener("pointerup", function () { dragT = false; dragChemical=false; });
+  canvas.addEventListener("pointercancel", function () { dragT = false; dragChemical=false; });
+
+  // ===================== 主循环 =====================
+  var drawErrCount = 0;
+  function renderLoop(ts) {
+    if (!isFinite(ts)) ts = lastTs ? lastTs + 16 : performance.now();
+    var dt = lastTs ? (ts - lastTs) / 1000 : 0;
+    lastTs = ts;
+    dt = isFinite(dt) ? Math.max(0, Math.min(dt, 0.05)) : 0;
+
+    if (autoHeat) {
+      Tnow += (Tm - TMIN) / 11 * dt;
+      if (Tnow > Tm) Tnow = TMIN;
+      sliderT.value = String(Math.round(Tnow));
+      lightUpdate();
+      accUpd += dt;
+      if (accUpd > 0.12) { syncSliderLabels(); updateStatus(); accUpd = 0; }
+      needsDraw = true;
+    }
+
+    if (needsDraw && (REG.gxBot || REG.arr)) {
+      needsDraw = false;
+      computeCurves();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      try {
+        drawFrame();
+      } catch (drawErr) {
+        drawErrCount++;
+        if (drawErrCount <= 3) console.error("[vacancy_equilibrium] 渲染异常:", drawErr);
+        if (drawErrCount === 1) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = "#ff0054";
+          ctx.font = "13px monospace";
+          ctx.textAlign = "left"; ctx.textBaseline = "top";
+          ctx.fillText("渲染异常: " + (drawErr.message || drawErr), 20, 20);
+        }
+      }
+    }
+    requestAnimationFrame(renderLoop);
+  }
+
+  // ===================== 启动 =====================
+  try {
+    readScheme();
+    handleResize();
+    window.dispatchEvent(new Event("resize"));
+    computeCurves();
+    syncSliderLabels();
+    window.updatePanelBorder();
+
+    MSE3D.onThemeChange = function () {
+      readScheme();
+      window.updatePanelBorder();
+      needsDraw = true;
+    };
+    MSE3D.onLangChange = updateTranslations;
+
+    requestAnimationFrame(renderLoop);
+    setTimeout(function () {
+      var loading = el("loading");
+      if (loading) {
+        loading.style.opacity = "0";
+        setTimeout(function () { if (loading.parentNode) loading.remove(); }, 600);
+      }
+    }, 300);
+  } catch (initErr) {
+    var loadingEl = el("loading");
+    if (loadingEl) {
+      loadingEl.innerHTML =
+        '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+        'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+        '<b>&#128165; 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+        '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+        (initErr.stack || "无堆栈") + '</pre></div>';
+    }
+    console.error("[vacancy_equilibrium] 启动失败:", initErr);
+  }
+  </script>
+  
+<script defer src="../../assets/canvas-resize-bridge.js" data-ms-canvas-resize="1"></script>
+</body>
+</html>

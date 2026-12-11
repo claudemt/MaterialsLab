@@ -1,0 +1,19 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MaterialsLab</title><link rel="icon" href="../favicon.svg"><link rel="stylesheet" href="quiz.css"><script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},svg:{fontCache:'global'}};</script><script defer src="../deps/mathjax/tex-svg.js"></script><link rel="stylesheet" href="../assets/math-ui.css">
+<script defer src="../assets/math-ui.js"></script>
+
+
+<link rel="stylesheet" href="../assets/shell-ui.css">
+</head><body class="page"><main class="quiz-shell">
+<form class="settings" id="settings">
+ <div class="setting-block">
+  <span class="setting-label">专题</span>
+  <div class="tabs" id="topic-tabs" role="tablist" aria-label="专题"></div>
+  <select id="topic" class="native-select"><option value="all">全部专题</option><option value="1">原子与化学键合</option><option value="2">几何晶体学</option><option value="3">三维晶体结构</option><option value="4">衍射与倒易空间</option><option value="5">晶体缺陷</option><option value="7">原子扩散</option><option value="8">界面与晶界</option><option value="9">凝固与结晶</option><option value="10">固态相变</option><option value="6">相图与相变</option><option value="11">晶体化学</option><option value="12">材料力学</option><option value="wrong">复习错题</option></select>
+ </div>
+ <div class="setting-row">
+  <div class="setting-block"><span class="setting-label">题型</span><div class="tabs" id="type-tabs" role="tablist" aria-label="题型"></div><select id="type" class="native-select"><option value="all">全部题型</option><option value="derivation">推导与计算</option><option value="basics">概念辨析</option></select></div>
+  <div class="setting-block"><span class="setting-label">题量</span><div class="tabs" id="count-tabs" role="tablist" aria-label="题量"></div><select id="count" class="native-select"><option value="5">5 题</option><option value="10" selected>10 题</option><option value="20">20 题</option><option value="40">40 题</option></select></div>
+  <button type="submit" class="start">开始小测</button>
+ </div>
+</form>
+<section class="quiz-panel" id="panel" aria-live="polite"><div id="start-hint"><p class="empty" id="ready">题库载入中…</p></div><div id="test" class="hidden"><div class="quiz-topline"><span id="number"></span><span id="score"></span></div><div class="progress"><div id="bar"></div></div><div class="question" id="question"></div><div class="options" id="options"></div><div class="explanation hidden" id="explanation"></div><div class="actions"><button type="button" class="primary hidden" id="next">下一题</button><a id="reference" href="../docs.html">查看对应讲义</a></div></div><div id="finished" class="hidden"><h2>小测完成</h2><p class="result" id="result"></p><p class="empty">错题已保存在当前浏览器，可从“复习错题”再次练习。</p><div class="actions"><button type="button" id="restart">重新小测</button><button type="button" id="review-wrong">只练错题</button><a href="../docs.html">理论讲义</a></div></div></section></main><script src="../assets/theme.js"></script><script defer src="quiz.js"></script></body></html>

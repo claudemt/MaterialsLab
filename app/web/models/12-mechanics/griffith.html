@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MaterialsLab</title>
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css"><link rel="stylesheet" href="../../assets/labs.css"><link rel="stylesheet" href="../../assets/math-ui.css">
+<script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+<script defer src="../../deps/mathjax/tex-svg.js"></script>
+<script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head><body class="page lab-page lab-release"><main class="page-shell lab-shell">
+<div class="lab-grid">
+  <section class="lab-chart-panel" aria-label="实时数值可视化">
+    <div class="lab-studybar" aria-label="可视化控制">
+      <div class="lab-tabs" id="lab-tabs" role="tablist" aria-label="物理量" hidden></div>
+      <div class="lab-view-tabs" role="tablist" aria-label="版面">
+        <button type="button" class="lab-tab" data-lab-view="coupled" role="tab" aria-selected="true">联动</button>
+        <button type="button" class="lab-tab" data-lab-view="plot" role="tab" aria-selected="false" tabindex="-1">图线</button>
+        <button type="button" class="lab-tab" data-lab-view="scene" role="tab" aria-selected="false" tabindex="-1">场景</button>
+      </div>
+      <div class="lab-study-actions">
+        <button type="button" class="lab-tool" id="lab-reference" aria-label="记录参考" title="记录当前参数作为比较参考">◎</button>
+        <button type="button" class="lab-tool" id="lab-reset" aria-label="重置" title="重置">↺</button>
+      </div>
+    </div>
+    <div class="lab-chart-inner lab-coupled" data-view="coupled">
+      <div id="lab-figure" class="lab-figure" hidden></div>
+      <div class="lab-chart-frame"><svg id="lab-chart" viewBox="0 0 880 455" role="img" aria-label="交互数值曲线"></svg></div>
+    </div>
+    <div class="lab-chart-foot"><p class="lab-model-note" id="lab-model-note"></p></div>
+    <div id="lab-warning" class="lab-warning" role="alert" hidden></div>
+  </section>
+  <aside class="lab-control-panel" aria-label="交互参数">
+    <div class="lab-panel-head lab-compact-heading"><h1>Griffith 脆性裂纹起裂</h1></div>
+    <div class="lab-controls-list" id="lab-controls"></div>
+    <div class="lab-metrics" id="lab-metrics" aria-live="polite"></div>
+    <div class="lab-effects" id="lab-effects" hidden><p class="lab-effects-title">参数影响</p><div id="lab-effects-list"></div></div>
+    <div class="lab-relation" id="lab-relation" hidden></div>
+    <a class="lab-lecture-link" href="../../docs/materials-mechanics.html">对应讲义</a>
+  </aside>
+</div>
+<details class="lab-reading" aria-label="推导与材料算例">
+  <summary>公式与材料算例</summary>
+  <div class="lab-reading-inner">
+    <article class="lab-theory"><h2>理论关系</h2><div class="lab-eq">\[G=\frac{\pi a\sigma^2}{E},\qquad G_c=2\gamma_s\ \Rightarrow\ \sigma_c=\sqrt{\frac{2E\gamma_s}{\pi a}}\]</div><p>无限板中心贯穿裂纹半长 \(a\)。平面应力下弹性能释放率与裂纹长度成正比，形成两片新表面的代价为 \(2\gamma_s\)。</p></article>
+    <article class="lab-case"><h2>材料实例</h2><p>玻璃取 \(E\approx70\,\mathrm{GPa}\)、\(\gamma_s\approx1\,\mathrm{J/m^2}\)；\(a=0.05\,\mathrm{mm}\) 时 \(\sigma_c\approx30\,\mathrm{MPa}\)。</p><div class="lab-rel"></div></article>
+  </div>
+</details>
+</main>
+<script>window.LAB_SPEC={"id": "griffith", "title": "Griffith 脆性裂纹起裂", "params": [{"key": "E", "name": "杨氏模量 E", "min": 30, "max": 240, "step": 5, "value": 70, "unit": "GPa", "caption": "", "log": false, "modes": null}, {"key": "gamma", "name": "单表面能 γ_s", "min": 0.2, "max": 5, "step": 0.1, "value": 1, "unit": "J/m²", "caption": "", "log": false, "modes": null}, {"key": "a", "name": "半裂纹长度 a", "min": 0.005, "max": 1, "step": 0.005, "value": 0.05, "unit": "mm", "caption": "", "log": false, "modes": null}], "series": ["临界应力 σ_c"], "effects": ["模量 E ↑ → 临界应力按 √E 升高", "表面能 γ_s ↑ → 抗起裂能力升高", "裂纹长度 a ↑ → 临界应力按 1/√a 降低"]};</script><script src="../../assets/theme.js"></script>
+<script src="../../assets/lab_physics.js"></script><script src="../../assets/lab-observables.js"></script><script src="../../assets/lab_diagrams.js"></script><script src="../../assets/math-svg.js"></script><script defer src="../../assets/labs_ui.js"></script>
+</body></html>

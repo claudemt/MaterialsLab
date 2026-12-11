@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MaterialsLab</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101821;color:#e2edf4}*{box-sizing:border-box}body{margin:0;padding:24px;max-width:1440px;margin-inline:auto}header,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:18px}h1{font-size:24px;margin:0}a{color:#a4d9f3;text-decoration:none}a:hover{text-decoration:underline}button,select{font:inherit;background:#23394a;color:inherit;border:1px solid #49657a;border-radius:8px;padding:9px 13px}button{cursor:pointer}button:disabled{opacity:.45;cursor:default}button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9bdafb;outline-offset:4px}p{color:#afc4d3;font-size:14px;line-height:1.6;margin:8px 0 18px}#status{font-size:16px;margin-top:20px}#summary{font-variant-numeric:tabular-nums;color:#b8cedb;margin:8px 0 16px}progress{width:100%;height:8px;accent-color:#83d8c2}#preview{position:relative;overflow:hidden;background:#16212c;border:1px solid #334d61;border-radius:10px;margin-top:16px;height:250px}#preview:empty::before{content:'检查页面';display:grid;place-items:center;height:100%;color:#7c96a8}iframe{border:0;display:block;transform-origin:0 0}table{border-collapse:collapse;width:100%;font-size:14px;margin-top:18px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #293e50;vertical-align:top}th{color:#9ab5c8;font-weight:500}th:nth-child(2),td:nth-child(2){width:80px;white-space:nowrap}.pass{color:#a0dcc0}.fail{color:#ffb2a8}.warn{color:#edcf91}td:first-child{max-width:340px}td a{overflow-wrap:anywhere}details{margin-top:7px}summary{cursor:pointer;color:#9fb8c8}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;padding:10px;background:#0c131b;font:12px/1.5 ui-monospace,monospace}body.runner{max-width:none;padding:0}body.runner #suite{display:none}@media(max-width:620px){body{padding:16px}h1{font-size:21px}.actions{gap:8px}button,select{padding:8px 10px;font-size:14px}td,th{padding:9px 5px}table{font-size:13px}}
+</style>
+</head>
+<body>
+<main id="suite">
+<header><h1>浏览器检查</h1><a href="../index.html">返回 MaterialsLab ↗</a></header>
+<div class="actions">
+<select id="scope" aria-label="检查范围"><option value="all">全部页面</option><option value="workspaces">工作区</option><option value="models">模型</option><option value="docs">讲义</option></select>
+<button id="run" type="button">开始</button><button id="stop" type="button" disabled>停止</button><button id="export" type="button" disabled>导出 JSON</button>
+<a href="materials.html">材料交互检查 ↗</a>
+</div>
+<p>逐页检查脚本、资源、公式与画布活动。参数反馈由交互检查覆盖；绘制计数仅表示发生过绘制。</p>
+<div id="status" role="status" aria-live="polite" data-state="idle">尚未开始</div><div id="summary">通过 0 · 失败 0 · 待复核 0</div>
+<progress id="progress" value="0" max="1" aria-label="检查进度"></progress>
+<div id="preview" aria-label="当前检查页面"></div>
+<table><thead><tr><th>页面</th><th>结果</th><th>记录</th></tr></thead><tbody id="results"></tbody></table>
+</main>
+<script type="module" src="browser-suite.js"></script>
+</body>
+</html>

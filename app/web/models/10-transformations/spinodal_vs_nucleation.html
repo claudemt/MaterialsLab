@@ -1,0 +1,1362 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       调幅分解与形核对照 · 模型专属样式（纯 Canvas 2D，无外部库）
+       --------------------------------------------------------
+       物理（全部取自教材 §11.4 与 fr:cahn_hilliard）：
+         ΔG_mix = Ω x(1-x) + RT[x ln x + (1-x)ln(1-x)]     （§6 规则溶液）
+         调幅判据 ∂²G/∂x² < 0；调幅曲线 T_sp = 2Ωx(1-x)/R；T_c = Ω/2R
+         卡恩—希利亚德  ∂c/∂t = M∇²(∂f/∂c − 2κ∇²c)
+         增幅因子      β(k) = −Mk²(f″ + 2κk²)
+         k_c = √(−f″/2κ)，k_m = k_c/√2，λ_m = 2π/k_m
+       语义色：
+         G-x 曲线 → --c-gx     β(k) → --c-bk     S(k) 实测 → --c-sk
+         浓度场   → --fc-lo（贫 B, 蓝）/ --fc-mid / --fc-hi（富 B, 红）
+       ======================================================== */
+
+    :root {
+      --c-gx: #22d3ee;
+      --c-bk: #f59e0b;
+      --c-sk: #a78bfa;
+      --fc-lo: #3b82f6;
+      --fc-mid: #0d1420;
+      --fc-hi: #f43f5e;
+      --theme-color: var(--c-gx);
+    }
+.light-theme {
+      --c-gx: #0891b2;
+      --c-bk: #b45309;
+      --c-sk: #7c3aed;
+      --fc-lo: #1d4ed8;
+      --fc-mid: #f1f5f9;
+      --fc-hi: #be123c;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(292px, 340px);
+      grid-template-rows: min-content minmax(0, 1fr) min-content;
+      gap: 14px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(14px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.stat-line { display: flex; flex-direction: column; gap: 7px; }
+.stage-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--text-main); }
+.stage-badge { padding: 3px 9px; border-radius: var(--radius-sm); font-size: 12.5px; font-weight: 800; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.3); color: var(--text-main); }
+.stage-badge.stable { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.45); color: #34d399; }
+.light-theme .stage-badge.stable { color: #047857; }
+.stage-badge.meta { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.45); color: #fbbf24; }
+.light-theme .stage-badge.meta { color: #b45309; }
+.stage-badge.unstable { background: rgba(244,63,94,0.15); border-color: rgba(244,63,94,0.5); color: #fb7185; }
+.light-theme .stage-badge.unstable { color: #be123c; }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; font-size: 12.5px; color: var(--text-sub); line-height: 1.5; }
+.readout .k { font-weight: 700; color: var(--text-sub); white-space: nowrap; }
+.readout .v { font-family: var(--font-mono); font-weight: 700; color: var(--text-main); word-break: break-word; }
+.goal-box { font-size: 12px; line-height: 1.55; color: var(--text-sub); border: 1px dashed var(--panel-border); border-left: 3px solid var(--theme-color); border-radius: var(--radius-sm); padding: 8px 10px; background: rgba(128,128,128,0.06); }
+.note, .formula-strip { font-size: 12px; color: var(--text-sub); line-height: 1.5; }
+.formula-strip { font-family: var(--font-mono); font-size: 12.5px; color: var(--text-main); }
+.legend-row { display: flex; flex-wrap: wrap; gap: 9px; padding-top: 8px; border-top: 1px dashed var(--panel-border); }
+#field-wrap { flex: 1 1 58%; min-width: 0; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-lg); border: 1px solid var(--panel-border); background: var(--canvas-bg); box-shadow: var(--canvas-shadow); overflow: hidden; }
+#plot-wrap { flex: 1 1 42%; min-width: 0; min-height: 0; position: relative; border-radius: var(--radius-lg); border: 1px solid var(--panel-border); background: var(--canvas-bg); box-shadow: var(--canvas-shadow); overflow: hidden; }
+canvas { display: block; outline: 0; touch-action: none; }
+#field-canvas { cursor: crosshair; }
+#plot-canvas { width: 100%; height: 100%; cursor: crosshair; }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+/* 浓度场框取正方形（高 = 宽），G–x 图 180px，手机端总高压进 1100px */
+      #field-wrap { flex: 0 0 auto; width: 100%; height: auto; aspect-ratio: 1 / 1; max-height: 56vh; min-height: 260px; border-radius: var(--radius-md); }
+#plot-wrap { flex: 0 0 auto; width: 100%; height: 180px; border-radius: var(--radius-md); }
+.readout { font-size: 12.5px; }
+.legend-row { gap: 6px 10px; }
+/* 面板标题与阶段名、徽标并成一行 */
+      .stat-line { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<script defer src="../../assets/canvas-resize-bridge.js" data-ms-canvas-resize="1"></script>
+
+  
+  
+  
+  
+
+  
+  
+  
+  
+
+  <link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+<script src="../../assets/regular-solution-core.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">浓度场初始化中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">调幅分解与形核对照</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="stat-line">
+        <div class="status-title" id="t-status">当前状态</div>
+        <div class="stage-row">
+          <span class="stage-name" id="s-stage">调幅区</span>
+          <span class="stage-badge unstable" id="s-badge">∩ 上凸 · 自发失稳</span>
+        </div>
+      </div>
+      
+      <div class="readout">
+        <span class="k" id="k-f2">f″(\(C_{0}\))/\(\Omega\)</span><span class="v" id="s-f2">−0.900</span>
+        <span class="k" id="k-km">理论 \(\lambda\)ₘ</span><span class="v" id="s-km">10.3 格点</span>
+        <span class="k" id="k-rstar">临界 R*</span><span class="v" id="s-rstar">—</span>
+      </div>
+      <div class="legend-row">
+        <div class="legend-item"><div class="dot lo"></div><span id="t-legLo">贫B相 C\(\alpha\)</span></div>
+        <div class="legend-item"><div class="dot hi"></div><span id="t-legHi">富B相 C\(\beta\)</span></div>
+        <div class="legend-item"><div class="dot gx"></div><span id="t-legGx">G–x 曲线</span></div>
+      </div>
+      
+      <div class="goal-box goal" id="s-goal"></div>
+      <div class="status-desc" id="s-desc"></div>
+      <div class="readout mp-fold">
+        <span class="k" id="k-c0">成分 \(C_{0}\)</span><span class="v" id="s-c0">0.500</span>
+        <span class="k" id="k-T">\(\frac{T}{T_{c}}\)</span><span class="v" id="s-T">0.55</span>
+        <span class="k" id="k-eq">C\(\alpha\) / C\(\beta\)</span><span class="v" id="s-eq">0.032 / 0.968</span>
+        <span class="k" id="k-sp">调幅边界</span><span class="v" id="s-sp">0.165 / 0.835</span>
+        <span class="k" id="k-kc">\(k_{c}\) / kₘ</span><span class="v" id="s-kc">0.866 / 0.612（每格点）</span>
+        <span class="k" id="k-meas">实测峰 \(\lambda\)</span><span class="v" id="s-meas">—</span>
+        <span class="k" id="k-xi">界面宽度 \(\xi\)</span><span class="v" id="s-xi">3.0 格点</span>
+        <span class="k" id="k-amp">max|c−\(C_{0}\)|</span><span class="v" id="s-amp">0.020</span>
+        <span class="k" id="k-tau">时间 \(\tau\)</span><span class="v" id="s-tau">0.0</span>
+        <span class="k" id="k-num">dt / 每帧步数</span><span class="v" id="s-num">0.0059 / 22</span>
+      </div>
+      
+      <div class="legend-row mp-fold">
+        <div class="legend-item"><div class="dot bk"></div><span id="t-legBk">\(\beta\)(k)</span></div>
+        <div class="legend-item"><div class="dot sk"></div><span id="t-legSk">S 实测</span></div>
+      </div>
+      <div class="status-desc" id="s-scale"></div>
+      <div class="formula-strip" id="s-formula"></div>
+      <div class="note" id="s-note"></div>
+    </div>
+
+    <div id="graph-wrapper">
+      <div id="field-wrap"><canvas id="field-canvas"></canvas></div>
+      <div id="plot-wrap"><canvas id="plot-canvas"></canvas></div>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-c0">平均成分 \(C_{0}\)</div>
+        <div class="slider-item">
+          <span class="lab">\(C_{0}\)</span>
+          <input type="range" id="sl-c0" min="0.02" max="0.98" step="0.001" value="0.5" aria-label="C0">
+          <span class="val-display" id="v-c0">0.500</span>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-T">温度 \(\frac{T}{T_{c}}\)</div>
+        <div class="slider-item">
+          <span class="lab">T/T<sub>c</sub></span>
+          <input type="range" id="sl-T" min="0.40" max="0.92" step="0.01" value="0.55" aria-label="T/Tc">
+          <span class="val-display" id="v-T">0.55</span>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-run">演化控制</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-run" onclick="toggleRun()"><span id="c-run">⏸ 暂停</span></div>
+          <div class="chip" id="chip-reset" onclick="resetField(true)"><span id="c-reset">↺ 重置</span></div>
+          <div class="chip" id="chip-beta" onclick="toggleChip('beta')"><span id="c-beta">波长如何选出</span></div>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-preset">一键对照</div>
+        <div class="chip-row">
+          <div class="chip preset active" id="pre-spin" onclick="applyPreset('spin')"><span id="p-spin">调幅区</span></div>
+          <div class="chip preset" id="pre-meta" onclick="applyPreset('meta')"><span id="p-meta">亚稳区</span></div>
+          <div class="chip preset" id="pre-stab" onclick="applyPreset('stab')"><span id="p-stab">稳定单相</span></div>
+        </div>
+      </div>
+      
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-kap">梯度能系数 \(\kappa\)</div>
+        <div class="slider-item">
+          <span class="lab">\(\kappa\)</span>
+          <input type="range" id="sl-kap" min="0.30" max="2.00" step="0.05" value="0.60" aria-label="kappa">
+          <span class="val-display" id="v-kap">0.60</span>
+        </div>
+      </div>
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-mob">迁移率倍率 M</div>
+        <div class="slider-item">
+          <span class="lab">M</span>
+          <input type="range" id="sl-mob" min="0.2" max="5" step="0.1" value="1" aria-label="M">
+          <span class="val-display" id="v-mob">×1.0</span>
+        </div>
+      </div>
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-evo">演化选项</div>
+        <div class="chip-row">
+          <div class="chip" id="chip-noise" onclick="toggleChip('noise')"><span id="c-noise">零均值扰动</span></div>
+          <div class="chip" id="chip-fast" onclick="toggleChip('fast')"><span id="c-fast">⏩ 快进 ×3</span></div>
+        </div>
+      </div>
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-view">显示与提示</div>
+        <div class="chip-row">
+          <div class="chip" id="chip-rstar" onclick="toggleChip('rstar')"><span id="c-rstar">R* 参考圈</span></div>
+          <div class="chip" id="chip-lock" onclick="toggleChip('lock')"><span id="c-lock">锁定色标</span></div>
+          <a class="jump-btn" href="../06-thermodynamics/regular_solution_Gx.html" id="c-jump">→ 规则溶液 G–x</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    /* ================= 多语言字典 ================= */
+    var LANG = {
+      zh: {
+        loading: "浓度场初始化中...",
+        title: "调幅分解与形核对照",status: "当前状态",
+        goal: "∂²G/∂x² 的正负定分相路线：亚稳区须形核成颗粒，调幅区自发起波成网络。",
+        kC0: "成分 C₀", kT: "T/T_c", kF2: "f″(C₀)/Ω",
+        kEq: "Cα / Cβ", kSp: "调幅边界", kKm: "理论 λₘ",
+        kKc: "k_c / kₘ", kMeas: "实测峰 λ", kRstar: "临界 R*", kXi: "界面宽度 ξ",
+        kAmp: "max|c−C₀|", kTau: "时间 τ", kNum: "dt / 每帧步数",
+        legLo: "贫B相 Cα", legHi: "富B相 Cβ", legGx: "G–x 曲线", legBk: "β(k)", legSk: "S(k) 实测",
+        fStrip: "λₘ = 2π/kₘ = 4π√(κ/|f″|)；k_c = √(−f″/2κ)，kₘ = k_c/√2",
+        noteAll: "F = ∫[f + κ|∇c|²]dV，故 μ = f′ − 2κ∇²c；κ 与 M 用约化单位。采用周期边界、五点 Laplacian 与前向 Euler 显式步进；f′ 在 c∈[0.004,0.996] 查表，域外保持端值。步长按查表全域曲率估计并在浓度边界前统一缩步；没有无条件稳定或全域收敛保证。T 改变自由能与共存组成；M 是约化时间的推进倍率。",
+        lC0: "平均成分 C₀",
+        lT: "温度 T/T_c",
+        lKap: "梯度能系数 κ",
+        lMob: "迁移率倍率 M",
+        lRun: "演化控制", lPreset: "一键对照", lView: "显示与提示", lEvo: "演化选项",
+        cRun: "⏸ 暂停", cRunGo: "▶ 播放", cReset: "↺ 重置", cNoise: "零均值扰动",
+        cFast: "⏩ 快进 ×3", cBeta: "波长如何选出", cRstar: "R* 参考圈",
+        cLock: "锁定色标", cJump: "→ 规则溶液 G–x",
+        pSpin: "调幅区", pMeta: "亚稳区", pStab: "稳定单相",
+        stStable: "稳定单相区", stMeta: "亚稳区", stSpin: "调幅区",
+        bdStable: "∪ 下凹 · 单相最稳", bdMeta: "∪ 下凹 · 须形核", bdSpin: "∩ 上凸 · 自发失稳",
+        dSpin: "小幅成分扰动在增长波段内放大；早期优先生长的尺度随后可粗化。",
+        dMeta: "f″>0，微小涨落只会衰减。在浓度场上按住并向外拖，种一个核：半径不够会消失，够大才长成孤立颗粒。",
+        dStable: "C₀ 在双节线之外，单相最稳，种多大的核都会溶掉。",
+        seedHint: "按住向外拖 → 种一个核",
+        seedR: "核半径 R = ",
+        seedGrow: "半径大于分水岭：核开始长大。",
+        seedDie: "半径不够：核正在缩回去。",
+        scalePre: "色标范围 c ∈ ",
+        scaleAuto: "（随涨落自动伸缩）",
+        scaleLock: "（已锁定到平衡成分区间）",
+        dtTight: "显式步长受曲率与四阶项约束。",
+        noiseNote: "零均值人工扰动仅保持总体成分，并按剩余组成空间统一限制幅度；不是经过涨落耗散关系标定的热噪声。",
+        nmNote: "取典型值 κ≈10⁻¹¹ J/m、|f″|≈10⁹ J/m³，λₘ≈1.3 nm，即纳米量级。",
+        pnlGx: "① G–x 曲线",
+        pnlBk: "② 增幅因子 β(k)",
+        axC: "成分 c（B 摩尔分数）", axG: "ΔG_mix / Ω", axK: "波数 k（格点⁻¹）", axB: "β(k) / (MΩ)",
+        tagStable: "稳定", tagMeta: "亚稳", tagSpin: "调幅",
+        lbCont: "连续解", lbDisc: "离散模板", lbSk: "S(k) 实测", lbKc: "k_c", lbKm: "kₘ", lbKp: "实测峰",
+        unitGrid: " 格点", unitGridShort: " 格", unitK: " /格点", noVal: "—",
+        naSpin: "—（不在调幅区）",
+        naR: "—（不在亚稳区）",
+        drift: "实测峰起初锁定在 kₘ，随粗化向低 k 漂移。",
+        numericStop: "已暂停：步长或组成触及数值边界，请重置或调整参数。",
+        seedLimited: "溶质量有限：种核幅度已缩小",
+        pause: "已暂停"
+      },
+      en: {
+        loading: "Initialising concentration field...",
+        title: "Spinodal Decomposition vs Nucleation",status: "Current State",
+        goal: "The sign of ∂²G/∂x² picks the route: metastable needs a nucleus and gives particles, spinodal grows waves into a network.",
+        kC0: "C₀", kT: "T/T_c", kF2: "f″(C₀)/Ω",
+        kEq: "Cα / Cβ", kSp: "Spinodal", kKm: "Theory λₘ",
+        kKc: "k_c / kₘ", kMeas: "Peak λ", kRstar: "R*", kXi: "Width ξ",
+        kAmp: "max|c−C₀|", kTau: "Time τ", kNum: "dt / steps per frame",
+        legLo: "B-lean Cα", legHi: "B-rich Cβ", legGx: "G–x", legBk: "β(k)", legSk: "S(k) meas.",
+        fStrip: "λₘ = 2π/kₘ = 4π√(κ/|f″|); k_c = √(−f″/2κ), kₘ = k_c/√2",
+        noteAll: "F = ∫[f + κ|∇c|²]dV, hence μ = f′ − 2κ∇²c. κ and M use reduced units. A periodic five-point Laplacian and explicit forward Euler are used; f′ is tabulated on c∈[0.004,0.996] and held at its endpoint values outside. A full-table curvature estimate sets the step, which is uniformly reduced before composition bounds. Unconditional stability and full-domain convergence are not established. T changes free energy and coexistence; M controls the reduced-time advance.",
+        lC0: "Mean composition C₀",
+        lT: "Temperature T/T_c",
+        lKap: "Gradient energy κ",
+        lMob: "Mobility M",
+        lRun: "Evolution", lPreset: "Preset tour", lView: "Display & hints", lEvo: "Evolution options",
+        cRun: "⏸ Pause", cRunGo: "▶ Play", cReset: "↺ Reset", cNoise: "Zero-mean perturbation",
+        cFast: "⏩ Fast ×3", cBeta: "λ selection", cRstar: "R* circle",
+        cLock: "Lock colours", cJump: "→ Regular solution G–x",
+        pSpin: "Spinodal", pMeta: "Metastable", pStab: "Single phase",
+        stStable: "Stable single phase", stMeta: "Metastable gap", stSpin: "Spinodal region",
+        bdStable: "∪ concave up · single phase wins", bdMeta: "∪ concave up · needs a nucleus", bdSpin: "∩ concave down · unstable",
+        dSpin: "Small composition perturbations grow within an unstable band; the preferred early scale can subsequently coarsen.",
+        dMeta: "f″>0, so small fluctuations only decay. Press on the field and drag outward to plant a nucleus: too small and it dissolves, big enough and it grows into an isolated particle.",
+        dStable: "C₀ lies outside the binodal, the single phase is the ground state; any nucleus dissolves.",
+        seedHint: "Press & drag out → plant a nucleus",
+        seedR: "Nucleus radius R = ",
+        seedGrow: "Above the watershed: the nucleus is growing.",
+        seedDie: "Too small: the nucleus is shrinking back.",
+        scalePre: "Colour scale c ∈ ",
+        scaleAuto: " (auto-stretched to the fluctuation)",
+        scaleLock: " (locked to the equilibrium compositions)",
+        dtTight: "The explicit step is constrained by curvature and the fourth-order term.",
+        noiseNote: "The artificial zero-mean perturbation preserves total composition and is uniformly limited by the remaining composition range; it is not thermal noise calibrated by a fluctuation-dissipation relation.",
+        nmNote: "With typical values κ≈10⁻¹¹ J/m and |f″|≈10⁹ J/m³, λₘ≈1.3 nm, i.e. nanometre scale.",
+        pnlGx: "① G–x curve",
+        pnlBk: "② Amplification factor β(k)",
+        axC: "composition c (mole fraction B)", axG: "ΔG_mix / Ω", axK: "wavenumber k (per lattice site)", axB: "β(k) / (MΩ)",
+        tagStable: "stable", tagMeta: "metastable", tagSpin: "spinodal",
+        lbCont: "continuum", lbDisc: "discrete stencil", lbSk: "S(k) measured", lbKc: "k_c", lbKm: "kₘ", lbKp: "peak",
+        unitGrid: " sites", unitGridShort: " s", unitK: " /site", noVal: "—",
+        naSpin: "— (outside the spinodal)",
+        naR: "— (not metastable)",
+        drift: "The measured peak starts locked at kₘ and drifts to lower k as it coarsens.",
+        numericStop: "Paused at a numerical step or composition boundary; reset or adjust the parameters.",
+        seedLimited: "Seed amplitude limited by available solute",
+        pause: "paused"
+      }
+    };
+    var T = LANG.zh;
+
+    /* ================= 常量与状态 ================= */
+    var N = 128, NN = N * N;
+    var CLO = 0.004, CHI = 0.996;
+    var TBLN = 2048;                       // f'(c) 查表点数（去掉内循环的 Math.log）
+    var gpTbl = new Float64Array(TBLN + 1);
+    var invdc = TBLN / (CHI - CLO);
+
+    var theta = 0.55;   // T / T_c
+    var c0 = 0.5;       // 平均成分
+    var kap = 0.60;     // 梯度能系数 κ（示意单位）
+    var mob = 1.0;      // 迁移率倍率
+
+    var running = true, noiseOn = false, fastOn = false;
+    var numericalIssue = false;
+    var CMIN = 1e-8, CMAX = 1 - 1e-8;
+    var showBeta = false, showRstar = false, lockScale = false;
+
+    var c = new Float64Array(NN);
+    var muF = new Float64Array(NN);
+    var lapF = new Float64Array(NN);
+    var xm = new Int32Array(N), xp = new Int32Array(N);
+    for (var _i = 0; _i < N; _i++) { xm[_i] = (_i - 1 + N) % N; xp[_i] = (_i + 1) % N; }
+
+    var tau = 0, dtCur = 0.005, stepsPerFrame = 22;
+    var cAlpha = 0.032, cBeta = 0.968, cSp1 = 0.165, cSp2 = 0.835;
+    var gammaIF = 0.35, rStar = null, dfDrive = 0;
+    var f2now = -0.9, kC = 0, kM = 0, lamM = 0;
+    var ampNow = 0.02, cLoS = 0.44, cHiS = 0.56;
+
+    var isMobile = false, baseSteps = 22, maxSteps = 140, throttle = 1;
+    var frameEMA = 16, lastTs = 0, fpsEMA = 60;
+
+    /* ---- 结构因子缓冲（预分配复用） ---- */
+    var FRe = new Float64Array(NN), FIm = new Float64Array(NN);
+    var scRe = new Float64Array(N), scIm = new Float64Array(N);
+    var frev = new Uint16Array(N), fcos = new Float64Array(N >> 1), fsin = new Float64Array(N >> 1);
+    var NB = (N >> 1) + 1;
+    var binIdx = new Uint16Array(NN), binCnt = new Float64Array(NB), Sbin = new Float64Array(NB);
+    var skReady = false, skPeakJ = 0, lastSk = -1e9;
+
+    /* ---- 种核交互状态 ---- */
+    var seeding = false, seedX = 0, seedY = 0, seedR = 3, seedMsg = "", seedMsgT = 0;
+    var lastSeed = null;   // {x,y,r,area0}
+
+    /* ================= 数学：规则溶液（教材 §6 / §11.4） =================
+       g(c) = ΔG_mix/Ω = c(1−c) + (θ/2)[c ln c + (1−c)ln(1−c)]，θ = T/T_c
+       因 T_c = Ω/2R（教材 eq:critical_temp_ch7），故 RT = Ωθ/2。          */
+    function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+    function gfun(x) {
+      x = clamp(x, 1e-12, 1 - 1e-12);
+      return x * (1 - x) + (theta / 2) * (x * Math.log(x) + (1 - x) * Math.log(1 - x));
+    }
+    function gpfun(x) {
+      x = clamp(x, CLO, CHI);
+      return (1 - 2 * x) + (theta / 2) * Math.log(x / (1 - x));
+    }
+    function gppfun(x) {
+      x = clamp(x, CLO, CHI);
+      return -2 + (theta / 2) / (x * (1 - x));
+    }
+    // 对称规则溶液：公切线水平，双节线切点即 g'(x)=0 的非中心根。
+    // 根在 s = a·tanh(s/2)（a = 2/θ > 2）上有界，二分求解，替代固定端点扫描。
+    // 共享内核可用时优先复用它；页面若被单独嵌入（无外部脚本）则退回同一二分。
+    function binodalLeftFromTheta(th) {
+      var a = 2 / th, lo = 0, hi = a, s = 0, i, h;
+      for (i = 0; i < 80; i++) {
+        s = 0.5 * (lo + hi);
+        h = s - a * Math.tanh(0.5 * s);
+        if (h > 0) hi = s; else lo = s;
+      }
+      return 0.5 * (1 - Math.tanh(0.5 * s));
+    }
+    function binodalLeft() {
+      if (!(theta > 0) || !(theta < 1)) return null;
+      var core = window && window.RegularSolutionCore;
+      return core ? core.binodalLeftFromTemperatureRatio(theta) : binodalLeftFromTheta(theta);
+    }
+    // 拐点：f″=0 → x(1−x)=θ/4（等价于教材 T_sp = 2Ωx(1−x)/R）
+    function spinLeft() {
+      var d = 1 - theta;
+      if (d <= 0) return null;
+      return 0.5 - 0.5 * Math.sqrt(d);
+    }
+    // 界面能 γ = 2√κ ∫ √(g−g(Cα)) dc（弥散界面的标准结果，用于估 R*）
+    function calcGamma() {
+      var n = 400, s = 0, i, x, w, ga = gfun(cAlpha);
+      var h = (cBeta - cAlpha) / n;
+      for (i = 0; i <= n; i++) {
+        x = cAlpha + i * h;
+        w = gfun(x) - ga;
+        if (w < 0) w = 0;
+        s += (i === 0 || i === n ? 0.5 : 1) * Math.sqrt(w);
+      }
+      return 2 * Math.sqrt(kap) * s * h;
+    }
+    // 二维经典形核（锐界面近似）：R* = γ / Δf
+    function calcRstar(x0) {
+      var df = -(gfun(cBeta) - gfun(x0) - gpfun(x0) * (cBeta - x0));
+      dfDrive = df;
+      if (!(df > 1e-9)) return null;
+      return gammaIF / df;
+    }
+    function regionOf(x) {
+      if (x <= cAlpha || x >= cBeta) return "stable";
+      if (x > cSp1 && x < cSp2) return "spin";
+      return "meta";
+    }
+
+    /* ================= 查表与数值参数 ================= */
+    function rebuildTable() {
+      var i, x, h = (CHI - CLO) / TBLN;
+      for (i = 0; i <= TBLN; i++) {
+        x = CLO + i * h;
+        gpTbl[i] = (1 - 2 * x) + (theta / 2) * Math.log(x / (1 - x));
+      }
+    }
+    // Forward Euler on a periodic five-point Laplacian. The table's full
+    // curvature bound replaces the old value sampled only at c=0.03.
+    // This is a conservative step estimate, not unconditional stability.
+    function computeDt() {
+      var g2 = Math.max(Math.abs(gppfun(CLO)), Math.abs(gppfun(CHI)), Math.abs(gppfun(.5)));
+      return 0.8 / (8 * (g2 + 16 * kap));
+    }
+
+    /* ================= 场演化（卡恩—希利亚德） ================= */
+    function laplacian(src, dst) {
+      var y, x, y0, ym, yp;
+      for (y = 0; y < N; y++) {
+        y0 = y * N;
+        ym = ((y - 1 + N) % N) * N;
+        yp = ((y + 1) % N) * N;
+        for (x = 0; x < N; x++) {
+          dst[y0 + x] = src[ym + x] + src[yp + x] + src[y0 + xm[x]] + src[y0 + xp[x]] - 4 * src[y0 + x];
+        }
+      }
+    }
+    // Apply one uniformly scaled, zero-sum increment. Uniform scaling keeps
+    // total composition; clipping individual cells would destroy conservation.
+    function applyConservedIncrement(increment, requestedScale) {
+      var mean = 0, i, d, scale = requestedScale;
+      for (i = 0; i < NN; i++) {
+        if (!isFinite(increment[i]) || !isFinite(c[i]) || c[i] < CMIN || c[i] > CMAX) return 0;
+        mean += increment[i];
+      }
+      mean /= NN;
+      for (i = 0; i < NN; i++) {
+        d = increment[i] - mean;
+        if (d > 0) scale = Math.min(scale, .8 * (CMAX - c[i]) / d);
+        else if (d < 0) scale = Math.min(scale, .8 * (c[i] - CMIN) / -d);
+      }
+      if (!(scale > 1e-12) || !isFinite(scale)) return 0;
+      for (i = 0; i < NN; i++) c[i] += scale * (increment[i] - mean);
+      return scale;
+    }
+    function stepOnce(dt) {
+      var i, t, j, fr;
+      laplacian(c, lapF);
+      for (i = 0; i < NN; i++) {
+        t = (c[i] - CLO) * invdc;
+        if (t < 0) t = 0; else if (t > TBLN - 1e-9) t = TBLN - 1e-9;
+        j = t | 0; fr = t - j;
+        muF[i] = gpTbl[j] + (gpTbl[j + 1] - gpTbl[j]) * fr - 2 * kap * lapF[i];
+      }
+      laplacian(muF, lapF);
+      var usedDt = applyConservedIncrement(lapF, dt);
+      if (!(usedDt > 0)) return 0;
+      if (noiseOn) {
+        // Artificial zero-mean perturbation; no fluctuation-dissipation or
+        // thermal-noise calibration is claimed. Its amplitude is also bounded.
+        for (i = 0; i < NN; i++) muF[i] = Math.random() - .5;
+        applyConservedIncrement(muF, 1.6 * Math.sqrt(usedDt));
+      }
+      return usedDt;
+    }
+    function resetField(userAction) {
+      var i;
+      for (i = 0; i < NN; i++) { c[i] = c0; muF[i] = Math.random() - .5; }
+      applyConservedIncrement(muF, .04);
+      numericalIssue = false; dtCur = computeDt();
+      tau = 0; skReady = false; lastSk = -1e9; lastSeed = null;
+      seedMsg = ""; seedMsgT = 0;
+      if (userAction) { flashChip("chip-reset"); updateStatus(); }
+    }
+    // HTML inline actions execute in the global scope. Expose the reset action
+    // explicitly; otherwise clicking Reset raises "resetField is not defined".
+    window.resetField = resetField;
+    function fieldMean() { var s = 0, i; for (i = 0; i < NN; i++) s += c[i]; return s / NN; }
+
+    /* ================= 种核（本模型价值最高的动作） ================= */
+    function plantNucleus(gx, gy, R) {
+      var y, x, i, d, dx, dy, prof, wid = 1.5, outN = 0, excess = 0;
+      for (y = 0; y < N; y++) for (x = 0; x < N; x++) {
+        dx = Math.abs(x - gx); if (dx > N / 2) dx = N - dx;
+        dy = Math.abs(y - gy); if (dy > N / 2) dy = N - dy;
+        d = Math.sqrt(dx * dx + dy * dy); prof = .5 * (1 - Math.tanh((d - R) / wid));
+        i = y * N + x; muF[i] = prof > .02 ? (cBeta - c[i]) * prof : 0;
+        if (prof > .02) excess += muF[i]; else outN++;
+      }
+      if (!outN) return;
+      for (y = 0; y < N; y++) for (x = 0; x < N; x++) {
+        dx = Math.abs(x - gx); if (dx > N / 2) dx = N - dx;
+        dy = Math.abs(y - gy); if (dy > N / 2) dy = N - dy;
+        d = Math.sqrt(dx * dx + dy * dy);
+        if (.5 * (1 - Math.tanh((d - R) / wid)) <= .02) muF[y * N + x] = -excess / outN;
+      }
+      var amplitude = applyConservedIncrement(muF, 1);
+      lastSeed = { x: gx, y: gy, r: R, area0: countBeta(), limited: amplitude < .999 };
+      seedMsg = amplitude < .999 ? T.seedLimited : ""; seedMsgT = amplitude < .999 ? -1 : 0;
+    }
+    function countBeta() {
+      var i, n = 0, mid = 0.5 * (cAlpha + cBeta);
+      for (i = 0; i < NN; i++) if (c[i] > mid) n++;
+      return n;
+    }
+
+    /* ================= 结构因子 S(k)：2D FFT + 径向平均 ================= */
+    (function initFFT() {
+      var i, b, r, x, LOG = Math.round(Math.log(N) / Math.LN2);
+      for (i = 0; i < N; i++) { r = 0; x = i; for (b = 0; b < LOG; b++) { r = (r << 1) | (x & 1); x >>= 1; } frev[i] = r; }
+      for (i = 0; i < (N >> 1); i++) { fcos[i] = Math.cos(-2 * Math.PI * i / N); fsin[i] = Math.sin(-2 * Math.PI * i / N); }
+      var kxv = new Int32Array(N);
+      for (i = 0; i < N; i++) kxv[i] = Math.min(i, N - i);
+      for (var yy = 0; yy < N; yy++) for (var xx = 0; xx < N; xx++) {
+        var rr = Math.round(Math.sqrt(kxv[xx] * kxv[xx] + kxv[yy] * kxv[yy]));
+        if (rr > NB - 1) rr = NB - 1;
+        binIdx[yy * N + xx] = rr;
+        binCnt[rr] += 1;
+      }
+    })();
+    function fft1(re, im) {
+      var i, j, k, len, half, step, ur, ui, vr, vi, wr, wi, t;
+      for (i = 0; i < N; i++) {
+        j = frev[i];
+        if (j > i) { t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+      }
+      for (len = 2; len <= N; len <<= 1) {
+        half = len >> 1; step = N / len;
+        for (i = 0; i < N; i += len) {
+          for (j = 0, k = 0; j < half; j++, k += step) {
+            wr = fcos[k]; wi = fsin[k];
+            ur = re[i + j]; ui = im[i + j];
+            vr = re[i + j + half] * wr - im[i + j + half] * wi;
+            vi = re[i + j + half] * wi + im[i + j + half] * wr;
+            re[i + j] = ur + vr; im[i + j] = ui + vi;
+            re[i + j + half] = ur - vr; im[i + j + half] = ui - vi;
+          }
+        }
+      }
+    }
+    function computeSk() {
+      var i, y, x, m = fieldMean();
+      for (i = 0; i < NN; i++) { FRe[i] = c[i] - m; FIm[i] = 0; }
+      for (y = 0; y < N; y++) {
+        for (x = 0; x < N; x++) { scRe[x] = FRe[y * N + x]; scIm[x] = FIm[y * N + x]; }
+        fft1(scRe, scIm);
+        for (x = 0; x < N; x++) { FRe[y * N + x] = scRe[x]; FIm[y * N + x] = scIm[x]; }
+      }
+      for (x = 0; x < N; x++) {
+        for (y = 0; y < N; y++) { scRe[y] = FRe[y * N + x]; scIm[y] = FIm[y * N + x]; }
+        fft1(scRe, scIm);
+        for (y = 0; y < N; y++) { FRe[y * N + x] = scRe[y]; FIm[y * N + x] = scIm[y]; }
+      }
+      for (i = 0; i < NB; i++) Sbin[i] = 0;
+      for (i = 0; i < NN; i++) Sbin[binIdx[i]] += FRe[i] * FRe[i] + FIm[i] * FIm[i];
+      for (i = 0; i < NB; i++) Sbin[i] /= (binCnt[i] || 1);
+      var best = 2, bv = -1;
+      for (i = 2; i < NB; i++) if (Sbin[i] > bv) { bv = Sbin[i]; best = i; }
+      skPeakJ = best; skReady = bv > 0;
+    }
+
+    /* ================= 画布与配色 ================= */
+    var fieldCv = document.getElementById("field-canvas");
+    var fctx = fieldCv.getContext("2d");
+    var plotCv = document.getElementById("plot-canvas");
+    var pctx = plotCv.getContext("2d");
+    var offCv = document.createElement("canvas");
+    offCv.width = N; offCv.height = N;
+    var octx = offCv.getContext("2d");
+    var imgData = octx.createImageData(N, N);
+    var imgBuf = imgData.data;
+    for (var _p = 0; _p < NN; _p++) imgBuf[_p * 4 + 3] = 255;
+
+    var COL = {};
+    function readVar(n, fb) {
+      var v = getComputedStyle(document.body).getPropertyValue(n);
+      v = (v || "").trim();
+      return v || fb;
+    }
+    function hex2rgb(h) {
+      h = (h || "").trim();
+      if (h.charAt(0) === "#") {
+        if (h.length === 4) return [parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16), parseInt(h[3] + h[3], 16)];
+        return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)];
+      }
+      var m = h.match(/(\d+)[,\s]+(\d+)[,\s]+(\d+)/);
+      if (m) return [+m[1], +m[2], +m[3]];
+      return [128, 128, 128];
+    }
+    function readColors() {
+      COL.textMain = readVar("--text-main", "#f8fafc");
+      COL.textSub = readVar("--text-sub", "#94a3b8");
+      COL.muted = readVar("--text-muted", "#64748b");
+      COL.border = readVar("--panel-border", "rgba(255,255,255,0.08)");
+      COL.gx = readVar("--c-gx", "#22d3ee");
+      COL.bk = readVar("--c-bk", "#f59e0b");
+      COL.sk = readVar("--c-sk", "#a78bfa");
+      COL.lo = hex2rgb(readVar("--fc-lo", "#3b82f6"));
+      COL.mid = hex2rgb(readVar("--fc-mid", "#0d1420"));
+      COL.hi = hex2rgb(readVar("--fc-hi", "#f43f5e"));
+      COL.sA = readVar("--semantic-a", "#10b981");
+      COL.sC = readVar("--semantic-c", "#f59e0b");
+      COL.sD = readVar("--semantic-danger", "#ef4444");
+      COL.light = document.body.classList.contains("light-theme");
+      COL.grid = COL.light ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.07)";
+      COL.marker = COL.light ? "#1a1a2e" : "#ffffff";
+    }
+    function rgba(hexOrCol, a) {
+      var v = hex2rgb(hexOrCol);
+      return "rgba(" + v[0] + "," + v[1] + "," + v[2] + "," + a + ")";
+    }
+
+    var fieldSize = 300;
+    function handleResize() {
+      isMobile = window.matchMedia("(max-width: 768px)").matches;
+      baseSteps = isMobile ? 12 : 22;
+      maxSteps = isMobile ? 60 : 140;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      var fw = document.getElementById("field-wrap");
+      var w = fw.clientWidth, h = fw.clientHeight;
+      if (w > 0 && h > 0) {
+        fieldSize = Math.max(120, Math.floor(Math.min(w, h)) - 8);
+        fieldCv.style.width = fieldSize + "px";
+        fieldCv.style.height = fieldSize + "px";
+        fieldCv.width = Math.round(fieldSize * dpr);
+        fieldCv.height = Math.round(fieldSize * dpr);
+        fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      var pw = document.getElementById("plot-wrap");
+      var w2 = pw.clientWidth, h2 = pw.clientHeight;
+      if (isMobile) {
+        h2 = showBeta ? 400 : 180;
+        pw.style.height = h2 + "px";
+      } else {
+        pw.style.height = "";
+      }
+      if (w2 > 0 && h2 > 0) {
+        plotCv.width = Math.round(w2 * dpr);
+        plotCv.height = Math.round(h2 * dpr);
+        pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        plotCv._w = w2; plotCv._h = h2;
+      }
+    }
+
+    /* ================= 浓度场热图 ================= */
+    function colorScale() {
+      var i, mx = 0, d, sum = 0, min = Infinity, max = -Infinity, invalid = 0;
+      for (i = 0; i < NN; i++) {
+        d = Math.abs(c[i] - c0); if (d > mx) mx = d;
+        sum += c[i]; min = Math.min(min, c[i]); max = Math.max(max, c[i]);
+        if (!isFinite(c[i])) invalid++;
+      }
+      // Read-only diagnostics from the same field that is being drawn.
+      fieldCv.dataset.mean = String(sum / NN);
+      fieldCv.dataset.mass = String(sum);
+      fieldCv.dataset.massError = String(sum / NN - c0);
+      fieldCv.dataset.min = String(min);
+      fieldCv.dataset.max = String(max);
+      fieldCv.dataset.nonFinite = String(invalid);
+      fieldCv.dataset.acceptedTime = String(tau);
+      fieldCv.dataset.timeStep = String(dtCur);
+      fieldCv.dataset.running = String(running);
+      fieldCv.dataset.perturbation = String(noiseOn);
+      fieldCv.dataset.numericalIssue = String(numericalIssue);
+      fieldCv.dataset.theta = String(theta);
+      fieldCv.dataset.c0 = String(c0);
+      fieldCv.dataset.kappa = String(kap);
+      ampNow = mx;
+      if (lockScale) {
+        cLoS = Math.max(0, cAlpha - 0.04);
+        cHiS = Math.min(1, cBeta + 0.04);
+      } else {
+        var a = Math.max(0.05, mx * 1.12);
+        cLoS = Math.max(-0.02, c0 - a);
+        cHiS = Math.min(1.02, c0 + a);
+        if (cHiS - cLoS < 1e-3) { cLoS = c0 - 0.05; cHiS = c0 + 0.05; }
+      }
+    }
+    function drawField() {
+      colorScale();
+      var i, u, r, g2, b, lo = COL.lo, mid = COL.mid, hi = COL.hi;
+      var inv = 1 / (cHiS - cLoS);
+      for (i = 0; i < NN; i++) {
+        u = (c[i] - cLoS) * inv;
+        if (u < 0) u = 0; else if (u > 1) u = 1;
+        if (u < 0.5) {
+          var t = u * 2;
+          r = lo[0] + (mid[0] - lo[0]) * t;
+          g2 = lo[1] + (mid[1] - lo[1]) * t;
+          b = lo[2] + (mid[2] - lo[2]) * t;
+        } else {
+          var t2 = (u - 0.5) * 2;
+          r = mid[0] + (hi[0] - mid[0]) * t2;
+          g2 = mid[1] + (hi[1] - mid[1]) * t2;
+          b = mid[2] + (hi[2] - mid[2]) * t2;
+        }
+        imgBuf[i * 4] = r; imgBuf[i * 4 + 1] = g2; imgBuf[i * 4 + 2] = b;
+      }
+      octx.putImageData(imgData, 0, 0);
+      fctx.clearRect(0, 0, fieldSize, fieldSize);
+      fctx.imageSmoothingEnabled = true;
+      fctx.drawImage(offCv, 0, 0, N, N, 0, 0, fieldSize, fieldSize);
+
+      var px = fieldSize / N;
+      fctx.save();
+      fctx.font = "600 11px " + readVar("--font-ui", "sans-serif");
+      fctx.textBaseline = "top";
+
+      // λ_m 标尺
+      if (lamM > 0 && lamM < N) {
+        var Lp = lamM * px, x0 = 12, y0 = fieldSize - 26;
+        fctx.strokeStyle = COL.marker; fctx.lineWidth = 2; fctx.globalAlpha = 0.9;
+        fctx.beginPath();
+        fctx.moveTo(x0, y0); fctx.lineTo(x0 + Lp, y0);
+        fctx.moveTo(x0, y0 - 4); fctx.lineTo(x0, y0 + 4);
+        fctx.moveTo(x0 + Lp, y0 - 4); fctx.lineTo(x0 + Lp, y0 + 4);
+        fctx.stroke();
+        fctx.fillStyle = COL.marker;
+        fctx.fillText("λm ≈ " + lamM.toFixed(1) + T.unitGridShort, x0, y0 + 6);
+        fctx.globalAlpha = 1;
+      }
+      // 网格尺寸角标（放右下角：手机端画布右上角落在「返回 / EN / 主题」按钮列底下）
+      fctx.fillStyle = rgba(COL.textSub, 0.85);
+      fctx.textAlign = "right"; fctx.textBaseline = "bottom";
+      fctx.fillText(N + "×" + N, fieldSize - 10, fieldSize - 8);
+      fctx.textAlign = "left"; fctx.textBaseline = "top";
+
+      // 种核提示 / 拖拽预览
+      var reg = regionOf(c0);
+      if (!seeding && (reg === "meta" || reg === "stable") && !lastSeed) {
+        fctx.fillStyle = rgba(COL.textMain, 0.85);
+        fctx.fillText(T.seedHint, 12, 10);
+      }
+      if (seeding) {
+        var sx = seedX * px, sy = seedY * px, sr = seedR * px;
+        fctx.strokeStyle = COL.marker; fctx.lineWidth = 2;
+        fctx.beginPath(); fctx.arc(sx, sy, Math.max(2, sr), 0, 6.2832); fctx.stroke();
+        if (showRstar && rStar) {
+          fctx.setLineDash([5, 4]); fctx.strokeStyle = COL.sC; fctx.lineWidth = 1.6;
+          fctx.beginPath(); fctx.arc(sx, sy, rStar * px, 0, 6.2832); fctx.stroke();
+          fctx.setLineDash([]);
+          fctx.fillStyle = COL.sC;
+          fctx.fillText("R*", sx + rStar * px + 4, sy - 14);
+        }
+        fctx.fillStyle = COL.marker;
+        fctx.fillText(T.seedR + seedR.toFixed(1) + T.unitGrid, 12, 10);
+      }
+      if (seedMsg) {
+        fctx.fillStyle = seedMsgT > 0 ? COL.sA : COL.sD;
+        fctx.fillText(seedMsg, 12, seeding ? 28 : 10);
+      }
+      fctx.restore();
+    }
+
+    /* ================= 图表面板 ================= */
+    function axisFrame(r, title, xlab, ylab) {
+      pctx.strokeStyle = rgba(COL.textSub, 0.55);
+      pctx.lineWidth = 1;
+      pctx.beginPath();
+      pctx.moveTo(r.x, r.y); pctx.lineTo(r.x, r.y + r.h); pctx.lineTo(r.x + r.w, r.y + r.h);
+      pctx.stroke();
+      pctx.fillStyle = COL.textMain;
+      pctx.font = "700 11.5px " + readVar("--font-ui", "sans-serif");
+      pctx.textAlign = "left"; pctx.textBaseline = "top";
+      pctx.fillText(title, r.x - 6, r.y - 17);
+      pctx.fillStyle = COL.textSub;
+      pctx.font = "600 10px " + readVar("--font-ui", "sans-serif");
+      pctx.textAlign = "right"; pctx.textBaseline = "top";
+      pctx.fillText(xlab, r.x + r.w, r.y + r.h + 15);
+      pctx.save();
+      pctx.translate(r.x - 34, r.y);
+      pctx.rotate(-Math.PI / 2);
+      pctx.textAlign = "right"; pctx.textBaseline = "top";
+      pctx.fillText(ylab, 0, 0);
+      pctx.restore();
+      pctx.textAlign = "left";
+    }
+
+    function drawGxPanel(r) {
+      var i, x, y, gmin = 1e9, gmax = -1e9, vals = [], nP = 220;
+      for (i = 0; i <= nP; i++) {
+        x = 0.002 + (0.996) * i / nP;
+        y = gfun(x);
+        vals.push([x, y]);
+        if (y < gmin) gmin = y;
+        if (y > gmax) gmax = y;
+      }
+      var pad = (gmax - gmin) * 0.14 + 1e-6;
+      // 顶部留白至少 24px：区名写在框顶，手机端矮框里峰顶的 C₀ 圆点不压字（桌面框高，仍按 14% 留白）
+      var padTop = Math.max(pad, 24 * (gmax - gmin + pad) / Math.max(r.h - 24, 1));
+      var ylo = gmin - pad, yhi = gmax + padTop;
+      function PX(v) { return r.x + v * r.w; }
+      function PY(v) { return r.y + r.h - (v - ylo) / (yhi - ylo) * r.h; }
+
+      // 三色区
+      function band(a, b, col) {
+        if (b <= a) return;
+        pctx.fillStyle = col;
+        pctx.fillRect(PX(a), r.y, PX(b) - PX(a), r.h);
+      }
+      band(0, cAlpha, rgba(COL.sA, 0.10));
+      band(cBeta, 1, rgba(COL.sA, 0.10));
+      band(cAlpha, cSp1, rgba(COL.sC, 0.13));
+      band(cSp2, cBeta, rgba(COL.sC, 0.13));
+      band(cSp1, cSp2, rgba(COL.sD, 0.15));
+
+      // 区名
+      pctx.font = "700 10px " + readVar("--font-ui", "sans-serif");
+      pctx.textAlign = "center"; pctx.textBaseline = "top";
+      // 窄框里「稳定」「亚稳」两个区名会叠在一起：叠了就把「稳定」错到下一行（顶部留白已保证不碰曲线）
+      var xSt = PX(cAlpha * 0.5), xMe = PX((cAlpha + cSp1) / 2);
+      var ySt = (xMe - xSt < (pctx.measureText(T.tagStable).width + pctx.measureText(T.tagMeta).width) / 2 + 4) ? r.y + 15 : r.y + 3;
+      pctx.fillStyle = COL.sA; pctx.fillText(T.tagStable, xSt, ySt);
+      pctx.fillStyle = COL.sC; pctx.fillText(T.tagMeta, xMe, r.y + 3);
+      pctx.fillStyle = COL.sD; pctx.fillText(T.tagSpin, PX(0.5), r.y + 3);
+
+      // 零线
+      if (ylo < 0 && yhi > 0) {
+        pctx.strokeStyle = COL.grid; pctx.lineWidth = 1;
+        pctx.beginPath(); pctx.moveTo(r.x, PY(0)); pctx.lineTo(r.x + r.w, PY(0)); pctx.stroke();
+      }
+      // 曲线
+      pctx.strokeStyle = COL.gx; pctx.lineWidth = 2.2;
+      pctx.beginPath();
+      for (i = 0; i < vals.length; i++) {
+        if (i === 0) pctx.moveTo(PX(vals[i][0]), PY(vals[i][1]));
+        else pctx.lineTo(PX(vals[i][0]), PY(vals[i][1]));
+      }
+      pctx.stroke();
+
+      // 拐点（×）与双节线切点（○）
+      pctx.strokeStyle = COL.sD; pctx.lineWidth = 1.8;
+      [cSp1, cSp2].forEach(function (s) {
+        var px = PX(s), py = PY(gfun(s));
+        pctx.beginPath();
+        pctx.moveTo(px - 4, py - 4); pctx.lineTo(px + 4, py + 4);
+        pctx.moveTo(px + 4, py - 4); pctx.lineTo(px - 4, py + 4);
+        pctx.stroke();
+      });
+      pctx.fillStyle = COL.sA;
+      [cAlpha, cBeta].forEach(function (s) {
+        pctx.beginPath(); pctx.arc(PX(s), PY(gfun(s)), 3.4, 0, 6.2832); pctx.fill();
+      });
+
+      // C0 竖线
+      pctx.strokeStyle = COL.marker; pctx.lineWidth = 1.6;
+      pctx.setLineDash([4, 3]);
+      pctx.beginPath(); pctx.moveTo(PX(c0), r.y); pctx.lineTo(PX(c0), r.y + r.h); pctx.stroke();
+      pctx.setLineDash([]);
+      pctx.fillStyle = COL.marker;
+      pctx.beginPath(); pctx.arc(PX(c0), PY(gfun(c0)), 4.4, 0, 6.2832); pctx.fill();
+      pctx.font = "700 10px " + readVar("--font-ui", "sans-serif");
+      pctx.textAlign = c0 > 0.8 ? "right" : "left";
+      pctx.fillText("C₀ = " + c0.toFixed(3), PX(c0) + (c0 > 0.8 ? -5 : 5), r.y + r.h - 15);
+      pctx.textAlign = "left";
+
+      // x 轴刻度
+      pctx.fillStyle = COL.textSub;
+      pctx.font = "600 10px " + readVar("--font-ui", "sans-serif");
+      pctx.textAlign = "center"; pctx.textBaseline = "top";
+      [0, 0.25, 0.5, 0.75, 1].forEach(function (v) {
+        pctx.fillText(v.toFixed(2), PX(v), r.y + r.h + 3);
+      });
+      pctx.textAlign = "left";
+      axisFrame(r, T.pnlGx, T.axC, T.axG);
+    }
+
+    function drawBetaPanel(r) {
+      var inSpin = f2now < 0;
+      var kref = inSpin ? kM : (2 * Math.PI / 16);
+      var kmax = clamp(3.2 * kref, 0.5, Math.PI);
+      var i, k, b, bd, L;
+      var bmin = 0, bmax = 0, nP = 200;
+      var arrC = [], arrD = [];
+      for (i = 0; i <= nP; i++) {
+        k = kmax * i / nP;
+        b = -k * k * (f2now + 2 * kap * k * k);
+        L = 2 * (1 - Math.cos(k));
+        bd = -L * (f2now + 2 * kap * L);
+        arrC.push(b); arrD.push(bd);
+        if (b < bmin) bmin = b; if (b > bmax) bmax = b;
+        if (bd < bmin) bmin = bd; if (bd > bmax) bmax = bd;
+      }
+      if (bmax <= 0) bmax = Math.abs(bmin) * 0.25 + 1e-6;
+      bmin = Math.max(bmin, -bmax * 3.2);
+      var span = bmax - bmin;
+      bmax += span * 0.12; bmin -= span * 0.06;
+      function PX(v) { return r.x + v / kmax * r.w; }
+      function PY(v) { return r.y + r.h - (v - bmin) / (bmax - bmin) * r.h; }
+
+      // 实测 S(k)（归一化到面板高度，任意单位）
+      if (skReady) {
+        var sMax = 0, jmax = Math.min(NB - 1, Math.floor(kmax * N / (2 * Math.PI)) + 1);
+        for (i = 1; i <= jmax; i++) if (Sbin[i] > sMax) sMax = Sbin[i];
+        if (sMax > 0) {
+          pctx.beginPath();
+          pctx.moveTo(PX(0), r.y + r.h);
+          for (i = 1; i <= jmax; i++) {
+            var kk = 2 * Math.PI * i / N;
+            pctx.lineTo(PX(kk), r.y + r.h - (Sbin[i] / sMax) * r.h * 0.88);
+          }
+          pctx.lineTo(PX(2 * Math.PI * jmax / N), r.y + r.h);
+          pctx.closePath();
+          pctx.fillStyle = rgba(COL.sk, 0.22);
+          pctx.fill();
+          pctx.strokeStyle = rgba(COL.sk, 0.85); pctx.lineWidth = 1.4;
+          pctx.stroke();
+        }
+      }
+      // 零线
+      pctx.strokeStyle = rgba(COL.textSub, 0.4); pctx.lineWidth = 1;
+      pctx.setLineDash([3, 3]);
+      pctx.beginPath(); pctx.moveTo(r.x, PY(0)); pctx.lineTo(r.x + r.w, PY(0)); pctx.stroke();
+      pctx.setLineDash([]);
+
+      // β(k) 离散模板（虚线）与连续解（实线）
+      pctx.strokeStyle = rgba(COL.bk, 0.55); pctx.lineWidth = 1.6;
+      pctx.setLineDash([5, 4]);
+      pctx.beginPath();
+      for (i = 0; i <= nP; i++) {
+        k = kmax * i / nP;
+        if (i === 0) pctx.moveTo(PX(k), PY(arrD[i])); else pctx.lineTo(PX(k), PY(arrD[i]));
+      }
+      pctx.stroke();
+      pctx.setLineDash([]);
+      pctx.strokeStyle = COL.bk; pctx.lineWidth = 2.2;
+      pctx.beginPath();
+      for (i = 0; i <= nP; i++) {
+        k = kmax * i / nP;
+        if (i === 0) pctx.moveTo(PX(k), PY(arrC[i])); else pctx.lineTo(PX(k), PY(arrC[i]));
+      }
+      pctx.stroke();
+
+      // k_c / k_m / 实测峰
+      pctx.font = "700 10px " + readVar("--font-ui", "sans-serif");
+      pctx.textBaseline = "top";
+      function vline(kv, col, lab, dash) {
+        if (!(kv > 0) || kv > kmax) return;
+        pctx.strokeStyle = col; pctx.lineWidth = 1.5;
+        if (dash) pctx.setLineDash([4, 3]);
+        pctx.beginPath(); pctx.moveTo(PX(kv), r.y); pctx.lineTo(PX(kv), r.y + r.h); pctx.stroke();
+        pctx.setLineDash([]);
+        pctx.fillStyle = col;
+        pctx.textAlign = PX(kv) > r.x + r.w - 34 ? "right" : "left";
+        pctx.fillText(lab, PX(kv) + (PX(kv) > r.x + r.w - 34 ? -3 : 3), r.y + 2);
+        pctx.textAlign = "left";
+      }
+      if (inSpin) {
+        vline(kC, rgba(COL.bk, 0.75), T.lbKc, true);
+        vline(kM, COL.sD, T.lbKm, false);
+      }
+      if (skReady) vline(2 * Math.PI * skPeakJ / N, COL.sk, T.lbKp, true);
+
+      // 图例
+      pctx.font = "600 10px " + readVar("--font-ui", "sans-serif");
+      pctx.textAlign = "right"; pctx.textBaseline = "top";
+      pctx.fillStyle = COL.bk; pctx.fillText(T.lbCont + " / " + T.lbDisc, r.x + r.w, r.y + 2);
+      pctx.fillStyle = COL.sk; pctx.fillText(T.lbSk, r.x + r.w, r.y + 14);
+      pctx.textAlign = "left";
+
+      // x 轴刻度
+      pctx.fillStyle = COL.textSub;
+      pctx.font = "600 10px " + readVar("--font-ui", "sans-serif");
+      pctx.textAlign = "center";
+      for (i = 0; i <= 4; i++) {
+        var kv = kmax * i / 4;
+        pctx.fillText(kv.toFixed(2), PX(kv), r.y + r.h + 3);
+      }
+      pctx.textAlign = "left";
+      axisFrame(r, T.pnlBk, T.axK, T.axB);
+    }
+
+    function drawPlots() {
+      var W = plotCv._w || 300, H = plotCv._h || 300;
+      pctx.clearRect(0, 0, W, H);
+      var ml = 44, mr = 12, mt = 24, mb = 26, gap = 34;
+      if (showBeta) {
+        var hEach = (H - mt - mb - gap) / 2;
+        drawGxPanel({ x: ml, y: mt, w: W - ml - mr, h: hEach });
+        drawBetaPanel({ x: ml, y: mt + hEach + gap, w: W - ml - mr, h: hEach });
+      } else {
+        drawGxPanel({ x: ml, y: mt, w: W - ml - mr, h: H - mt - mb });
+      }
+    }
+
+    /* ================= 状态面板 ================= */
+    function txt(id, s) { var e = document.getElementById(id); if (e) e.textContent = s; }
+    function updatePhysics() {
+      var bl = binodalLeft();
+      cAlpha = (bl === null) ? 0 : bl;
+      cBeta = 1 - cAlpha;
+      var sl = spinLeft();
+      cSp1 = (sl === null) ? 0.5 : sl;
+      cSp2 = 1 - cSp1;
+      f2now = gppfun(c0);
+      gammaIF = calcGamma();
+      if (f2now < 0) {
+        kC = Math.sqrt(-f2now / (2 * kap));
+        kM = kC / Math.SQRT2;
+        lamM = 2 * Math.PI / kM;
+      } else { kC = 0; kM = 0; lamM = 0; }
+      rStar = (regionOf(c0) === "meta") ? calcRstar(c0) : null;
+      dtCur = computeDt();
+    }
+    function updateStatus() {
+      var reg = regionOf(c0);
+      var stg = document.getElementById("s-stage");
+      var bdg = document.getElementById("s-badge");
+      bdg.className = "stage-badge " + (reg === "spin" ? "unstable" : (reg === "meta" ? "meta" : "stable"));
+      if (reg === "spin") { stg.textContent = T.stSpin; bdg.textContent = T.bdSpin; }
+      else if (reg === "meta") { stg.textContent = T.stMeta; bdg.textContent = T.bdMeta; }
+      else { stg.textContent = T.stStable; bdg.textContent = T.bdStable; }
+
+      txt("s-c0", c0.toFixed(3));
+      txt("s-T", theta.toFixed(2));
+      txt("s-f2", (f2now < 0 ? "−" : "+") + Math.abs(f2now).toFixed(3));
+      txt("s-eq", cAlpha.toFixed(3) + " / " + cBeta.toFixed(3));
+      txt("s-sp", cSp1.toFixed(3) + " / " + cSp2.toFixed(3));
+      if (lamM > 0) {
+        txt("s-km", lamM.toFixed(1) + T.unitGrid);
+        txt("s-kc", kC.toFixed(3) + " / " + kM.toFixed(3) + T.unitK);
+      } else {
+        txt("s-km", T.naSpin);
+        txt("s-kc", T.noVal);
+      }
+      if (skReady && skPeakJ > 0) {
+        txt("s-meas", (N / skPeakJ).toFixed(1) + T.unitGrid + "  (k = " + (2 * Math.PI * skPeakJ / N).toFixed(3) + ")");
+      } else txt("s-meas", T.noVal);
+      txt("s-rstar", rStar ? (rStar.toFixed(1) + T.unitGrid) : T.naR);
+      txt("s-amp", ampNow.toFixed(3));
+      txt("s-tau", tau.toFixed(1) + (running ? "" : "  " + T.pause));
+      txt("s-num", dtCur.toFixed(4) + " / " + stepsPerFrame + "  (" + Math.round(fpsEMA) + " fps)");
+
+      var d = reg === "spin" ? T.dSpin : (reg === "meta" ? T.dMeta : T.dStable);
+      if (dtCur < 0.0030) d += " " + T.dtTight;
+      if (noiseOn) d += " " + T.noiseNote;
+      if (reg === "spin") d += " " + T.drift;
+      if (rStar) d += " " + T.nmNote;
+      if (numericalIssue) d = T.numericStop;
+      txt("s-desc", d);
+      txt("s-scale", T.scalePre + "[" + cLoS.toFixed(3) + ", " + cHiS.toFixed(3) + "]" +
+        (lockScale ? T.scaleLock : T.scaleAuto));
+    }
+
+    /* ================= 控件 ================= */
+    var slC0 = document.getElementById("sl-c0");
+    var slT = document.getElementById("sl-T");
+    var slK = document.getElementById("sl-kap");
+    var slM = document.getElementById("sl-mob");
+
+    function syncSliderLabels() {
+      txt("v-c0", c0.toFixed(3));
+      txt("v-T", theta.toFixed(2));
+      txt("v-kap", kap.toFixed(2));
+      txt("v-mob", "×" + mob.toFixed(1));
+    }
+    slC0.addEventListener("input", function () {
+      c0 = parseFloat(slC0.value);
+      updatePhysics(); resetField(false); syncSliderLabels(); updateStatus(); clearPresets();
+    });
+    slT.addEventListener("input", function () {
+      theta = parseFloat(slT.value);
+      rebuildTable(); updatePhysics(); syncSliderLabels(); updateStatus();
+    });
+    slK.addEventListener("input", function () {
+      kap = parseFloat(slK.value);
+      updatePhysics(); syncSliderLabels(); updateStatus();
+    });
+    slM.addEventListener("input", function () {
+      mob = parseFloat(slM.value);
+      syncSliderLabels(); updateStatus();
+    });
+
+    function setChip(id, on) {
+      var e = document.getElementById(id);
+      if (e) e.classList.toggle("active", !!on);
+    }
+    function flashChip(id) {
+      var e = document.getElementById(id);
+      if (!e) return;
+      e.classList.add("active");
+      setTimeout(function () { e.classList.remove("active"); }, 220);
+    }
+    window.toggleRun = function () {
+      running = !running;
+      setChip("chip-run", running);
+      txt("c-run", running ? T.cRun : T.cRunGo);
+      updateStatus();
+    };
+    window.toggleChip = function (which) {
+      if (which === "noise") { noiseOn = !noiseOn; setChip("chip-noise", noiseOn); }
+      else if (which === "fast") { fastOn = !fastOn; setChip("chip-fast", fastOn); }
+      else if (which === "beta") { showBeta = !showBeta; setChip("chip-beta", showBeta); handleResize(); }
+      else if (which === "rstar") { showRstar = !showRstar; setChip("chip-rstar", showRstar); }
+      else if (which === "lock") { lockScale = !lockScale; setChip("chip-lock", lockScale); }
+      updateStatus();
+    };
+    function clearPresets() {
+      setChip("pre-spin", false); setChip("pre-meta", false); setChip("pre-stab", false);
+    }
+    // 亚稳区预设：二分求出使 R* ≈ 6 格点的 C₀（R* 随 C₀ 单调下降）
+    function c0ForRstar(target) {
+      var lo = cAlpha + 1e-4, hi = cSp1 - 1e-4, m, v, i;
+      if (hi <= lo) return 0.5 * (cAlpha + cSp1);
+      for (i = 0; i < 60; i++) {
+        m = 0.5 * (lo + hi);
+        v = calcRstar(m);
+        if (v === null || v < target) hi = m; else lo = m;
+      }
+      return 0.5 * (lo + hi);
+    }
+    window.applyPreset = function (which) {
+      clearPresets();
+      if (which === "spin") { c0 = 0.5; setChip("pre-spin", true); }
+      else if (which === "meta") { updatePhysics(); c0 = c0ForRstar(6); setChip("pre-meta", true); }
+      else { updatePhysics(); c0 = Math.max(0.005, cAlpha * 0.55); setChip("pre-stab", true); }
+      c0 = clamp(Math.round(c0 * 1000) / 1000, 0.02, 0.98);
+      slC0.value = c0;
+      updatePhysics(); resetField(false); syncSliderLabels(); updateStatus();
+    };
+
+    /* ---- 浓度场上的种核手势 ---- */
+    function gridFromEvent(e) {
+      var rect = fieldCv.getBoundingClientRect();
+      var gx = (e.clientX - rect.left) / rect.width * N;
+      var gy = (e.clientY - rect.top) / rect.height * N;
+      return [clamp(gx, 0, N - 1), clamp(gy, 0, N - 1)];
+    }
+    fieldCv.addEventListener("pointerdown", function (e) {
+      var g = gridFromEvent(e);
+      seeding = true; seedX = g[0]; seedY = g[1]; seedR = 3;
+      try { fieldCv.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault();
+    });
+    fieldCv.addEventListener("pointermove", function (e) {
+      if (!seeding) return;
+      var g = gridFromEvent(e);
+      var dx = g[0] - seedX, dy = g[1] - seedY;
+      seedR = clamp(Math.sqrt(dx * dx + dy * dy), 1.5, 30);
+      e.preventDefault();
+    });
+    function endSeed(e) {
+      if (!seeding) return;
+      seeding = false;
+      plantNucleus(Math.round(seedX), Math.round(seedY), seedR);
+      updateStatus();
+    }
+    fieldCv.addEventListener("pointerup", endSeed);
+    fieldCv.addEventListener("pointercancel", function () { seeding = false; });
+
+    /* ---- G–x 面板上拖 C₀ ---- */
+    var dragGx = false;
+    function applyPlotPointer(e) {
+      var rect = plotCv.getBoundingClientRect();
+      var W = plotCv._w || rect.width, H = plotCv._h || rect.height;
+      var px = (e.clientX - rect.left) / rect.width * W;
+      var py = (e.clientY - rect.top) / rect.height * H;
+      var ml = 44, mr = 12, mt = 24, mb = 26, gap = 34;
+      var hEach = showBeta ? (H - mt - mb - gap) / 2 : (H - mt - mb);
+      if (py < mt - 10 || py > mt + hEach + 10) return false;
+      var v = (px - ml) / (W - ml - mr);
+      if (v < -0.05 || v > 1.05) return false;
+      c0 = clamp(Math.round(v * 1000) / 1000, 0.02, 0.98);
+      slC0.value = c0;
+      updatePhysics(); resetField(false); syncSliderLabels(); updateStatus(); clearPresets();
+      return true;
+    }
+    plotCv.addEventListener("pointerdown", function (e) {
+      if (applyPlotPointer(e)) {
+        dragGx = true;
+        try { plotCv.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      e.preventDefault();
+    });
+    plotCv.addEventListener("pointermove", function (e) { if (dragGx) applyPlotPointer(e); });
+    plotCv.addEventListener("pointerup", function () { dragGx = false; });
+    plotCv.addEventListener("pointercancel", function () { dragGx = false; });
+
+    /* ================= 语言与主题 ================= */
+    function updateTranslations(lang) {
+      T = LANG[lang === "en" ? "en" : "zh"];
+      var L = document.getElementById("loading");
+      if (L) L.textContent = T.loading;
+      document.getElementById("t-title").textContent = T.title;
+      
+      txt("t-status", T.status);
+      document.getElementById("s-goal").innerHTML = T.goal;
+      txt("k-c0", T.kC0); txt("k-T", T.kT); txt("k-f2", T.kF2); txt("k-eq", T.kEq);
+      txt("k-sp", T.kSp); txt("k-km", T.kKm); txt("k-kc", T.kKc); txt("k-meas", T.kMeas);
+      txt("k-rstar", T.kRstar); txt("k-xi", T.kXi); txt("k-amp", T.kAmp); txt("k-tau", T.kTau); txt("k-num", T.kNum);
+      txt("s-formula", T.fStrip); txt("s-note", T.noteAll);
+      txt("t-legLo", T.legLo); txt("t-legHi", T.legHi); txt("t-legGx", T.legGx);
+      txt("t-legBk", T.legBk); txt("t-legSk", T.legSk);
+      txt("l-c0", T.lC0); txt("l-T", T.lT); txt("l-kap", T.lKap); txt("l-mob", T.lMob);
+      txt("l-run", T.lRun); txt("l-preset", T.lPreset); txt("l-view", T.lView); txt("l-evo", T.lEvo);
+      txt("c-run", running ? T.cRun : T.cRunGo);
+      txt("c-reset", T.cReset); txt("c-noise", T.cNoise); txt("c-fast", T.cFast);
+      txt("c-beta", T.cBeta); txt("c-rstar", T.cRstar); txt("c-lock", T.cLock);
+      txt("c-jump", T.cJump);
+      txt("p-spin", T.pSpin); txt("p-meta", T.pMeta); txt("p-stab", T.pStab);
+      syncSliderLabels();
+      updateStatus();
+    }
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function () {
+      readColors();
+      drawField();
+      drawPlots();
+    };
+
+    /* ================= 主循环 ================= */
+    var drawErr = 0;
+    function loop(ts) {
+      if (!isFinite(ts)) ts = lastTs + 16;
+      var dtms = lastTs ? (ts - lastTs) : 16;
+      lastTs = ts;
+      if (dtms > 0 && dtms < 500) {
+        frameEMA = frameEMA * 0.9 + dtms * 0.1;
+        fpsEMA = fpsEMA * 0.9 + (1000 / Math.max(dtms, 1)) * 0.1;
+      }
+      // 自适应步进：帧太慢就减步，快了再加回来（只调帧率，不降网格）
+      if (frameEMA > 45 && throttle > 0.25) throttle *= 0.92;
+      else if (frameEMA < 24 && throttle < 1) throttle = Math.min(1, throttle * 1.04);
+
+      stepsPerFrame = Math.round(clamp(baseSteps * mob * throttle * (fastOn ? 3 : 1), 3, maxSteps));
+
+      try {
+        if (running) {
+          var i;
+          for (i = 0; i < stepsPerFrame; i++) {
+            var usedDt = stepOnce(dtCur);
+            if (!(usedDt > 0)) {
+              running = false; numericalIssue = true;
+              setChip("chip-run", false); txt("c-run", T.cRunGo); break;
+            }
+            tau += usedDt;
+            dtCur = Math.min(dtCur, usedDt);
+          }
+          if (ts - lastSk > 200) { computeSk(); lastSk = ts; }
+          if (lastSeed) {
+            var a = countBeta();
+            if (!lastSeed.limited && a > lastSeed.area0 * 1.15 + 4) { seedMsg = T.seedGrow; seedMsgT = 1; }
+            else if (!lastSeed.limited && a < lastSeed.area0 * 0.7) { seedMsg = a < 6 ? T.seedDie : T.seedDie; seedMsgT = -1; }
+            if (a < 4) { lastSeed = null; }
+          }
+        }
+        drawField();
+        drawPlots();
+        if (running || seeding || numericalIssue) updateStatus();
+      } catch (err) {
+        drawErr++;
+        if (drawErr <= 3) console.error("[spinodal_vs_nucleation] 渲染异常:", err);
+        if (drawErr === 1) {
+          fctx.fillStyle = "#ff0054";
+          fctx.font = "13px monospace";
+          fctx.fillText("渲染异常: " + (err.message || err), 14, 14);
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+
+    /* ================= 启动 ================= */
+    try {
+      readColors();
+      rebuildTable();
+      updatePhysics();
+      resetField(false);
+      handleResize();
+      window.addEventListener("resize", function () { handleResize(); drawField(); drawPlots(); });
+      window.addEventListener("orientationchange", function () {
+        setTimeout(function () { handleResize(); drawField(); drawPlots(); }, 250);
+      });
+      setChip("chip-run", true);
+      setChip("pre-spin", true);
+      updateTranslations(MSE3D.lang);
+      computeSk();
+      drawField();
+      drawPlots();
+      requestAnimationFrame(loop);
+      setTimeout(function () {
+        var l = document.getElementById("loading");
+        if (l) { l.style.opacity = "0"; setTimeout(function () { if (l.parentNode) l.remove(); }, 600); }
+      }, 300);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[spinodal_vs_nucleation] 启动失败:", initErr);
+    }
+  })();
+  </script>
+</body>
+</html>

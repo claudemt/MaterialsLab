@@ -1,0 +1,1275 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       重合位置点阵（CSL）与 Σ 值 · 模型专属样式（纯 Canvas 2D）
+       --------------------------------------------------------
+       物理口径（教材 §9.3.2 / 图 fig:csl_sigma5 / 习题 B14）：
+         Σ = CSL 单胞面积 / 原点阵单胞面积
+         二维正方点阵：tan(θ/2)=p/q（gcd(p,q)=1）
+                       Σ=(p²+q²)，p、q 同奇时再除以 2
+                       θ=36.87°（p/q=1/3）→ Σ5，CSL 基矢 (2,1)、(−1,2)
+         二维六方点阵：z=a+bω，N=a²+ab+b²，Σ=N/3ᵏ（恒 Σ≡1 mod 3）
+                       cosθ=(2a²+2ab−b²)/(2N)，sinθ=√3·b(2a+b)/(2N)
+         布兰登判据 Δθ ≤ θ₀/√Σ（θ₀ 默认 15°）—— 教材未给，界面已标注为工程扩展
+       语义色映射：
+         下层点阵 A（实心）→ --c-latA
+         上层点阵 B（空心）→ --c-latB
+         重合阵点          → --c-csl
+         CSL 单胞          → --c-cell
+         重合斑块 / 判据    → --c-patch
+       ======================================================== */
+
+    :root {
+      --c-latA: #38bdf8;
+      --c-latB: #fb7185;
+      --c-csl:  #fbbf24;
+      --c-cell: #a78bfa;
+      --c-patch:#22d3ee;
+      --theme-color: var(--c-csl);
+    }
+.light-theme {
+      --c-latA: #0369a1;
+      --c-latB: #be123c;
+      --c-csl:  #b45309;
+      --c-cell: #6d28d9;
+      --c-patch:#0e7490;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      grid-template-rows: min-content minmax(0, 1fr) minmax(0, auto);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+#stage { grid-column: 1 / 2; grid-row: 1 / 4; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cursor: grab; touch-action: none; }
+canvas#render-canvas.dragging { cursor: grabbing; }
+#spectrum-wrapper {
+      flex: 0 0 auto; height: 148px; position: relative; min-width: 0;
+      border-radius: var(--radius-lg); border: 1px solid var(--panel-border);
+      background: var(--canvas-bg); box-shadow: var(--canvas-shadow);
+      overflow: hidden; transition: background var(--duration-theme) var(--ease-smooth);
+    }
+canvas#spec-canvas { display: block; width: 100%; height: 100%; outline: 0; cursor: crosshair; touch-action: none; }
+.stage-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 22px; font-weight: 700; color: var(--text-main); }
+.stage-badge { padding: 3px 10px; border-radius: var(--radius-sm); font-size: 12px; font-family: var(--font-ui); font-weight: 800; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.35); color: var(--text-main); }
+.stage-badge.csl { background: rgba(251,191,36,0.16); border-color: rgba(251,191,36,0.5); color: #fbbf24; }
+.light-theme .stage-badge.csl { color: #b45309; background: rgba(180,83,9,0.1); border-color: rgba(180,83,9,0.4); }
+.stage-badge.perfect { background: rgba(34,211,238,0.16); border-color: rgba(34,211,238,0.5); color: #22d3ee; }
+.light-theme .stage-badge.perfect { color: #0e7490; background: rgba(14,116,144,0.1); border-color: rgba(14,116,144,0.4); }
+.stage-badge.random { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.5); color: #f87171; }
+.light-theme .stage-badge.random { color: #b91c1c; background: rgba(185,28,28,0.09); border-color: rgba(185,28,28,0.35); }
+.stage-badge.lowangle { background: rgba(167,139,250,0.16); border-color: rgba(167,139,250,0.5); color: #a78bfa; }
+.light-theme .stage-badge.lowangle { color: #6d28d9; background: rgba(109,40,217,0.09); border-color: rgba(109,40,217,0.35); }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; font-size: 13px; color: var(--text-sub); line-height: 1.5; }
+.readout .k { font-weight: 700; color: var(--text-sub); white-space: nowrap; }
+.readout .v { font-family: var(--font-serif); font-weight: 700; color: var(--text-main); word-break: break-word; }
+.readout .v.dim { color: var(--text-muted); font-weight: 600; }
+.goal { font-size: 12.5px; color: var(--text-sub); line-height: 1.55; text-align: left; margin-top: 4px; padding: 8px 10px; border-radius: var(--radius-sm); background: rgba(128,128,128,0.08); border-left: 3px solid var(--theme-color); }
+.goal b { color: var(--text-main); }
+.note { font-size: 12px; color: var(--text-sub); line-height: 1.55; text-align: left; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; padding-top: 10px; border-top: 1px dashed var(--panel-border); justify-content: flex-start; }
+.legend-row.mp-fold { border-top: 0; padding-top: 0; }
+#notes-box { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--panel-border); }
+#notes-box > summary { list-style: none; font-size: 12px; font-weight: 800; color: var(--text-sub); cursor: pointer; user-select: none; min-height: 40px; display: flex; align-items: center; gap: 6px; letter-spacing: 0.5px; }
+#notes-box > summary::-webkit-details-marker { display: none; }
+#notes-box > summary::before { content: "▸"; display: inline-block; width: 12px; color: var(--theme-color); transition: transform 0.2s var(--ease-smooth); }
+#notes-box[open] > summary::before { transform: rotate(90deg); }
+#notes-box > summary:hover { color: var(--accent); }
+#notes-list { margin: 6px 0 0 0; padding: 0; list-style: none; }
+#notes-list li { font-size: 12.5px; line-height: 1.55; color: var(--text-muted); margin-bottom: 7px; padding-left: 14px; position: relative; }
+#notes-list li::before { content: "▸"; position: absolute; left: 0; color: var(--theme-color); }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+@media (max-width: 768px){/* 竖屏要能纵向滚面板；两块画布各自 touch-action:none，拖动仍然是转点阵而非滚页 */
+      body { touch-action: pan-y; }
+#app-layout { touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+#stage { display: contents; }
+#spectrum-wrapper { height: 118px; }
+.stage-name { font-size: 18px; }
+.readout { font-size: 12px; }
+.goal { font-size: 12.5px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<script defer src="../../assets/canvas-resize-bridge.js" data-ms-canvas-resize="1"></script>
+
+  
+  
+  
+  
+
+  
+  
+  
+  
+
+  <link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">重合位置点阵计算中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">重合位置点阵与 \(\Sigma\) 值</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+      <div class="stage-row">
+        <span class="stage-name" id="s-stage">\(\Sigma 5\)</span>
+        <span class="stage-badge csl" id="s-badge">CSL 特殊晶界</span>
+      </div>
+      
+      <div class="readout">
+        <span class="k" id="k-thS">最近重合角</span><span class="v" id="s-thS">\(\theta\)_\(\Sigma\) = 36.87°</span>
+        <span class="k" id="k-dth">偏离</span><span class="v" id="s-dth">\(\Delta\)\(\theta\) = 0.00°</span>
+        <span class="k" id="k-tol">布兰登容差</span><span class="v" id="s-tol">\(\Delta\)\(\theta_{max}\) = \(\theta_{0}\)/\(\sqrt{\Sigma}\) = 6.71°</span>
+      </div>
+      <div class="legend-row">
+        <div class="legend-item"><div class="dot latA"></div><span id="t-legA">点阵 A</span></div>
+        <div class="legend-item"><div class="dot latB"></div><span id="t-legB">点阵 B（转 \(\theta\)）</span></div>
+        <div class="legend-item"><div class="dot csl"></div><span id="t-legC">重合阵点</span></div>
+        <div class="legend-item"><div class="dot cell"></div><span id="t-legD">CSL 单胞</span></div>
+      </div>
+      
+      <div class="readout mp-fold">
+        <span class="k" id="k-th">取向差</span><span class="v">\(\theta =\) <span id="s-th">36.87</span>°</span>
+        <span class="k" id="k-basis">CSL 基矢</span><span class="v" id="s-basis">(2, 1)、(−1, 2)</span>
+        <span class="k" id="k-area">单胞面积比</span><span class="v" id="s-area">5.00× = \(\Sigma 5\)</span>
+        <span class="k" id="k-patch">斑块半径</span><span class="v" id="s-patch">R \(\approx\) \(\infty\)（全场重合）</span>
+        <span class="k" id="k-disl">二次位错间距</span><span class="v" id="s-disl">d \(\approx\) \(\infty\) a</span>
+        <span class="k" id="k-cov">判据覆盖率</span><span class="v" id="s-cov">— %</span>
+        <span class="k" id="k-gam">晶界能 \(\gamma_{gb}\)</span><span class="v dim" id="s-gam">—</span>
+      </div>
+      <div class="legend-row mp-fold">
+        <div class="legend-item"><div class="dot patch"></div><span id="t-legE">重合斑块</span></div>
+      </div>
+      <div class="goal" id="t-goal"></div>
+      <div class="note" id="t-readNote"></div>
+      
+      <div class="hint" id="t-hint"></div>
+      <div class="note" id="t-specNote"></div>
+      <details id="notes-box" class="note">
+        <summary id="t-notesTitle">物理口径与免责说明（5 条）</summary>
+        <ul id="notes-list"></ul>
+      </details>
+    </div>
+
+    <div id="stage">
+      <div id="graph-wrapper"><canvas id="render-canvas"></canvas></div>
+      <div id="spectrum-wrapper"><canvas id="spec-canvas"></canvas></div>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-theta">取向差 \(\theta\) · 顺时针</div>
+        <div class="slider-item">
+          <span class="lab">\(\theta\)</span>
+          <input type="range" id="slider-th" min="0" max="90" step="0.01" value="36.87">
+          <span class="val-display" id="val-th">36.87°</span>
+          <div class="play-btn" id="btn-sweep" onclick="toggleSweep()" title="连续扫角"><span id="t-sweep">▶</span></div>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-tol">布兰登基准角 \(\theta_{0}\)</div>
+        <div class="slider-item">
+          <span class="lab">\(\theta_{0}\)</span>
+          <input type="range" id="slider-tol" min="0" max="20" step="0.1" value="15">
+          <span class="val-display" id="val-tol">15.0°</span>
+        </div>
+      </div>
+      <div class="ctrl-section chip-sec">
+        <div class="ctrl-label" id="l-lat">点阵类型</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-square" onclick="setLattice('square')"><span id="c-square">二维正方</span></div>
+          <div class="chip" id="chip-hex" onclick="setLattice('hex')"><span id="c-hex">二维六方</span></div>
+        </div>
+      </div>
+      <div class="ctrl-section chip-sec">
+        <div class="ctrl-label" id="l-preset">快捷角度</div>
+        <div class="chip-row" id="preset-row"></div>
+      </div>
+      
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-presetMore">其他角度</div>
+        <div class="chip-row" id="preset-row2"></div>
+      </div>
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-view">视野半径 R</div>
+        <div class="slider-item">
+          <span class="lab">R</span>
+          <input type="range" id="slider-view" min="5" max="22" step="1" value="11">
+          <span class="val-display" id="val-view">11 a</span>
+        </div>
+      </div>
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-show">显示要素</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-lines" onclick="toggleShow('lines')"><span id="c-lines">点阵网格线</span></div>
+          <div class="chip active" id="chip-cell" onclick="toggleShow('cell')"><span id="c-cell">CSL 单胞</span></div>
+          <div class="chip active" id="chip-patch" onclick="toggleShow('patch')"><span id="c-patch">重合斑块</span></div>
+          <div class="chip active" id="chip-handle" onclick="toggleShow('handle')"><span id="c-handle">旋转手柄</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    /* =========================================================
+       多语言字典
+       ========================================================= */
+    var LANG = {
+      zh: {
+        loading: "重合位置点阵计算中...",
+        title: "重合位置点阵与 Σ 值",status: "当前状态",
+        kTh: "取向差", kThS: "最近重合角", kDth: "偏离", kTol: "布兰登容差",
+        kBasis: "CSL 基矢", kArea: "单胞面积比", kPatch: "斑块半径",
+        kDisl: "二次位错间距", kCov: "判据覆盖率", kGam: "晶界能 γ_gb",
+        legA: "点阵 A", legB: "点阵 B（转 θ）", legC: "重合阵点",
+        legD: "CSL 单胞", legE: "重合斑块",
+        lTheta: "取向差 θ · 顺时针",
+        lTol: "布兰登基准角 θ₀",
+        lView: "视野半径 R",
+        lLat: "点阵类型", lShow: "显示要素", lPreset: "快捷角度", lPresetMore: "其他角度",
+        cSquare: "二维正方", cHex: "二维六方",
+        cLines: "点阵网格线", cCell: "CSL 单胞", cPatch: "重合斑块", cHandle: "旋转手柄",
+        notesTitle: "物理口径与免责说明（5 条）",
+        badgeCSL: "CSL 特殊晶界", badgePerfect: "自对称 · Σ1", badgeRandom: "一般大角晶界", badgeLow: "小角晶界 · %D° < 15°",
+        stageNone: "无低 Σ 对应",
+        noMatch: "—",
+        nearest: "Σ%S @ %A°（差 %D°）",
+        infPatch: "R ≈ ∞（全场重合）",
+        infDisl: "d ≈ ∞ a",
+        dislUnit: " a",
+        gamHAGB: "0.5–1.0 J/m²（大角平台）",
+        gamLow: "γ₀ θ (A − ln θ)（里德—肖克利）",
+        gamNone: "—",
+        gamPerfect: "0（无晶界）",
+        goal: "低 Σ 重合角<b>离散而稀疏</b>，容许偏差随 Σ 增大而<b>收紧</b>（Δθ ≤ θ₀/√Σ）。",
+        readNote: "判据覆盖率 = θ 扫过 0–θ_max 时满足布兰登判据的角度占比；把 θ₀ 调小，低 Σ 角立刻退回离散、稀疏。里德—肖克利式中 θ 以弧度代入；晶界能只写有依据的值，没有则显示「—」。斑块半径 R ≈ ε/Δθ 与二次位错间距 d ≈ b/Δθ 均为示意。",
+        axTheta: "取向差 θ (°)", specTitle: "Σ–θ 谱（低 Σ 角离散而稀疏；色带宽度 = 布兰登容差 2θ₀/√Σ）",
+        specTitleShort: "Σ–θ 谱（色带 = 布兰登容差）",
+        specHiSig: "Σ>29：归入一般大角晶界",
+        specLow: "小角区 θ<15°（位错墙）",
+        cvDense: "θ₀ 偏大",
+        hint: "拖动画布任意处即可转动上层点阵；点击下方 Σ–θ 谱可直接跳到该角",
+        onCanvasTheta: "θ = ", onCanvasA: "A（静止）", onCanvasB: "B（转 θ）",
+        onCanvasCell: "CSL 单胞", onCanvasUnit: "原单胞", onCanvasPatch: "重合斑块 R",
+        notes: [
+          "Σ 一律查预计算表判读，不靠数金点反推。给定距离容差 ε，偶然近重合点的面密度 ≈ πε²/a²，与转角基本无关：正方点阵在 20°（并非任何 CSL 角）用 ε=0.2a 数出来的「密度倒数」约为 7，页面若照此显示便会报出「Σ7」——而二维正方点阵根本不存在 Σ7。本模型中金点只负责「点亮」，Σ 由表给出。",
+          "有理化枚举口径：正方点阵取 tan(θ/2)=p/q（gcd(p,q)=1），Σ=(p²+q²)，p、q 同为奇数时再除以 2——θ=36.87°（p/q=1/3）由此得 Σ5 而非 Σ10，这正是最常被引用的 Σ5 角；CSL 基矢 (2,1)、(−1,2)，单胞面积为原单胞的 5 倍。六方点阵取 N=a²+ab+b²、Σ=N/3ᵏ，故恒有 Σ≡1 (mod 3)。",
+          "二维六方点阵转 60° 是它<b>自身</b>的对称操作，所有阵点全部重合，程序给出 Σ1，<b>不是 Σ3</b>。二维六方的低 Σ 只能是 7、13、19、31、37、43、49……fcc 的 Σ3 退火孪晶是绕 ⟨111⟩ 转 60°，其 1/3 的重合密度住在 ABC 堆垛方向上；(111) 面内的阵点反而是全部重合的——这正是共格孪晶界「共格」的原因。所以纯面内的二维图原理上画不出 Σ3，须借助第三维堆垛（见孪晶界模型）。六方模式此处讲 Σ7（21.79°/38.21°），它同时是石墨烯扭转双层的莫尔角。",
+          "Σ 只由<b>取向差</b>决定，不含界面法向。同为 Σ3，共格孪晶界能量极低（γ_Σ3 ≈ 0.1 γ_一般大角），而非共格 Σ3 界面的能量可以接近一般大角晶界。正文「Σ 越小界面能越低」是简化说法，本模型不给出任何 γ 的拟合数值。",
+          "布兰登判据 Δθ ≤ θ₀/√Σ（θ₀ 取 15°）是界面晶体学与 EBSD/GBCD 统计中通行的工程判据，<b>并无统一规定</b>，此处作为工程扩展并做成可调滑块。金点是否点亮按位移判定：偏离 CSL 角 Δθ 时，半径 r 处的两套阵点相对位移约为 r·Δθ，故重合只在半径 R ≈ ε/Δθ 的斑块内维持（显示约定 ε = 0.14a）；多出来的错配由二次晶界位错吸收，其间距 d ≈ b/Δθ 借用小角晶界 D = b/θ 的同一标度，仅为<b>示意</b>。"
+        ],
+        // 预设按钮只写名字：角度与 θ₀ 选中后由滑块读数与状态面板显示；前三枚放外面，其余进「更多参数」
+        presets: {
+          square: [
+            { t: 36.8698976, l: "Σ5 · 标准" },
+            { t: 22.6198649, l: "Σ13" },
+            { t: 28.0724870, l: "Σ17" },
+            { t: 20, t0: 5, l: "一般大角" },
+            { t: 90, l: "Σ1 自对称" }
+          ],
+          hex: [
+            { t: 21.7867893, l: "Σ7 · 石墨烯" },
+            { t: 27.7957725, l: "Σ13" },
+            { t: 13.1735512, l: "Σ19" },
+            { t: 60, l: "Σ1 非 Σ3" }
+          ]
+        }
+      },
+      en: {
+        loading: "Building coincidence site lattice...",
+        title: "Coincidence Site Lattice & Σ",status: "Current State",
+        kTh: "Misorientation", kThS: "Nearest CSL angle", kDth: "Deviation", kTol: "Brandon tolerance",
+        kBasis: "CSL basis", kArea: "Cell area ratio", kPatch: "Patch radius",
+        kDisl: "Secondary GBD spacing", kCov: "Criterion coverage", kGam: "GB energy γ_gb",
+        legA: "Lattice A", legB: "Lattice B (rotated θ)", legC: "Coincidence sites",
+        legD: "CSL unit cell", legE: "Coherent patch",
+        lTheta: "Misorientation θ · clockwise",
+        lTol: "Brandon reference θ₀",
+        lView: "View radius R",
+        lLat: "Lattice type", lShow: "Display", lPreset: "Jump to angle", lPresetMore: "More angles",
+        cSquare: "2D square", cHex: "2D hexagonal",
+        cLines: "Lattice lines", cCell: "CSL cell", cPatch: "Coherent patch", cHandle: "Rotation handle",
+        notesTitle: "Physics conventions & caveats (5)",
+        badgeCSL: "Special CSL boundary", badgePerfect: "Self-symmetry · Σ1", badgeRandom: "General high-angle GB", badgeLow: "Low-angle GB · %D° < 15°",
+        stageNone: "No low-Σ match",
+        noMatch: "—",
+        nearest: "Σ%S @ %A° (off by %D°)",
+        infPatch: "R ≈ ∞ (whole field)",
+        infDisl: "d ≈ ∞ a",
+        dislUnit: " a",
+        gamHAGB: "0.5–1.0 J/m² (high-angle plateau)",
+        gamLow: "γ₀ θ (A − ln θ) (Read–Shockley)",
+        gamNone: "—",
+        gamPerfect: "0 (no boundary)",
+        goal: "Low-Σ coincidence angles are <b>discrete and sparse</b>; the allowed deviation <b>tightens</b> as Σ grows (Δθ ≤ θ₀/√Σ).",
+        readNote: "Criterion coverage = fraction of 0–θ_max that satisfies the Brandon criterion; lower θ₀ and the low-Σ angles fall back to discrete and sparse. In the Read–Shockley form θ is in radians; GB energy is shown only where a value is available, otherwise \"—\". Patch radius R ≈ ε/Δθ and secondary GBD spacing d ≈ b/Δθ are schematic.",
+        axTheta: "Misorientation θ (°)", specTitle: "Σ–θ spectrum (low-Σ angles are discrete & sparse; band width = Brandon window 2θ₀/√Σ)",
+        specTitleShort: "Σ–θ spectrum (band = Brandon window)",
+        specHiSig: "Σ>29: these count as general high-angle GBs",
+        specLow: "low-angle θ<15° (dislocation wall)",
+        cvDense: "θ₀ too wide",
+        hint: "Drag anywhere on the canvas to rotate the upper lattice; click the Σ–θ spectrum to jump",
+        onCanvasTheta: "θ = ", onCanvasA: "A (fixed)", onCanvasB: "B (rotated θ)",
+        onCanvasCell: "CSL cell", onCanvasUnit: "unit cell", onCanvasPatch: "patch R",
+        notes: [
+          "Σ is always read from a pre-computed table, never inferred by counting gold dots. For a distance tolerance ε the areal density of accidental near-coincidences is ≈ πε²/a², essentially independent of the twist angle: a square lattice at 20° (not a CSL angle at all) with ε=0.2a yields an apparent \"inverse density\" of about 7, so a counting page would confidently report \"Σ7\" — yet the 2D square lattice has no Σ7 at all. Here gold dots only light up; Σ comes from the table.",
+          "Enumeration convention: square lattice takes tan(θ/2)=p/q with gcd(p,q)=1, Σ=(p²+q²), divided by 2 when p and q are both odd — so θ=36.87° (p/q=1/3) gives Σ5, not Σ10, the standard Σ5 angle; CSL basis (2,1) and (−1,2), cell area 5× the unit cell. Hexagonal lattice takes N=a²+ab+b², Σ=N/3ᵏ, hence Σ≡1 (mod 3) always.",
+          "Rotating a 2D hexagonal lattice by 60° is its <b>own</b> symmetry operation: every site coincides and the program reports Σ1, <b>not Σ3</b>. Low-Σ values for the 2D hexagonal lattice can only be 7, 13, 19, 31, 37, 43, 49… The fcc Σ3 annealing twin is a 60° rotation about ⟨111⟩; its 1/3 coincidence density lives along the ABC stacking direction, while in-plane every (111) site coincides — which is precisely why a coherent twin boundary is coherent. A purely in-plane 2D picture therefore cannot show Σ3; it needs the third dimension (see the twin-boundary model). The hexagonal mode here teaches Σ7 (21.79°/38.21°), which is also the moiré angle of twisted bilayer graphene.",
+          "Σ is fixed by the <b>misorientation alone</b> and says nothing about the boundary plane. For the same Σ3, a coherent twin boundary has very low energy (γ_Σ3 ≈ 0.1 γ_general) while an incoherent Σ3 boundary can approach a general high-angle boundary. \"Smaller Σ means lower energy\" is a simplification; this model reports no fitted γ value.",
+          "The Brandon criterion Δθ ≤ θ₀/√Σ (θ₀ = 15°) is the standard engineering criterion in interface crystallography and EBSD/GBCD statistics, but there is <b>no fixed convention</b>; it appears here as an engineering extension with an adjustable slider. Lighting is judged by displacement: off the CSL angle by Δθ, two sites at radius r separate by about r·Δθ, so coincidence survives only inside a patch of radius R ≈ ε/Δθ (display convention ε = 0.14a). The extra misfit is absorbed by secondary grain-boundary dislocations of spacing d ≈ b/Δθ, borrowing the low-angle scaling D = b/θ — <b>schematic only</b>."
+        ],
+        presets: {
+          square: [
+            { t: 36.8698976, l: "Σ5 · standard" },
+            { t: 22.6198649, l: "Σ13" },
+            { t: 28.0724870, l: "Σ17" },
+            { t: 20, t0: 5, l: "General GB" },
+            { t: 90, l: "Σ1 self-sym." }
+          ],
+          hex: [
+            { t: 21.7867893, l: "Σ7 · graphene" },
+            { t: 27.7957725, l: "Σ13" },
+            { t: 13.1735512, l: "Σ19" },
+            { t: 60, l: "Σ1, not Σ3" }
+          ]
+        }
+      }
+    };
+
+    /* =========================================================
+       主题配色（canvas 用；随 MSE3D.onThemeChange 切换后重绘）
+       ========================================================= */
+    var SCHEME_DARK = {
+      textMain: "#f8fafc", textSub: "#94a3b8", textMuted: "#64748b",
+      grid: "rgba(255,255,255,0.05)", axis: "#cbd5e1",
+      latA: "#38bdf8", latB: "#fb7185", csl: "#fbbf24", cell: "#a78bfa", patch: "#22d3ee",
+      lineA: "rgba(56,189,248,0.20)", lineB: "rgba(251,113,133,0.20)",
+      fillCell: "rgba(251,191,36,0.10)", fillUnit: "rgba(167,139,250,0.16)",
+      specBar: "#fbbf24", specBarHi: "#64748b", specBand: "rgba(34,211,238,0.16)",
+      specBandHi: "rgba(100,116,139,0.10)", specLow: "rgba(167,139,250,0.10)",
+      cursor: "#f8fafc", panelLine: "rgba(255,255,255,0.10)"
+    };
+    var SCHEME_LIGHT = {
+      textMain: "#1a1a2e", textSub: "#4b5563", textMuted: "#5f6b7a",
+      grid: "rgba(0,0,0,0.05)", axis: "#334155",
+      latA: "#0369a1", latB: "#be123c", csl: "#b45309", cell: "#6d28d9", patch: "#0e7490",
+      lineA: "rgba(3,105,161,0.22)", lineB: "rgba(190,18,60,0.22)",
+      fillCell: "rgba(180,83,9,0.12)", fillUnit: "rgba(109,40,217,0.14)",
+      specBar: "#b45309", specBarHi: "#94a3b8", specBand: "rgba(14,116,144,0.16)",
+      specBandHi: "rgba(100,116,139,0.10)", specLow: "rgba(109,40,217,0.09)",
+      cursor: "#1a1a2e", panelLine: "rgba(0,0,0,0.10)"
+    };
+    var scheme = SCHEME_DARK;
+
+    /* =========================================================
+       点阵定义与 CSL 数论
+       ========================================================= */
+    var SQ3 = Math.sqrt(3);
+    var LAT = {
+      square: { a1: [1, 0], a2: [0, 1], thMax: 90, cellArea: 1 },
+      hex:    { a1: [1, 0], a2: [0.5, SQ3 / 2], thMax: 60, cellArea: SQ3 / 2 }
+    };
+    var SIGMA_TABLE_MAX = 49;   // 谱线枚举上限
+    var SIGMA_MATCH_MAX = 29;   // 判定上限：教材「Σ>29 或随机」归入一般大角晶界
+    var EPS = 0.14;             // 点亮用的显示约定（以 a 为单位），不参与任何计数
+    var DTH_EPS = 0.02;         // 小于滑块步长一半的 Δθ 视为「正落在重合角上」，免得报出 78000a 的斑块半径
+
+    function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { var t = a % b; a = b; b = t; } return a; }
+
+    // 正方点阵：tan(θ/2)=p/q → Σ=(p²+q²)/2ᵏ，cosθ=(q²−p²)/N，sinθ=2pq/N
+    function tableSquare() {
+      var out = {};
+      for (var q = 1; q <= 10; q++) {
+        for (var p = 0; p <= q; p++) {
+          if (gcd(p, q) !== 1) continue;
+          var N = p * p + q * q;
+          var S = N; while (S % 2 === 0) S /= 2;
+          if (S > SIGMA_TABLE_MAX) continue;
+          var c = (q * q - p * p) / N, s = 2 * p * q / N;
+          var th = Math.atan2(s, c) * 180 / Math.PI;
+          if (th < -1e-9 || th > 90 + 1e-9) continue;
+          var key = th.toFixed(5);
+          if (!out[key] || out[key].sigma > S) out[key] = { th: th, sigma: S, cos: c, sin: s };
+        }
+      }
+      return finishTable(out);
+    }
+
+    // 六方点阵：z=a+bω，N=a²+ab+b²，Σ=N/3ᵏ；cosθ=(2a²+2ab−b²)/(2N)，sinθ=√3·b(2a+b)/(2N)
+    function tableHex() {
+      var out = {};
+      for (var a = 0; a <= 13; a++) {
+        for (var b = -13; b <= 13; b++) {
+          if (a === 0 && b === 0) continue;
+          if (gcd(a, b) !== 1) continue;
+          var N = a * a + a * b + b * b;
+          var S = N; while (S % 3 === 0) S /= 3;
+          if (S > SIGMA_TABLE_MAX) continue;
+          var c = (2 * a * a + 2 * a * b - b * b) / (2 * N);
+          var s = SQ3 * b * (2 * a + b) / (2 * N);
+          var th = Math.atan2(s, c) * 180 / Math.PI;
+          th = ((th % 60) + 60) % 60;
+          var key = th.toFixed(5);
+          if (!out[key] || out[key].sigma > S) out[key] = { th: th, sigma: S, cos: c, sin: s };
+        }
+      }
+      // 端点 60° 等价于 0°（点阵自身的六重对称）
+      out["60.00000"] = { th: 60, sigma: 1, cos: 1, sin: 0 };
+      return finishTable(out);
+    }
+
+    function finishTable(obj) {
+      var arr = [];
+      for (var k in obj) if (Object.prototype.hasOwnProperty.call(obj, k)) arr.push(obj[k]);
+      arr.sort(function (x, y) { return x.th - y.th; });
+      return arr;
+    }
+
+    // 在给定的精确重合取向下，穷举求 CSL 的两条最短基矢（以 (m,n) 表示）
+    function cslBasis(kind, entry) {
+      if (entry._basis) return entry._basis;
+      var L = LAT[kind], A1 = L.a1, A2 = L.a2;
+      var det = A1[0] * A2[1] - A1[1] * A2[0];
+      var c = entry.cos, s = entry.sin;
+      var cand = [], Lm = 10;
+      for (var m = -Lm; m <= Lm; m++) {
+        for (var n = -Lm; n <= Lm; n++) {
+          if (m === 0 && n === 0) continue;
+          var vx = m * A1[0] + n * A2[0], vy = m * A1[1] + n * A2[1];
+          var wx = c * vx - s * vy, wy = s * vx + c * vy;
+          var f1 = (wx * A2[1] - wy * A2[0]) / det;
+          var f2 = (A1[0] * wy - A1[1] * wx) / det;
+          if (Math.abs(f1 - Math.round(f1)) > 1e-7) continue;
+          if (Math.abs(f2 - Math.round(f2)) > 1e-7) continue;
+          var ang = Math.atan2(vy, vx); if (ang < -1e-12) ang += 2 * Math.PI;
+          cand.push({ len2: Math.round((vx * vx + vy * vy) * 1e9) / 1e9, ang: ang, m: m, n: n, x: vx, y: vy });
+        }
+      }
+      if (!cand.length) { entry._basis = null; return null; }
+      cand.sort(function (x, y) { return (x.len2 - y.len2) || (x.ang - y.ang); });
+      var v1 = cand[0], v2 = null;
+      for (var i = 1; i < cand.length; i++) {
+        if (Math.abs(v1.x * cand[i].y - v1.y * cand[i].x) > 1e-9) { v2 = cand[i]; break; }
+      }
+      if (!v2) { entry._basis = null; return null; }
+      var area = Math.abs(v1.x * v2.y - v1.y * v2.x) / Math.abs(det);
+      entry._basis = { v1: v1, v2: v2, area: area };
+      return entry._basis;
+    }
+
+    /* =========================================================
+       状态
+       ========================================================= */
+    var kind = "square";
+    var table = tableSquare();
+    var theta = 36.8698976;     // 顺时针，度
+    var theta0 = 15;            // 布兰登基准角，度
+    var viewR = 11;             // 视野半径（a）
+    var show = { lines: true, cell: true, patch: true, handle: true };
+    var sweeping = false;
+    var dirty = true;
+    var lastTs = 0;
+    var coverage = null;
+    var dragging = false;
+
+    function thMax() { return LAT[kind].thMax; }
+
+    // 判定：所有 Σ ≤ 29 且满足布兰登判据的候选中取最小 Σ。
+    // Σ1 是点阵自身的对称操作，只在精确落上时才算重合几何——否则它 ±θ₀ 的窗口
+    // 会把 0–15° 内的一切都吞掉（如六方 13.17° 的 Σ19），既报错 Σ 又画错单胞。
+    // 「θ 落在小角区」另由 lowAngleDev() 独立判断，两条信息并行给出。
+    function matchSigma(th, t0) {
+      var best = null;
+      for (var i = 0; i < table.length; i++) {
+        var e = table[i];
+        if (e.sigma > SIGMA_MATCH_MAX) continue;
+        var d = Math.abs(th - e.th);
+        if (e.sigma === 1 && d > 0.05) continue;
+        var tol = t0 / Math.sqrt(e.sigma);
+        if (d <= tol + 1e-12) {
+          if (!best || e.sigma < best.e.sigma || (e.sigma === best.e.sigma && d < best.d)) best = { e: e, d: d, tol: tol };
+        }
+      }
+      return best;
+    }
+    // 与最近的 Σ1（点阵自对称取向）之差，即真正的取向差；<15° 即教材的小角晶界
+    function lowAngleDev(th) {
+      var best = Infinity;
+      for (var i = 0; i < table.length; i++) {
+        if (table[i].sigma !== 1) continue;
+        var d = Math.abs(th - table[i].th);
+        if (d < best) best = d;
+      }
+      return best;
+    }
+    function nearestEntry(th) {   // 最近的真·重合角（不含 Σ1 自对称点）
+      var best = null;
+      for (var i = 0; i < table.length; i++) {
+        if (table[i].sigma === 1) continue;
+        var d = Math.abs(th - table[i].th);
+        if (!best || d < best.d) best = { e: table[i], d: d };
+      }
+      return best;
+    }
+    function computeCoverage() {
+      var mx = thMax(), step = 0.05, n = 0, tot = 0;
+      for (var t = 0; t <= mx + 1e-9; t += step) { tot++; if (matchSigma(t, theta0)) n++; }
+      coverage = tot ? n / tot : 0;
+    }
+
+    /* =========================================================
+       画布
+       ========================================================= */
+    var canvas = document.getElementById("render-canvas");
+    var ctx = canvas.getContext("2d");
+    var spec = document.getElementById("spec-canvas");
+    var sctx = spec.getContext("2d");
+    var CW = 0, CH = 0, SW = 0, SH = 0;
+
+    function sizeCanvas(cv, cx, wrapId) {
+      var w = document.getElementById(wrapId);
+      if (!w) return [0, 0];
+      var ww = w.clientWidth, hh = w.clientHeight;
+      if (ww === 0 || hh === 0) return [0, 0];
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cv.width = Math.round(ww * dpr); cv.height = Math.round(hh * dpr);
+      cx.setTransform(1, 0, 0, 1, 0, 0); cx.scale(dpr, dpr);
+      return [ww, hh];
+    }
+    function handleResize() {
+      var a = sizeCanvas(canvas, ctx, "graph-wrapper"); CW = a[0]; CH = a[1];
+      var b = sizeCanvas(spec, sctx, "spectrum-wrapper"); SW = b[0]; SH = b[1];
+      dirty = true;
+    }
+
+    function pxPerA() { return Math.min(CW, CH) / (2.18 * viewR); }
+    function W2Sx(x) { return CW / 2 + pxPerA() * x; }
+    function W2Sy(y) { return CH / 2 - pxPerA() * y; }
+
+    // 当前画布对应的世界坐标半宽/半高（两套点阵都按这个矩形铺满，避免出现「点是圆盘、线满屏」的割裂）
+    function viewBounds() {
+      var s = pxPerA();
+      if (!s || !isFinite(s)) return { hx: viewR, hy: viewR, Rb: viewR * 1.42 };
+      var hx = CW / 2 / s + 1.2, hy = CH / 2 / s + 1.2;
+      return { hx: hx, hy: hy, Rb: Math.sqrt(hx * hx + hy * hy) };
+    }
+
+    // 生成视野内的阵点（下层 A、上层 B）与 A 点到最近的 B 阵点的距离
+    function buildPoints() {
+      var L = LAT[kind], A1 = L.a1, A2 = L.a2;
+      var det = A1[0] * A2[1] - A1[1] * A2[0];
+      var th = -theta * Math.PI / 180;              // 顺时针为正
+      var c = Math.cos(th), s = Math.sin(th);
+      var ci = Math.cos(-th), si = Math.sin(-th);   // 反向：把 A 的点旋回 B 的指标系
+      var vb = viewBounds(), hx = vb.hx, hy = vb.hy;
+      var K = Math.ceil(vb.Rb * 1.16) + 2;
+      var ptsA = [], ptsB = [], gold = [];
+      var m, n, vx, vy, wx, wy, f1, f2, i, j, bm, bn, bx, by, dx, dy, d2, bd2;
+      for (m = -K; m <= K; m++) {
+        for (n = -K; n <= K; n++) {
+          vx = m * A1[0] + n * A2[0]; vy = m * A1[1] + n * A2[1];
+          // 上层 B 的阵点：把同一组指标绕原点顺时针转 θ
+          bx = c * vx - s * vy; by = s * vx + c * vy;
+          if (Math.abs(bx) <= hx && Math.abs(by) <= hy) ptsB.push(bx, by);
+          if (Math.abs(vx) > hx || Math.abs(vy) > hy) continue;
+          ptsA.push(vx, vy);
+          // A 点到最近 B 阵点的距离 = 把它逆转回 B 的指标系后到最近整点的距离
+          wx = ci * vx - si * vy; wy = si * vx + ci * vy;
+          f1 = (wx * A2[1] - wy * A2[0]) / det;
+          f2 = (A1[0] * wy - A1[1] * wx) / det;
+          bm = Math.round(f1); bn = Math.round(f2);
+          bd2 = Infinity;
+          for (i = -1; i <= 1; i++) {
+            for (j = -1; j <= 1; j++) {
+              var qm = bm + i, qn = bn + j;
+              var qx = qm * A1[0] + qn * A2[0], qy = qm * A1[1] + qn * A2[1];
+              dx = wx - qx; dy = wy - qy; d2 = dx * dx + dy * dy;
+              if (d2 < bd2) bd2 = d2;
+            }
+          }
+          var dist = Math.sqrt(bd2);
+          if (dist < EPS) gold.push(vx, vy, dist);
+        }
+      }
+      return { A: ptsA, B: ptsB, gold: gold };
+    }
+
+    function drawLatticeLines(rotDeg, col) {
+      var L = LAT[kind], A1 = L.a1, A2 = L.a2;
+      var th = -rotDeg * Math.PI / 180, c = Math.cos(th), s = Math.sin(th);
+      function R(v) { return [c * v[0] - s * v[1], s * v[0] + c * v[1]]; }
+      var fams = [[A1, A2], [A2, A1]];
+      if (kind === "hex") fams.push([[A2[0] - A1[0], A2[1] - A1[1]], A1]);
+      var vb = viewBounds();
+      var K = Math.ceil(vb.Rb * 1.16) + 1;
+      var Ln = vb.Rb * 1.1;
+      ctx.save();
+      ctx.strokeStyle = col; ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (var f = 0; f < fams.length; f++) {
+        var d = R(fams[f][0]), o = R(fams[f][1]);
+        var dl = Math.hypot(d[0], d[1]); d = [d[0] / dl, d[1] / dl];
+        for (var k = -K; k <= K; k++) {
+          var px = k * o[0], py = k * o[1];
+          ctx.moveTo(W2Sx(px - Ln * d[0]), W2Sy(py - Ln * d[1]));
+          ctx.lineTo(W2Sx(px + Ln * d[0]), W2Sy(py + Ln * d[1]));
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawMain() {
+      if (!CW || !CH) return;
+      ctx.clearRect(0, 0, CW, CH);
+      var t = LANG[MSE3D.lang];
+      var s = pxPerA();
+      var small = CW < 520;
+
+      var P = buildPoints();
+      var mt = matchSigma(theta, theta0);
+      var near = nearestEntry(theta);
+
+      // ---- 网格线 ----
+      if (show.lines) {
+        drawLatticeLines(0, scheme.lineA);
+        drawLatticeLines(theta, scheme.lineB);
+      }
+
+      // ---- CSL 单胞与原单胞（只在匹配到 Σ 时补画）----
+      if (show.cell && mt) {
+        var bas = cslBasis(kind, mt.e);
+        if (bas) {
+          var v1 = bas.v1, v2 = bas.v2;
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(W2Sx(0), W2Sy(0));
+          ctx.lineTo(W2Sx(v1.x), W2Sy(v1.y));
+          ctx.lineTo(W2Sx(v1.x + v2.x), W2Sy(v1.y + v2.y));
+          ctx.lineTo(W2Sx(v2.x), W2Sy(v2.y));
+          ctx.closePath();
+          ctx.fillStyle = scheme.fillCell; ctx.fill();
+          ctx.setLineDash([7, 5]); ctx.lineWidth = 2.2; ctx.strokeStyle = scheme.cell; ctx.stroke();
+          ctx.setLineDash([]);
+          // 原点阵单胞
+          var L = LAT[kind];
+          ctx.beginPath();
+          ctx.moveTo(W2Sx(0), W2Sy(0));
+          ctx.lineTo(W2Sx(L.a1[0]), W2Sy(L.a1[1]));
+          ctx.lineTo(W2Sx(L.a1[0] + L.a2[0]), W2Sy(L.a1[1] + L.a2[1]));
+          ctx.lineTo(W2Sx(L.a2[0]), W2Sy(L.a2[1]));
+          ctx.closePath();
+          ctx.fillStyle = scheme.fillUnit; ctx.fill();
+          ctx.lineWidth = 1.8; ctx.strokeStyle = scheme.cell; ctx.stroke();
+          if (!small) {
+            // 单胞按「理想重合角 θ_Σ」的几何画；θ 偏离时它的角点会漂出重合斑块，这正是要看的
+            var cellLbl = t.onCanvasCell + " · " + bas.area.toFixed(0) + "×";
+            if (mt.d > DTH_EPS) cellLbl += " @ θ_Σ=" + mt.e.th.toFixed(2) + "°";
+            ctx.fillStyle = scheme.cell; ctx.font = "700 12px " + getFont();
+            ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+            ctx.fillText(cellLbl, W2Sx((v1.x + v2.x) / 2), W2Sy((v1.y + v2.y) / 2) - 4);
+          }
+          ctx.restore();
+        }
+      }
+
+      // ---- 重合斑块圆：R ≈ ε/Δθ ----
+      if (show.patch && mt && mt.d > DTH_EPS) {
+        var Rp = EPS / (mt.d * Math.PI / 180);
+        if (Rp * s < Math.max(CW, CH)) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(W2Sx(0), W2Sy(0), Rp * s, 0, Math.PI * 2);
+          ctx.setLineDash([3, 5]); ctx.lineWidth = 2; ctx.strokeStyle = scheme.patch; ctx.stroke();
+          ctx.setLineDash([]);
+          if (!small) {
+            ctx.fillStyle = scheme.patch; ctx.font = "700 11px " + getFont();
+            ctx.textAlign = "left"; ctx.textBaseline = "middle";
+            ctx.fillText(t.onCanvasPatch + " ≈ " + Rp.toFixed(1) + " a", W2Sx(0) + Rp * s + 6, W2Sy(0));
+          }
+          ctx.restore();
+        }
+      }
+
+      // ---- 上层点阵 B：空心圈 ----
+      ctx.save();
+      ctx.strokeStyle = scheme.latB; ctx.lineWidth = 1.4; ctx.globalAlpha = 0.85;
+      var rB = Math.max(2.2, Math.min(4.6, s * 0.16));
+      ctx.beginPath();
+      for (var i = 0; i < P.B.length; i += 2) {
+        var bx = W2Sx(P.B[i]), by = W2Sy(P.B[i + 1]);
+        if (bx < -8 || bx > CW + 8 || by < -8 || by > CH + 8) continue;
+        ctx.moveTo(bx + rB, by);
+        ctx.arc(bx, by, rB, 0, Math.PI * 2);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // ---- 下层点阵 A：实心点 ----
+      ctx.save();
+      ctx.fillStyle = scheme.latA; ctx.globalAlpha = 0.9;
+      var rA = Math.max(1.6, Math.min(3.4, s * 0.115));
+      ctx.beginPath();
+      for (var j = 0; j < P.A.length; j += 2) {
+        var ax = W2Sx(P.A[j]), ay = W2Sy(P.A[j + 1]);
+        if (ax < -8 || ax > CW + 8 || ay < -8 || ay > CH + 8) continue;
+        ctx.moveTo(ax + rA, ay);
+        ctx.arc(ax, ay, rA, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.restore();
+
+      // ---- 重合阵点：金色，越近越亮 ----
+      ctx.save();
+      var rG = Math.max(3, Math.min(6.5, s * 0.24));
+      for (var g = 0; g < P.gold.length; g += 3) {
+        var gx = W2Sx(P.gold[g]), gy = W2Sy(P.gold[g + 1]);
+        if (gx < -10 || gx > CW + 10 || gy < -10 || gy > CH + 10) continue;
+        var q = 1 - P.gold[g + 2] / EPS;          // 0..1，1 = 完美重合
+        ctx.globalAlpha = 0.25 + 0.75 * q * q;
+        ctx.fillStyle = scheme.csl;
+        ctx.beginPath(); ctx.arc(gx, gy, rG * (0.55 + 0.45 * q), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+
+      // ---- 旋转手柄与角度弧 ----
+      if (show.handle) {
+        var Rh = Math.min(CW, CH) * 0.42;
+        ctx.save();
+        ctx.strokeStyle = scheme.textMuted; ctx.lineWidth = 1; ctx.setLineDash([2, 4]);
+        ctx.beginPath(); ctx.arc(CW / 2, CH / 2, Rh, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        // 参考轴
+        ctx.strokeStyle = scheme.latA; ctx.lineWidth = 1.6; ctx.globalAlpha = 0.7;
+        ctx.beginPath(); ctx.moveTo(CW / 2, CH / 2); ctx.lineTo(CW / 2 + Rh, CH / 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+        // 角弧（顺时针）
+        var st = theta * Math.PI / 180;
+        ctx.strokeStyle = scheme.csl; ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(CW / 2, CH / 2, Rh * 0.34, 0, st, false);
+        ctx.stroke();
+        // 手柄
+        var hx = CW / 2 + Rh * Math.cos(st), hy = CH / 2 + Rh * Math.sin(st);
+        ctx.strokeStyle = scheme.latB; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(CW / 2, CH / 2); ctx.lineTo(hx, hy); ctx.stroke();
+        ctx.fillStyle = scheme.latB;
+        ctx.beginPath(); ctx.arc(hx, hy, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = scheme.textMain; ctx.font = "700 12px " + getFont();
+        ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillText(t.onCanvasTheta + theta.toFixed(2) + "°", CW / 2 + Rh * 0.40 * Math.cos(st / 2) + 4, CH / 2 + Rh * 0.40 * Math.sin(st / 2));
+        ctx.restore();
+      }
+
+      // ---- 原点标记 ----
+      ctx.save();
+      ctx.strokeStyle = scheme.textMain; ctx.lineWidth = 1.4; ctx.globalAlpha = 0.6;
+      ctx.beginPath();
+      ctx.moveTo(CW / 2 - 7, CH / 2); ctx.lineTo(CW / 2 + 7, CH / 2);
+      ctx.moveTo(CW / 2, CH / 2 - 7); ctx.lineTo(CW / 2, CH / 2 + 7);
+      ctx.stroke();
+      ctx.restore();
+
+      // ---- 当前点标注（右下角）----
+      // 操作提示句在状态面板抽屉（t-hint）里；「ε = 0.14 a」与抽屉注记第 5 条重复，不画
+      ctx.save();
+      ctx.textBaseline = "bottom";
+      ctx.textAlign = "right";
+      var lbl = (mt ? "Σ" + mt.e.sigma : t.stageNone) + "   ·   θ = " + theta.toFixed(2) + "°";
+      ctx.fillStyle = mt ? scheme.csl : scheme.textSub;
+      ctx.font = "800 15px " + getFont();
+      ctx.fillText(lbl, CW - 12, CH - 10);
+      if (!mt && near && !small) {
+        ctx.font = "600 11px " + getFont();
+        ctx.fillStyle = scheme.textMuted;
+        ctx.fillText("Σ" + near.e.sigma + " @ " + near.e.th.toFixed(2) + "°  Δ" + near.d.toFixed(2) + "°", CW - 12, CH - 30);
+      }
+      ctx.restore();
+    }
+
+    function getFont() {
+      return "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    }
+
+    /* =========================================================
+       Σ–θ 谱
+       ========================================================= */
+    var specBox = null;
+    function drawSpec() {
+      if (!SW || !SH) return;
+      var t = LANG[MSE3D.lang];
+      sctx.clearRect(0, 0, SW, SH);
+      var ml = 12, mr = 12, mt = 30, mb = 28;
+      var W = SW - ml - mr, H = SH - mt - mb;
+      if (W <= 10 || H <= 10) return;
+      specBox = { x: ml, y: mt, w: W, h: H };
+      var mx = thMax();
+      function X(th) { return ml + W * th / mx; }
+
+      // 标题：一律用短标题（说明句与「Σ>29」图注在状态面板抽屉 t-specNote 里）
+      sctx.save();
+      sctx.fillStyle = scheme.textSub; sctx.font = "700 11px " + getFont();
+      sctx.textAlign = "left"; sctx.textBaseline = "top";
+      sctx.fillText(t.specTitleShort, ml, 6);
+      sctx.restore();
+
+      // 小角区：距 Σ1（0° 与点阵自对称角 mx）15° 以内，教材归为小角晶界（位错墙模型）
+      sctx.save();
+      sctx.fillStyle = scheme.specLow;
+      var wLow = Math.min(W, W * 15 / mx);
+      sctx.fillRect(ml, mt, wLow, H);
+      sctx.fillRect(ml + W - wLow, mt, wLow, H);
+      if (W > 380) {
+        sctx.fillStyle = scheme.textMuted; sctx.font = "700 10px " + getFont();
+        sctx.textAlign = "center"; sctx.textBaseline = "top";
+        sctx.fillText(t.specLow, ml + wLow / 2, mt + 3);
+      }
+      sctx.restore();
+
+      // 基线与刻度
+      sctx.save();
+      sctx.strokeStyle = scheme.panelLine; sctx.lineWidth = 1;
+      sctx.beginPath(); sctx.moveTo(ml, mt + H); sctx.lineTo(ml + W, mt + H); sctx.stroke();
+      sctx.fillStyle = scheme.textMuted; sctx.font = "600 10px " + getFont();
+      sctx.textAlign = "center"; sctx.textBaseline = "top";
+      var step = (mx === 90) ? 15 : 10;
+      for (var tk = 0; tk <= mx + 1e-6; tk += step) {
+        sctx.beginPath(); sctx.moveTo(X(tk), mt + H); sctx.lineTo(X(tk), mt + H + 4); sctx.stroke();
+        sctx.fillText(tk.toFixed(0) + "°", X(tk), mt + H + 5);
+      }
+      sctx.textAlign = "right"; sctx.textBaseline = "bottom";
+      sctx.fillText(t.axTheta, ml + W, SH - 1);
+      sctx.restore();
+
+      // 布兰登容差色带 + 谱线（谱高 ∝ 1/√Σ：Σ 越小越高、容差带越宽）
+      var lastLabelX = -1e9;
+      for (var i = 0; i < table.length; i++) {
+        var e = table[i];
+        var hi = e.sigma > SIGMA_MATCH_MAX;   // 教材：Σ>29 归入一般大角晶界
+        var h = H * (1 / Math.sqrt(e.sigma));
+        var x = X(e.th);
+        if (!hi && e.sigma > 1) {   // Σ1 是自对称点，不画布兰登窗口（小角区已单独着色）
+          var tol = theta0 / Math.sqrt(e.sigma);
+          var x0 = X(Math.max(0, e.th - tol)), x1 = X(Math.min(mx, e.th + tol));
+          sctx.fillStyle = scheme.specBand;
+          sctx.fillRect(x0, mt + H - h, Math.max(1, x1 - x0), h);
+        }
+        sctx.save();
+        sctx.strokeStyle = hi ? scheme.specBarHi : scheme.specBar;
+        sctx.lineWidth = hi ? 1.2 : 2.4;
+        sctx.globalAlpha = hi ? 0.55 : 1;
+        sctx.beginPath(); sctx.moveTo(x, mt + H); sctx.lineTo(x, mt + H - h); sctx.stroke();
+        sctx.restore();
+        var wantLabel = !hi && W > 250 &&
+          (e.sigma <= 13 || (e.sigma <= 19 && W > 400) || W > 620);
+        if (wantLabel && x - lastLabelX > 30) {
+          lastLabelX = x;
+          sctx.save();
+          sctx.fillStyle = scheme.specBar; sctx.font = "800 10.5px " + getFont();
+          sctx.textAlign = "center"; sctx.textBaseline = "bottom";
+          sctx.fillText("Σ" + e.sigma, Math.max(ml + 13, Math.min(ml + W - 13, x)), mt + H - h - 2);
+          sctx.restore();
+        }
+      }
+
+      // 当前 θ 游标
+      sctx.save();
+      sctx.strokeStyle = scheme.cursor; sctx.lineWidth = 1.6;
+      sctx.beginPath(); sctx.moveTo(X(theta), mt - 2); sctx.lineTo(X(theta), mt + H); sctx.stroke();
+      sctx.fillStyle = scheme.cursor;
+      sctx.beginPath();
+      sctx.moveTo(X(theta), mt + 5); sctx.lineTo(X(theta) - 5, mt - 4); sctx.lineTo(X(theta) + 5, mt - 4);
+      sctx.closePath(); sctx.fill();
+      sctx.restore();
+    }
+
+    /* =========================================================
+       读数面板
+       ========================================================= */
+    function fmtVec(v) { return "(" + v.m + ", " + (v.n < 0 ? "−" + Math.abs(v.n) : v.n) + ")"; }
+
+    function updateStatus() {
+      var t = LANG[MSE3D.lang];
+      var mt = matchSigma(theta, theta0);
+      var near = nearestEntry(theta);
+      var stage = document.getElementById("s-stage");
+      var badge = document.getElementById("s-badge");
+
+      document.getElementById("s-th").textContent = theta.toFixed(2);
+
+      if (mt) {
+        stage.textContent = "Σ" + mt.e.sigma;
+        // Σ 已在上方大字（s-stage）显示，这里只写角度，不重复「（Σ5）」
+        document.getElementById("s-thS").textContent = "θ_Σ = " + mt.e.th.toFixed(2) + "°";
+        document.getElementById("s-dth").textContent = "Δθ = " + mt.d.toFixed(2) + "°";
+        document.getElementById("s-tol").textContent =
+          "Δθ_max = " + theta0.toFixed(1) + "/√" + mt.e.sigma + " = " + mt.tol.toFixed(2) + "°";
+        var bas = cslBasis(kind, mt.e);
+        document.getElementById("s-basis").textContent = bas ? (fmtVec(bas.v1) + "、" + fmtVec(bas.v2)) : "—";
+        document.getElementById("s-area").textContent = bas
+          ? (bas.area.toFixed(2) + "× = Σ" + mt.e.sigma) : "—";
+      } else {
+        stage.textContent = t.stageNone;
+        var msg = t.nearest.replace("%S", String(near.e.sigma)).replace("%A", near.e.th.toFixed(2)).replace("%D", near.d.toFixed(2));
+        document.getElementById("s-thS").textContent = msg;
+        document.getElementById("s-dth").textContent = t.noMatch;
+        document.getElementById("s-tol").textContent =
+          "Δθ_max = " + theta0.toFixed(1) + "/√" + near.e.sigma + " = " + (theta0 / Math.sqrt(near.e.sigma)).toFixed(2) + "°";
+        document.getElementById("s-basis").textContent = "—";
+        document.getElementById("s-area").textContent = "—";
+      }
+
+      // 徽标：Σ1 精确落上 = 点阵自身的对称操作；等效取向差 <15° = 小角晶界（教材 §9.2）
+      var devLow = lowAngleDev(theta);
+      badge.className = "stage-badge";
+      if (mt && mt.e.sigma === 1) { badge.classList.add("perfect"); badge.textContent = t.badgePerfect; }
+      else if (devLow < 15) { badge.classList.add("lowangle"); badge.textContent = t.badgeLow.replace("%D", devLow.toFixed(2)); }
+      else if (mt) { badge.classList.add("csl"); badge.textContent = t.badgeCSL; }
+      else { badge.classList.add("random"); badge.textContent = t.badgeRandom; }
+
+      // 斑块半径与二次位错间距
+      var dth = mt ? mt.d : (near ? near.d : 0);
+      if (mt && mt.d < DTH_EPS) {
+        document.getElementById("s-patch").textContent = t.infPatch;
+        document.getElementById("s-disl").textContent = t.infDisl;
+      } else if (mt) {
+        var rad = dth * Math.PI / 180;
+        document.getElementById("s-patch").textContent = "R ≈ ε/Δθ = " + (EPS / rad).toFixed(1) + " a";
+        document.getElementById("s-disl").textContent = "d ≈ b/Δθ = " + (1 / rad).toFixed(1) + t.dislUnit;
+      } else {
+        document.getElementById("s-patch").textContent = "—";
+        document.getElementById("s-disl").textContent = "—";
+      }
+
+      // 覆盖率
+      if (coverage === null) computeCoverage();
+      var covTxt = (coverage * 100).toFixed(1) + " %（0–" + thMax() + "°）";
+      if (coverage > 0.55) covTxt += " · " + t.cvDense;
+      document.getElementById("s-cov").textContent = covTxt;
+
+      // 界面能：教材给什么就写什么，没给就写「—」，不做任何拟合
+      var gam = document.getElementById("s-gam");
+      gam.classList.add("dim");
+      if (mt && mt.e.sigma === 1) { gam.textContent = t.gamPerfect; }
+      else if (devLow < 15) { gam.textContent = t.gamLow; gam.classList.remove("dim"); }
+      else if (!mt) { gam.textContent = t.gamHAGB; gam.classList.remove("dim"); }
+      else { gam.textContent = t.gamNone; }
+
+      dirty = true;
+    }
+
+    /* =========================================================
+       交互
+       ========================================================= */
+    var sliderTh = document.getElementById("slider-th");
+    var sliderTol = document.getElementById("slider-tol");
+    var sliderView = document.getElementById("slider-view");
+    var valTh = document.getElementById("val-th");
+    var valTol = document.getElementById("val-tol");
+    var valView = document.getElementById("val-view");
+
+    function setTheta(v) {
+      var mx = thMax();
+      theta = (Math.abs(v - mx) < 1e-9) ? mx : ((v % mx) + mx) % mx;
+      sliderTh.value = theta;
+      valTh.textContent = theta.toFixed(2) + "°";
+      updateStatus();
+    }
+    function syncControls() {
+      sliderTh.max = String(thMax());
+      sliderTh.value = theta; valTh.textContent = theta.toFixed(2) + "°";
+      sliderTol.value = theta0; valTol.textContent = theta0.toFixed(1) + "°";
+      sliderView.value = viewR; valView.textContent = viewR + " a";
+    }
+    sliderTh.addEventListener("input", function () {
+      theta = parseFloat(sliderTh.value);
+      valTh.textContent = theta.toFixed(2) + "°";
+      stopSweep();
+      updateStatus();
+    });
+    sliderTol.addEventListener("input", function () {
+      theta0 = parseFloat(sliderTol.value);
+      valTol.textContent = theta0.toFixed(1) + "°";
+      computeCoverage();
+      updateStatus();
+    });
+    sliderView.addEventListener("input", function () {
+      viewR = parseInt(sliderView.value, 10);
+      valView.textContent = viewR + " a";
+      dirty = true;
+    });
+
+    window.toggleShow = function (k) {
+      show[k] = !show[k];
+      var el = document.getElementById("chip-" + k);
+      if (el) el.classList.toggle("active", show[k]);
+      MSE3D.vibrate(10);
+      dirty = true;
+    };
+
+    window.setLattice = function (k) {
+      if (k === kind) return;
+      kind = k;
+      table = (k === "square") ? tableSquare() : tableHex();
+      document.getElementById("chip-square").classList.toggle("active", k === "square");
+      document.getElementById("chip-hex").classList.toggle("active", k === "hex");
+      // 换点阵后落到该点阵最有代表性的低 Σ 角（正方 Σ5 / 六方 Σ7）
+      theta = (k === "square") ? 36.8698976 : 21.7867893;
+      syncControls();
+      computeCoverage();
+      buildPresets();
+      MSE3D.vibrate(12);
+      updateStatus();
+      dirty = true;
+    };
+
+    window.toggleSweep = function () {
+      sweeping = !sweeping;
+      var b = document.getElementById("btn-sweep");
+      b.classList.toggle("on", sweeping);
+      document.getElementById("t-sweep").innerHTML = sweeping ? "&#10074;&#10074;" : "&#9654;";
+      MSE3D.vibrate(12);
+    };
+    function stopSweep() {
+      if (!sweeping) return;
+      sweeping = false;
+      document.getElementById("btn-sweep").classList.remove("on");
+      document.getElementById("t-sweep").innerHTML = "&#9654;";
+    }
+
+    var PRESET_OUT = 3;   // 外面只放前三枚预设，其余进「更多参数」里的 #preset-row2
+    function buildPresets() {
+      var row1 = document.getElementById("preset-row");
+      var row2 = document.getElementById("preset-row2");
+      while (row1.firstChild) row1.removeChild(row1.firstChild);
+      if (row2) while (row2.firstChild) row2.removeChild(row2.firstChild);
+      var list = LANG[MSE3D.lang].presets[kind];
+      for (var i = 0; i < list.length; i++) {
+        var row = (i < PRESET_OUT || !row2) ? row1 : row2;
+        (function (p, row) {
+          var d = document.createElement("div");
+          d.className = "chip preset";
+          d.textContent = p.l;
+          d.addEventListener("click", function () {
+            stopSweep();
+            if (typeof p.t0 === "number") {
+              theta0 = p.t0; sliderTol.value = theta0;
+              valTol.textContent = theta0.toFixed(1) + "°";
+              computeCoverage();
+            }
+            setTheta(p.t);
+            MSE3D.vibrate(12);
+          });
+          row.appendChild(d);
+        })(list[i], row);
+      }
+    }
+
+    // 主画布：任意处拖动即转动上层点阵
+    function pointerTheta(e) {
+      var r = canvas.getBoundingClientRect();
+      var dx = (e.clientX - r.left) - CW / 2;
+      var dy = (e.clientY - r.top) - CH / 2;
+      if (Math.hypot(dx, dy) < 8) return;
+      var ang = Math.atan2(dy, dx) * 180 / Math.PI;   // 屏幕 y 向下 → 顺时针为正
+      setTheta(ang);
+    }
+    canvas.addEventListener("pointerdown", function (e) {
+      dragging = true; canvas.classList.add("dragging");
+      stopSweep();
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      pointerTheta(e);
+    });
+    canvas.addEventListener("pointermove", function (e) { if (dragging) pointerTheta(e); });
+    canvas.addEventListener("pointerup", function () { dragging = false; canvas.classList.remove("dragging"); });
+    canvas.addEventListener("pointercancel", function () { dragging = false; canvas.classList.remove("dragging"); });
+
+    // Σ–θ 谱：点击/拖动跳转
+    var specDrag = false;
+    function specTheta(e) {
+      if (!specBox) return;
+      var r = spec.getBoundingClientRect();
+      var x = (e.clientX - r.left - specBox.x) / specBox.w;
+      x = Math.max(0, Math.min(1, x));
+      var th = x * thMax();
+      // 吸附到 1.2° 以内最近的谱线，方便「点谱线即跳转」
+      var best = null;
+      for (var i = 0; i < table.length; i++) {
+        var d = Math.abs(th - table[i].th);
+        if (d < 1.2 && (!best || d < best.d)) best = { d: d, th: table[i].th };
+      }
+      stopSweep();
+      setTheta(best ? best.th : th);
+    }
+    spec.addEventListener("pointerdown", function (e) {
+      specDrag = true;
+      try { spec.setPointerCapture(e.pointerId); } catch (err) {}
+      specTheta(e);
+      MSE3D.vibrate(8);
+    });
+    spec.addEventListener("pointermove", function (e) { if (specDrag) specTheta(e); });
+    spec.addEventListener("pointerup", function () { specDrag = false; });
+    spec.addEventListener("pointercancel", function () { specDrag = false; });
+
+    /* =========================================================
+       双语切换
+       ========================================================= */
+    function updateTranslations() {
+      var t = LANG[MSE3D.lang];
+      function put(id, s) { var el = document.getElementById(id); if (el) el.innerHTML = s; }
+      var ld = document.getElementById("loading"); if (ld) ld.textContent = t.loading;
+      put("t-title", t.title); put("t-sub", t.sub); put("t-status", t.status);
+      put("k-th", t.kTh); put("k-thS", t.kThS); put("k-dth", t.kDth); put("k-tol", t.kTol);
+      put("k-basis", t.kBasis); put("k-area", t.kArea); put("k-patch", t.kPatch);
+      put("k-disl", t.kDisl); put("k-cov", t.kCov); put("k-gam", t.kGam);
+      put("t-legA", t.legA); put("t-legB", t.legB); put("t-legC", t.legC);
+      put("t-legD", t.legD); put("t-legE", t.legE);
+      put("l-theta", t.lTheta); put("l-tol", t.lTol); put("l-view", t.lView);
+      put("l-lat", t.lLat); put("l-show", t.lShow); put("l-preset", t.lPreset); put("l-presetMore", t.lPresetMore);
+      put("c-square", t.cSquare); put("c-hex", t.cHex);
+      put("c-lines", t.cLines); put("c-cell", t.cCell); put("c-patch", t.cPatch); put("c-handle", t.cHandle);
+      put("t-notesTitle", t.notesTitle);
+      put("t-goal", t.goal); put("t-readNote", t.readNote);
+      put("t-hint", t.hint); put("t-specNote", t.specTitle + "<br>" + t.specHiSig);
+      var ul = document.getElementById("notes-list");
+      while (ul.firstChild) ul.removeChild(ul.firstChild);
+      for (var i = 0; i < t.notes.length; i++) {
+        var li = document.createElement("li");
+        li.innerHTML = "<b>" + (i + 1) + ".</b> " + t.notes[i];
+        ul.appendChild(li);
+      }
+      buildPresets();
+      updateStatus();
+      dirty = true;
+    }
+
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("orientationchange", function () { setTimeout(handleResize, 220); });
+
+    /* =========================================================
+       渲染循环
+       ========================================================= */
+    var drawErrCount = 0;
+    function renderLoop(ts) {
+      if (!isFinite(ts)) ts = lastTs ? lastTs + 16 : 0;
+      var dt = lastTs ? (ts - lastTs) / 1000 : 0;
+      lastTs = ts;
+      dt = isFinite(dt) ? Math.max(0, Math.min(dt, 0.06)) : 0;
+
+      if (sweeping) {
+        var v = theta + 4.5 * dt;
+        var mx = thMax();
+        if (v > mx) v -= mx;
+        theta = v;
+        sliderTh.value = theta;
+        valTh.textContent = theta.toFixed(2) + "°";
+        updateStatus();
+      }
+
+      if (dirty) {
+        dirty = false;
+        try {
+          drawMain();
+          drawSpec();
+        } catch (drawErr) {
+          drawErrCount++;
+          if (drawErrCount <= 3) console.error("[csl_sigma] 渲染异常:", drawErr);
+          if (drawErrCount === 1 && CW && CH) {
+            ctx.clearRect(0, 0, CW, CH);
+            ctx.fillStyle = "#ef4444"; ctx.font = "13px monospace";
+            ctx.textAlign = "left"; ctx.textBaseline = "top";
+            ctx.fillText("渲染异常: " + (drawErr.message || drawErr), 16, 16);
+          }
+        }
+      }
+      requestAnimationFrame(renderLoop);
+    }
+
+    /* =========================================================
+       启动
+       ========================================================= */
+    try {
+      // 自检：教材图例 Σ5 / 36.87° 与习题 B14 的 (2,1)、(−1,2) 必须对上
+      (function selfCheck() {
+        var e = null;
+        for (var i = 0; i < table.length; i++) if (Math.abs(table[i].th - 36.8698976) < 1e-4) e = table[i];
+        if (!e || e.sigma !== 5) { console.warn("[csl_sigma] 自检：36.87° 未得 Σ5"); return; }
+        var b = cslBasis("square", e);
+        if (!b || Math.abs(b.area - 5) > 1e-6) console.warn("[csl_sigma] 自检：CSL 单胞面积比不等于 5");
+      })();
+
+      syncControls();
+      handleResize();
+      computeCoverage();
+      // 注册回调（theme.js 的 setter 会立即回调一次 → 初始化文案与配色）
+      MSE3D.onThemeChange = function (th) {
+        scheme = (th === "light") ? SCHEME_LIGHT : SCHEME_DARK;
+        dirty = true;
+      };
+      MSE3D.onLangChange = updateTranslations;   // 内含 buildPresets + updateStatus
+      requestAnimationFrame(renderLoop);
+      setTimeout(function () {
+        handleResize();
+        var loading = document.getElementById("loading");
+        if (loading) { loading.style.opacity = "0"; setTimeout(function () { loading.remove(); }, 600); }
+      }, 300);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>&#128165; 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[csl_sigma] 启动失败:", initErr);
+    }
+  </script>
+</body>
+</html>

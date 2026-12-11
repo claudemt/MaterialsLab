@@ -1,0 +1,1447 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "../../deps/three/three.module.min.js",
+    "three/addons/": "../../deps/three/addons/"
+  }
+}
+</script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<style>/* ========================================================
+       汤普森四面体与位错反应 · 模型专属样式
+       语义色：4 个 {111}
+面 d/a/b/c → cyan/orange/green/yellow
+               （与教材汤普森四面体图的配色对应）
+       矢量族：全位错 / 肖克利 / 弗兰克 / 阶梯位错
+       ======================================================== */
+    :root {
+      --c-face-d: #22d3ee;
+      --c-face-a: #fb923c;
+      --c-face-b: #4ade80;
+      --c-face-c: #facc15;
+      --c-perfect: #e2e8f0;
+      --c-shockley: #10b981;
+      --c-frank: #a855f7;
+      --c-stair: #ef4444;
+      --c-edge: #8ea0b5;
+      --c-lock: #ff2d6f;
+      --chip-bg: rgba(255, 255, 255, 0.04);
+      --chip-border: rgba(255, 255, 255, 0.10);
+      --math-box-bg: rgba(6, 182, 212, 0.07);
+      --ok-bg: rgba(16, 185, 129, 0.14);
+      --bad-bg: rgba(239, 68, 68, 0.14);
+    }
+.light-theme {
+      --c-face-d: #0e7490;
+      --c-face-a: #c2410c;
+      --c-face-b: #15803d;
+      --c-face-c: #a16207;
+      --c-perfect: #334155;
+      --c-shockley: #047857;
+      --c-frank: #7e22ce;
+      --c-stair: #b91c1c;
+      --c-edge: #64748b;
+      --c-lock: #be123c;
+      --chip-bg: rgba(0, 0, 0, 0.05);
+      --chip-border: rgba(0, 0, 0, 0.12);
+      --math-box-bg: rgba(15, 118, 110, 0.09);
+      --ok-bg: rgba(4, 120, 87, 0.14);
+      --bad-bg: rgba(185, 28, 28, 0.13);
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(330px, 1fr);
+      grid-template-rows: min-content minmax(0, 1fr);
+      gap: 14px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(14px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+/* 操作提示放画布内顶部一行：底部会被手机端紧随其后的控件面板盖住 */
+    #hint {
+      position: absolute; left: 12px; top: 10px; z-index: 5;
+      font-size: 12px; color: var(--text-muted); pointer-events: none;
+      font-family: var(--font-ui); max-width: 72%; line-height: 1.5; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+#side {
+      grid-column: 2 / 3; grid-row: 2 / 3;
+      display: flex; flex-direction: column; gap: 12px;
+      min-height: 0; overflow-y: auto; overflow-x: hidden;
+      padding-right: 2px;
+    }
+#side::-webkit-scrollbar { width: 6px; }
+#side::-webkit-scrollbar-thumb { background: rgba(128,128,128,.4); border-radius: 3px; }
+#side::-webkit-scrollbar-track { background: transparent; }
+#ctrl-panel { border-top: 2px solid var(--c-face-d); }
+.goal {
+      font-size: 12.5px; line-height: 1.65; color: var(--text-sub);
+      background: var(--chip-bg); border-left: 3px solid var(--accent);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      padding: 8px 10px; margin-bottom: 12px;
+    }
+.goal b { color: var(--text-main); font-weight: 700; }
+.sec { display: none; }
+.sec.on { display: block; }
+.math-box {
+      background: var(--math-box-bg); border: 1px solid var(--panel-border);
+      border-radius: var(--radius-md); padding: 10px 12px; margin-bottom: 10px;
+    }
+.math-sym {
+      font-family: var(--font-serif); font-size: 21px; font-weight: 700;
+      color: var(--text-main); line-height: 1.3; word-break: break-word;
+    }
+.math-idx {
+      font-family: var(--font-mono); font-size: 13.5px; color: var(--text-sub);
+      margin-top: 5px; letter-spacing: .3px; line-height: 1.6; word-break: break-word;
+    }
+.ov { text-decoration: overline; }
+.ro-row {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+      font-size: 12px; padding: 5px 0; border-bottom: 1px dashed var(--panel-border);
+    }
+.ro-row:last-of-type { border-bottom: none; }
+.ro-row > span { color: var(--text-muted); flex: 0 0 auto; max-width: 52%; }
+.ro-row > b {
+      color: var(--text-main); font-weight: 700; text-align: right;
+      font-family: var(--font-mono); font-size: 12px; word-break: break-word;
+    }
+.note-line { font-size: 12px; line-height: 1.55; color: var(--text-muted); margin-top: 6px; }
+.note-line:empty { display: none; }
+.math-tag {
+      display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; letter-spacing: .5px;
+      color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent);
+    }
+.math-tag:empty { display: none; }
+.badge {
+      display: inline-block; margin-top: 10px; padding: 6px 11px;
+      border-radius: 999px; font-size: 12.5px; font-weight: 800; letter-spacing: .5px;
+    }
+.badge.ok { background: var(--ok-bg); color: var(--c-shockley); border: 1px solid var(--c-shockley); }
+.badge.bad { background: var(--bad-bg); color: var(--c-lock); border: 1px solid var(--c-lock); }
+.badge.neutral { background: var(--chip-bg); color: var(--text-sub); border: 1px solid var(--chip-border); }
+.legend-row { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 11px; }
+.tabbar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tabbtn {
+      min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: var(--btn-bg); border: 1px solid var(--btn-border); border-radius: var(--radius-md);
+      color: var(--btn-text); font-size: 12px; font-weight: 700; cursor: pointer;
+      user-select: none; -webkit-tap-highlight-color: transparent; text-align: center;
+      transition: all var(--duration-hover) var(--ease-smooth); padding: 4px 2px;
+    }
+.tabbtn small { font-size: 9px; font-weight: 500; opacity: .7; margin-top: 1px; }
+.tabbtn:hover { background: var(--btn-hover-bg); border-color: var(--accent); }
+.tabbtn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.mgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.mbtn {
+      min-height: 44px; display: flex; align-items: center; justify-content: center;
+      background: var(--chip-bg); border: 1px solid var(--chip-border); border-radius: var(--radius-md);
+      font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--text-sub);
+      cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
+      transition: all .18s var(--ease-smooth);
+    }
+.mbtn:active { transform: scale(.9); }
+.mbtn.pick { box-shadow: 0 0 0 2px var(--accent) inset; color: var(--text-main); }
+.mbtn.v-a { border-color: var(--c-face-a); color: var(--c-face-a); }
+.mbtn.v-b { border-color: var(--c-face-b); color: var(--c-face-b); }
+.mbtn.v-c { border-color: var(--c-face-c); color: var(--c-face-c); }
+.mbtn.v-d { border-color: var(--c-face-d); color: var(--c-face-d); }
+.slots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.slot {
+      min-height: 44px; border: 1px dashed var(--chip-border); border-radius: var(--radius-md);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-family: var(--font-serif); font-size: 16px; font-weight: 700; color: var(--text-main);
+      background: var(--chip-bg); padding: 4px;
+    }
+.slot small { font-family: var(--font-ui); font-size: 9px; font-weight: 600; color: var(--text-muted); letter-spacing: 1px; }
+.slot.armed { border-style: solid; border-color: var(--accent); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.hidden { display: none !important; }
+/* 反应栏只点了一支矢量时，Σb² / 判据 / 可动性全是「—」：先不显示，点上第二支后出现 */
+    #sec-rx.rx-empty > .ro-row, #sec-rx.rx-empty > .badge { display: none; }
+/* 手机端：一列往下排（页眉 → 画布 → 控件 → 状态面板，后者由 theme.js 挪到最后），
+       整页在 #app-layout 内纵向滚动（theme.css 给的 overflow-y:auto）。
+       不用固定高度的 grid 行（装不下打磨层 46vh 的画布，画布底部会被后面的控件面板盖住）；
+       画布最小高度 52vh，用两级选择器压过打磨层的 46vh。 */
+    @media (max-width: 768px) {
+      #app-layout { display: flex; flex-direction: column; gap: 10px; }
+      /* 右侧给「返回 / EN / 主题」一排按钮（375 宽时左缘 247px）让位：打磨层的 #header{padding:8px 12px} 同优先级、
+         后加载，会盖掉同优先级写的右内边距，英文长标题第一行因此钻到返回键下；这里升一级选择器，上下左沿用打磨层的紧凑值 */
+      #app-layout > #header { padding: 8px 120px 8px 12px; }
+      #app-layout > #graph-wrapper { min-height: 52vh; }
+      #side { overflow: visible; }
+      h1 { font-size: 16px; }
+      .tabbtn small { display: none; }
+      /* 按钮自己能说明白的组（视图、预设反应）手机端不留组标题，桌面照常 */
+      .lab-m { display: none; }
+      #row-presets .chip-group { margin-top: 10px; }
+      .mgrid { grid-template-columns: repeat(4, 1fr); }
+      #hint { font-size: 12px; max-width: 92%; }
+      .top-right-buttons { flex-direction: row; }
+    }
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+<link rel="stylesheet" href="defects-polish.css" data-defects-polish="1">
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">引擎启动中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">汤普森四面体与位错反应</h1>
+    </div>
+
+    <div id="graph-wrapper"><div id="hint"></div></div>
+
+    <div id="side">
+      <div id="status-panel" class="glass-panel">
+        <div class="status-title" id="t-status">矢量解析</div>
+        <div class="goal" id="t-goal"></div>
+
+        
+        <div id="sec-point" class="sec on">
+          <div class="math-box">
+            <div class="math-sym" id="v-pt-sym">—</div>
+            <div class="math-idx" id="v-pt-idx">点标记，或用下方按钮</div>
+          </div>
+          <div class="ro-row"><span id="t-pt-kind">身份</span><b id="v-pt-kind">—</b></div>
+          <div class="ro-row"><span id="t-pt-face">关联面</span><b id="v-pt-face">—</b></div>
+          <div class="ro-row mp-fold" data-home="nota"><span id="t-pt-role">编码什么</span><b id="v-pt-role">—</b></div>
+        </div>
+
+        
+        <div id="sec-vec" class="sec">
+          <div class="math-box">
+            <div class="math-sym" id="v-vec-sym">—</div>
+            <div class="math-idx" id="v-vec-idx">点两个标记成矢量（顺序即方向）</div>
+            <div class="math-tag" id="v-preset"></div>
+          </div>
+          <div class="ro-row"><span id="t-vtype">矢量族</span><b id="v-vtype">—</b></div>
+          <div class="ro-row mp-fold" data-home="vec"><span id="t-vb2">|b|\(\mathrm{^{2}}\)</span><b id="v-vb2">—</b></div>
+          <div class="ro-row mp-fold" data-home="vec"><span id="t-vdot">各面 b·n</span><b id="v-vdot">—</b></div>
+          <div class="ro-row"><span id="t-vplane">b 所在面</span><b id="v-vplane">—</b></div>
+          <div class="note-line" id="v-vnote"></div>
+
+          <div id="sec-rx" class="hidden">
+            <div class="ctrl-label" id="t-rx-h">反应（首尾相连）</div>
+            <div class="math-box">
+              <div class="math-sym" id="v-rx-sym">—</div>
+              <div class="math-idx" id="v-rx-idx">—</div>
+            </div>
+            <div class="ro-row"><span id="t-rxb2">\(\Sigma b\)\(\mathrm{^{2}}\) 前→后</span><b id="v-rxb2">—</b></div>
+            <div class="ro-row"><span id="t-rxfrank">\(b^{2}\) 判据</span><b id="v-rxfrank">—</b></div>
+            <div class="ro-row mp-fold" data-home="rx"><span id="t-rxdot">b·\(n_{1}\) / b·\(n_{2}\)</span><b id="v-rxdot">—</b></div>
+            <div class="ro-row mp-fold" data-home="rx"><span id="t-rxxi">\(\xi\) = \(n_{1}\) × \(n_{2}\)</span><b id="v-rxxi">—</b></div>
+            <div class="ro-row mp-fold" data-home="rx"><span id="t-rxn">n = \(\xi\) × b</span><b id="v-rxn">—</b></div>
+            <div class="badge neutral" id="v-mob">—</div>
+            <div class="note-line" id="v-rxnote"></div>
+          </div>
+        </div>
+
+        
+        <div id="sec-net" class="sec">
+          <div class="math-box">
+            <div class="math-sym" id="v-net-h">4 个 {111} 面 → 平面网</div>
+            <div class="math-idx" id="v-net-t">拖滑块把三个侧面摊平</div>
+          </div>
+          <div class="ro-row"><span id="t-netang">折角</span><b id="v-netang">—</b></div>
+          <div class="note-line" id="t-netnote"></div>
+        </div>
+
+        
+        <div class="legend-row" id="lg-faces">
+          <div class="legend-item"><div class="dot" style="background:var(--c-face-d)"></div><span id="t-lg-d">d 面 (111)</span></div>
+          <div class="legend-item"><div class="dot" style="background:var(--c-face-a)"></div><span id="t-lg-a">a 面 (1̄11)</span></div>
+          <div class="legend-item"><div class="dot" style="background:var(--c-face-b)"></div><span id="t-lg-b">b 面 (11̄1)</span></div>
+          <div class="legend-item"><div class="dot" style="background:var(--c-face-c)"></div><span id="t-lg-c">c 面 (111̄)</span></div>
+        </div>
+        <div class="legend-row hidden" id="lg-fams">
+          <div class="legend-item"><div class="dot" style="background:var(--c-perfect)"></div><span id="t-lg-p">全位错 a/2⟨110⟩</span></div>
+          <div class="legend-item"><div class="dot" style="background:var(--c-shockley)"></div><span id="t-lg-s">肖克利 a/6⟨112⟩</span></div>
+          <div class="legend-item"><div class="dot" style="background:var(--c-frank)"></div><span id="t-lg-f">弗兰克 a/3⟨111⟩</span></div>
+          <div class="legend-item"><div class="dot" style="background:var(--c-stair)"></div><span id="t-lg-r">阶梯 a/6⟨110⟩</span></div>
+        </div>
+      </div>
+
+      <div id="ctrl-panel" class="glass-panel">
+        <div class="ctrl-label lab-m" id="t-l-tab">视图</div>
+        <div class="tabbar">
+          <div class="tabbtn active" id="tab-nota" data-tab="nota"><span id="t-tab1">记号</span><small id="t-tab1s">顶点·面·面心</small></div>
+          <div class="tabbtn" id="tab-vec" data-tab="vec"><span id="t-tab2">矢量与反应</span><small id="t-tab2s">指数·\(b^{2}\)·可动性</small></div>
+          <div class="tabbtn" id="tab-net" data-tab="net"><span id="t-tab3">展开图</span><small id="t-tab3s">三维↔二维</small></div>
+        </div>
+
+        <div id="row-markers">
+          <div class="ctrl-label" id="t-l-mark">标记点</div>
+          <div class="mgrid" id="marker-grid"></div>
+          <div class="slots" id="slot-wrap">
+            <div class="slot" id="slot1"><small id="t-s1">矢量①</small><span id="v-slot1">—</span></div>
+            <div class="slot" id="slot2"><small id="t-s2">矢量②</small><span id="v-slot2">—</span></div>
+          </div>
+        </div>
+
+        <div id="row-presets">
+          <div class="ctrl-label lab-m" id="t-l-pre">预设反应</div>
+          <div class="chip-group">
+            <div class="chip" id="p1"></div>
+            <div class="chip" id="p2"></div>
+            <div class="chip" id="p3"></div>
+          </div>
+        </div>
+
+        <div id="row-unfold" class="hidden">
+          <div class="ctrl-label" id="t-l-unf">展开度</div>
+          <div class="ctrl-row">
+            <input type="range" id="unfold-slider" min="0" max="100" step="1" value="0">
+            <span class="val-display" id="unfold-val">0 %</span>
+          </div>
+        </div>
+
+        
+        <div id="row-ops" class="mp-adv">
+          <div class="ctrl-label" id="t-l-op">开关</div>
+          <div class="two">
+            <div class="chip" id="btn-cube"></div>
+            <div class="chip active" id="btn-rot"></div>
+          </div>
+          <div class="two" style="margin-top:6px">
+            <div class="chip" id="btn-clear"></div>
+            <div class="chip" id="btn-swap"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script type="module">
+import * as THREE from 'three';
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+try {
+
+/* ============================================================
+   1. 晶体学数据（全部整数，单位 a/6）
+   坐标取自教材 tab:thompson：
+     A = a/2[011], B = a/2[101], C = a/2[110], D = (0,0,0)
+   面心为对应三角形的形心，化到 a/6 单位后仍是整数。
+   ============================================================ */
+var PT = {
+  'A': [0, 3, 3], 'B': [3, 0, 3], 'C': [3, 3, 0], 'D': [0, 0, 0],
+  'α': [2, 1, 1], 'β': [1, 2, 1], 'γ': [1, 1, 2], 'δ': [2, 2, 2]
+};
+var VERTS = ['A', 'B', 'C', 'D'];
+var CENS = ['α', 'β', 'γ', 'δ'];
+var GREEK_FACE = { 'α': 'a', 'β': 'b', 'γ': 'c', 'δ': 'd' };
+var FACE_GREEK = { a: 'α', b: 'β', c: 'γ', d: 'δ' };
+/* 面法线（米勒指数，与教材表一致） */
+var FACE_N = { a: [-1, 1, 1], b: [1, -1, 1], c: [1, 1, -1], d: [1, 1, 1] };
+/* 每个面的三个顶点（对立顶点不在其中） */
+var FACE_V = { a: ['B', 'C', 'D'], b: ['A', 'C', 'D'], c: ['A', 'B', 'D'], d: ['A', 'B', 'C'] };
+var VERT_OPP = { A: 'a', B: 'b', C: 'c', D: 'd' };
+var FACE_KEYS = ['d', 'a', 'b', 'c'];
+var EDGES = [['A','B'],['A','C'],['A','D'],['B','C'],['B','D'],['C','D']];
+
+/* ---- 整数矢量工具 ---- */
+function sub(p, q) { return [p[0]-q[0], p[1]-q[1], p[2]-q[2]]; }
+function add(p, q) { return [p[0]+q[0], p[1]+q[1], p[2]+q[2]]; }
+function dot(p, q) { return p[0]*q[0] + p[1]*q[1] + p[2]*q[2]; }
+function cross(p, q) {
+  return [p[1]*q[2]-p[2]*q[1], p[2]*q[0]-p[0]*q[2], p[0]*q[1]-p[1]*q[0]];
+}
+function gcd2(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { var t = a % b; a = b; b = t; } return a; }
+function gcd3(v) { var g = gcd2(gcd2(v[0], v[1]), v[2]); return g || 1; }
+function reduce(v) { var g = gcd3(v); return [v[0]/g, v[1]/g, v[2]/g]; }
+function isZero(v) { return v[0] === 0 && v[1] === 0 && v[2] === 0; }
+function isParallel(p, q) { return isZero(cross(p, q)); }
+/* 是否为 ±{111} 族（约化后三个分量绝对值都是 1） */
+function is111(v) {
+  if (isZero(v)) return false;
+  var r = reduce(v);
+  return Math.abs(r[0]) === 1 && Math.abs(r[1]) === 1 && Math.abs(r[2]) === 1;
+}
+/* 伯格斯矢量 b（a/6 单位）→ {den, idx}，den 为 a/den 的分母 */
+function frac(v6) {
+  var g = gcd3(v6);
+  if (6 % g === 0) return { den: 6 / g, idx: [v6[0]/g, v6[1]/g, v6[2]/g] };
+  return { den: 6, idx: v6.slice() };
+}
+/* |b|² 以 a²/36 为单位（教材口径：δα 为 2，肖克利为 6，全位错为 18） */
+function b2(v6) { return v6[0]*v6[0] + v6[1]*v6[1] + v6[2]*v6[2]; }
+
+/* ---- 指数的 DOM 渲染（负号写成上划线，不用 innerHTML） ---- */
+function numNode(x) {
+  if (x < 0) { var s = document.createElement('span'); s.className = 'ov'; s.textContent = String(-x); return s; }
+  return document.createTextNode(String(x));
+}
+function bracketFrag(idx, open, close) {
+  var f = document.createDocumentFragment();
+  f.appendChild(document.createTextNode(open));
+  for (var i = 0; i < 3; i++) f.appendChild(numNode(idx[i]));
+  f.appendChild(document.createTextNode(close));
+  return f;
+}
+function dirFrag(v6, withPrefix) {
+  var fr = frac(v6);
+  var f = document.createDocumentFragment();
+  if (withPrefix !== false) f.appendChild(document.createTextNode(fr.den === 1 ? 'a' : 'a/' + fr.den));
+  f.appendChild(bracketFrag(fr.idx, '[', ']'));
+  return f;
+}
+function planeFrag(n) { return bracketFrag(reduce(n), '(', ')'); }
+function setNodes(el) {
+  el.textContent = '';
+  for (var i = 1; i < arguments.length; i++) {
+    var a = arguments[i];
+    el.appendChild(typeof a === 'string' ? document.createTextNode(a) : a);
+  }
+}
+
+/* ---- 矢量分类 ---- */
+function classify(p, q) {
+  var pv = VERTS.indexOf(p) >= 0, qv = VERTS.indexOf(q) >= 0;
+  if (pv && qv) return 'perfect';
+  if (!pv && !qv) return 'stair';
+  var v = pv ? p : q, g = pv ? q : p;
+  var face = GREEK_FACE[g];
+  return FACE_V[face].indexOf(v) >= 0 ? 'shockley' : 'frank';
+}
+/* 矢量所属的滑移面（供反应的可动性判据用） */
+function glidePlaneOf(p, q) {
+  var t = classify(p, q);
+  if (t === 'shockley') { var g = (VERTS.indexOf(p) >= 0) ? q : p; return GREEK_FACE[g]; }
+  return null;  // 全位错落在两个面内、弗兰克与阶梯位错无 {111} 滑移面 → 由上层处理
+}
+function facesContaining(v6) {
+  var out = [];
+  for (var i = 0; i < FACE_KEYS.length; i++) {
+    var k = FACE_KEYS[i];
+    if (dot(reduce(v6), FACE_N[k]) === 0) out.push(k);
+  }
+  return out;
+}
+
+/* ============================================================
+   2. 双语字典
+   ============================================================ */
+var TYPE_NAME = {
+  zh: { perfect: '全位错 a/2⟨110⟩', shockley: '肖克利不全位错 a/6⟨112⟩', frank: '弗兰克不全位错 a/3⟨111⟩', stair: '阶梯位错 a/6⟨110⟩' },
+  en: { perfect: 'Perfect a/2⟨110⟩', shockley: 'Shockley partial a/6⟨112⟩', frank: 'Frank partial a/3⟨111⟩', stair: 'Stair-rod a/6⟨110⟩' }
+};
+var LANG = {
+  zh: {
+    title: '汤普森四面体与位错反应',
+    sub: '&nbsp;  &nbsp; ',
+    status: '矢量解析',
+    goal: '位错反应＝两支箭头首尾相连：记号加法即指数加法；b² 降则自发，可动与否看折痕（两滑移面交线）。',
+    loading: '引擎启动中...',
+    hint1: ' · 滚轮缩放 · 点标记看身份',
+    hint2: '点两个标记成矢量，再点两个做反应',
+    hint3: '沿 [111] 俯视 · 拖「展开度」摊平',
+    hintM: '·双指缩放',
+    ptKind: '身份', ptFace: '关联面', ptRole: '编码什么',
+    ptHint: '点标记，或用下方按钮',
+    kindVert: '顶点（大写字母）', kindCen: '面心（希腊字母）',
+    roleVert: '⟨111⟩ 方向族端点；6 棱编码 6 个全位错',
+    roleCen: '{111} 面形心；顶点→面心为肖克利不全位错',
+    oppFace: '对立面',
+    vtype: '矢量族', vb2: '|b|²', vb2unit: ' × a²/36', vdot: '各面 b·n',
+    vplane: 'b 所在面', vecHint: '点两个标记成矢量（顺序即方向）',
+    planeNone: '无 ⇒ 不可滑移，只能攀移',
+    planeOne: '仅 ', planeTwo: '两面 ⇒ 可交滑移',
+    noteFrank: '弗兰克不全位错的 b 垂直于其惯态 {111} 面，落不进任何密排面，故为固定（sessile）位错，只能靠吸放空位攀移。',
+    noteStair: '注意：单看 b 也许能落进某个 {111} 面，但产物能否滑移还要看位错线方向 ξ——滑移面必须同时含 b 与 ξ。请在下方反应栏看完整判据。',
+    notePerf: '全位错的 b 同时落在两个 {111} 面内，这正是交滑移得以发生的几何前提。',
+    noteShock: '肖克利不全位错的 b 落在唯一一个 {111} 面内，被禁锢在该面上滑移。',
+    rxH: '反应（首尾相连）',
+    rxb2: 'Σb² 前→后', rxfrank: 'b² 判据',
+    rxdot: 'b·n₁ / b·n₂', rxxi: 'ξ = n₁ × n₂', rxn: 'n = ξ × b',
+    frankMerge: '合成自发（b² 降）', frankSplit: '分解自发（b² 降）', frankEq: 'b² 不变，判据不给方向',
+    mobLock: '不可滑移 · 洛莫尔—柯氏位错锁', mobGlide: '可滑移（glissile）',
+    mobSame: '同一母面 ⇒ 产物在该面内可滑移', mobAmb: '母面不唯一，ξ 不定',
+    mobScrew: 'b ∥ ξ（螺型）⇒ 可在含 ξ 的 {111} 上滑移',
+    rxNoteLock: 'n 不是 {111}——fcc 不以此面为滑移面，产物被卡在两滑移面的交线（折痕）上。三维中已高亮该棱。',
+    rxNoteGlide: 'n 属 {111} 族，产物仍可在密排面上滑移。',
+    rxNeed: '再点两个标记做反应',
+    netAng: '折角',
+    netNote: '展开到 100% 时，四个 {111} 面（相邻二面角 70.53°）摊成二维网络图；三个侧面各自把顶点 D 带到外侧，希腊面心随面同行。图中只画面内的肖克利矢量（顶点→面心），跨面矢量在展开图上没有意义。',
+    lTab: '视图', tab1: '记号', tab1s: '顶点·面·面心', tab2: '矢量与反应', tab2s: '指数·b²·可动性', tab3: '展开图', tab3s: '三维↔二维',
+    lMark: '标记点', lMarkV: '点两个成矢量', lPre: '预设反应', lUnf: '展开度', lOp: '开关',
+    s1: '矢量①', s2: '矢量②',
+    p1: '肖克利分解', p2: '洛—柯锁', p3: '弗兰克不动环',
+    preset: '预设',
+    cube: 'fcc 晶胞', rot: '自动旋转',
+    clear: '清空', swap: '反向',
+    lgD: 'd 面 (111)', lgA: 'a 面 (1̄11)', lgB: 'b 面 (11̄1)', lgC: 'c 面 (111̄)',
+    lgP: '全位错 a/2⟨110⟩', lgS: '肖克利 a/6⟨112⟩', lgF: '弗兰克 a/3⟨111⟩', lgR: '阶梯 a/6⟨110⟩',
+    netH: '4 个 {111} 面 → 平面网', netT: '拖滑块把三个侧面摊平',
+    same: '同一点，不成矢量'
+  },
+  en: {
+    title: 'Thompson Tetrahedron & Dislocation Reactions',
+    sub: 'Fundamentals of Materials Science &nbsp;  &nbsp; C.-W. Nan',
+    status: 'Vector analysis',
+    goal: 'A reaction is two arrows joined head-to-tail: adding symbols = adding indices; b² drops ⇒ spontaneous; mobility is set by the edge (intersection of two slip planes), not by b alone.',
+    loading: 'Engine starting...',
+    hint1: 'Drag to rotate · scroll to zoom · tap a marker',
+    hint2: 'Tap two markers for a vector, two more to react',
+    hint3: 'View along [111] · drag "Unfold" to flatten',
+    hintM: 'Drag · pinch to zoom',
+    ptKind: 'Identity', ptFace: 'Face', ptRole: 'Encodes',
+    ptHint: 'Tap a marker, or use the buttons below',
+    kindVert: 'Vertex (capital letter)', kindCen: 'Face centre (Greek letter)',
+    roleVert: 'End of a ⟨111⟩ direction; 6 edges = 6 perfect dislocations',
+    roleCen: 'Centroid of a {111}; vertex → centre = Shockley partial',
+    oppFace: 'opposite face',
+    vtype: 'Vector family', vb2: '|b|²', vb2unit: ' × a²/36', vdot: 'b·n per face',
+    vplane: 'Planes with b', vecHint: 'Tap two markers (order = direction)',
+    planeNone: 'none ⇒ sessile, climb only',
+    planeOne: 'only ', planeTwo: 'two ⇒ cross-slip possible',
+    noteFrank: 'The Frank partial has b normal to its habit {111} plane, so it lies in no close-packed plane: sessile, moving only by absorbing/emitting vacancies (climb).',
+    noteStair: 'Careful: b alone may lie in some {111} plane, yet mobility also needs the line direction ξ — the glide plane must contain both b and ξ. See the reaction panel below for the full test.',
+    notePerf: 'A perfect dislocation has b in two {111} planes at once — the geometric prerequisite for cross-slip.',
+    noteShock: 'A Shockley partial has b in exactly one {111} plane, and is confined to glide on it.',
+    rxH: 'Reaction (head-to-tail)',
+    rxb2: 'Σb² before→after', rxfrank: 'b² criterion',
+    rxdot: 'b·n₁ / b·n₂', rxxi: 'ξ = n₁ × n₂', rxn: 'n = ξ × b',
+    frankMerge: 'Combination spontaneous (b² drops)', frankSplit: 'Dissociation spontaneous (b² drops)', frankEq: 'b² unchanged; criterion gives no direction',
+    mobLock: 'Sessile · Lomer–Cottrell lock', mobGlide: 'Glissile',
+    mobSame: 'Same parent plane ⇒ product glides in it', mobAmb: 'Parent plane not unique; ξ undefined',
+    mobScrew: 'b ∥ ξ (screw) ⇒ can glide on a {111} containing ξ',
+    rxNoteLock: 'n is not a {111}: fcc does not slip on this plane, so the product is locked on the intersection edge of the two slip planes. That edge is highlighted in 3D.',
+    rxNoteGlide: 'n belongs to {111}; the product can still glide on a close-packed plane.',
+    rxNeed: 'Tap two more markers to react',
+    netAng: 'Fold angle',
+    netNote: 'At 100% the four {111} faces (dihedral angle 70.53°) flatten into the 2D net of fig. "Thompson tetrahedron (b)": each side face carries its own image of vertex D outwards, and the Greek face centres travel with their faces. Only in-plane Shockley vectors (vertex → centre) are drawn; cross-face vectors are meaningless on the net.',
+    lTab: 'View', tab1: 'Notation', tab1s: 'vertices·faces·centres', tab2: 'Vectors', tab2s: 'indices·b²·mobility', tab3: 'Net', tab3s: '3D ↔ 2D',
+    lMark: 'Markers', lMarkV: 'Tap two for a vector', lPre: 'Preset reactions', lUnf: 'Unfold', lOp: 'Toggles',
+    s1: 'Vector ①', s2: 'Vector ②',
+    p1: 'Shockley split', p2: 'L–C lock', p3: 'Frank sessile loop',
+    preset: 'Preset',
+    cube: 'fcc cell', rot: 'Auto-rotate',
+    clear: 'Clear', swap: 'Reverse',
+    lgD: 'face d (111)', lgA: 'face a (1̄11)', lgB: 'face b (11̄1)', lgC: 'face c (111̄)',
+    lgP: 'Perfect a/2⟨110⟩', lgS: 'Shockley a/6⟨112⟩', lgF: 'Frank a/3⟨111⟩', lgR: 'Stair-rod a/6⟨110⟩',
+    netH: 'Four {111} → one flat net', netT: 'Drag the slider to flatten the sides',
+    same: 'Same point — no vector'
+  }
+};
+function L() { return LANG[(window.MSE3D && MSE3D.lang === 'en') ? 'en' : 'zh']; }
+
+/* ============================================================
+   3. three.js 场景
+   ============================================================ */
+var S = 5;                         // a = 1 → 5 世界单位
+var CENTROID = new THREE.Vector3(0.25 * S, 0.25 * S, 0.25 * S);
+function vpos(key) { var p = PT[key]; return new THREE.Vector3(p[0] * S / 6, p[1] * S / 6, p[2] * S / 6); }
+
+var container = document.getElementById('graph-wrapper');
+var scene = new THREE.Scene();
+var camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+var renderer = new ScientificRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+renderer.domElement.style.position = 'absolute';
+renderer.domElement.style.top = '0';
+renderer.domElement.style.left = '0';
+/* setSize(w, h, false) 不写 CSS 尺寸，这里显式锁成容器大小，dpr>1 时画布不会按像素尺寸撑大 */
+renderer.domElement.style.width = '100%';
+renderer.domElement.style.height = '100%';
+container.appendChild(renderer.domElement);
+
+var controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.autoRotate = true;
+window.__mse3dSpin = controls;
+controls.autoRotateSpeed = 0.9;
+controls.minDistance = 4;
+controls.maxDistance = 40;
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+var dl = new THREE.DirectionalLight(0xffffff, 1.1); dl.position.set(6, 10, 8); scene.add(dl);
+var dl2 = new THREE.DirectionalLight(0xffffff, 0.4); dl2.position.set(-7, -4, -6); scene.add(dl2);
+
+var root = new THREE.Group();
+root.position.copy(CENTROID).multiplyScalar(-1);
+scene.add(root);
+
+function cssv(name) {
+  var v = getComputedStyle(document.body).getPropertyValue(name);
+  return (v || '#888888').trim();
+}
+var COL = {};
+function readColors() {
+  COL.d = cssv('--c-face-d'); COL.a = cssv('--c-face-a');
+  COL.b = cssv('--c-face-b'); COL.c = cssv('--c-face-c');
+  COL.perfect = cssv('--c-perfect'); COL.shockley = cssv('--c-shockley');
+  COL.frank = cssv('--c-frank'); COL.stair = cssv('--c-stair');
+  COL.edge = cssv('--c-edge'); COL.lock = cssv('--c-lock');
+  COL.text = cssv('--text-main'); COL.bg = cssv('--bg-base');
+}
+readColors();
+function faceColor(k) { return COL[k]; }
+
+/* ---- 标签精灵（canvas 纹理；ctx.font 必须写死字体栈，canvas 不解析 CSS 变量） ---- */
+var LABEL_FONT = 'bold 84px "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif';
+var labelReg = [];
+function paintLabel(cv, text, color) {
+  var g = cv.getContext('2d');
+  g.clearRect(0, 0, 128, 128);
+  g.font = LABEL_FONT;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineJoin = 'round';
+  g.lineWidth = 12;
+  g.strokeStyle = COL.bg;
+  g.strokeText(text, 64, 66);
+  g.fillStyle = color;
+  g.fillText(text, 64, 66);
+}
+function makeLabel(text, colorKey, size) {
+  var cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
+  paintLabel(cv, text, COL[colorKey] || colorKey);
+  var tex = new THREE.CanvasTexture(cv);
+  var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  var s = size || 0.66;
+  sp.scale.set(s, s, 1);
+  sp.renderOrder = 20;
+  labelReg.push({ cv: cv, tex: tex, text: text, key: colorKey });
+  return sp;
+}
+function refreshLabels() {
+  for (var i = 0; i < labelReg.length; i++) {
+    var e = labelReg[i];
+    paintLabel(e.cv, e.text, COL[e.key] || e.key);
+    e.tex.needsUpdate = true;
+  }
+}
+
+/* ---- 几何构件 ---- */
+function makeTube(p, q, r, colorHex) {
+  var dir = new THREE.Vector3().subVectors(q, p);
+  var len = dir.length();
+  var geo = new THREE.CylinderGeometry(r, r, len, 10, 1);
+  var mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colorHex }));
+  mesh.position.copy(p).add(q).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+  return mesh;
+}
+function makeFaceMesh(keys, colorHex) {
+  var g = new THREE.BufferGeometry();
+  var arr = [];
+  for (var i = 0; i < 3; i++) { var v = vpos(keys[i]); arr.push(v.x, v.y, v.z); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+  g.computeVertexNormals();
+  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({
+    color: colorHex, transparent: true, opacity: 0.17,
+    side: THREE.DoubleSide, depthWrite: false
+  }));
+}
+function makeArrow(p, q, colorHex, thick) {
+  var grp = new THREE.Group();
+  var dir = new THREE.Vector3().subVectors(q, p);
+  var len = dir.length();
+  if (len < 1e-6) return grp;
+  var nd = dir.clone().normalize();
+  var headLen = Math.min(0.42, len * 0.34), headR = (thick || 0.055) * 2.7;
+  var shaftLen = len - headLen;
+  var shaft = new THREE.Mesh(
+    new THREE.CylinderGeometry(thick || 0.055, thick || 0.055, shaftLen, 14, 1),
+    new THREE.MeshBasicMaterial({ color: colorHex })
+  );
+  shaft.position.copy(nd).multiplyScalar(shaftLen / 2);
+  var head = new THREE.Mesh(
+    new THREE.ConeGeometry(headR, headLen, 18, 1),
+    new THREE.MeshBasicMaterial({ color: colorHex })
+  );
+  head.position.copy(nd).multiplyScalar(shaftLen + headLen / 2);
+  var q0 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), nd);
+  shaft.quaternion.copy(q0); head.quaternion.copy(q0);
+  grp.add(shaft); grp.add(head);
+  grp.position.copy(p);
+  return grp;
+}
+function disposeGroup(g) {
+  g.traverse(function (o) {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+  });
+  while (g.children.length) g.remove(g.children[0]);
+}
+
+/* ---- 实体四面体（记号页 / 矢量页） ---- */
+var solidGroup = new THREE.Group(); root.add(solidGroup);
+var faceMeshes = {}, edgeTubes = [], markerMeshes = [];
+
+for (var fi = 0; fi < FACE_KEYS.length; fi++) {
+  var fk = FACE_KEYS[fi];
+  var fm = makeFaceMesh(FACE_V[fk], faceColor(fk));
+  faceMeshes[fk] = fm; solidGroup.add(fm);
+}
+for (var ei = 0; ei < EDGES.length; ei++) {
+  var t = makeTube(vpos(EDGES[ei][0]), vpos(EDGES[ei][1]), 0.032, COL.edge);
+  t.userData.edge = EDGES[ei];
+  edgeTubes.push(t); solidGroup.add(t);
+}
+var markerGeoV = new THREE.SphereGeometry(0.15, 20, 14);
+var markerGeoC = new THREE.SphereGeometry(0.115, 18, 12);
+/* 点选命中体：不画、只供 Raycaster 用。半径 0.33 世界单位，在手机取景距离下约 19 px；
+   标记之间最近 1.18 单位，命中体互不重叠 */
+var hitGeo = new THREE.SphereGeometry(0.33, 10, 8);
+var hitMat = new THREE.MeshBasicMaterial({ visible: false });
+var hitMeshes = [];
+var LABEL_OUT = 0.42;                      // 标签离标记的外推距离（取景半径要用）
+var markerMat = {};
+function markerColorKey(k) {
+  return (VERTS.indexOf(k) >= 0) ? 'perfect' : GREEK_FACE[k];
+}
+var allKeys = VERTS.concat(CENS);
+for (var mi = 0; mi < allKeys.length; mi++) {
+  var k = allKeys[mi];
+  var ck = markerColorKey(k);
+  if (!markerMat[ck]) markerMat[ck] = new THREE.MeshBasicMaterial({ color: COL[ck] });
+  var m = new THREE.Mesh(VERTS.indexOf(k) >= 0 ? markerGeoV : markerGeoC, markerMat[ck]);
+  m.position.copy(vpos(k));
+  m.userData.key = k;
+  markerMeshes.push(m); solidGroup.add(m);
+  var hm = new THREE.Mesh(hitGeo, hitMat);
+  hm.position.copy(vpos(k));
+  hm.userData.key = k;
+  hitMeshes.push(hm); solidGroup.add(hm);
+  var lb = makeLabel(k, ck, VERTS.indexOf(k) >= 0 ? 0.72 : 0.6);
+  lb.position.copy(vpos(k));
+  var outward = vpos(k).clone().sub(CENTROID).normalize().multiplyScalar(LABEL_OUT);
+  lb.position.add(outward);
+  solidGroup.add(lb);
+}
+/* 选中环 */
+var pickHalo = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 14),
+  new THREE.MeshBasicMaterial({ color: COL.text, transparent: true, opacity: 0.28, depthWrite: false }));
+pickHalo.visible = false; solidGroup.add(pickHalo);
+
+/* 高亮折痕（棱） */
+var lockEdge = makeTube(vpos('B'), vpos('C'), 0.075, COL.lock);
+lockEdge.visible = false; solidGroup.add(lockEdge);
+
+/* fcc 立方晶胞线框 */
+var cubeGroup = new THREE.Group();
+var cubeGeo = new THREE.BoxGeometry(S, S, S);
+var cubeEdges = new THREE.LineSegments(new THREE.EdgesGeometry(cubeGeo),
+  new THREE.LineBasicMaterial({ color: COL.edge, transparent: true, opacity: 0.55 }));
+cubeEdges.position.set(S / 2, S / 2, S / 2);
+cubeGroup.add(cubeEdges);
+cubeGroup.visible = false;
+root.add(cubeGroup);
+
+/* 动态矢量层 */
+var vecLayer = new THREE.Group(); root.add(vecLayer);
+
+/* ---- 展开网（展开图页） ---- */
+var netGroup = new THREE.Group(); netGroup.visible = false; root.add(netGroup);
+var pivots = [];
+var DIHEDRAL = Math.acos(1 / 3);          // 70.5288°
+var UNFOLD_ANGLE = Math.PI - DIHEDRAL;    // 109.4712°
+
+function buildNetFace(faceKey, sharedEdge, apex) {
+  /* 侧面 faceKey 绕它与底面 d(ABC) 的公共棱 sharedEdge 翻折，apex 是它的第四个顶点 D */
+  var P = vpos(sharedEdge[0]), Q = vpos(sharedEdge[1]);
+  var axis = new THREE.Vector3().subVectors(Q, P).normalize();
+  var g = new THREE.Group();
+  g.position.copy(P);
+  var col = faceColor(faceKey);
+
+  function loc(v) { return v.clone().sub(P); }
+  var fm = makeFaceMesh(FACE_V[faceKey], col);
+  fm.position.copy(P).multiplyScalar(-1);
+  fm.userData.netcol = faceKey;
+  g.add(fm);
+  /* 该面上不与底面共享的两条棱 */
+  var cen = FACE_GREEK[faceKey];
+  var others = FACE_V[faceKey].filter(function (x) { return x !== apex; });
+  for (var i = 0; i < others.length; i++) {
+    var tb = makeTube(loc(vpos(others[i])), loc(vpos(apex)), 0.03, COL.edge);
+    tb.userData.netcol = 'edge';
+    g.add(tb);
+  }
+  /* 面内三支肖克利矢量：顶点 → 面心 */
+  for (var j = 0; j < FACE_V[faceKey].length; j++) {
+    var ar = makeArrow(loc(vpos(FACE_V[faceKey][j])), loc(vpos(cen)), COL.shockley, 0.042);
+    tagNetColor(ar, 'shockley');
+    g.add(ar);
+  }
+  /* 面心 + D 的像 */
+  var mc = new THREE.Mesh(markerGeoC, new THREE.MeshBasicMaterial({ color: COL[faceKey] }));
+  mc.userData.netcol = faceKey;
+  mc.position.copy(loc(vpos(cen))); g.add(mc);
+  var lc = makeLabel(cen, faceKey, 0.6);
+  lc.position.copy(loc(vpos(cen))).add(new THREE.Vector3(0, 0, 0));
+  var offC = vpos(cen).clone().sub(vpos(apex)).normalize().multiplyScalar(0.38);
+  lc.position.add(offC); g.add(lc);
+
+  var md = new THREE.Mesh(markerGeoV, new THREE.MeshBasicMaterial({ color: COL.perfect }));
+  md.userData.netcol = 'perfect';
+  md.position.copy(loc(vpos(apex))); g.add(md);
+  var ld = makeLabel(apex, 'perfect', 0.68);
+  var offD = vpos(apex).clone().sub(vpos(cen)).normalize().multiplyScalar(0.44);
+  ld.position.copy(loc(vpos(apex))).add(offD); g.add(ld);
+
+  /* 转向：让 D 向底面三角形外侧翻出 */
+  var baseC = vpos('A').clone().add(vpos('B')).add(vpos('C')).multiplyScalar(1 / 3);
+  var rel = vpos(apex).clone().sub(P);
+  var qp = new THREE.Quaternion().setFromAxisAngle(axis, UNFOLD_ANGLE);
+  var qm = new THREE.Quaternion().setFromAxisAngle(axis, -UNFOLD_ANGLE);
+  var dp = rel.clone().applyQuaternion(qp).add(P).distanceTo(baseC);
+  var dm = rel.clone().applyQuaternion(qm).add(P).distanceTo(baseC);
+  var sign = dp > dm ? 1 : -1;
+
+  netGroup.add(g);
+  pivots.push({ g: g, axis: axis, sign: sign });
+}
+/* 展开网的材质都是独立实例，打上 netcol 标签，换主题时 onThemeChange 才能重取色 */
+function tagNetColor(obj, key) {
+  obj.traverse(function (o) { if (o.material) o.userData.netcol = key; });
+  return obj;
+}
+/* 底面 d = ABC 固定 */
+(function buildNetBase() {
+  var g = new THREE.Group();
+  g.add(tagNetColor(makeFaceMesh(FACE_V.d, faceColor('d')), 'd'));
+  for (var i = 0; i < EDGES.length; i++) {
+    var e = EDGES[i];
+    if (e.indexOf('D') < 0) g.add(tagNetColor(makeTube(vpos(e[0]), vpos(e[1]), 0.03, COL.edge), 'edge'));
+  }
+  for (var j = 0; j < FACE_V.d.length; j++) {
+    g.add(tagNetColor(makeArrow(vpos(FACE_V.d[j]), vpos('δ'), COL.shockley, 0.042), 'shockley'));
+    var mv = new THREE.Mesh(markerGeoV, new THREE.MeshBasicMaterial({ color: COL.perfect }));
+    mv.userData.netcol = 'perfect';
+    mv.position.copy(vpos(FACE_V.d[j])); g.add(mv);
+    var lv = makeLabel(FACE_V.d[j], 'perfect', 0.72);
+    lv.position.copy(vpos(FACE_V.d[j])).add(vpos(FACE_V.d[j]).clone().sub(vpos('δ')).normalize().multiplyScalar(0.44));
+    g.add(lv);
+  }
+  var mc = new THREE.Mesh(markerGeoC, new THREE.MeshBasicMaterial({ color: COL.d }));
+  mc.userData.netcol = 'd';
+  mc.position.copy(vpos('δ')); g.add(mc);
+  var lc = makeLabel('δ', 'd', 0.6);
+  lc.position.copy(vpos('δ')).add(new THREE.Vector3(0, 0.34, 0)); g.add(lc);
+  netGroup.add(g);
+})();
+buildNetFace('a', ['B', 'C'], 'D');
+buildNetFace('b', ['A', 'C'], 'D');
+buildNetFace('c', ['A', 'B'], 'D');
+
+function setUnfold(t) {
+  for (var i = 0; i < pivots.length; i++) {
+    var p = pivots[i];
+    p.g.quaternion.setFromAxisAngle(p.axis, p.sign * UNFOLD_ANGLE * t);
+  }
+}
+
+/* ============================================================
+   4. 交互状态
+   ============================================================ */
+var state = {
+  tab: 'nota',
+  picks: [],          // 最多 4 个标记键：[p1,q1,p2,q2]
+  point: null,        // 记号页当前点
+  cube: false,
+  unfold: 0
+};
+
+function vecOf(i) {
+  if (state.picks.length >= i * 2 + 2) return [state.picks[i * 2], state.picks[i * 2 + 1]];
+  return null;
+}
+function bOf(pair) { return sub(PT[pair[1]], PT[pair[0]]); }
+
+/* ---- 矢量层重绘 ---- */
+var TYPE_COL = { perfect: 'perfect', shockley: 'shockley', frank: 'frank', stair: 'stair' };
+function redrawVectors() {
+  disposeGroup(vecLayer);
+  lockEdge.visible = false;
+  if (state.tab !== 'vec') return;
+  var v1 = vecOf(0), v2 = vecOf(1);
+  if (v1 && v1[0] !== v1[1]) {
+    vecLayer.add(makeArrow(vpos(v1[0]), vpos(v1[1]), COL[TYPE_COL[classify(v1[0], v1[1])]], 0.06));
+  }
+  if (v2 && v2[0] !== v2[1]) {
+    /* 第二支平移到第一支的箭头处，画成首尾相连的加法三角形 */
+    var off = new THREE.Vector3();
+    if (v1) off.copy(vpos(v1[1])).sub(vpos(v2[0]));
+    var p2 = vpos(v2[0]).add(off), q2 = vpos(v2[1]).add(off);
+    vecLayer.add(makeArrow(p2, q2, COL[TYPE_COL[classify(v2[0], v2[1])]], 0.06));
+    if (v1) {
+      var sum6 = add(bOf(v1), bOf(v2));
+      if (!isZero(sum6)) {
+        var start = vpos(v1[0]);
+        var end = start.clone().add(new THREE.Vector3(sum6[0], sum6[1], sum6[2]).multiplyScalar(S / 6));
+        vecLayer.add(makeArrow(start, end, COL.lock, 0.075));
+      }
+    }
+  }
+}
+function highlightEdge(xi) {
+  lockEdge.visible = false;
+  if (!xi || isZero(xi)) return;
+  for (var i = 0; i < EDGES.length; i++) {
+    var e = EDGES[i];
+    var d = sub(PT[e[1]], PT[e[0]]);
+    if (isParallel(d, xi)) {
+      lockEdge.position.copy(vpos(e[0])).add(vpos(e[1])).multiplyScalar(0.5);
+      var dir = new THREE.Vector3().subVectors(vpos(e[1]), vpos(e[0]));
+      lockEdge.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      lockEdge.visible = true;
+      return;
+    }
+  }
+}
+
+/* ============================================================
+   5. 面板刷新
+   ============================================================ */
+var $ = function (id) { return document.getElementById(id); };
+
+function renderPoint() {
+  var t = L(), k = state.point;
+  if (!k) {
+    $('v-pt-sym').textContent = '—';
+    $('v-pt-idx').textContent = t.ptHint;
+    $('v-pt-kind').textContent = '—'; $('v-pt-face').textContent = '—'; $('v-pt-role').textContent = '—';
+    return;
+  }
+  $('v-pt-sym').textContent = k;
+  setNodes($('v-pt-idx'), dirFrag(PT[k]));
+  var isV = VERTS.indexOf(k) >= 0;
+  $('v-pt-kind').textContent = isV ? t.kindVert : t.kindCen;
+  var face = isV ? VERT_OPP[k] : GREEK_FACE[k];
+  var el = $('v-pt-face'); el.textContent = '';
+  el.appendChild(document.createTextNode((isV ? t.oppFace + ' ' : '') + face + ' '));
+  el.appendChild(planeFrag(FACE_N[face]));
+  $('v-pt-role').textContent = isV ? t.roleVert : t.roleCen;
+  pickHalo.position.copy(vpos(k));
+  pickHalo.visible = true;
+}
+
+function renderVec() {
+  var t = L();
+  var v1 = vecOf(0), v2 = vecOf(1);
+  var symEl = $('v-vec-sym'), idxEl = $('v-vec-idx');
+  /* 预设名只在当前选择正好等于某个预设时显示（读数区里与反应式并排） */
+  var pre = activePreset();
+  $('v-preset').textContent = pre ? (t.preset + ' · ' + t[pre.key]) : '';
+  if (!v1) {
+    symEl.textContent = '—'; idxEl.textContent = t.vecHint;
+    $('v-vtype').textContent = '—'; $('v-vb2').textContent = '—';
+    $('v-vdot').textContent = '—'; $('v-vplane').textContent = '—'; $('v-vnote').textContent = '';
+    $('sec-rx').classList.add('hidden');
+    return;
+  }
+  if (v1[0] === v1[1]) { symEl.textContent = t.same; idxEl.textContent = '—'; return; }
+  var b = bOf(v1), ty = classify(v1[0], v1[1]);
+  symEl.textContent = v1[0] + v1[1];
+  setNodes(idxEl, dirFrag(b));
+  $('v-vtype').textContent = TYPE_NAME[(window.MSE3D && MSE3D.lang === 'en') ? 'en' : 'zh'][ty];
+  $('v-vb2').textContent = String(b2(b)) + t.vb2unit;
+
+  /* 四个 {111} 上的 b·n（以约化指数计，与教材写法一致） */
+  var rb = reduce(b), parts = [];
+  for (var i = 0; i < FACE_KEYS.length; i++) {
+    parts.push(FACE_KEYS[i] + ':' + dot(rb, FACE_N[FACE_KEYS[i]]));
+  }
+  $('v-vdot').textContent = parts.join('  ');
+
+  var inFaces = facesContaining(b);
+  var pel = $('v-vplane'); pel.textContent = '';
+  if (inFaces.length === 0) pel.textContent = t.planeNone;
+  else {
+    for (var j = 0; j < inFaces.length; j++) {
+      if (j) pel.appendChild(document.createTextNode(', '));
+      pel.appendChild(document.createTextNode(inFaces[j] + ' '));
+      pel.appendChild(planeFrag(FACE_N[inFaces[j]]));
+    }
+    if (inFaces.length === 2) pel.appendChild(document.createTextNode(' · ' + t.planeTwo));
+  }
+  $('v-vnote').textContent = ty === 'frank' ? t.noteFrank
+    : ty === 'stair' ? t.noteStair
+    : ty === 'perfect' ? t.notePerf : t.noteShock;
+
+  /* ---- 反应栏 ---- */
+  if (!v2 || v2[0] === v2[1]) {
+    $('sec-rx').classList.remove('hidden');
+    $('sec-rx').classList.add('rx-empty');
+    $('v-rx-sym').textContent = '—'; $('v-rx-idx').textContent = t.rxNeed;
+    $('v-rxb2').textContent = '—'; $('v-rxfrank').textContent = '—';
+    $('v-rxdot').textContent = '—'; $('v-rxxi').textContent = '—'; $('v-rxn').textContent = '—';
+    var bd0 = $('v-mob'); bd0.className = 'badge neutral'; bd0.textContent = '—';
+    $('v-rxnote').textContent = '';
+    highlightEdge(null);
+    return;
+  }
+  $('sec-rx').classList.remove('hidden');
+  $('sec-rx').classList.remove('rx-empty');
+  var b1 = bOf(v1), b2v = bOf(v2), sum = add(b1, b2v);
+  var chained = (v1[1] === v2[0]);
+  var sEl = $('v-rx-sym'); sEl.textContent = '';
+  sEl.appendChild(document.createTextNode(v1[0] + v1[1] + ' + ' + v2[0] + v2[1] + ' → '));
+  sEl.appendChild(document.createTextNode(chained ? (v1[0] + v2[1]) : 'Σb'));
+  var iEl = $('v-rx-idx'); iEl.textContent = '';
+  iEl.appendChild(dirFrag(b1)); iEl.appendChild(document.createTextNode(' + '));
+  iEl.appendChild(dirFrag(b2v)); iEl.appendChild(document.createTextNode(' → '));
+  if (isZero(sum)) iEl.appendChild(document.createTextNode('0'));
+  else iEl.appendChild(dirFrag(sum));
+
+  var sb = b2(b1) + b2(b2v), sp = b2(sum);
+  $('v-rxb2').textContent = b2(b1) + ' + ' + b2(b2v) + ' = ' + sb + '  →  ' + sp;
+  $('v-rxfrank').textContent = sp < sb ? t.frankMerge : (sp > sb ? t.frankSplit : t.frankEq);
+
+  var n1k = glidePlaneOf(v1[0], v1[1]), n2k = glidePlaneOf(v2[0], v2[1]);
+  var dEl = $('v-rxdot'), xEl = $('v-rxxi'), nEl = $('v-rxn'), bd = $('v-mob');
+  dEl.textContent = ''; xEl.textContent = ''; nEl.textContent = '';
+  var rs = isZero(sum) ? sum : reduce(sum);
+
+  if (!n1k || !n2k) {
+    dEl.textContent = '—'; xEl.textContent = t.mobAmb; nEl.textContent = '—';
+    bd.className = 'badge neutral'; bd.textContent = t.mobAmb;
+    $('v-rxnote').textContent = '';
+    highlightEdge(null);
+  } else {
+    var n1 = FACE_N[n1k], n2 = FACE_N[n2k];
+    dEl.appendChild(document.createTextNode(dot(rs, n1) + ' / ' + dot(rs, n2)));
+    if (isParallel(n1, n2)) {
+      xEl.textContent = '—';
+      nEl.textContent = ''; nEl.appendChild(document.createTextNode(n1k + ' ')); nEl.appendChild(planeFrag(n1));
+      var inPlane = dot(rs, n1) === 0;
+      bd.className = 'badge ' + (inPlane ? 'ok' : 'bad');
+      bd.textContent = inPlane ? t.mobSame : t.mobLock;
+      $('v-rxnote').textContent = inPlane ? t.rxNoteGlide : t.rxNoteLock;
+      highlightEdge(null);
+    } else {
+      var xi = reduce(cross(n1, n2));
+      xEl.appendChild(dirFrag(xi, false));
+      var ng = cross(xi, rs);
+      var screw = isZero(ng);
+      if (screw) {
+        nEl.textContent = t.mobScrew;
+        bd.className = 'badge ok'; bd.textContent = t.mobGlide;
+        $('v-rxnote').textContent = t.rxNoteGlide;
+      } else {
+        var rng = reduce(ng);
+        nEl.appendChild(planeFrag(rng));
+        var ok = is111(rng);
+        bd.className = 'badge ' + (ok ? 'ok' : 'bad');
+        bd.textContent = ok ? t.mobGlide : t.mobLock;
+        $('v-rxnote').textContent = ok ? t.rxNoteGlide : t.rxNoteLock;
+      }
+      highlightEdge(ok_or_lock_edge(xi, screw));
+    }
+  }
+}
+function ok_or_lock_edge(xi, screw) { return screw ? null : xi; }
+
+function renderNet() {
+  var t = L();
+  $('v-netang').textContent = (UNFOLD_ANGLE * state.unfold * 180 / Math.PI).toFixed(1) + '°';
+  $('t-netnote').textContent = t.netNote;
+}
+
+function renderAll() {
+  /* 三条动态注记被打磨层收进抽屉后不再随 .sec 显隐，切换视图时先清空，只留当前视图的 */
+  $('v-vnote').textContent = ''; $('v-rxnote').textContent = ''; $('t-netnote').textContent = '';
+  if (state.tab === 'nota') renderPoint();
+  else if (state.tab === 'vec') renderVec();
+  else renderNet();
+  /* 预设 chip 高亮 */
+  var pre = activePreset();
+  for (var pi = 0; pi < PRESETS.length; pi++) {
+    $(PRESETS[pi].id).classList.toggle('active', !!pre && pre.id === PRESETS[pi].id);
+  }
+  /* 选择槽 */
+  var v1 = vecOf(0), v2 = vecOf(1);
+  $('v-slot1').textContent = v1 ? (v1[0] + v1[1]) : (state.picks.length === 1 ? state.picks[0] + '…' : '—');
+  $('v-slot2').textContent = v2 ? (v2[0] + v2[1]) : (state.picks.length === 3 ? state.picks[2] + '…' : '—');
+  $('slot1').classList.toggle('armed', state.picks.length <= 1);
+  $('slot2').classList.toggle('armed', state.picks.length === 2 || state.picks.length === 3);
+  /* 标记按钮高亮 */
+  for (var i = 0; i < mBtns.length; i++) {
+    var on = state.tab === 'nota'
+      ? (mBtns[i].dataset.k === state.point)
+      : (state.picks.indexOf(mBtns[i].dataset.k) >= 0);
+    mBtns[i].classList.toggle('pick', !!on);
+  }
+  /* 标记点组：记号页只看身份，不显示矢量槽；矢量页组标题换成操作提示 */
+  $('slot-wrap').classList.toggle('hidden', state.tab !== 'vec');
+  $('t-l-mark').textContent = state.tab === 'vec' ? L().lMarkV : L().lMark;
+  syncFolded();
+}
+/* 收进「说明与公式」抽屉的读数行（mp-fold）离开了各自的 .sec，按所属视图显隐；数值照常由 render* 实时写入 */
+function syncFolded() {
+  var rx = $('sec-rx');
+  var on = {
+    nota: state.tab === 'nota',
+    vec: state.tab === 'vec',
+    rx: state.tab === 'vec' && !rx.classList.contains('hidden') && !rx.classList.contains('rx-empty')
+  };
+  var rows = document.querySelectorAll('[data-home]');
+  for (var i = 0; i < rows.length; i++) rows[i].classList.toggle('hidden', !on[rows[i].getAttribute('data-home')]);
+}
+
+/* ============================================================
+   6. 控件
+   ============================================================ */
+var mBtns = [];
+(function buildMarkers() {
+  var grid = $('marker-grid');
+  var order = ['A', 'B', 'C', 'D', 'α', 'β', 'γ', 'δ'];
+  for (var i = 0; i < order.length; i++) {
+    var k = order[i];
+    var el = document.createElement('div');
+    el.className = 'mbtn' + (VERTS.indexOf(k) >= 0 ? '' : ' v-' + GREEK_FACE[k]);
+    el.textContent = k;
+    el.dataset.k = k;
+    el.addEventListener('click', (function (kk) { return function () { pick(kk); }; })(k));
+    grid.appendChild(el);
+    mBtns.push(el);
+  }
+})();
+
+function pick(k) {
+  if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(8);
+  if (state.tab === 'nota') { state.point = k; renderAll(); return; }
+  if (state.tab === 'net') { setTab('vec'); }
+  if (state.picks.length >= 4) state.picks = [];
+  state.picks.push(k);
+  redrawVectors();
+  renderAll();
+}
+
+function setTab(name) {
+  state.tab = name;
+  var ids = { nota: 'tab-nota', vec: 'tab-vec', net: 'tab-net' };
+  for (var key in ids) $(ids[key]).classList.toggle('active', key === name);
+  $('sec-point').classList.toggle('on', name === 'nota');
+  $('sec-vec').classList.toggle('on', name === 'vec');
+  $('sec-net').classList.toggle('on', name === 'net');
+  $('row-unfold').classList.toggle('hidden', name !== 'net');
+  $('row-markers').classList.toggle('hidden', name === 'net');
+  $('row-presets').classList.toggle('hidden', name === 'net');
+  solidGroup.visible = (name !== 'net');
+  vecLayer.visible = (name === 'vec');
+  netGroup.visible = (name === 'net');
+  cubeGroup.visible = state.cube && name !== 'net';
+  pickHalo.visible = (name === 'nota' && !!state.point);
+  /* 图例按视图切换：矢量页看矢量族色，其余看面色 */
+  $('lg-faces').classList.toggle('hidden', name === 'vec');
+  $('lg-fams').classList.toggle('hidden', name !== 'vec');
+  setHint();
+  if (name === 'net') {
+    /* 沿 [111] 俯视 δ：方向固定，距离交给 frameView 按画布宽高比算 */
+    controls.autoRotate = false;
+    var tgt = vpos('δ').clone().sub(CENTROID);
+    controls.target.copy(tgt);
+    var nrm = new THREE.Vector3(1, 1, 1).normalize();
+    camera.position.copy(tgt).add(nrm.multiplyScalar(12));
+    camera.up.set(0, 1, 0);
+    userMoved = false;
+  } else {
+    controls.autoRotate = rotOn;
+    if (justLeftNet) {
+      controls.target.set(0, 0, 0);
+      camera.position.set(6.6, 4.6, 8.4);
+      userMoved = false;
+    }
+  }
+  justLeftNet = (name === 'net');
+  controls.update();
+  frameView();
+  redrawVectors();
+  renderAll();
+}
+var justLeftNet = false;
+
+$('tab-nota').addEventListener('click', function () { setTab('nota'); });
+$('tab-vec').addEventListener('click', function () { setTab('vec'); });
+$('tab-net').addEventListener('click', function () { setTab('net'); });
+
+/* 预设：chip 只写名字，反应式与 b² 由读数区给出（p1 分解、p2 洛莫尔—柯氏锁、p3 弗兰克不动环） */
+var PRESETS = [
+  { id: 'p1', key: 'p1', picks: ['B', 'δ', 'δ', 'C'] },
+  { id: 'p2', key: 'p2', picks: ['δ', 'B', 'B', 'α'] },
+  { id: 'p3', key: 'p3', picks: ['A', 'α'] }
+];
+function activePreset() {
+  for (var i = 0; i < PRESETS.length; i++) {
+    if (PRESETS[i].picks.join('') === state.picks.join('')) return PRESETS[i];
+  }
+  return null;
+}
+function applyPreset(picks) {
+  state.picks = picks.slice();
+  setTab('vec');
+  redrawVectors();
+  renderAll();
+}
+PRESETS.forEach(function (p) {
+  $(p.id).addEventListener('click', function () { applyPreset(p.picks); });
+});
+
+/* 开关 */
+var rotOn = false;
+$('btn-cube').addEventListener('click', function () {
+  state.cube = !state.cube;
+  cubeGroup.visible = state.cube && state.tab !== 'net';
+  this.classList.toggle('active', state.cube);
+  frameView();
+});
+$('btn-rot').addEventListener('click', function () {
+  rotOn = !rotOn;
+  controls.autoRotate = rotOn && state.tab !== 'net';
+  this.classList.toggle('active', rotOn);
+});
+$('btn-clear').addEventListener('click', function () {
+  state.picks = []; state.point = null; pickHalo.visible = false;
+  redrawVectors(); renderAll();
+});
+$('btn-swap').addEventListener('click', function () {
+  if (state.picks.length >= 2) { var a = state.picks[0]; state.picks[0] = state.picks[1]; state.picks[1] = a; }
+  if (state.picks.length >= 4) { var b = state.picks[2]; state.picks[2] = state.picks[3]; state.picks[3] = b; }
+  redrawVectors(); renderAll();
+});
+
+/* 展开滑块 */
+var unfoldSlider = $('unfold-slider');
+unfoldSlider.addEventListener('input', function () {
+  state.unfold = parseFloat(this.value) / 100;
+  $('unfold-val').textContent = this.value + ' %';
+  setUnfold(state.unfold);
+  frameView();                 // 网越摊越大，相机随之退远（用户没动过相机时）
+  renderNet();
+});
+
+/* 三维拾取 */
+var raycaster = new THREE.Raycaster();
+var ptr = new THREE.Vector2();
+var downXY = null, downT = 0;
+renderer.domElement.addEventListener('pointerdown', function (e) {
+  downXY = [e.clientX, e.clientY]; downT = Date.now();
+});
+renderer.domElement.addEventListener('pointerup', function (e) {
+  if (!downXY) return;
+  var dx = e.clientX - downXY[0], dy = e.clientY - downXY[1];
+  downXY = null;
+  var dragged = Math.sqrt(dx * dx + dy * dy) > 7;
+  if (dragged) userMoved = true;            // 拖转 / 双指缩放：此后不再自动取景
+  if (dragged || Date.now() - downT > 600) return;
+  if (state.tab === 'net') return;
+  var r = renderer.domElement.getBoundingClientRect();
+  ptr.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+  ptr.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  raycaster.setFromCamera(ptr, camera);
+  var hits = raycaster.intersectObjects(hitMeshes, false);   // 命中体比可见小球大，手指点得中
+  if (hits.length) pick(hits[0].object.userData.key);
+});
+
+/* ============================================================
+   7. 双语 / 主题 / 尺寸
+   ============================================================ */
+function setHTML(id, html) { var el = $(id); if (el) el.innerHTML = html; }
+function updateTranslations() {
+  var t = L();
+  var ld = $('loading'); if (ld) ld.textContent = t.loading;
+  setHTML('t-title', t.title);
+  setHTML('t-sub', t.sub);
+  $('t-status').textContent = t.status;
+  setHTML('t-goal', t.goal);
+  $('t-pt-kind').textContent = t.ptKind; $('t-pt-face').textContent = t.ptFace; $('t-pt-role').textContent = t.ptRole;
+  $('t-vtype').textContent = t.vtype; $('t-vb2').textContent = t.vb2;
+  $('t-vdot').textContent = t.vdot; $('t-vplane').textContent = t.vplane;
+  $('t-rx-h').textContent = t.rxH; $('t-rxb2').textContent = t.rxb2; $('t-rxfrank').textContent = t.rxfrank;
+  $('t-rxdot').textContent = t.rxdot; $('t-rxxi').textContent = t.rxxi; $('t-rxn').textContent = t.rxn;
+  $('t-netang').textContent = t.netAng;
+  $('v-net-h').textContent = t.netH; $('v-net-t').textContent = t.netT;
+  $('t-l-tab').textContent = t.lTab;   /* t-l-mark 随视图切换，由 renderAll 写 */
+  $('t-l-pre').textContent = t.lPre; $('t-l-unf').textContent = t.lUnf; $('t-l-op').textContent = t.lOp;
+  $('t-tab1').textContent = t.tab1; $('t-tab1s').textContent = t.tab1s;
+  $('t-tab2').textContent = t.tab2; $('t-tab2s').textContent = t.tab2s;
+  $('t-tab3').textContent = t.tab3; $('t-tab3s').textContent = t.tab3s;
+  $('t-s1').textContent = t.s1; $('t-s2').textContent = t.s2;
+  $('p1').textContent = t.p1; $('p2').textContent = t.p2; $('p3').textContent = t.p3;
+  $('btn-cube').textContent = t.cube;
+  $('btn-rot').textContent = t.rot;
+  $('btn-clear').textContent = t.clear; $('btn-swap').textContent = t.swap;
+  $('t-lg-d').textContent = t.lgD; $('t-lg-a').textContent = t.lgA;
+  $('t-lg-b').textContent = t.lgB; $('t-lg-c').textContent = t.lgC;
+  $('t-lg-p').textContent = t.lgP; $('t-lg-s').textContent = t.lgS;
+  $('t-lg-f').textContent = t.lgF; $('t-lg-r').textContent = t.lgR;
+  setHint();
+  renderAll();
+}
+/* 画布内顶部一行提示：手机端只留「·双指缩放」 */
+function setHint() {
+  var t = L();
+  $('hint').textContent = isMobile() ? t.hintM
+    : (state.tab === 'nota' ? t.hint1 : (state.tab === 'vec' ? t.hint2 : t.hint3));
+}
+MSE3D.onLangChange = updateTranslations;
+
+MSE3D.onThemeChange = function () {
+  readColors();
+  for (var k in faceMeshes) faceMeshes[k].material.color.set(COL[k]);
+  for (var i = 0; i < edgeTubes.length; i++) edgeTubes[i].material.color.set(COL.edge);
+  for (var mk in markerMat) markerMat[mk].color.set(COL[mk]);
+  cubeEdges.material.color.set(COL.edge);
+  lockEdge.material.color.set(COL.lock);
+  pickHalo.material.color.set(COL.text);
+  netGroup.traverse(function (o) {
+    if (o.userData && o.userData.netcol && o.material) o.material.color.set(COL[o.userData.netcol]);
+  });
+  refreshLabels();
+  redrawVectors();
+};
+
+/* ---- 取景：按容器宽高比自适应，模型居中撑满画布；只改距离，保留预设的观察方向 ----
+   包围球半径（世界单位，root 已把四面体形心挪到原点）：
+     实体四面体  r = |顶点−形心| + 标签外推 + 标签半宽 = 1.25√3 + 0.42 + 0.36 ≈ 2.95
+     叠加 fcc 晶胞时  c = 晶胞中心, r = S√3/2 ≈ 4.33
+     展开网        以 δ 为心，r(t) = s/(2√3) + (s√3/2 + 0.44)·cos((1−t)·109.47°) + 0.34（D 的像及其标签到视轴的面内距离），
+                  折起时（t=0）退回顶点半径 2·s/(2√3) + 0.80
+   相机距离 dist = r / sin(min(vfov, hfov)/2) × 1.12（手机 1.05）。用户拖过/缩过后不再自动改。
+   展开中途 D 的像抬离底面、朝相机靠近（高度 z = (s√3/2 + 0.44)·sin((1−t)·109.47°)），
+   以 δ 为心的包围球装不下它，另按视锥直接算 dist ≥ z + ρ/tan(half) 取较大者；t=0、t=1 时与球公式一致。 */
+function isMobile() { return window.innerWidth <= 768; }
+var FRAME_R_SOLID = vpos('D').distanceTo(CENTROID) + LABEL_OUT + 0.36;
+var NET_SIDE = vpos('A').distanceTo(vpos('B'));
+function netFrame(t) {
+  var edgeR = NET_SIDE / (2 * Math.sqrt(3)), triH = NET_SIDE * Math.sqrt(3) / 2;
+  var th = (1 - t) * UNFOLD_ANGLE;
+  var rho = edgeR + (triH + 0.44) * Math.cos(th) + 0.34;   // D 的像（含标签）到视轴的面内距离
+  var z = (triH + 0.44) * Math.sin(th);                     // 及其朝相机抬起的高度
+  var folded = 2 * edgeR + 0.44 + 0.36;
+  return { r: Math.max(rho, folded), rho: rho, z: z };
+}
+function frameTarget() {
+  if (state.tab === 'net') {
+    var nf = netFrame(state.unfold);
+    return { c: vpos('δ').clone().sub(CENTROID), r: nf.r, lift: nf };
+  }
+  if (state.cube) return { c: new THREE.Vector3(S / 2, S / 2, S / 2).sub(CENTROID), r: S * Math.sqrt(3) / 2 };
+  return { c: new THREE.Vector3(0, 0, 0), r: FRAME_R_SOLID };
+}
+function fitDistance(r, lift) {
+  var vfov = camera.fov * Math.PI / 180;
+  var hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+  var half = Math.min(vfov, hfov) / 2;
+  var d = r / Math.sin(half);
+  if (lift) d = Math.max(d, lift.z + lift.rho / Math.tan(half));   // 抬离中心平面、朝相机的点
+  return d * (isMobile() ? 1.05 : 1.12);
+}
+/* 「用户已交互」标记：拖动超过 7 px（与点选的判定同阈）或滚轮才算；只点一下标记不算。
+   不用 controls 的 start/end 比相机位置：自动旋转的阻尼余量会让一次轻点也被判成动过 */
+var userMoved = false;
+renderer.domElement.addEventListener('wheel', function () { userMoved = true; }, { passive: true });
+function frameView() {
+  if (userMoved) return;
+  var f = frameTarget();
+  var dir = camera.position.clone().sub(controls.target);
+  if (dir.lengthSq() < 1e-6) dir.set(6.6, 4.6, 8.4);
+  dir.normalize();
+  controls.target.copy(f.c);
+  camera.position.copy(f.c).add(dir.multiplyScalar(fitDistance(f.r, f.lift)));
+  controls.update();
+}
+
+function handleResize() {
+  var w = container.clientWidth, h = container.clientHeight;
+  if (!w || !h) return;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+  var mobile = isMobile();
+  controls.enablePan = !mobile;          // 手机端禁平移，防误拖
+  controls.rotateSpeed = 1.12;
+  frameView();
+  setHint();
+}
+window.addEventListener('resize', handleResize);
+if (window.ResizeObserver) new ResizeObserver(function () { handleResize(); }).observe(container);
+
+/* ============================================================
+   8. 启动
+   ============================================================ */
+camera.position.set(6.6, 4.6, 8.4);
+controls.target.set(0, 0, 0);
+controls.update();
+handleResize();
+setUnfold(0);
+state.point = 'B';
+setTab('nota');
+updateTranslations();
+
+function animate() {
+  var cameraChanged = controls.update();
+  renderer.render(scene, camera);
+  return cameraChanged;
+}
+window.__mlRenderLoop = window.MLRenderLoop.start({controls:controls,step:animate});
+
+setTimeout(function () {
+  handleResize();
+  var loading = $('loading');
+  if (loading) {
+    loading.style.opacity = '0';
+    setTimeout(function () { if (loading.parentNode) loading.remove(); }, 600);
+  }
+}, 120);
+
+} catch (initErr) {
+  var loadingEl = document.getElementById('loading');
+  if (loadingEl) {
+    loadingEl.innerHTML =
+      '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+      'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+      '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+      '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+      (initErr.stack || '无堆栈') + '</pre></div>';
+  }
+  console.error('[thompson_tetrahedron] 启动失败:', initErr);
+}
+</script>
+</body>
+</html>

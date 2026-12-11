@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>MaterialsLab</title><script>
+// Test-only fault injection: force the ordinary, production SVG fallback by
+// denying WebGL context creation before the application's modules execute.
+(async()=>{
+ const target=new URL('../molecules/index.html',location.href),response=await fetch(target),source=await response.text();
+ const probe=`<script>
+ window.__SVGTestProbe={errors:[],loaded:false};
+ window.addEventListener('error',e=>window.__SVGTestProbe.errors.push(e.message||e.target.src),true);
+ window.addEventListener('unhandledrejection',e=>window.__SVGTestProbe.errors.push(String(e.reason)));
+ window.addEventListener('load',()=>window.__SVGTestProbe.loaded=true);
+ const context=HTMLCanvasElement.prototype.getContext;
+ HTMLCanvasElement.prototype.getContext=function(type,...args){return /webgl/.test(type)?null:context.call(this,type,...args);};
+ <\/script>`;
+ history.replaceState(null,'',target.pathname);
+ document.open();document.write(source.replace(/<head\b[^>]*>/i,head=>head+`<base href="${target.href}">`+probe));document.close();
+})();
+</script>

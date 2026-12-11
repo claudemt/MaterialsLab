@@ -1,0 +1,1437 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       克罗格—文克缺陷方程配平 · 模型专属样式（纯 Canvas 2D + HTML 方程行）
+       --------------------------------------------------------
+       物理依据（第 7 章）：
+         §7.1.3 三大守恒：质量 / 有效电荷 / 格点位置
+         §7.1.3 例一 肖特基： null ⇌ V′_Na + V•_Cl
+         §7.1.3 例二 掺杂  ： CaCl2 --NaCl--> Ca_Na• + V′_Na + 2Cl_Cl×
+         §7.1.4 弗伦克尔  ： Na_Na× ⇌ Na_i• + V′_Na
+         §7.3.1 FeO 吸氧  ： ½O2(g) ⇌ V″_Fe + 2h• + O_O×
+         §7.4.1 YSZ       ： Y2O3 --ZrO2--> 2Y′_Zr + V_O•• + 3O_O×
+       语义色映射：
+         阳离子 --c-cat / 阴离子 --c-an / 异价取代 --c-dop
+         空位 --c-vac / 间隙 --c-int / 载流子 --c-car / 新增格点 --c-new
+       ======================================================== */
+
+    :root {
+      --c-cat: #38bdf8;
+      --c-an:  #f472b6;
+      --c-dop: #f59e0b;
+      --c-vac: #ef4444;
+      --c-int: #10b981;
+      --c-car: #a78bfa;
+      --c-new: #22d3ee;
+      --c-ok:  #10b981;
+      --theme-color: var(--c-new);
+    }
+.light-theme {
+      --c-cat: #0284c7;
+      --c-an:  #db2777;
+      --c-dop: #b45309;
+      --c-vac: #dc2626;
+      --c-int: #047857;
+      --c-car: #7c3aed;
+      --c-new: #0891b2;
+      --c-ok:  #047857;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      grid-template-rows: min-content minmax(0, 1fr) min-content;
+      gap: 14px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(14px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; touch-action: pan-y; }
+#eq-zone { grid-column: 1 / 2; grid-row: 3 / 4; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; }
+.stage-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 18px; font-weight: 700; color: var(--text-main); }
+.badge { padding: 3px 9px; border-radius: var(--radius-sm); font-size: 14px; font-weight: 800; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.3); color: var(--text-main); }
+.badge.ok { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.45); color: var(--c-ok); }
+.badge.bad { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.45); color: var(--c-vac); }
+.badge.warn { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.45); color: var(--semantic-c); }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; font-size: 14px; color: var(--text-sub); line-height: 1.5; }
+.readout .k { font-weight: 700; white-space: nowrap; }
+.readout .v { font-family: var(--font-mono); font-weight: 700; color: var(--text-main); word-break: break-word; }
+.note-line { font-size: 16px; color: var(--text-muted); line-height: 1.5; }
+    .dens-hint { font-size: 14px; margin-top: 2px; }
+    #slider-dens:disabled { opacity: .45; cursor: not-allowed; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 3px; padding-top: 8px; border-top: 1px dashed var(--panel-border); }
+/* 移入右侧栏的图例：补上圆点配色与横排间距（原先依赖 #status-panel 作用域） */
+#controls-bottom .legend-item { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; color: var(--text-sub); white-space: nowrap; }
+#controls-bottom .legend-item .dot { width: 9px; height: 9px; border-radius: 2px; border: 0; flex-shrink: 0; background: var(--text-muted); }
+#controls-bottom .dot.cat { background: var(--c-cat); }
+#controls-bottom .dot.an { background: var(--c-an); }
+#controls-bottom .dot.vac { background: var(--c-vac); }
+#controls-bottom .dot.newp { background: var(--c-new); }
+/* ---------- 方程区 ---------- */
+    .eq-topline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+select.mse-select { flex: 1 1 150px; min-width: 0; min-height: 40px; background: rgba(128,128,128,0.12); color: var(--text-main); border: 1px solid var(--panel-border); border-radius: var(--radius-sm); padding: 6px 8px; font-size: 14px; font-weight: 700; font-family: var(--font-ui); cursor: pointer; }
+select.mse-select:focus { outline: 2px solid var(--accent); }
+.mini-btn { min-height: 40px; padding: 8px 12px; border-radius: var(--radius-sm); background: rgba(128,128,128,0.12); border: 1px solid var(--panel-border); color: var(--text-sub); font-size: 14px; font-weight: 700; cursor: pointer; user-select: none; white-space: nowrap; transition: all var(--duration-hover) var(--ease-smooth); }
+.mini-btn:hover { border-color: var(--accent); color: var(--accent); }
+.mini-btn:active { transform: scale(0.94); }
+.mini-btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--text-main); }
+#eq-row { display: flex; align-items: center; gap: 5px; overflow-x: auto; overflow-y: hidden; white-space: nowrap; min-height: 62px; padding: 6px 4px; border-radius: var(--radius-sm); background: rgba(128,128,128,0.07); border: 1px solid var(--panel-border); }
+/* 「清空」贴在方程行右侧、「答案」贴在三盏灯右侧，顶行只留两个下拉框（手机端一行放下） */
+    .eq-line { display: flex; align-items: center; gap: 6px; }
+.eq-line #eq-row { flex: 1 1 auto; min-width: 0; }
+.eq-line .mini-btn, #lamp-row .mini-btn { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.eq-arrow { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 6px; color: var(--text-sub); flex-shrink: 0; }
+.eq-arrow .over { font-size: 14px; font-weight: 800; line-height: 1.1; color: var(--accent); }
+.eq-arrow .ar { font-size: 20px; line-height: 1; font-weight: 700; }
+.eq-plus { color: var(--text-muted); font-size: 16px; font-weight: 700; flex-shrink: 0; padding: 0 1px; }
+.eq-empty { color: var(--text-muted); font-size: 14px; font-style: italic; padding: 0 10px; flex-shrink: 0; }
+.kv { display: inline-flex; align-items: baseline; font-family: var(--font-serif); font-size: 18px; font-weight: 700; color: var(--text-main); line-height: 1; white-space: nowrap; }
+.kv sub { font-size: 0.62em; vertical-align: baseline; position: relative; top: 0.30em; margin-left: 0.5px; }
+.kv sup { font-size: 0.70em; vertical-align: baseline; position: relative; top: -0.55em; margin-left: 0.5px; letter-spacing: 0.5px; }
+.kv .coef { font-family: var(--font-ui); font-size: 0.80em; font-weight: 800; margin-right: 2px; color: var(--accent); }
+.eq-tile { display: inline-flex; align-items: center; padding: 7px 10px; min-height: 44px; box-sizing: border-box; border-radius: var(--radius-sm); border: 1px solid var(--panel-border); background: rgba(128,128,128,0.13); cursor: pointer; flex-shrink: 0; transition: all var(--duration-hover) var(--ease-smooth); }
+.eq-tile:active { transform: scale(0.95); }
+/* 灯 */
+    #lamp-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.lamp { flex: 1 1 110px; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 7px 9px; min-height: 44px; box-sizing: border-box; border-radius: var(--radius-sm); border: 1px solid var(--panel-border); background: rgba(128,128,128,0.08); }
+.lamp .bulb { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; background: rgba(128,128,128,0.35); border: 1px solid rgba(128,128,128,0.5); transition: all 0.25s var(--ease-smooth); }
+.lamp.wait .bulb { background: var(--semantic-c); border-color: var(--semantic-c); box-shadow: 0 0 8px var(--semantic-c); }
+.lamp .lname { font-size: 14px; font-weight: 800; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lamp .lval { font-size: 14px; font-weight: 700; color: var(--text-sub); font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; }
+#diff-lines { display: flex; flex-direction: column; gap: 3px; }
+#diff-lines:empty { display: none; }
+.diff { font-size: 14px; line-height: 1.45; color: var(--c-vac); font-weight: 700; }
+.diff.info { color: var(--text-sub); font-weight: 600; }
+.diff.good { color: var(--c-ok); }
+#answer-line { font-size: 14px; color: var(--text-sub); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 7px 9px; border-radius: var(--radius-sm); background: rgba(128,128,128,0.08); border: 1px dashed var(--panel-border); }
+[hidden] { display: none !important; }
+#answer-line .kv { font-size: 15px; }
+#answer-line .src { font-size: 14px; color: var(--text-muted); }
+/* 瓷砖库 */
+    .lib-label { font-size: 14px; font-weight: 700; color: var(--text-sub); }
+#tile-lib { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, minmax(44px, auto)); gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.lib-tile { display: inline-flex; align-items: center; justify-content: center; padding: 6px 10px; min-height: 44px; min-width: 62px; box-sizing: border-box; border-radius: var(--radius-sm); border: 1px solid var(--panel-border); background: rgba(128,128,128,0.10); cursor: pointer; user-select: none; transition: all var(--duration-hover) var(--ease-smooth); }
+.lib-tile:hover { border-color: var(--accent); }
+.lib-tile:active { transform: scale(0.93); }
+.lib-tile .kv { font-size: 16px; }
+.lib-tile.k-vac .kv { color: var(--c-vac); }
+.lib-tile.k-int .kv { color: var(--c-int); }
+.lib-tile.k-car .kv { color: var(--c-car); }
+.lib-tile.k-dop .kv { color: var(--c-dop); }
+.lib-tile.k-host .kv { color: var(--text-sub); }
+/* 系数编辑条 */
+    #tile-editor { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 7px 9px; border-radius: var(--radius-sm); background: var(--accent-soft); border: 1px solid var(--accent); }
+#tile-editor .lab { font-size: 14px; font-weight: 700; color: var(--text-sub); }
+.coef-btn { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); background: rgba(128,128,128,0.15); border: 1px solid var(--panel-border); color: var(--text-main); font-size: 19px; font-weight: 800; cursor: pointer; user-select: none; }
+.coef-btn:active { transform: scale(0.9); }
+.coef-val { font-family: var(--font-mono); font-size: 17px; font-weight: 800; color: var(--text-main); min-width: 26px; text-align: center; }
+@media (max-width: 768px){#app-layout {
+        display: flex; flex-direction: column; gap: 8px;
+        padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      }
+#eq-zone { order: 3; padding: 10px 11px; border-radius: var(--radius-md); gap: 8px; }
+.stage-name { font-size: 16px; }
+#eq-row { min-height: 56px; }
+.kv { font-size: 16px; }
+.lamp { flex: 1 1 0; padding: 6px 6px; gap: 5px; }
+.lamp .lval { display: none; }
+.lamp .lname { font-size: 14px; }
+/* 手机端瓷砖库不带标题行（方程行空着时的提示已说明用法，完整用法在「说明与公式」抽屉） */
+      .lib-label { display: none; }
+.eq-line .mini-btn, #lamp-row .mini-btn { padding: 8px 10px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+<link rel="stylesheet" href="../04-diffraction/rail-polish.css" data-rail-polish="1">
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">缺陷账本加载中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title" data-i18n="title">克罗格—文克缺陷方程配平</h1>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="render-canvas"></canvas>
+    </div>
+
+    <div id="eq-zone" class="glass-panel">
+      <div class="eq-topline">
+        <select class="mse-select" id="preset-select" aria-label="题目"></select>
+        <select class="mse-select" id="decl-select" aria-label="补偿机制"></select>
+      </div>
+
+      <div class="eq-line">
+        <div id="eq-row"></div>
+        <button type="button" class="mini-btn" id="btn-clear" data-i18n="btnClear">清空</button>
+      </div>
+
+      <div id="tile-editor" hidden>
+        <span class="lab" data-i18n="edSel">已选：</span>
+        <span id="ed-sym"></span>
+        <button type="button" class="coef-btn" id="ed-minus">−</button>
+        <span class="coef-val" id="ed-coef">1</span>
+        <button type="button" class="coef-btn" id="ed-plus">+</button>
+        <button type="button" class="mini-btn" id="ed-del" data-i18n="edDel">删除</button>
+      </div>
+
+      <div id="lamp-row">
+        <div class="lamp" id="lamp-mass"><div class="bulb"></div><div style="min-width:0"><div class="lname" data-i18n="lampMass">质量</div><div class="lval" id="lv-mass">—</div></div></div>
+        <div class="lamp" id="lamp-chg"><div class="bulb"></div><div style="min-width:0"><div class="lname" data-i18n="lampChg">有效电荷</div><div class="lval" id="lv-chg">—</div></div></div>
+        <div class="lamp" id="lamp-site"><div class="bulb"></div><div style="min-width:0"><div class="lname" data-i18n="lampSite">格点</div><div class="lval" id="lv-site">—</div></div></div>
+        <button type="button" class="mini-btn" id="btn-answer" data-i18n="btnAnswer">答案</button>
+      </div>
+
+      <div id="diff-lines"></div>
+
+      <div id="answer-line" hidden></div>
+
+      <div class="lib-label" data-i18n="libLabel">缺陷瓷砖库</div>
+      <div id="tile-lib"></div>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" data-i18n="status">三守恒</div>
+      <div class="stage-row">
+        <span class="stage-name" id="s-stage">未配平</span>
+        <span class="badge" id="s-badge">0 / 3</span>
+      </div>
+      
+      <div class="legend-row">
+        <div class="legend-item"><div class="dot cat"></div><span data-i18n="legCat">阳离子</span></div>
+        <div class="legend-item"><div class="dot an"></div><span data-i18n="legAn">阴离子</span></div>
+        <div class="legend-item"><div class="dot vac"></div><span data-i18n="legVac">空位</span></div>
+        <div class="legend-item"><div class="dot newp"></div><span data-i18n="legNew">新增格点</span></div>
+      </div>
+      <div class="status-desc" id="s-desc"></div>
+      <div class="readout mp-fold">
+        <span class="k" data-i18n="kHost">主晶格</span><span class="v" id="s-host">NaCl</span>
+        <span class="k" data-i18n="kRatio">格点比（阳:阴）</span><span class="v" id="s-ratio">1 : 1</span>
+        <span class="k" data-i18n="kNetCat">阳离子格点净增</span><span class="v" id="s-netcat">0</span>
+        <span class="k" data-i18n="kNetAn">阴离子格点净增</span><span class="v" id="s-netan">0</span>
+        <span class="k" data-i18n="kCharge">有效电荷（左 / 右）</span><span class="v" id="s-charge">0 / 0</span>
+        <span class="k" data-i18n="kMass">质量差额</span><span class="v" id="s-mass">—</span>
+        <span class="k" id="k-conc" data-i18n="kConc">缺陷浓度</span><span class="v" id="s-conc">—</span>
+      </div>
+      <div class="legend-row mp-fold">
+        <div class="legend-item"><div class="dot dop"></div><span data-i18n="legDop">异价取代</span></div>
+        <div class="legend-item"><div class="dot int"></div><span data-i18n="legInt">间隙</span></div>
+        <div class="legend-item"><div class="dot car"></div><span data-i18n="legCar">载流子（示意）</span></div>
+      </div>
+      <div class="note-line" id="s-note"></div>
+      <div class="note-line" data-i18n="canvasNote">示意图 · 高温稀掺杂的统计图像</div>
+      <div class="note-line" data-i18n="libHint">点一下瓷砖即放入方程右侧；再点一下系数 +1</div>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div>
+        <div class="ctrl-label" id="l-dens" data-i18n="lDens">掺杂量 / 反应量</div>
+        <div class="slider-item">
+          <span class="lab" id="dens-sym">y</span>
+          <input type="range" id="slider-dens" min="0.2" max="12" step="0.2" value="1">
+          <span class="val-display" id="val-dens">1.0 mol%</span>
+        </div>
+        <div class="note-line dens-hint" id="dens-hint" hidden></div>
+      </div>
+      
+      <div class="mp-adv">
+        <div class="ctrl-label" data-i18n="lView">点阵视图</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-arc" data-i18n="cArc">补偿弧线</div>
+          <div class="chip active" id="chip-label" data-i18n="cLabel">格点标注</div>
+          <div class="chip active" id="chip-carrier" data-i18n="cCarrier">载流子</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+<script>
+"use strict";
+/* =========================================================================
+   克罗格—文克缺陷方程配平
+   数据一律取自第 7 章，见文件顶部注释的节号对照。
+   ========================================================================= */
+
+/* ---------------- 双语字典 ---------------- */
+var LANG = {
+  zh: {
+    loading: "缺陷账本加载中...",
+    title: "克罗格文克缺陷方程配平",status: "三守恒",
+    kHost: "主晶格", kRatio: "格点比（阳:阴）", kNetCat: "阳离子格点净增", kNetAn: "阴离子格点净增",
+    kCharge: "有效电荷（左 / 右）", kMass: "质量差额", kConc: "缺陷浓度",
+    lampMass: "质量", lampChg: "有效电荷", lampSite: "格点",
+    btnClear: "清空", btnAnswer: "答案", btnAnswerOn: "收起答案",
+    edSel: "已选：", edDel: "删除",
+    libLabel: "缺陷瓷砖库",
+    libHint: "点一下瓷砖即放入方程右侧；再点一下系数 +1",
+    lDens: "掺杂量 / 反应量", densHint: "先在右侧放入缺陷瓷砖，再调浓度", lView: "点阵视图",
+    cArc: "补偿弧线", cLabel: "格点标注", cCarrier: "载流子",
+    legCat: "阳离子", legAn: "阴离子", legDop: "异价取代", legVac: "空位", legInt: "间隙",
+    legCar: "载流子（示意）", legNew: "新增格点",
+    declPrompt: "① 先声明补偿机制…",
+    decl: { vcat: "补偿：阳离子空位", van: "补偿：阴离子空位", inter: "补偿：间隙离子", e: "补偿：电子 e′", h: "补偿：空穴 h•", none: "无需额外补偿" },
+    stageEmpty: "右侧为空", stageWork: "尚未配平", stageOk: "三守恒全绿", stageOkRed: "已平衡（可约为最简）",
+    lampEmpty: "—",
+    dMassOk: "质量守恒：两边原子逐项相等。",
+    dChgOk: "有效电荷守恒：两边代数和相等。",
+    dSiteOk: "格点守恒：新增格点比与主晶格一致。",
+    dSiteZero: "格点守恒：两边格点净增均为 0，比例自动满足。",
+    dEmpty: "点下方瓷砖放入右侧",
+    dNoDefect: "右侧只有正常格点物种，没有任何缺陷——这不是一个缺陷反应。",
+    dDeclNone: "先在上方下拉框声明：多余电荷由谁补偿？",
+    dReducible: "可约为最简：所有系数都能同除以 ",
+    dAssoc: "注意：右侧出现了本征缺陷对，实际配比仍须逐项核对。",
+    nMass: "质量：", nChgL: "有效电荷 左 ", nChgR: "，右 ", nChgD: "，差 ",
+    nSite: "格点：阳离子净增 ", nSite2: "，阴离子净增 ", nSite3: "；本晶格要求 ",
+    nSiteNeedAn: "，还缺阴离子格点 ", nSiteNeedCat: "，还缺阳离子格点 ",
+    nSiteExtraAn: "，阴离子格点多了 ", nSiteExtraCat: "，阳离子格点多了 ",
+    nDeclMissing: "你声明的补偿缺陷还没出现在方程右侧：",
+    left: "左", right: "右", diff: "差",
+    sep: "，", sep2: "；", brO: "（", brC: "）", netLbl: "阳离子净增 ",
+    unitMol: " mol%", unitPct: " %（示意）", unitLg: " lg(p/atm)",
+    concNone: "—",
+    canvasNote: "示意图 · 高温稀掺杂的统计图像",
+    arcDop: "电荷补偿 · 空间分离", arcNew: "新增格点 ↔ 补偿空位", arcPair: "成对生成（不必相邻）",
+    carrierNote: "离域载流子（示意）",
+    goal: "这个模型想让你看懂什么：缺陷方程不是背下来的，而是一本三栏账——质量、有效电荷、格点数各记一栏，少记一栏就不平。最常被漏记的是第三栏：空位虽然空着，却照样占一个格点。",
+    noteAssoc: "点阵视图为示意：补偿缺陷画在远端，表示高温稀掺杂下二者在统计上互不相邻。低温时 Ca_Na• 与 V′_Na 会因库仑吸引缔合成偶极对，不再自由分离。",
+    concCaCl2: "阳离子格点分数：[Ca_Na•] = [V′_Na] = ",
+    concYSZ1: "[V_O••] / 氧格点 = ", concYSZ2: "；空位 / 阳离子 = ", concYSZ3: "；[Y′_Zr] / 阳离子格点 = ",
+    concFeO: "相对空气（0.21 atm）的倍数：[V″_Fe] ∝ p_O2^(1/6) = ",
+    concFeO2: " 倍；绝对值 x：Fe_(1−x)O 的 x 常在 0.05–0.12，但缺少 K′，故本模型不外推绝对值，显示「—」。",
+    concIntr: "示意密度（NaCl 的肖特基/弗伦克尔形成焓未收录，故不给绝对浓度）：",
+    presets: {
+      schottky: "① 肖特基缺陷",
+      frenkel:  "② 弗伦克尔缺陷",
+      cacl2:    "③ CaCl₂ 掺入 NaCl",
+      ysz:      "④ Y₂O₃ 掺入 ZrO₂",
+      feo:      "⑤ FeO 吸氧"
+    },
+    stems: {
+      schottky: "完美晶体内部（null）受热涨落驱动，一对 Na⁺ 与 Cl⁻ 迁移到表面，内部留下什么？",
+      frenkel:  "一个钠离子离开自己的格点、就地挤入邻近间隙位，留下什么？",
+      cacl2:    "把少量 CaCl₂ 掺入 NaCl，Ca²⁺ 取代 Na⁺ 引入额外正有效电荷，晶格拿什么补偿？",
+      ysz:      "把 Y₂O₃ 溶入 ZrO₂ 的立方萤石格子，Y³⁺ 取代 Zr⁴⁺，缺的正电荷由什么补上？",
+      feo:      "把 FeO 放进含氧气氛，氧进入晶格占据正常氧格点，为维持电中性还得生成什么？"
+    }
+  },
+  en: {
+    loading: "Loading defect ledger...",
+    title: "Kröger-Vink Equation Balancer",status: "3 conservation laws",
+    kHost: "Host lattice", kRatio: "Site ratio (cat:an)", kNetCat: "Net cation sites", kNetAn: "Net anion sites",
+    kCharge: "Effective charge (L / R)", kMass: "Mass mismatch", kConc: "Defect content",
+    lampMass: "Mass", lampChg: "Charge", lampSite: "Sites",
+    btnClear: "Clear", btnAnswer: "Answer", btnAnswerOn: "Hide answer",
+    edSel: "Selected:", edDel: "Delete",
+    libLabel: "Defect tiles",
+    libHint: "Tap a tile to place it on the right; tap again to raise the coefficient",
+    lDens: "Dopant / extent", densHint: "Place defect tiles on the right first, then set the extent", lView: "Lattice view",
+    cArc: "Compensation arc", cLabel: "Site labels", cCarrier: "Carriers",
+    legCat: "Cation", legAn: "Anion", legDop: "Aliovalent substituent", legVac: "Vacancy", legInt: "Interstitial",
+    legCar: "Carrier (schematic)", legNew: "New site",
+    declPrompt: "① Compensate by…",
+    decl: { vcat: "Cation vacancy", van: "Anion vacancy", inter: "Interstitial", e: "Electron e′", h: "Hole h•", none: "No extra compensation" },
+    stageEmpty: "Right side empty", stageWork: "Not balanced yet", stageOk: "All three conserved", stageOkRed: "Balanced (reducible)",
+    lampEmpty: "—",
+    dMassOk: "Mass: every element matches on both sides.",
+    dChgOk: "Effective charge: algebraic sums are equal.",
+    dSiteOk: "Sites: new sites follow the host site ratio.",
+    dSiteZero: "Sites: net site creation is zero on both sublattices, ratio trivially satisfied.",
+    dEmpty: "Tap a tile below",
+    dNoDefect: "The right side holds only regular-site species — no defect at all, so this is not a defect reaction.",
+    dDeclNone: "Declare in the dropdown above: who compensates the extra charge?",
+    dReducible: "Reducible: every coefficient is divisible by ",
+    dAssoc: "Note: an intrinsic defect pair appears on the right; still check every column.",
+    nMass: "Mass: ", nChgL: "Effective charge L ", nChgR: ", R ", nChgD: ", diff ",
+    nSite: "Sites: net cation ", nSite2: ", net anion ", nSite3: "; this lattice requires ",
+    nSiteNeedAn: ", still short of anion sites: ", nSiteNeedCat: ", still short of cation sites: ",
+    nSiteExtraAn: ", excess anion sites: ", nSiteExtraCat: ", excess cation sites: ",
+    nDeclMissing: "The compensating defect you declared is not on the right yet: ",
+    left: "L", right: "R", diff: "diff",
+    sep: ", ", sep2: "; ", brO: " (", brC: ")", netLbl: "net cation ",
+    unitMol: " mol%", unitPct: " % (schematic)", unitLg: " lg(p/atm)",
+    concNone: "—",
+    canvasNote: "Schematic - dilute, high-temperature statistical picture",
+    arcDop: "Charge compensation - spatially separated", arcNew: "New site <-> compensating vacancy", arcPair: "Created as a pair (not necessarily adjacent)",
+    carrierNote: "Delocalized carrier (schematic)",
+    goal: "What this model wants you to see: a defect equation is not memorized, it is a three-column ledger - mass, effective charge and lattice sites. The third column is the one most often missed: a vacancy is empty, yet it still occupies a site.",
+    noteAssoc: "The lattice view is schematic: the compensating defect is drawn far away to convey the dilute, high-temperature statistical picture. At low temperature Ca_Na• and V′_Na associate by Coulomb attraction into a dipole pair and are no longer independent.",
+    concCaCl2: "Fraction of cation sites: [Ca_Na•] = [V′_Na] = ",
+    concYSZ1: "[V_O••] / oxygen sites = ", concYSZ2: "; vacancies / cation = ", concYSZ3: "; [Y′_Zr] / cation sites = ",
+    concFeO: "Relative to air (0.21 atm): [V″_Fe] ∝ p_O2^(1/6) = ",
+    concFeO2: " x; absolute x: Fe(1-x)O commonly has x ~ 0.05-0.12, but without K′ no absolute value is extrapolated here (shown as a dash).",
+    concIntr: "Schematic density (no Schottky/Frenkel formation enthalpy is listed for NaCl, so no absolute concentration): ",
+    presets: {
+      schottky: "1. Schottky",
+      frenkel:  "2. Frenkel",
+      cacl2:    "3. CaCl2 in NaCl",
+      ysz:      "4. Y2O3 in ZrO2",
+      feo:      "5. FeO in O2"
+    },
+    stems: {
+      schottky: "Thermal fluctuation drives a Na+ / Cl- pair from the interior (null) to the surface. What is left behind?",
+      frenkel:  "A sodium ion leaves its own site and squeezes into a neighbouring interstitial. What is produced?",
+      cacl2:    "A little CaCl2 is doped into NaCl; Ca2+ on a Na+ site brings an extra positive effective charge. What compensates it?",
+      ysz:      "Y2O3 dissolves into the cubic fluorite ZrO2 lattice; Y3+ replaces Zr4+. What makes up the missing positive charge?",
+      feo:      "FeO sits in an oxygen atmosphere and oxygen enters normal oxygen sites. What else must form to stay electrically neutral?"
+    }
+  }
+};
+function T() { return LANG[MSE3D.lang] || LANG.zh; }
+
+/* ---------------- 主晶格 ---------------- */
+var HOSTS = {
+  NaCl: { label: "NaCl", cat: "Na", an: "Cl", ratio: [1, 1], geom: "rocksalt", rc: 0.26, ra: 0.36 },
+  FeO:  { label: "FeO",  cat: "Fe", an: "O",  ratio: [1, 1], geom: "rocksalt", rc: 0.25, ra: 0.36 },
+  ZrO2: { label: "ZrO₂", cat: "Zr", an: "O",  ratio: [1, 2], geom: "fluorite", rc: 0.24, ra: 0.20 }
+};
+
+/* ---------------- 瓷砖（缺陷物种） ----------------
+   parts: 显示片段；el: 原子计数（空位/电子/空穴为空）；q: 有效电荷；
+   site: cat / an / i / null；kind: host|vac|inter|carrier|dop|gas|null  */
+var TILES = {
+  /* NaCl */
+  NaNa:  { parts: [{ t: "Na",sup: "×" }], el: { Na: 1 }, q: 0,  site: "cat", kind: "host" },
+  ClCl:  { parts: [{ t: "Cl",sup: "×" }], el: { Cl: 1 }, q: 0,  site: "an",  kind: "host" },
+  VNa:   { parts: [{ t: "V",sup: "′" }], el: {},        q: -1, site: "cat", kind: "vac" },
+  VCl:   { parts: [{ t: "V",sup: "•" }], el: {},        q: 1,  site: "an",  kind: "vac" },
+  CaNa:  { parts: [{ t: "Ca",sup: "•" }], el: { Ca: 1 }, q: 1,  site: "cat", kind: "dop" },
+  CaNa2: { parts: [{ t: "Ca",sup: "••" }], el: { Ca: 1 }, q: 2, site: "cat", kind: "dop" },
+  Nai:   { parts: [{ t: "Na",sup: "•" }], el: { Na: 1 }, q: 1,  site: "i",   kind: "inter" },
+  Cli:   { parts: [{ t: "Cl",sup: "′" }], el: { Cl: 1 }, q: -1, site: "i",   kind: "inter" },
+  /* FeO */
+  FeFe:  { parts: [{ t: "Fe",sup: "×" }], el: { Fe: 1 }, q: 0,  site: "cat", kind: "host" },
+  OO:    { parts: [{ t: "O",sup: "×" }], el: { O: 1 },  q: 0,  site: "an",  kind: "host" },
+  VFe:   { parts: [{ t: "V",sup: "″" }], el: {},        q: -2, site: "cat", kind: "vac" },
+  VO:    { parts: [{ t: "V",sup: "••" }], el: {},       q: 2,  site: "an",  kind: "vac" },
+  Fei:   { parts: [{ t: "Fe",sup: "••" }], el: { Fe: 1 }, q: 2, site: "i",   kind: "inter" },
+  Oi:    { parts: [{ t: "O",sup: "″" }], el: { O: 1 },  q: -2, site: "i",   kind: "inter" },
+  /* ZrO2 */
+  ZrZr:  { parts: [{ t: "Zr",sup: "×" }], el: { Zr: 1 }, q: 0,  site: "cat", kind: "host" },
+  YZr:   { parts: [{ t: "Y",sup: "′" }], el: { Y: 1 },  q: -1, site: "cat", kind: "dop" },
+  YZrx:  { parts: [{ t: "Y",sup: "×" }], el: { Y: 1 },  q: 0,  site: "cat", kind: "dop" },
+  VZr:   { parts: [{ t: "V",sup: "⁗" }], el: {},        q: -4, site: "cat", kind: "vac" },
+  /* 通用载流子 */
+  e:     { parts: [{ t: "e", sup: "′" }], el: {}, q: -1, site: null, kind: "carrier" },
+  h:     { parts: [{ t: "h", sup: "•" }], el: {}, q: 1,  site: null, kind: "carrier" },
+  /* 左侧给定物种（不入瓷砖库） */
+  L_null:  { parts: [{ t: "null" }], el: {}, q: 0, site: null, kind: "gas" },
+  L_CaCl2: { parts: [{ t: "CaCl",}], el: { Ca: 1, Cl: 2 }, q: 0, site: null, kind: "gas" },
+  L_Y2O3:  { parts: [{ t: "Y",}, { t: "O",}], el: { Y: 2, O: 3 }, q: 0, site: null, kind: "gas" },
+  L_hO2:   { parts: [{ t: "½O",}, { t: "(g)" }], el: { O: 2 }, q: 0, site: null, kind: "gas" }
+};
+
+var LIB = {
+  NaCl: ["NaNa", "ClCl", "VNa", "VCl", "CaNa", "CaNa2", "Nai", "Cli", "e", "h"],
+  FeO:  ["FeFe", "OO", "VFe", "VO", "Fei", "Oi", "e", "h"],
+  ZrO2: ["ZrZr", "OO", "YZr", "YZrx", "VO", "VZr", "Oi", "e", "h"]
+};
+
+/* ---------------- 预设题目 ---------------- */
+var PRESETS = [
+  { id: "schottky", host: "NaCl", left: [{ key: "L_null", coef: 1 }], arrow: "⇌", over: "",
+    answer: [["VNa", 1], ["VCl", 1]], concMode: "intr" },
+  { id: "frenkel", host: "NaCl", left: [{ key: "NaNa", coef: 1 }], arrow: "⇌", over: "",
+    answer: [["Nai", 1], ["VNa", 1]], concMode: "intr" },
+  { id: "cacl2", host: "NaCl", left: [{ key: "L_CaCl2", coef: 1 }], arrow: "⟶", over: "NaCl",
+    answer: [["CaNa", 1], ["VNa", 1], ["ClCl", 2]], concMode: "cacl2" },
+  { id: "ysz", host: "ZrO2", left: [{ key: "L_Y2O3", coef: 1 }], arrow: "⟶", over: "ZrO₂",
+    answer: [["YZr", 2], ["VO", 1], ["OO", 3]], concMode: "ysz" },
+  { id: "feo", host: "FeO", left: [{ key: "L_hO2", coef: 0.5 }], arrow: "⇌", over: "",
+    answer: [["VFe", 1], ["h", 2], ["OO", 1]], concMode: "feo" }
+];
+var DECLS = ["vcat", "van", "inter", "e", "h", "none"];
+
+/* ---------------- 状态 ---------------- */
+var state = {
+  pi: 0,
+  right: [],          /* [{key, coef}] */
+  sel: -1,
+  decl: "",
+  dens: 1.0,
+  showArc: true, showLabel: true, showCarrier: true,
+  showAnswer: false
+};
+var COL = {};          /* 由 CSS 变量读出的画布配色 */
+var canvas, ctx, animT = 0, lastTs = 0, drawErrCount = 0;
+var lastEval = null;
+
+/* ---------------- 小工具 ---------------- */
+function cssVar(n, fb) {
+  try {
+    var v = getComputedStyle(document.body).getPropertyValue(n);
+    v = v ? v.trim() : "";
+    return v || fb;
+  } catch (e) { return fb; }
+}
+function refreshColors() {
+  COL = {
+    cat: cssVar("--c-cat", "#38bdf8"),
+    an: cssVar("--c-an", "#f472b6"),
+    dop: cssVar("--c-dop", "#f59e0b"),
+    vac: cssVar("--c-vac", "#ef4444"),
+    int: cssVar("--c-int", "#10b981"),
+    car: cssVar("--c-car", "#a78bfa"),
+    "new": cssVar("--c-new", "#22d3ee"),
+    text: cssVar("--text-main", "#f8fafc"),
+    sub: cssVar("--text-sub", "#94a3b8"),
+    muted: cssVar("--text-muted", "#64748b"),
+    border: cssVar("--panel-border", "rgba(255,255,255,0.08)"),
+    panel: cssVar("--panel-bg", "rgba(15,23,42,0.65)"),
+    ok: cssVar("--c-ok", "#10b981"),
+    fserif: cssVar("--font-serif", "serif"),
+    fui: cssVar("--font-ui", "sans-serif")
+  };
+}
+function fmt(v, d) {
+  if (!isFinite(v)) return "—";
+  var s = v.toFixed(d === undefined ? 2 : d);
+  if (/\./.test(s)) s = s.replace(/0+$/, "").replace(/\.$/, "");
+  return s;
+}
+function sgn(v) { return (v > 0 ? "+" : "") + fmt(v, 2); }
+function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { var t = a % b; a = b; b = t; } return a; }
+
+/* 生成 K-V 符号节点（全部走 textContent，不拼 innerHTML） */
+function symNode(tile, coef, cls) {
+  var span = document.createElement("span");
+  span.className = "kv" + (cls ? " " + cls : "");
+  if (coef !== undefined && coef !== null && Math.abs(coef - 1) > 1e-9) {
+    var c = document.createElement("span");
+    c.className = "coef";
+    c.textContent = (Math.abs(coef - 0.5) < 1e-9) ? "" : String(coef);
+    if (c.textContent) span.appendChild(c);
+  }
+  for (var i = 0; i < tile.parts.length; i++) {
+    var p = tile.parts[i];
+    var m = document.createElement("span");
+    m.textContent = p.t;
+    span.appendChild(m);
+    if (p.sub) { var s = document.createElement("sub"); s.textContent = p.sub; span.appendChild(s); }
+    if (p.sup) { var u = document.createElement("sup"); u.textContent = p.sup; span.appendChild(u); }
+  }
+  return span;
+}
+function plainSym(tile) {
+  var s = "";
+  for (var i = 0; i < tile.parts.length; i++) {
+    var p = tile.parts[i];
+    s += p.t + (p.sub ? "_" + p.sub : "") + (p.sup ? p.sup : "");
+  }
+  return s;
+}
+
+/* ---------------- 校验核心 ---------------- */
+function evaluate() {
+  var p = PRESETS[state.pi], host = HOSTS[p.host];
+  var res = {
+    mass: {}, massOk: true, qL: 0, qR: 0, chgOk: false,
+    netCat: 0, netAn: 0, siteOk: false, siteZero: false,
+    empty: state.right.length === 0, noDefect: true,
+    declOk: false, declMissing: false, reducible: 1, allOk: false
+  };
+  var i, k, it, tile;
+
+  function addSide(list, s) {
+    for (i = 0; i < list.length; i++) {
+      it = list[i]; tile = TILES[it.key];
+      for (k in tile.el) { res.mass[k] = (res.mass[k] || 0) + s * it.coef * tile.el[k]; }
+      if (s > 0) res.qR += it.coef * tile.q; else res.qL += it.coef * tile.q;
+      if (tile.site === "cat") res.netCat += s * it.coef;
+      else if (tile.site === "an") res.netAn += s * it.coef;
+    }
+  }
+  addSide(p.left, -1);
+  addSide(state.right, 1);
+
+  for (k in res.mass) { if (Math.abs(res.mass[k]) > 1e-9) res.massOk = false; }
+  res.chgOk = Math.abs(res.qL - res.qR) < 1e-9;
+
+  var rc = host.ratio[0], ra = host.ratio[1];
+  res.siteZero = (Math.abs(res.netCat) < 1e-9 && Math.abs(res.netAn) < 1e-9);
+  res.siteOk = Math.abs(res.netCat * ra - res.netAn * rc) < 1e-9;
+
+  /* 护栏 ①：右侧必须含真正的缺陷物种，不能只堆正常格点 */
+  for (i = 0; i < state.right.length; i++) {
+    if (TILES[state.right[i].key].kind !== "host") { res.noDefect = false; break; }
+  }
+
+  /* 护栏 ②：先声明补偿机制，才放行电荷灯 */
+  if (state.decl) {
+    var found = false;
+    for (i = 0; i < state.right.length; i++) {
+      tile = TILES[state.right[i].key];
+      if (state.decl === "vcat" && tile.kind === "vac" && tile.site === "cat") found = true;
+      if (state.decl === "van" && tile.kind === "vac" && tile.site === "an") found = true;
+      if (state.decl === "inter" && tile.kind === "inter") found = true;
+      if (state.decl === "e" && state.right[i].key === "e") found = true;
+      if (state.decl === "h" && state.right[i].key === "h") found = true;
+    }
+    if (state.decl === "none") {
+      found = true;
+      for (i = 0; i < state.right.length; i++) {
+        var kd = TILES[state.right[i].key].kind;
+        if (kd === "vac" || kd === "inter" || kd === "carrier") found = false;
+      }
+    }
+    res.declOk = found;
+    res.declMissing = !found;
+  }
+
+  /* 护栏 ③：系数是否最简 */
+  var coefs = [];
+  for (i = 0; i < p.left.length; i++) { if (Object.keys(TILES[p.left[i].key].el).length || TILES[p.left[i].key].site) coefs.push(p.left[i].coef); }
+  for (i = 0; i < state.right.length; i++) coefs.push(state.right[i].coef);
+  var allInt = coefs.length > 0;
+  for (i = 0; i < coefs.length; i++) { if (Math.abs(coefs[i] - Math.round(coefs[i])) > 1e-9) allInt = false; }
+  if (allInt) {
+    var g = 0;
+    for (i = 0; i < coefs.length; i++) g = gcd(g, Math.round(coefs[i]));
+    res.reducible = g > 1 ? g : 1;
+  }
+
+  res.allOk = res.massOk && res.chgOk && res.siteOk && res.declOk &&
+              !res.empty && !res.noDefect;
+  lastEval = res;
+  return res;
+}
+
+/* ---------------- 方程行渲染 ---------------- */
+function renderEq() {
+  var row = document.getElementById("eq-row");
+  var p = PRESETS[state.pi], t = T();
+  while (row.firstChild) row.removeChild(row.firstChild);
+
+  var i;
+  for (i = 0; i < p.left.length; i++) {
+    if (i > 0) { var pl = document.createElement("span"); pl.className = "eq-plus"; pl.textContent = "+"; row.appendChild(pl); }
+    row.appendChild(symNode(TILES[p.left[i].key], p.left[i].coef));
+  }
+
+  var arw = document.createElement("span");
+  arw.className = "eq-arrow";
+  var ov = document.createElement("span"); ov.className = "over"; ov.textContent = p.over || " ";
+  var ar = document.createElement("span"); ar.className = "ar"; ar.textContent = p.arrow;
+  arw.appendChild(ov); arw.appendChild(ar);
+  row.appendChild(arw);
+
+  if (state.right.length === 0) {
+    var em = document.createElement("span");
+    em.className = "eq-empty";
+    em.textContent = t.dEmpty;
+    row.appendChild(em);
+  }
+  for (i = 0; i < state.right.length; i++) {
+    if (i > 0) { var pl2 = document.createElement("span"); pl2.className = "eq-plus"; pl2.textContent = "+"; row.appendChild(pl2); }
+    var box = document.createElement("button");box.type="button";
+    box.className = "eq-tile" + (state.sel === i ? " sel" : "");
+    box.appendChild(symNode(TILES[state.right[i].key], state.right[i].coef));
+    (function (idx) {
+      box.addEventListener("click", function () {
+        state.sel = (state.sel === idx) ? -1 : idx;
+        MSE3D.vibrate(8);
+        renderEq(); renderEditor();
+      });
+    })(i);
+    row.appendChild(box);
+  }
+}
+
+function renderEditor() {
+  var ed = document.getElementById("tile-editor");
+  if (state.sel < 0 || state.sel >= state.right.length) { ed.hidden = true; return; }
+  ed.hidden = false;
+  var it = state.right[state.sel];
+  var holder = document.getElementById("ed-sym");
+  while (holder.firstChild) holder.removeChild(holder.firstChild);
+  holder.appendChild(symNode(TILES[it.key], 1));
+  document.getElementById("ed-coef").textContent = String(it.coef);
+}
+
+function renderLib() {
+  var lib = document.getElementById("tile-lib");
+  while (lib.firstChild) lib.removeChild(lib.firstChild);
+  var keys = LIB[PRESETS[state.pi].host];
+  for (var i = 0; i < keys.length; i++) {
+    (function (key) {
+      var tile = TILES[key];
+      var el = document.createElement("button");el.type="button";el.dataset.species=key;
+      el.className = "lib-tile k-" + (tile.kind === "carrier" ? "car" : tile.kind === "inter" ? "int" : tile.kind);
+      el.appendChild(symNode(tile, 1));
+      el.addEventListener("click", function () { placeTile(key); });
+      lib.appendChild(el);
+    })(keys[i]);
+  }
+}
+
+function placeTile(key) {
+  for (var i = 0; i < state.right.length; i++) {
+    if (state.right[i].key === key) {
+      if (state.right[i].coef < 9) state.right[i].coef++;
+      state.sel = i;
+      MSE3D.vibrate(8);
+      refreshAll();
+      return;
+    }
+  }
+  state.right.push({ key: key, coef: 1 });
+  state.sel = state.right.length - 1;
+  MSE3D.vibrate(10);
+  refreshAll();
+}
+
+/* ---------------- 灯与差额 ---------------- */
+function setLamp(id, cls) {
+  var el = document.getElementById(id);
+  el.classList.remove("ok", "bad", "wait");
+  if (cls) el.classList.add(cls);
+}
+function addDiff(box, text, cls) {
+  var d = document.createElement("div");
+  d.className = "diff" + (cls ? " " + cls : "");
+  d.textContent = text;
+  box.appendChild(d);
+}
+
+function renderLamps(r) {
+  var t = T(), p = PRESETS[state.pi], host = HOSTS[p.host];
+  var box = document.getElementById("diff-lines");
+  while (box.firstChild) box.removeChild(box.firstChild);
+
+  /* 质量 */
+  var massTxt = "";
+  if (r.empty) { setLamp("lamp-mass", null); massTxt = t.lampEmpty; }
+  else if (r.massOk) { setLamp("lamp-mass", "ok"); massTxt = "OK"; }
+  else {
+    setLamp("lamp-mass", "bad");
+    var parts = [];
+    for (var k in r.mass) {
+      if (Math.abs(r.mass[k]) > 1e-9) parts.push(k + " " + t.diff + " " + sgn(r.mass[k]));
+    }
+    massTxt = parts.join(t.sep);
+    addDiff(box, t.nMass + parts.join(t.sep2) + t.brO + t.right + " − " + t.left + t.brC);
+  }
+  document.getElementById("lv-mass").textContent = massTxt;
+
+  /* 有效电荷 */
+  var chgTxt = "";
+  if (r.empty) { setLamp("lamp-chg", null); chgTxt = t.lampEmpty; }
+  else if (!state.decl) {
+    setLamp("lamp-chg", "wait");
+    chgTxt = t.declPrompt;
+    addDiff(box, t.dDeclNone, "info");
+  } else if (r.declMissing) {
+    setLamp("lamp-chg", "wait");
+    chgTxt = t.decl[state.decl];
+    addDiff(box, t.nDeclMissing + t.decl[state.decl], "info");
+  } else if (r.chgOk) { setLamp("lamp-chg", "ok"); chgTxt = sgn(r.qL) + " = " + sgn(r.qR); }
+  else {
+    setLamp("lamp-chg", "bad");
+    chgTxt = sgn(r.qL) + " ≠ " + sgn(r.qR);
+    addDiff(box, t.nChgL + sgn(r.qL) + t.nChgR + sgn(r.qR) + t.nChgD + sgn(r.qR - r.qL));
+  }
+  document.getElementById("lv-chg").textContent = chgTxt;
+
+  /* 格点比 —— 手机端把格点计数并进这盏灯的差额行 */
+  var rc = host.ratio[0], ra = host.ratio[1];
+  var siteTxt = fmt(r.netCat, 2) + " : " + fmt(r.netAn, 2);
+  if (r.empty) { setLamp("lamp-site", null); siteTxt = t.lampEmpty; }
+  else if (r.siteOk) {
+    setLamp("lamp-site", "ok");
+    addDiff(box, (r.siteZero ? t.dSiteZero : t.dSiteOk) +
+      t.brO + t.netLbl + fmt(r.netCat, 2) + t.nSite2 + fmt(r.netAn, 2) + t.brC, "good");
+  } else {
+    setLamp("lamp-site", "bad");
+    var needAn = r.netCat * ra / rc - r.netAn;
+    var s = t.nSite + fmt(r.netCat, 2) + t.nSite2 + fmt(r.netAn, 2) + t.nSite3 + rc + ":" + ra;
+    if (needAn > 1e-9) s += t.nSiteNeedAn + fmt(needAn, 2);
+    else if (needAn < -1e-9) s += t.nSiteExtraAn + fmt(-needAn, 2);
+    addDiff(box, s);
+  }
+  document.getElementById("lv-site").textContent = siteTxt;
+
+  /* 其他提示 */
+  if (!r.empty && r.noDefect) addDiff(box, t.dNoDefect, "info");
+  if (r.allOk && r.reducible > 1) addDiff(box, t.dReducible + r.reducible + "。", "info");
+}
+
+/* ---------------- 浓度读数 ---------------- */
+function concText() {
+  var p = PRESETS[state.pi], t = T(), y;
+  if (p.concMode === "cacl2") {
+    y = state.dens / 100;
+    return t.concCaCl2 + fmt(100 * y / (1 + y), 2) + " %";
+  }
+  if (p.concMode === "ysz") {
+    y = state.dens / 100;
+    return t.concYSZ1 + fmt(100 * y / (2 + 2 * y), 2) + " %" +
+           t.concYSZ2 + fmt(100 * y / (1 + y), 2) + " %" +
+           t.concYSZ3 + fmt(100 * 2 * y / (1 + y), 2) + " %";
+  }
+  if (p.concMode === "feo") {
+    var lg = state.dens;                       /* lg(p/atm) */
+    var ratio = Math.pow(Math.pow(10, lg) / 0.21, 1 / 6);
+    return t.concFeO + ratio.toExponential(2) + t.concFeO2;
+  }
+  return t.concIntr + fmt(state.dens, 1) + " %";
+}
+function densConfig() {
+  var p = PRESETS[state.pi], t = T(), sl = document.getElementById("slider-dens");
+  var lab = document.getElementById("dens-sym"), val = document.getElementById("val-dens");
+  if (p.concMode === "feo") {
+    sl.min = "-20"; sl.max = "0"; sl.step = "0.5";
+    if (state.dens < -20 || state.dens > 0) state.dens = -0.7;
+    lab.textContent = "lg p";
+    sl.value = String(state.dens);
+    val.textContent = fmt(state.dens, 1) + t.unitLg;
+  } else if (p.concMode === "intr") {
+    sl.min = "0.2"; sl.max = "10"; sl.step = "0.2";
+    if (state.dens < 0.2 || state.dens > 10) state.dens = 2;
+    lab.textContent = "n";
+    sl.value = String(state.dens);
+    val.textContent = fmt(state.dens, 1) + t.unitPct;
+  } else {
+    sl.min = "0.2"; sl.max = "12"; sl.step = "0.2";
+    if (state.dens < 0.2 || state.dens > 12) state.dens = (p.concMode === "ysz") ? 8 : 1;
+    lab.textContent = "y";
+    sl.value = String(state.dens);
+    val.textContent = fmt(state.dens, 1) + t.unitMol;
+  }
+}
+
+/* ---------------- 状态面板 ---------------- */
+function updateStatus(r) {
+  var t = T(), p = PRESETS[state.pi], host = HOSTS[p.host];
+  var stage = document.getElementById("s-stage"), badge = document.getElementById("s-badge");
+  var n = (r.massOk ? 1 : 0) + (r.chgOk && r.declOk ? 1 : 0) + (r.siteOk ? 1 : 0);
+  if (r.empty) { stage.textContent = t.stageEmpty; n = 0; }
+  else if (r.allOk && r.reducible > 1) stage.textContent = t.stageOkRed;
+  else if (r.allOk) stage.textContent = t.stageOk;
+  else stage.textContent = t.stageWork;
+  badge.textContent = n + " / 3";
+  badge.className = "badge " + (r.allOk ? "ok" : (n === 3 ? "warn" : (r.empty ? "" : "bad")));
+
+  document.getElementById("s-host").textContent = host.label;
+  document.getElementById("s-ratio").textContent = host.ratio[0] + " : " + host.ratio[1];
+  document.getElementById("s-netcat").textContent = fmt(r.netCat, 2);
+  document.getElementById("s-netan").textContent = fmt(r.netAn, 2);
+  document.getElementById("s-charge").textContent = sgn(r.qL) + " / " + sgn(r.qR);
+  var mparts = [];
+  for (var k in r.mass) { if (Math.abs(r.mass[k]) > 1e-9) mparts.push(k + " " + sgn(r.mass[k])); }
+  var tsep = T().sep;
+  document.getElementById("s-mass").textContent = mparts.length ? mparts.join(tsep) : (r.empty ? "—" : "0");
+  document.getElementById("s-conc").textContent = concText();
+
+  var desc = document.getElementById("s-desc");
+  while (desc.firstChild) desc.removeChild(desc.firstChild);
+  var b = document.createElement("b"); b.textContent = t.stems[p.id];
+  desc.appendChild(b);
+  desc.appendChild(document.createElement("br"));
+  desc.appendChild(document.createTextNode(t.goal));
+  document.getElementById("s-note").textContent = t.noteAssoc;
+}
+
+/* ---------------- 教材答案 ---------------- */
+function renderAnswer() {
+  var line = document.getElementById("answer-line");
+  var btn = document.getElementById("btn-answer");
+  var t = T(), p = PRESETS[state.pi];
+  btn.textContent = state.showAnswer ? t.btnAnswerOn : t.btnAnswer;
+  btn.classList.toggle("on", state.showAnswer);
+  line.hidden = !state.showAnswer;
+  while (line.firstChild) line.removeChild(line.firstChild);
+  if (!state.showAnswer) return;
+  var i;
+  for (i = 0; i < p.left.length; i++) line.appendChild(symNode(TILES[p.left[i].key], p.left[i].coef));
+  var ar = document.createElement("span");
+  ar.className = "eq-arrow";
+  var ov2 = document.createElement("span"); ov2.className = "over"; ov2.textContent = p.over || " ";
+  var ar2 = document.createElement("span"); ar2.className = "ar"; ar2.textContent = p.arrow;
+  ar.appendChild(ov2); ar.appendChild(ar2);
+  line.appendChild(ar);
+  for (i = 0; i < p.answer.length; i++) {
+    if (i > 0) { var pl = document.createElement("span"); pl.className = "eq-plus"; pl.textContent = "+"; line.appendChild(pl); }
+    line.appendChild(symNode(TILES[p.answer[i][0]], p.answer[i][1]));
+  }
+}
+
+/* ---------------- 点阵视图 ---------------- */
+var geom = { cats: [], ans: [], inters: [], sp: 20, ready: false };
+
+function buildGeom(w, h) {
+  var p = PRESETS[state.pi], host = HOSTS[p.host];
+  geom.cats = []; geom.ans = []; geom.inters = [];
+  var pad = Math.max(28, Math.min(w, h) * 0.10);
+  var S = Math.min(w, h) - 2 * pad;
+  if (S <= 20) { geom.ready = false; return; }
+  var cx = w / 2, cy = h / 2;
+  var i, j, x, y;
+
+  if (host.geom === "rocksalt") {
+    var N = 8;
+    var sp = S / (N - 1);
+    geom.sp = sp;
+    for (i = 0; i < N; i++) {
+      for (j = 0; j < N; j++) {
+        x = cx - S / 2 + i * sp; y = cy - S / 2 + j * sp;
+        if ((i + j) % 2 === 0) geom.cats.push({ x: x, y: y });
+        else geom.ans.push({ x: x, y: y });
+        if (i < N - 1 && j < N - 1) geom.inters.push({ x: x + sp / 2, y: y + sp / 2 });
+      }
+    }
+  } else {
+    /* 萤石 (100) 投影：阴离子简单方格网，阳离子占一半方格中心 → 1:2 */
+    var M = 7;
+    var sp2 = S / (M - 1);
+    geom.sp = sp2;
+    for (i = 0; i < M; i++) {
+      for (j = 0; j < M; j++) {
+        x = cx - S / 2 + i * sp2; y = cy - S / 2 + j * sp2;
+        geom.ans.push({ x: x, y: y });
+        if (i < M - 1 && j < M - 1) {
+          if ((i + j) % 2 === 0) geom.cats.push({ x: x + sp2 / 2, y: y + sp2 / 2 });
+          else geom.inters.push({ x: x + sp2 / 2, y: y + sp2 / 2 });
+        }
+      }
+    }
+  }
+  geom.ready = true;
+  geom.anchor = { x: cx - S * 0.30, y: cy - S * 0.06 };
+  /* 排序结果随锚点一起缓存，避免每帧重排 */
+  geom.catNear = sortByDist(geom.cats, geom.anchor.x, geom.anchor.y, true);
+  geom.catFar  = sortByDist(geom.cats, geom.anchor.x, geom.anchor.y, false);
+  geom.anNear  = sortByDist(geom.ans, geom.anchor.x, geom.anchor.y, true);
+  geom.anFar   = sortByDist(geom.ans, geom.anchor.x, geom.anchor.y, false);
+  geom.iNear   = sortByDist(geom.inters, geom.anchor.x, geom.anchor.y, true);
+}
+
+function sortByDist(list, ax, ay, asc) {
+  var arr = list.slice();
+  arr.sort(function (a, b) {
+    var da = (a.x - ax) * (a.x - ax) + (a.y - ay) * (a.y - ay);
+    var db = (b.x - ax) * (b.x - ax) + (b.y - ay) * (b.y - ay);
+    return asc ? da - db : db - da;
+  });
+  return arr;
+}
+
+/* 由方程右侧生成点阵视图的“动作清单” */
+function buildPlan() {
+  var plan = { dop: [], vac: [], inter: [], carrier: [], news: [] };
+  var dens = densLevel();
+  for (var i = 0; i < state.right.length; i++) {
+    var it = state.right[i], tile = TILES[it.key];
+    var n = Math.max(1, Math.min(4, Math.round(it.coef * dens)));
+    var item = { tile: tile, n: n, key: it.key };
+    if (tile.kind === "vac") plan.vac.push(item);
+    else if (tile.kind === "inter") plan.inter.push(item);
+    else if (tile.kind === "carrier") plan.carrier.push(item);
+    else if (tile.kind === "host") plan.news.push(item);
+    else plan.dop.push(item);
+  }
+  return plan;
+}
+function densLevel() {
+  var p = PRESETS[state.pi];
+  if (p.concMode === "feo") return 1 + 1.0 * (state.dens + 20) / 20;
+  return 0.8 + 1.2 * (state.dens / 12);
+}
+
+function drawKV(g, parts, x, y, size, color, align) {
+  var segs = [], total = 0, i, p, wm;
+  for (i = 0; i < parts.length; i++) {
+    p = parts[i];
+    g.font = "700 " + size.toFixed(1) + "px " + COL.fserif;
+    wm = g.measureText(p.t).width;
+    var seg = { t: p.t, w: wm, sub: null, sup: null, ws: 0 };
+    if (p.sub) { g.font = "700 " + (size * 0.66).toFixed(1) + "px " + COL.fserif; seg.sub = p.sub; seg.ws = Math.max(seg.ws, g.measureText(p.sub).width); }
+    if (p.sup) { g.font = "700 " + (size * 0.72).toFixed(1) + "px " + COL.fserif; seg.sup = p.sup; seg.ws = Math.max(seg.ws, g.measureText(p.sup).width); }
+    seg.total = seg.w + seg.ws + 1;
+    total += seg.total;
+    segs.push(seg);
+  }
+  var sx = x;
+  if (align === "center") sx = x - total / 2;
+  else if (align === "right") sx = x - total;
+  g.fillStyle = color;
+  g.textAlign = "left"; g.textBaseline = "alphabetic";
+  for (i = 0; i < segs.length; i++) {
+    var s = segs[i];
+    g.font = "700 " + size.toFixed(1) + "px " + COL.fserif;
+    g.fillText(s.t, sx, y);
+    if (s.sub) { g.font = "700 " + (size * 0.66).toFixed(1) + "px " + COL.fserif; g.fillText(s.sub, sx + s.w + 0.5, y + size * 0.26); }
+    if (s.sup) { g.font = "700 " + (size * 0.72).toFixed(1) + "px " + COL.fserif; g.fillText(s.sup, sx + s.w + 0.5, y - size * 0.52); }
+    sx += s.total;
+  }
+  return total;
+}
+
+function circle(g, x, y, r, fill, stroke, dash) {
+  g.beginPath();
+  g.setLineDash(dash || []);
+  g.arc(x, y, r, 0, Math.PI * 2);
+  if (fill) { g.fillStyle = fill; g.fill(); }
+  if (stroke) { g.strokeStyle = stroke; g.lineWidth = 2; g.stroke(); }
+  g.setLineDash([]);
+}
+
+function drawFrame(w, h) {
+  var g = ctx, t = T(), p = PRESETS[state.pi], host = HOSTS[p.host];
+  g.clearRect(0, 0, w, h);
+  if (!geom.ready) return;
+
+  var sp = geom.sp, rc = sp * host.rc, ra = sp * host.ra;
+  var plan = buildPlan();
+
+  /* 位置分配：掺杂/新增格点取靠近锚点者，空位取最远者 —— 视觉上强制“空间分离” */
+  var ax = geom.anchor.x, ay = geom.anchor.y;
+  var catNear = geom.catNear, catFar = geom.catFar, anNear = geom.anNear, anFar = geom.anFar;
+  var used = {};
+  function take(list) {
+    for (var i = 0; i < list.length; i++) {
+      var id = Math.round(list[i].x) + "," + Math.round(list[i].y);
+      if (!used[id]) { used[id] = true; return list[i]; }
+    }
+    return list[0];
+  }
+  var hasDop = plan.dop.length > 0 || plan.news.length > 0;
+  var marks = [];   /* {x,y,type,tile} */
+  var i, j, it, pos;
+
+  for (i = 0; i < plan.dop.length; i++) {
+    it = plan.dop[i];
+    for (j = 0; j < it.n; j++) {
+      pos = take(it.tile.site === "cat" ? catNear : anNear);
+      marks.push({ x: pos.x, y: pos.y, type: "dop", tile: it.tile, r: it.tile.site === "cat" ? rc * 1.12 : ra * 1.05 });
+    }
+  }
+  for (i = 0; i < plan.news.length; i++) {
+    it = plan.news[i];
+    for (j = 0; j < Math.min(it.n, 3); j++) {
+      pos = take(it.tile.site === "cat" ? catNear : anNear);
+      marks.push({ x: pos.x, y: pos.y, type: "new", tile: it.tile, r: it.tile.site === "cat" ? rc : ra });
+    }
+  }
+  for (i = 0; i < plan.vac.length; i++) {
+    it = plan.vac[i];
+    var far = it.tile.site === "cat" ? catFar : anFar;
+    var near = it.tile.site === "cat" ? catNear : anNear;
+    var src = hasDop ? far : (i === 0 ? near : far);
+    for (j = 0; j < it.n; j++) {
+      pos = take(src);
+      marks.push({ x: pos.x, y: pos.y, type: "vac", tile: it.tile, r: it.tile.site === "cat" ? rc : ra });
+    }
+  }
+  for (i = 0; i < plan.inter.length; i++) {
+    it = plan.inter[i];
+    var ilist = geom.iNear || [];
+    for (j = 0; j < it.n && ilist.length; j++) {
+      pos = ilist[Math.min(j * 3 + 1, ilist.length - 1)];
+      marks.push({ x: pos.x, y: pos.y, type: "inter", tile: it.tile, r: rc * 0.72 });
+    }
+  }
+
+  var hidden = {};
+  for (i = 0; i < marks.length; i++) hidden[Math.round(marks[i].x) + "," + Math.round(marks[i].y)] = marks[i].type;
+
+  /* 1) 底层：理想点阵 */
+  var labelOK = state.showLabel && sp > 34;
+  function drawIon(pt, isCat) {
+    var key = Math.round(pt.x) + "," + Math.round(pt.y);
+    if (hidden[key] === "dop" || hidden[key] === "vac") return;
+    var r = isCat ? rc : ra;
+    var col = isCat ? COL.cat : COL.an;
+    circle(g, pt.x, pt.y, r, col + "", null);
+    g.globalAlpha = 0.22;
+    circle(g, pt.x, pt.y, r * 1.0, null, COL.text);
+    g.globalAlpha = 1;
+    if (labelOK) {
+      g.fillStyle = COL.text;
+      g.globalAlpha = 0.85;
+      g.font = "700 " + Math.max(10, r * 0.85).toFixed(0) + "px " + COL.fui;
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(isCat ? host.cat : host.an, pt.x, pt.y);
+      g.globalAlpha = 1;
+    }
+  }
+  for (i = 0; i < geom.ans.length; i++) drawIon(geom.ans[i], false);
+  for (i = 0; i < geom.cats.length; i++) drawIon(geom.cats[i], true);
+
+  /* 2) 补偿弧线（先画，压在标记之下） */
+  var A = null, B = null, arcLabel = "";
+  var dopMark = null, newMark = null, vacMarks = [];
+  for (i = 0; i < marks.length; i++) {
+    if (marks[i].type === "dop" && !dopMark) dopMark = marks[i];
+    if (marks[i].type === "new" && !newMark) newMark = marks[i];
+    if (marks[i].type === "vac") vacMarks.push(marks[i]);
+  }
+  if (dopMark && vacMarks.length) { A = dopMark; B = vacMarks[0]; arcLabel = t.arcDop; }
+  else if (newMark && vacMarks.length) { A = newMark; B = vacMarks[0]; arcLabel = t.arcNew; }
+  else if (vacMarks.length >= 2) { A = vacMarks[0]; B = vacMarks[1]; arcLabel = t.arcPair; }
+
+  if (state.showArc && A && B) {
+    var mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+    var dx = B.x - A.x, dy = B.y - A.y, len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var bow = Math.min(len * 0.28, sp * 1.5);
+    var cxp = mx - dy / len * bow, cyp = my + dx / len * bow;
+    g.save();
+    g.strokeStyle = (lastEval && lastEval.allOk) ? COL.ok : COL["new"];
+    g.lineWidth = (lastEval && lastEval.allOk) ? 3 : 2;
+    g.globalAlpha = 0.9;
+    g.setLineDash([7, 6]);
+    g.lineDashOffset = -animT * 26;
+    g.beginPath();
+    g.moveTo(A.x, A.y);
+    g.quadraticCurveTo(cxp, cyp, B.x, B.y);
+    g.stroke();
+    g.setLineDash([]);
+    g.restore();
+    /* 弧线标签 */
+    var lx = 0.25 * A.x + 0.5 * cxp + 0.25 * B.x, ly = 0.25 * A.y + 0.5 * cyp + 0.25 * B.y;
+    g.font = "600 14px " + COL.fui;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    var tw = g.measureText(arcLabel).width + 12;
+    g.fillStyle = COL.panel;
+    g.globalAlpha = 0.92;
+    g.beginPath();
+    if (g.roundRect) { g.roundRect(lx - tw / 2, ly - 9, tw, 18, 5); } else { g.rect(lx - tw / 2, ly - 9, tw, 18); }
+    g.fill();
+    g.globalAlpha = 1;
+    g.strokeStyle = COL.border; g.lineWidth = 1; g.stroke();
+    g.fillStyle = (lastEval && lastEval.allOk) ? COL.ok : COL["new"];
+    g.fillText(arcLabel, lx, ly);
+  }
+
+  /* 3) 标记层 */
+  var pulse = 0.5 + 0.5 * Math.sin(animT * 2.4);
+  for (i = 0; i < marks.length; i++) {
+    var m = marks[i];
+    if (m.type === "dop") {
+      circle(g, m.x, m.y, m.r, COL.dop, null);
+      g.globalAlpha = 0.35 + 0.35 * pulse;
+      circle(g, m.x, m.y, m.r + 4, null, COL.dop);
+      g.globalAlpha = 1;
+    } else if (m.type === "new") {
+      circle(g, m.x, m.y, m.r, m.tile.site === "cat" ? COL.cat : COL.an, null);
+      g.globalAlpha = 0.5 + 0.4 * pulse;
+      circle(g, m.x, m.y, m.r + 4, null, COL["new"]);
+      g.globalAlpha = 1;
+    } else if (m.type === "vac") {
+      g.globalAlpha = 0.55 + 0.35 * pulse;
+      circle(g, m.x, m.y, m.r, null, COL.vac, [5, 4]);
+      g.globalAlpha = 1;
+      g.strokeStyle = COL.vac; g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(m.x - m.r * 0.45, m.y - m.r * 0.45); g.lineTo(m.x + m.r * 0.45, m.y + m.r * 0.45);
+      g.moveTo(m.x + m.r * 0.45, m.y - m.r * 0.45); g.lineTo(m.x - m.r * 0.45, m.y + m.r * 0.45);
+      g.stroke();
+    } else if (m.type === "inter") {
+      circle(g, m.x, m.y, m.r, COL.int, null);
+      g.globalAlpha = 0.4;
+      circle(g, m.x, m.y, m.r + 3, null, COL.int);
+      g.globalAlpha = 1;
+    }
+    if (state.showLabel) {
+      var col = m.type === "dop" ? COL.dop : m.type === "vac" ? COL.vac : m.type === "inter" ? COL.int : COL["new"];
+      drawKV(g, m.tile.parts, m.x, m.y - m.r - 6, Math.max(11, Math.min(15, sp * 0.30)), col, "center");
+    }
+  }
+
+  /* 4) 载流子（离域，示意） */
+  if (state.showCarrier && plan.carrier.length) {
+    var cnum = 0;
+    for (i = 0; i < plan.carrier.length; i++) {
+      it = plan.carrier[i];
+      for (j = 0; j < it.n; j++) {
+        var ph = animT * 0.7 + (cnum * 1.7);
+        var px = geom.anchor.x + Math.cos(ph) * sp * 2.1 + sp * 2.4;
+        var py = geom.anchor.y + Math.sin(ph * 1.31) * sp * 1.7 + sp * 1.2;
+        g.globalAlpha = 0.85;
+        circle(g, px, py, Math.max(4, rc * 0.42), COL.car, null);
+        g.globalAlpha = 0.30 + 0.3 * pulse;
+        circle(g, px, py, Math.max(8, rc * 0.85), null, COL.car);
+        g.globalAlpha = 1;
+        drawKV(g, it.tile.parts, px, py - rc * 0.9 - 4, 12, COL.car, "center");
+        cnum++;
+      }
+    }
+    g.fillStyle = COL.car;
+    g.globalAlpha = 0.85;
+    g.font = "600 10.5px " + COL.fui;
+    g.textAlign = "right"; g.textBaseline = "bottom";
+    g.fillText(t.carrierNote, w - 10, h - 24);
+    g.globalAlpha = 1;
+  }
+
+  /* 5) 画布脚注：只留主晶格与格点比标注；「示意图 · 高温稀掺杂的统计图像」一句放在「说明与公式」抽屉里 */
+  g.fillStyle = COL.muted;
+  g.font = "600 10.5px " + COL.fui;
+  g.textBaseline = "bottom";
+  g.textAlign = "right";
+  g.fillText(host.label + "   " + host.ratio[0] + " : " + host.ratio[1], w - 10, h - 8);
+}
+
+/* ---------------- 画布尺寸 ---------------- */
+function handleResize() {
+  var wrap = document.getElementById("graph-wrapper");
+  if (!wrap) return;
+  var w = wrap.clientWidth, h = wrap.clientHeight;
+  if (w === 0 || h === 0) return;
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.scale(dpr, dpr);
+  canvas._cw = w; canvas._ch = h;
+  buildGeom(w, h);
+}
+
+function renderLoop(ts) {
+  if (!isFinite(ts)) ts = lastTs + 16;
+  var dt = lastTs ? (ts - lastTs) / 1000 : 0;
+  lastTs = ts;
+  animT += Math.max(0, Math.min(dt, 0.05));
+  try {
+    drawFrame(canvas._cw || 300, canvas._ch || 200);
+  } catch (e) {
+    drawErrCount++;
+    if (drawErrCount <= 3) console.error("[kroger_vink_builder] 渲染异常:", e);
+    if (drawErrCount === 1) {
+      ctx.fillStyle = "#ef4444";
+      ctx.font = "13px monospace";
+      ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText("渲染异常: " + (e.message || e), 16, 16);
+    }
+  }
+  requestAnimationFrame(renderLoop);
+}
+
+/* ---------------- 总刷新 ---------------- */
+var wasOk = false;
+function refreshAll() {
+  var r = evaluate();
+  renderEq();
+  renderEditor();
+  renderLamps(r);
+  updateStatus(r);
+  var emptyRight = state.right.length === 0;
+  var dens = document.getElementById("slider-dens"), hint = document.getElementById("dens-hint");
+  if (dens) dens.disabled = emptyRight;
+  if (hint) { hint.hidden = !emptyRight; hint.textContent = emptyRight ? T().densHint : ""; }
+  if (r.allOk && !wasOk) MSE3D.vibrate([12, 40, 12]);
+  wasOk = r.allOk;
+}
+
+/* ---------------- 下拉框 ---------------- */
+function fillSelects() {
+  var t = T();
+  var ps = document.getElementById("preset-select");
+  while (ps.firstChild) ps.removeChild(ps.firstChild);
+  for (var i = 0; i < PRESETS.length; i++) {
+    var o = document.createElement("option");
+    o.value = String(i);
+    o.textContent = t.presets[PRESETS[i].id];
+    ps.appendChild(o);
+  }
+  ps.value = String(state.pi);
+
+  var ds = document.getElementById("decl-select");
+  while (ds.firstChild) ds.removeChild(ds.firstChild);
+  var o0 = document.createElement("option");
+  o0.value = ""; o0.textContent = t.declPrompt;
+  ds.appendChild(o0);
+  for (var j = 0; j < DECLS.length; j++) {
+    var o2 = document.createElement("option");
+    o2.value = DECLS[j];
+    o2.textContent = t.decl[DECLS[j]];
+    ds.appendChild(o2);
+  }
+  ds.value = state.decl;
+}
+
+function loadPreset(idx) {
+  state.pi = idx;
+  state.right = [];
+  state.sel = -1;
+  state.decl = "";
+  state.showAnswer = false;
+  wasOk = false;
+  var p = PRESETS[idx];
+  state.dens = (p.concMode === "feo") ? -0.7 : (p.concMode === "ysz") ? 8 : (p.concMode === "intr") ? 2 : 1;
+  densConfig();
+  fillSelects();
+  renderLib();
+  renderAnswer();
+  handleResize();
+  refreshAll();
+}
+
+/* ---------------- 翻译刷新 ---------------- */
+function updateTranslations() {
+  var t = T();
+  var nodes = document.querySelectorAll("[data-i18n]");
+  for (var i = 0; i < nodes.length; i++) {
+    var k = nodes[i].getAttribute("data-i18n");
+    if (t[k] != null) nodes[i].textContent = t[k];
+  }
+  /* loading 元素加载完就被删掉了：不判空会抛错，后面的下拉框、瓷砖库、读数全都停在中文 */
+  var ld = document.getElementById("loading");
+  if (ld) ld.textContent = t.loading;
+  fillSelects();
+  densConfig();
+  renderLib();
+  renderAnswer();
+  refreshAll();
+}
+
+/* ---------------- 事件 ---------------- */
+function bindEvents() {
+  document.getElementById("preset-select").addEventListener("change", function () {
+    loadPreset(parseInt(this.value, 10) || 0);
+  });
+  document.getElementById("decl-select").addEventListener("change", function () {
+    state.decl = this.value;
+    MSE3D.vibrate(8);
+    refreshAll();
+  });
+  document.getElementById("btn-clear").addEventListener("click", function () {
+    state.right = []; state.sel = -1; wasOk = false;
+    MSE3D.vibrate(10);
+    refreshAll();
+  });
+  document.getElementById("btn-answer").addEventListener("click", function () {
+    state.showAnswer = !state.showAnswer;
+    MSE3D.vibrate(8);
+    renderAnswer();
+  });
+  document.getElementById("ed-minus").addEventListener("click", function () {
+    if (state.sel < 0) return;
+    var it = state.right[state.sel];
+    if (it.coef > 1) { it.coef--; }
+    else { state.right.splice(state.sel, 1); state.sel = -1; }
+    MSE3D.vibrate(8);
+    refreshAll();
+  });
+  document.getElementById("ed-plus").addEventListener("click", function () {
+    if (state.sel < 0) return;
+    if (state.right[state.sel].coef < 9) state.right[state.sel].coef++;
+    MSE3D.vibrate(8);
+    refreshAll();
+  });
+  document.getElementById("ed-del").addEventListener("click", function () {
+    if (state.sel < 0) return;
+    state.right.splice(state.sel, 1);
+    state.sel = -1;
+    MSE3D.vibrate(10);
+    refreshAll();
+  });
+  document.getElementById("slider-dens").addEventListener("input", function () {
+    state.dens = parseFloat(this.value);
+    densConfig();
+    refreshAll();
+  });
+  function chip(id, key) {
+    document.getElementById(id).addEventListener("click", function () {
+      state[key] = !state[key];
+      this.classList.toggle("active", state[key]);
+      MSE3D.vibrate(8);
+    });
+  }
+  chip("chip-arc", "showArc");
+  chip("chip-label", "showLabel");
+  chip("chip-carrier", "showCarrier");
+
+  window.addEventListener("resize", handleResize);
+  try { new ResizeObserver(handleResize).observe(document.getElementById("graph-wrapper")); } catch (e) {}
+}
+
+/* ---------------- 回调注册 ---------------- */
+MSE3D.onLangChange = function () {
+  try { updateTranslations(); } catch (e) { console.error("[kroger_vink_builder] 语言切换失败:", e); }
+};
+MSE3D.onThemeChange = function () {
+  try {
+    refreshColors();
+    var panel = document.getElementById("status-panel");
+    if (panel) {
+      var tc = "var(--theme-color)";
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = tc; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = tc; panel.style.borderLeftColor = "var(--panel-border)"; }
+    }
+  } catch (e) { console.error("[kroger_vink_builder] 主题切换失败:", e); }
+};
+
+/* ---------------- 启动 ---------------- */
+try {
+  canvas = document.getElementById("render-canvas");
+  ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("浏览器不支持 Canvas 2D 上下文");
+  refreshColors();
+  bindEvents();
+  loadPreset(0);
+  handleResize();
+  window.dispatchEvent(new Event("resize"));
+  requestAnimationFrame(renderLoop);
+  setTimeout(function () {
+    var loading = document.getElementById("loading");
+    if (loading) { loading.style.opacity = "0"; setTimeout(function () { if (loading.parentNode) loading.remove(); }, 600); }
+  }, 300);
+} catch (initErr) {
+  var loadingEl = document.getElementById("loading");
+  if (loadingEl) {
+    while (loadingEl.firstChild) loadingEl.removeChild(loadingEl.firstChild);
+    var box = document.createElement("div");
+    box.style.cssText = "text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;";
+    var b1 = document.createElement("b"); b1.textContent = "💥 启动失败: ";
+    box.appendChild(b1);
+    box.appendChild(document.createTextNode(String(initErr && initErr.message ? initErr.message : initErr)));
+    box.appendChild(document.createElement("br"));
+    box.appendChild(document.createElement("br"));
+    var b2 = document.createElement("b"); b2.textContent = "📝 堆栈:";
+    box.appendChild(b2);
+    var pre = document.createElement("pre");
+    pre.style.cssText = "white-space:pre-wrap;color:#a0aab5;font-size:12px;";
+    pre.textContent = (initErr && initErr.stack) ? initErr.stack : "无堆栈";
+    box.appendChild(pre);
+    loadingEl.appendChild(box);
+  }
+  console.error("[kroger_vink_builder] 启动失败:", initErr);
+}
+</script>
+</body>
+</html>

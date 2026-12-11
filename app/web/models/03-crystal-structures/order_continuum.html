@@ -1,0 +1,1533 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+<style>/* ========================================================
+       单晶·多晶·非晶 · 模型专属样式（纯 Canvas 2D，无 three.js）
+       --------------------------------------------------------
+       对应教材：第 1 章 1.2.2 基于微观结构的分类
+                 第 4 章 §4.8.1 非晶态（g(r) = ρ(r)/ρ₀）
+       语义色映射：
+         晶粒取向   → 连续色相环（HSL，随主题调明度）
+         非晶原子   → --c-amor
+         晶界       → --c-gb
+         取样圈     → --c-ring
+         g(r) 曲线  → --c-gr
+       ======================================================== */
+    :root {
+      --c-amor: #f59e0b;
+      --c-gb:   #ef4444;
+      --c-ring: #22d3ee;
+      --c-gr:   #22d3ee;
+      --theme-color: var(--c-ring);
+    }
+.light-theme {
+      --c-amor: #b45309;
+      --c-gb:   #dc2626;
+      --c-ring: #0e7490;
+      --c-gr:   #0e7490;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      /* 状态面板行留 150px 下限：「更多参数」展开后控件区在自己的滚动条里滚，不会把状态面板挤没 */
+      grid-template-rows: min-content minmax(150px, 1fr) minmax(0, auto);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.stage-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--text-main); }
+.badge { padding: 3px 9px; border-radius: var(--radius-sm); font-size: 12.5px; font-weight: 800; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.32); color: var(--text-main); }
+/* 徽标变体不能叫 .hint：会与打磨层的说明块选择器撞名，整个徽标被搬进抽屉 */
+    .badge.ok { background: var(--accent-soft); border-color: var(--accent); color: var(--text-main); }
+.badge.warn { background: rgba(245,158,11,0.16); border-color: rgba(245,158,11,0.5); color: var(--text-main); }
+.goal { font-size: 12px; line-height: 1.55; color: var(--text-sub); border-left: 3px solid var(--accent); padding: 6px 0 6px 9px; background: var(--accent-soft); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.goal b { color: var(--text-main); }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; font-size: 12.5px; color: var(--text-sub); line-height: 1.5; }
+.readout .k { font-weight: 700; white-space: nowrap; }
+.readout .v { font-family: var(--font-mono); font-weight: 700; color: var(--text-main); word-break: break-word; }
+.readout .v.dash { color: var(--text-muted); font-family: var(--font-ui); font-weight: 600; }
+.ro-sep { grid-column: 1 / -1; height: 1px; background: var(--panel-border); margin: 3px 0; }
+/* 抽屉里的次要读数块与上面的标注整句拉开一点 */
+    .readout.mp-fold { margin-top: 8px; }
+.note { font-size: 12.5px; color: var(--text-muted); line-height: 1.5; margin-top: 2px; }
+.note b { color: var(--text-sub); }
+.legend-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 3px; padding-top: 8px; border-top: 1px dashed var(--panel-border); }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cursor: crosshair; touch-action: none; }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 7px; flex-shrink: 0; }
+/* display:flex 会盖过 hidden 属性，这里显式补回隐藏 */
+    .ctrl-section[hidden] { display: none; }
+.tag { font-size: 12px; font-weight: 800; padding: 1px 5px; border-radius: 4px; background: rgba(245,158,11,0.18); border: 1px solid rgba(245,158,11,0.45); color: var(--text-main); }
+/* 工艺档位读数并进冷却速率标题行右侧，省掉单独一行 */
+    .rate-tag { font-size: 12.5px; color: var(--text-sub); font-weight: 700; margin-left: auto; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+/* 手机上先给画面与控件，读数与说明排在后面 */
+      #app-layout > * { flex: 0 0 auto; }
+.stage-name { font-size: 17px; }
+.goal { font-size: 12.5px; }
+.readout { font-size: 12.5px; }
+.note { font-size: 12px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">原子重排中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">单晶 · 多晶 · 非晶</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+      <div class="stage-row">
+        <span class="stage-name" id="s-stage">多晶</span>
+        <span class="badge ok" id="s-badge">长程有序 · 分区</span>
+      </div>
+      
+      <div class="readout">
+        <span class="k" id="k-n">晶粒数 N</span><span class="v" id="s-n">8</span>
+        <span class="k" id="k-pos">取样圈位置</span><span class="v" id="s-pos">—</span>
+        <span class="k" id="k-lr">远程起伏 \(\Delta g\)(4–6a)</span><span class="v" id="s-lr">—</span>
+      </div>
+      <div class="legend-row">
+        <div class="legend-item"><div class="dot ori"></div><span id="t-legOri">晶粒（按取向着色）</span></div>
+        <div class="legend-item"><div class="dot amor"></div><span id="t-legAmor">非晶原子</span></div>
+        <div class="legend-item"><div class="dot gb"></div><span id="t-legGb">晶界</span></div>
+        <div class="legend-item"><div class="dot ring"></div><span id="t-legRing">取样圈</span></div>
+      </div>
+      
+      <div class="goal" id="s-goal"></div>
+      <div class="note mp-fold" id="s-ann"></div>
+      <div class="readout mp-fold">
+        <span class="k" id="k-rate">冷却速率</span><span class="v" id="s-rate">—</span>
+        <span class="k" id="k-d">平均晶粒尺寸 d̄</span><span class="v" id="s-d">—</span>
+        <span class="k" id="k-dnm">d̄ 换算成 nm</span><span class="v dash" id="s-dnm">—</span>
+        <span class="k" id="k-fc">结晶分数 f</span><span class="v" id="s-fc">1.00</span>
+        <span class="k" id="k-nat">原子总数</span><span class="v" id="s-nat">—</span>
+        <div class="ro-sep"></div>
+        <span class="k" id="k-nin">圈内原子数</span><span class="v" id="s-nin">—</span>
+        <span class="k" id="k-mis">两晶粒取向差</span><span class="v" id="s-mis">—</span>
+        <span class="k" id="k-r1">g 第一峰位</span><span class="v" id="s-r1">—</span>
+        <span class="k" id="k-cn">第一配位数</span><span class="v" id="s-cn">—</span>
+      </div>
+      <div class="note" id="s-note"></div>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="render-canvas"></canvas>
+    </div>
+
+    
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-section">
+        <div class="ctrl-label"><span id="l-rate">冷却速率</span><span class="tag" id="tag-rate">示意</span><span class="rate-tag" id="s-ratetag">工艺档位：油淬量级（示意）</span></div>
+        <div class="slider-item">
+          <span class="lab">Ṙ</span>
+          <input type="range" id="slider-rate" min="0" max="80" step="1" value="40" aria-label="cooling rate">
+          <span class="val-display" id="val-rate">4.0</span>
+        </div>
+      </div>
+      <div class="ctrl-section sec-view">
+        <div class="ctrl-label" id="l-view">视图</div>
+        <div class="chip-row">
+          <div class="chip" id="chip-view-atom" onclick="setView('atom')"><span id="c-atom">原子</span></div>
+          <div class="chip active" id="chip-view-ori" onclick="setView('ori')"><span id="c-ori">取向</span></div>
+          <div class="chip" id="chip-view-gb" onclick="setView('gb')"><span id="c-gb">晶界</span></div>
+        </div>
+      </div>
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-sub">副面板</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-tab-gr" onclick="setTab('gr')"><span id="c-tabgr">g(r)</span></div>
+          <div class="chip" id="chip-tab-diff" onclick="setTab('diff')"><span id="c-tabdiff">衍射屏</span></div>
+        </div>
+      </div>
+      <div class="ctrl-section mp-adv" id="sec-aperture" hidden>
+        <div class="ctrl-label" id="l-ap">衍射孔径</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-ap-ring" onclick="setAperture('ring')"><span id="c-apring">取样圈孔径</span></div>
+          <div class="chip" id="chip-ap-full" onclick="setAperture('full')"><span id="c-apfull">全场大孔径</span></div>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-preset">把取样圈送到</div>
+        <div class="chip-row">
+          <div class="chip preset" id="preset-in" onclick="applyPreset('in')"><span id="p-in">晶粒内</span></div>
+          <div class="chip preset" id="preset-gb" onclick="applyPreset('gb')"><span id="p-gb">晶界上</span></div>
+          <div class="chip preset" id="preset-am" onclick="applyPreset('am')"><span id="p-am">非晶区</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    /* ==========================================================
+       多语言字典
+       ========================================================== */
+    var LANG = {
+      zh: {
+        loading: "原子重排中...",
+        title: "单晶 · 多晶 · 非晶",status: "当前状态",
+        goal: "比较取样圈内的 g(r) 与衍射：多晶保留晶粒内周期，非晶保留短程关联。冷速仅为构型示意参数。",
+        kRate: "冷却速率", kN: "晶粒数 N", kD: "平均晶粒尺寸 d̄", kDnm: "d̄ 换算成 nm",
+        kFc: "结晶分数 f", kNat: "原子总数", kPos: "取样圈位置", kNin: "圈内原子数",
+        kMis: "两晶粒取向差", kR1: "g(r) 第一峰位", kCN: "第一配位数", kLR: "远程起伏 Δg(4–6a)",
+        legOri: "晶粒（按取向着色）", legAmor: "非晶原子", legGb: "晶界", legRing: "取样圈",
+        lRate: "冷却速率", lView: "视图", lSub: "副面板", lAp: "衍射孔径", lPreset: "把取样圈送到",
+        cAtom: "原子", cOri: "取向", cGb: "晶界",
+        cTabGr: "g(r)", cTabDiff: "衍射屏",
+        cApRing: "取样圈孔径", cApFull: "全场大孔径",
+        pIn: "晶粒内", pGb: "晶界上", pAm: "非晶区",
+        tagShiyi: "示意",
+        stSingle: "单晶", stPoly: "多晶", stMix: "纳米晶 + 非晶基体", stAmor: "非晶",
+        bdSingle: "一个取向贯穿全场", bdPoly: "长程有序 · 分区", bdMix: "晶化未完成", bdAmor: "只剩短程有序",
+        posIn: "晶粒内部", posGb: "骑在晶界上", posAm: "非晶区", posMix: "晶／非晶交界",
+        rateTags: ["随炉冷（示意）", "空冷（示意）", "油淬（示意）", "水淬（示意）", "快淬（示意）", "甩带急冷（示意）"],
+        rateUnit: "（无量纲 · 示意）",
+        noGrain: "无晶粒",
+        needTwo: "圈内只有一个取向",
+        noteBase: "二维几何构型来自 Voronoi 分区与随机密堆；未求形核或生长动力学。长度单位 a；冷速无量纲。各构型保持相同原子数与显示粒径，另加入约 0.035a 的位移扰动。",
+        noteGr: "g(r) 是按二维环面积归一化的径向双体统计。接近 1 表示该距离的径向平均关联接近基准，不能排除角向或高阶关联。",
+        noteDiff: "衍射按取样孔径内的原子位置求和；取向分布和相关长度共同影响斑点、环与漫散背景。",
+        annIn: "当前距离区间可见重复配位峰",
+        annGb: "跨晶界取样：界面附近的位置关联改变",
+        annAm: "只剩第一、第二配位壳，之后就平了（→1）—— 只有短程有序",
+        annFine: "晶粒本身只有几个原子宽，长程峰也跟着弱了（有限尺寸效应）",
+        annDiffSpot: "斑点阵列：孔径内基本只有一个取向",
+        annDiffRing: "断续的斑点串成的环：孔径内只有几十个晶粒，不是教科书上那种光滑圆环",
+        annDiffHalo: "一圈漫散的晕：没有长程周期性可供衍射",
+        annDiffMix: "漫散晕上叠着几点亮斑：非晶基体里弥散着纳米晶",
+        annBroad: "孔径小，斑点因有限尺寸而展宽",
+        // 画布上只写结论短语；上面的整句进「说明与公式」抽屉（s-ann）
+        annInS: "长程有序", annGbS: "两个取向叠加", annAmS: "只有短程有序", annFineS: "有限尺寸效应",
+        annDiffSpotS: "斑点阵列", annDiffRingS: "斑点串成的环", annDiffHaloS: "漫散晕",
+        annDiffMixS: "漫散晕 + 几点亮斑", annBroadS: "斑点展宽",
+        grTitle: "径向分布函数 g(r)",
+        diffTitle: "衍射屏（示意）",
+        axR: "r / a",
+        axG: "g(r)",
+        refLine: "g = 1（径向基准）",
+        farBand: "4–6a 区间",
+        realTitle: "实空间",
+        apRingLbl: "取样圈孔径",
+        apFullLbl: "全场大孔径",
+        hintDrag: "拖动取样圈",
+        noGb: "单晶：没有晶界",
+        jumpRate: "（已把冷速调到该状态）"
+      },
+      en: {
+        loading: "Rearranging atoms...",
+        title: "Single Crystal · Polycrystal · Glass",status: "Current State",
+        goal: "Compare local g(r) and diffraction: polycrystals retain periodic order within grains; amorphous regions retain short-range correlations. Cooling rate is a schematic configuration parameter.",
+        kRate: "Cooling rate", kN: "Grains N", kD: "Mean grain size d̄", kDnm: "d̄ in nm",
+        kFc: "Crystalline fraction f", kNat: "Atoms total", kPos: "Circle sits", kNin: "Atoms in circle",
+        kMis: "Misorientation", kR1: "1st peak of g(r)", kCN: "1st-shell coordination", kLR: "Far-range ripple Δg(4–6a)",
+        legOri: "Grains (orientation colour)", legAmor: "Amorphous atoms", legGb: "Grain boundary", legRing: "Sampling circle",
+        lRate: "Cooling rate", lView: "View", lSub: "Side panel", lAp: "Diffraction aperture", lPreset: "Send the circle to",
+        cAtom: "Atoms", cOri: "Orientation", cGb: "Boundaries",
+        cTabGr: "g(r)", cTabDiff: "Diffraction",
+        cApRing: "Circle aperture", cApFull: "Wide-field aperture",
+        pIn: "Inside a grain", pGb: "On a boundary", pAm: "In the glass",
+        tagShiyi: "schematic",
+        stSingle: "Single crystal", stPoly: "Polycrystal", stMix: "Nanocrystals in glass", stAmor: "Amorphous",
+        bdSingle: "one orientation everywhere", bdPoly: "long-range order, in patches", bdMix: "crystallisation incomplete", bdAmor: "short-range order only",
+        posIn: "inside a grain", posGb: "across a boundary", posAm: "in the glass", posMix: "crystal/glass edge",
+        rateTags: ["furnace cool (schematic)", "air cool (schematic)", "oil quench (schematic)", "water quench (schematic)", "fast quench (schematic)", "melt spinning (schematic)"],
+        rateUnit: " (dimensionless, schematic)",
+        noGrain: "no grains",
+        needTwo: "only one orientation inside",
+        noteBase: "Configurations use 2D Voronoi partitions and random dense packing, without nucleation or growth dynamics. Lengths are in a; cooling rate is dimensionless. Atom count and display radius are fixed, with displacement noise of about 0.035a.",
+        noteGr: "g(r) is a radial pair statistic normalized by 2D annular area. Values near 1 approach the radial baseline; angular or higher-order correlations may remain.",
+        noteDiff: "Diffraction sums over atoms inside the aperture; orientation distributions and correlation lengths jointly affect spots, rings and diffuse intensity.",
+        annIn: "Repeated coordination peaks within the displayed distance range",
+        annGb: "Sampling across a boundary changes local positional correlations",
+        annAm: "only the 1st and 2nd shells, then flat (&rarr;1) — short-range order only",
+        annFine: "the grain itself is only a few atoms wide, so far peaks weaken too (finite-size effect)",
+        annDiffSpot: "array of spots: essentially one orientation inside the aperture",
+        annDiffRing: "a ring strung from discrete spots: only a few dozen grains fit the aperture, so it is not the smooth ideal ring",
+        annDiffHalo: "a diffuse halo: no long-range periodicity left to diffract",
+        annDiffMix: "a few sharp spots on a diffuse halo: nanocrystals dispersed in glass",
+        annBroad: "small aperture, so spots are broadened by finite size",
+        annInS: "long-range order", annGbS: "two orientations superposed", annAmS: "short-range order only", annFineS: "finite-size effect",
+        annDiffSpotS: "array of spots", annDiffRingS: "ring of discrete spots", annDiffHaloS: "diffuse halo",
+        annDiffMixS: "halo + a few sharp spots", annBroadS: "spots broadened",
+        grTitle: "Radial distribution function g(r)",
+        diffTitle: "Diffraction screen (schematic)",
+        axR: "r / a",
+        axG: "g(r)",
+        refLine: "g = 1 (radial baseline)",
+        farBand: "4–6a interval",
+        realTitle: "Real space",
+        apRingLbl: "circle aperture",
+        apFullLbl: "wide-field aperture",
+        hintDrag: "drag the circle",
+        noGb: "single crystal: no grain boundaries",
+        jumpRate: " (cooling rate moved there for you)"
+      }
+    };
+    function T() { return LANG[MSE3D.lang] || LANG.zh; }
+
+    /* ==========================================================
+       随机数（固定种子，构型可复现）
+       ========================================================== */
+    function mulberry32(a) {
+      return function () {
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        var t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+    function gauss(rnd) {
+      var u = 1 - rnd(), v = rnd();
+      return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    }
+
+    /* ==========================================================
+       模型常量（长度单位：最近邻原子间距 a = 1）
+       ========================================================== */
+    var LBOX = 34;            // 方形视场边长，单位 a
+    var NMAX = 64;            // 最多晶粒数
+    var R_RING = 4.5;         // 取样圈半径，单位 a
+    var R_FULL = 14;          // 全场大孔径半径，单位 a
+    var RMAX_GR = 6.0;        // g(r) 统计半径上限
+    var NBIN = 80;            // g(r) 分箱数
+    var MINSEP = 0.78;        // 生成时的最小允许间距
+    var D0_RELAX = 0.95;      // 松弛软球直径
+    var SIG_TH = 0.035;       // 瞬时热位移（示意）
+    var U1 = 0.68, U2 = 0.94; // 结晶分数由 1 平滑降到 0 的区间
+
+    /* 籽点序列：嵌套生成，冷速升高时只增加新籽点，老晶粒继续细分 */
+    var seeds = [], gtheta = [], gvthr = [];
+    (function genSeeds() {
+      var rnd = mulberry32(20260906);
+      var mg = 1.8;
+      for (var i = 0; i < NMAX; i++) {
+        var best = null, bestD = -1, tries = (i === 0) ? 1 : 16;
+        for (var t = 0; t < tries; t++) {
+          var p = [mg + rnd() * (LBOX - 2 * mg), mg + rnd() * (LBOX - 2 * mg)];
+          var dmin = 1e9;
+          for (var j = 0; j < seeds.length; j++) {
+            var dx = p[0] - seeds[j][0], dy = p[1] - seeds[j][1], d = dx * dx + dy * dy;
+            if (d < dmin) dmin = d;
+          }
+          if (dmin > bestD) { bestD = dmin; best = p; }
+        }
+        if (i === 0) best = [LBOX * 0.47, LBOX * 0.53];
+        seeds.push(best);
+        gtheta.push(rnd() * Math.PI / 3);   // 二维密排点阵 60° 周期
+        gvthr.push(rnd());                  // 晶化阈值：f 降低时按此值逐个转为非晶
+      }
+    })();
+
+    /* ==========================================================
+       几何工具
+       ========================================================== */
+    function clipHalfPlane(poly, si, sj) {
+      var dx = sj[0] - si[0], dy = sj[1] - si[1];
+      var mx = (si[0] + sj[0]) / 2, my = (si[1] + sj[1]) / 2;
+      var out = [], n = poly.length;
+      for (var k = 0; k < n; k++) {
+        var A = poly[k], B = poly[(k + 1) % n];
+        var fa = (A[0] - mx) * dx + (A[1] - my) * dy;
+        var fb = (B[0] - mx) * dx + (B[1] - my) * dy;
+        if (fa <= 0) out.push(A);
+        if ((fa < 0 && fb > 0) || (fa > 0 && fb < 0)) {
+          var t = fa / (fa - fb);
+          out.push([A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1])]);
+        }
+      }
+      return out;
+    }
+    function voronoiCells(pts, L) {
+      var cells = [];
+      for (var i = 0; i < pts.length; i++) {
+        var poly = [[0, 0], [L, 0], [L, L], [0, L]];
+        for (var j = 0; j < pts.length && poly.length >= 3; j++) {
+          if (j === i) continue;
+          poly = clipHalfPlane(poly, pts[i], pts[j]);
+        }
+        cells.push(poly);
+      }
+      return cells;
+    }
+    function polyArea(p) {
+      var s = 0;
+      for (var i = 0; i < p.length; i++) {
+        var q = p[(i + 1) % p.length];
+        s += p[i][0] * q[1] - q[0] * p[i][1];
+      }
+      return Math.abs(s) / 2;
+    }
+    var EPSB = 1e-7;
+    function isBoxEdge(A, B, L) {
+      return (Math.abs(A[0]) < 1e-6 && Math.abs(B[0]) < 1e-6) ||
+             (Math.abs(A[0] - L) < 1e-6 && Math.abs(B[0] - L) < 1e-6) ||
+             (Math.abs(A[1]) < 1e-6 && Math.abs(B[1]) < 1e-6) ||
+             (Math.abs(A[1] - L) < 1e-6 && Math.abs(B[1] - L) < 1e-6);
+    }
+    /* 凸多边形（逆时针）内判定，同时返回到最近「真晶界」的距离；外部返回 -1 */
+    function insideDist(poly, x, y, L) {
+      var n = poly.length, dmin = 1e9;
+      for (var i = 0; i < n; i++) {
+        var A = poly[i], B = poly[(i + 1) % n];
+        var ex = B[0] - A[0], ey = B[1] - A[1];
+        var cr = ex * (y - A[1]) - ey * (x - A[0]);
+        if (cr < -EPSB) return -1;
+        var len = Math.sqrt(ex * ex + ey * ey);
+        if (len < 1e-9) continue;
+        if (!isBoxEdge(A, B, L)) {
+          var d = cr / len;
+          if (d < dmin) dmin = d;
+        }
+      }
+      return dmin === 1e9 ? 1e9 : dmin;
+    }
+
+    /* ==========================================================
+       结构生成
+       --------------------------------------------------------
+       晶区：籽点胞内按旋转 θ 的二维密排点阵填原子
+       非晶区：胞内随机撒点 + 软球排斥松弛（几何构造，非分子动力学）
+       全程强制同一原子总数 N0 与同一盘径
+       ========================================================== */
+    var N0 = 0;
+    var ST = null;   // 当前结构
+
+    function grainCount(u) {
+      return Math.max(1, Math.min(NMAX, Math.round(Math.pow(NMAX, u))));
+    }
+    function crystFraction(u) {
+      if (u <= U1) return 1;
+      if (u >= U2) return 0;
+      var t = (u - U1) / (U2 - U1);
+      return 1 - (3 * t * t - 2 * t * t * t);
+    }
+
+    function fillCell(poly, seed, th, gid, cryst, out) {
+      var a1x = Math.cos(th), a1y = Math.sin(th);
+      var a2x = Math.cos(th + Math.PI / 3), a2y = Math.sin(th + Math.PI / 3);
+      var det = a1x * a2y - a2x * a1y;
+      var mmin = 1e9, mmax = -1e9, nmin = 1e9, nmax = -1e9;
+      for (var k = 0; k < poly.length; k++) {
+        var dx = poly[k][0] - seed[0], dy = poly[k][1] - seed[1];
+        var m = (a2y * dx - a2x * dy) / det;
+        var nn = (-a1y * dx + a1x * dy) / det;
+        if (m < mmin) mmin = m; if (m > mmax) mmax = m;
+        if (nn < nmin) nmin = nn; if (nn > nmax) nmax = nn;
+      }
+      for (var mi = Math.floor(mmin) - 1; mi <= Math.ceil(mmax) + 1; mi++) {
+        for (var ni = Math.floor(nmin) - 1; ni <= Math.ceil(nmax) + 1; ni++) {
+          var x = seed[0] + mi * a1x + ni * a2x;
+          var y = seed[1] + mi * a1y + ni * a2y;
+          if (x < 0 || x > LBOX || y < 0 || y > LBOX) continue;
+          var de = insideDist(poly, x, y, LBOX);
+          if (de < 0) continue;
+          out.push({ x: x, y: y, g: gid, c: cryst, e: de });
+        }
+      }
+    }
+
+    function Grid(cs, L) {
+      this.cs = cs; this.w = Math.ceil(L / cs) + 1;
+      this.b = new Array(this.w * this.w);
+    }
+    Grid.prototype.idx = function (x, y) {
+      var i = Math.max(0, Math.min(this.w - 1, Math.floor(x / this.cs)));
+      var j = Math.max(0, Math.min(this.w - 1, Math.floor(y / this.cs)));
+      return j * this.w + i;
+    };
+    Grid.prototype.add = function (x, y, v) {
+      var k = this.idx(x, y);
+      if (!this.b[k]) this.b[k] = [];
+      this.b[k].push(v);
+    };
+    Grid.prototype.near = function (x, y, rad, cb) {
+      var span = Math.ceil(rad / this.cs);
+      var i0 = Math.floor(x / this.cs), j0 = Math.floor(y / this.cs);
+      for (var j = j0 - span; j <= j0 + span; j++) {
+        if (j < 0 || j >= this.w) continue;
+        for (var i = i0 - span; i <= i0 + span; i++) {
+          if (i < 0 || i >= this.w) continue;
+          var arr = this.b[j * this.w + i];
+          if (!arr) continue;
+          for (var k = 0; k < arr.length; k++) cb(arr[k]);
+        }
+      }
+    };
+
+    function buildStructure(u, targetN) {
+      var rnd = mulberry32(778899 + Math.round(u * 10000));
+      var N = grainCount(u), fc = crystFraction(u);
+      var pts = seeds.slice(0, N);
+      var cells = voronoiCells(pts, LBOX);
+
+      // ① 逐胞填原子
+      var raw = [];
+      for (var i = 0; i < N; i++) {
+        if (cells[i].length < 3) continue;
+        fillCell(cells[i], pts[i], gtheta[i], i, (gvthr[i] < fc), raw);
+      }
+
+      // ② 打乱后按最小间距剔重（晶界处两侧对称地失去少量原子）
+      var order = [];
+      for (i = 0; i < raw.length; i++) order.push(i);
+      for (i = order.length - 1; i > 0; i--) {
+        var j = Math.floor(rnd() * (i + 1));
+        var tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+      }
+      var g1 = new Grid(1.0, LBOX), atoms = [];
+      for (i = 0; i < order.length; i++) {
+        var A = raw[order[i]], ok = true;
+        g1.near(A.x, A.y, MINSEP, function (B) {
+          if (!ok) return;
+          var dx = A.x - B.x, dy = A.y - B.y;
+          if (dx * dx + dy * dy < MINSEP * MINSEP) ok = false;
+        });
+        if (ok) { atoms.push(A); g1.add(A.x, A.y, A); }
+      }
+
+      // ③ 非晶胞：胞内随机撒点（同一批原子，只是换了归宿）
+      if (fc < 1) {
+        var bybox = {};
+        for (i = 0; i < N; i++) {
+          if (cells[i].length < 3) continue;
+          var bb = [1e9, 1e9, -1e9, -1e9];
+          for (var k = 0; k < cells[i].length; k++) {
+            bb[0] = Math.min(bb[0], cells[i][k][0]); bb[1] = Math.min(bb[1], cells[i][k][1]);
+            bb[2] = Math.max(bb[2], cells[i][k][0]); bb[3] = Math.max(bb[3], cells[i][k][1]);
+          }
+          bybox[i] = bb;
+        }
+        for (i = 0; i < atoms.length; i++) {
+          var at = atoms[i];
+          if (at.c) continue;
+          var poly = cells[at.g], b = bybox[at.g];
+          for (var tr = 0; tr < 60; tr++) {
+            var x = b[0] + rnd() * (b[2] - b[0]), y = b[1] + rnd() * (b[3] - b[1]);
+            if (insideDist(poly, x, y, LBOX) >= 0) { at.x = x; at.y = y; break; }
+          }
+          at.e = 1e9;
+        }
+        relaxAmorphous(atoms);
+      }
+
+      // ④ 原子数归一到 N0：只在空洞（晶界／非晶）处补，或剔掉最挤的
+      if (targetN > 0) normalizeCount(atoms, targetN, rnd);
+
+      // ⑤ 晶界失配位移 + 全场瞬时热位移（示意）
+      for (i = 0; i < atoms.length; i++) {
+        var a = atoms[i];
+        if (a.c && a.e < 0.6) {
+          var w = (0.6 - a.e) / 0.6 * 0.18;
+          a.x += gauss(rnd) * w; a.y += gauss(rnd) * w;
+        }
+        a.x += gauss(rnd) * SIG_TH; a.y += gauss(rnd) * SIG_TH;
+        a.x = Math.max(0.02, Math.min(LBOX - 0.02, a.x));
+        a.y = Math.max(0.02, Math.min(LBOX - 0.02, a.y));
+      }
+
+      // 索引网格（供 g(r) / 判位 / 绘图使用）
+      var gq = new Grid(2.0, LBOX);
+      for (i = 0; i < atoms.length; i++) gq.add(atoms[i].x, atoms[i].y, atoms[i]);
+
+      return {
+        u: u, N: N, fc: fc, cells: cells, seeds: pts, atoms: atoms, grid: gq,
+        rho0: atoms.length / (LBOX * LBOX),
+        nCryst: (function () { var c = 0; for (var q = 0; q < N; q++) if (gvthr[q] < fc) c++; return c; })()
+      };
+    }
+
+    function relaxAmorphous(atoms) {
+      var d0 = D0_RELAX, iters = 46, n = atoms.length;
+      var dx = new Float64Array(n), dy = new Float64Array(n);
+      for (var it = 0; it < iters; it++) {
+        var gg = new Grid(1.0, LBOX);
+        for (var i = 0; i < n; i++) gg.add(atoms[i].x, atoms[i].y, i);
+        for (i = 0; i < n; i++) {
+          dx[i] = 0; dy[i] = 0;
+          if (atoms[i].c) continue;
+          var A = atoms[i], sx = 0, sy = 0;
+          gg.near(A.x, A.y, d0, function (jj) {
+            if (jj === i) return;
+            var B = atoms[jj];
+            var ux = A.x - B.x, uy = A.y - B.y;
+            var d2 = ux * ux + uy * uy;
+            if (d2 > d0 * d0 || d2 < 1e-10) return;
+            var d = Math.sqrt(d2), w = 0.5 * (d0 - d) / d;
+            sx += ux * w; sy += uy * w;
+          });
+          var mag = Math.sqrt(sx * sx + sy * sy);
+          if (mag > 0.25) { sx *= 0.25 / mag; sy *= 0.25 / mag; }
+          dx[i] = sx; dy[i] = sy;
+        }
+        for (i = 0; i < n; i++) {
+          if (atoms[i].c) continue;
+          atoms[i].x = Math.max(0.05, Math.min(LBOX - 0.05, atoms[i].x + dx[i]));
+          atoms[i].y = Math.max(0.05, Math.min(LBOX - 0.05, atoms[i].y + dy[i]));
+        }
+      }
+    }
+
+    function normalizeCount(atoms, target, rnd) {
+      var i;
+      if (atoms.length > target) {
+        var gg = new Grid(1.2, LBOX);
+        for (i = 0; i < atoms.length; i++) gg.add(atoms[i].x, atoms[i].y, i);
+        var nnd = new Float64Array(atoms.length);
+        for (i = 0; i < atoms.length; i++) {
+          var A = atoms[i], best = 1e9, ii = i;
+          gg.near(A.x, A.y, 1.2, function (jj) {
+            if (jj === ii) return;
+            var B = atoms[jj], ux = A.x - B.x, uy = A.y - B.y, d2 = ux * ux + uy * uy;
+            if (d2 < best) best = d2;
+          });
+          nnd[i] = best;
+        }
+        var idx = [];
+        for (i = 0; i < atoms.length; i++) idx.push(i);
+        idx.sort(function (p, q) { return nnd[p] - nnd[q]; });
+        var kill = {};
+        for (i = 0; i < atoms.length - target; i++) kill[idx[i]] = 1;
+        var out = [];
+        for (i = 0; i < atoms.length; i++) if (!kill[i]) out.push(atoms[i]);
+        atoms.length = 0;
+        for (i = 0; i < out.length; i++) atoms.push(out[i]);
+        return;
+      }
+      var need = target - atoms.length;
+      if (need <= 0) return;
+      var gh = new Grid(1.2, LBOX);
+      for (i = 0; i < atoms.length; i++) gh.add(atoms[i].x, atoms[i].y, atoms[i]);
+      for (var t = 0; t < need; t++) {
+        var bx = 0, by = 0, bd = -1;
+        for (var s = 0; s < 220; s++) {
+          var x = 0.4 + rnd() * (LBOX - 0.8), y = 0.4 + rnd() * (LBOX - 0.8), best2 = 1e9;
+          gh.near(x, y, 2.0, function (B) {
+            var ux = x - B.x, uy = y - B.y, d2 = ux * ux + uy * uy;
+            if (d2 < best2) best2 = d2;
+          });
+          if (best2 > bd) { bd = best2; bx = x; by = y; }
+        }
+        var na = { x: bx, y: by, g: -1, c: false, e: 0, filler: true };
+        atoms.push(na); gh.add(bx, by, na);
+      }
+    }
+
+    /* ==========================================================
+       g(r)：以圈内原子为中心，邻居取全场；含边界修正
+       ========================================================== */
+    var COSB = [], SINB = [];
+    (function () { for (var k = 0; k < 16; k++) { COSB.push(Math.cos(2 * Math.PI * k / 16)); SINB.push(Math.sin(2 * Math.PI * k / 16)); } })();
+
+    function computeGr(st, cx, cy, R) {
+      var dr = RMAX_GR / NBIN;
+      var hist = new Float64Array(NBIN), norm = new Float64Array(NBIN);
+      var centers = [];
+      st.grid.near(cx, cy, R, function (A) {
+        var dx = A.x - cx, dy = A.y - cy;
+        if (dx * dx + dy * dy <= R * R) centers.push(A);
+      });
+      for (var i = 0; i < centers.length; i++) {
+        var C = centers[i];
+        st.grid.near(C.x, C.y, RMAX_GR, function (B) {
+          if (B === C) return;
+          var dx = B.x - C.x, dy = B.y - C.y;
+          var d = Math.sqrt(dx * dx + dy * dy);
+          if (d >= RMAX_GR) return;
+          hist[Math.floor(d / dr)] += 1;
+        });
+        for (var k = 0; k < NBIN; k++) {
+          var r = (k + 0.5) * dr, inb = 0;
+          for (var q = 0; q < 16; q++) {
+            var px = C.x + r * COSB[q], py = C.y + r * SINB[q];
+            if (px >= 0 && px <= LBOX && py >= 0 && py <= LBOX) inb++;
+          }
+          norm[k] += (inb / 16) * 2 * Math.PI * r * dr * st.rho0;
+        }
+      }
+      var g = new Float64Array(NBIN);
+      for (k = 0; k < NBIN; k++) g[k] = norm[k] > 1e-9 ? hist[k] / norm[k] : 0;
+      // 轻度平滑（1-2-1）
+      var gs = new Float64Array(NBIN);
+      for (k = 0; k < NBIN; k++) {
+        var a = g[Math.max(0, k - 1)], b = g[k], c = g[Math.min(NBIN - 1, k + 1)];
+        gs[k] = 0.25 * a + 0.5 * b + 0.25 * c;
+      }
+      // 第一峰位 / 第一配位数 / 远程起伏
+      var r1 = 0, gmaxv = 0;
+      for (k = 2; k < NBIN; k++) {
+        var rr = (k + 0.5) * dr;
+        if (rr > 1.6) break;
+        if (gs[k] > gmaxv) { gmaxv = gs[k]; r1 = rr; }
+      }
+      var kmin = 0, vmin = 1e9;
+      for (k = Math.floor(r1 / dr); k < NBIN; k++) {
+        var rr2 = (k + 0.5) * dr;
+        if (rr2 > 1.9) break;
+        if (gs[k] < vmin) { vmin = gs[k]; kmin = k; }
+      }
+      var cn = 0;
+      for (k = 0; k <= kmin; k++) cn += st.rho0 * 2 * Math.PI * ((k + 0.5) * dr) * dr * gs[k];
+      var lo = Math.floor(4 / dr), hi = Math.min(NBIN - 1, Math.floor(6 / dr));
+      var mx = -1e9, mn = 1e9;
+      for (k = lo; k <= hi; k++) { if (gs[k] > mx) mx = gs[k]; if (gs[k] < mn) mn = gs[k]; }
+      return { g: gs, dr: dr, n: centers.length, r1: r1, cn: cn, ripple: (mx - mn), gpeak: gmaxv, centers: centers };
+    }
+
+    /* ==========================================================
+       衍射：S(q) = |Σ exp(i q·r)|² / n（直接结构因子求和）
+       ========================================================== */
+    function computeDiff(list, nq, qmax) {
+      var n = list.length;
+      var X = new Float64Array(n), Y = new Float64Array(n);
+      for (var i = 0; i < n; i++) { X[i] = list[i].x; Y[i] = list[i].y; }
+      var qs = new Float64Array(nq);
+      for (i = 0; i < nq; i++) qs[i] = -qmax + 2 * qmax * i / (nq - 1);
+      var cx = new Float32Array(nq * n), sx = new Float32Array(nq * n);
+      var cy = new Float32Array(nq * n), sy = new Float32Array(nq * n);
+      for (i = 0; i < nq; i++) {
+        var base = i * n, qi = qs[i];
+        for (var k = 0; k < n; k++) {
+          var px = qi * X[k]; cx[base + k] = Math.cos(px); sx[base + k] = Math.sin(px);
+          var py = qi * Y[k]; cy[base + k] = Math.cos(py); sy[base + k] = Math.sin(py);
+        }
+      }
+      var img = new Float32Array(nq * nq);
+      for (var j = 0; j < nq; j++) {
+        var oy = j * n;
+        for (i = 0; i < nq; i++) {
+          var ox = i * n, re = 0, im = 0;
+          for (k = 0; k < n; k++) {
+            var a = cx[ox + k], b = sx[ox + k], c = cy[oy + k], d = sy[oy + k];
+            re += a * c - b * d; im += a * d + b * c;
+          }
+          img[j * nq + i] = (re * re + im * im) / n;
+        }
+      }
+      // 中心束挡板外归一
+      var stop = 1.35, mx = 1e-9;
+      for (j = 0; j < nq; j++) for (i = 0; i < nq; i++) {
+        var qq = Math.sqrt(qs[i] * qs[i] + qs[j] * qs[j]);
+        if (qq < stop) { img[j * nq + i] = -1; continue; }
+        if (img[j * nq + i] > mx) mx = img[j * nq + i];
+      }
+      return { img: img, nq: nq, max: mx };
+    }
+
+    /* ==========================================================
+       状态变量
+       ========================================================== */
+    var uRate = 0.5;
+    var viewMode = "ori";     // atom | ori | gb
+    var subTab = "gr";        // gr | diff
+    var aperture = "ring";    // ring | full
+    var ringX = 0, ringY = 0;
+    var GR = null, DIFF = null;
+    var diffDirty = true, lastDiffAt = 0, needDraw = true, needBuild = false;
+    var lastAnn = "", presetActive = "";
+
+    /* ==========================================================
+       画布 / 配色
+       ========================================================== */
+    var canvas = document.getElementById("render-canvas");
+    var ctx = canvas.getContext("2d");
+    var wrapper = document.getElementById("graph-wrapper");
+    var realR = null, subR = null, dprNow = 1, cssW = 0, cssH = 0;
+    var C = {};
+
+    function cssVar(name, fb) {
+      var v = getComputedStyle(document.body).getPropertyValue(name);
+      v = (v || "").trim();
+      return v || fb;
+    }
+    function withA(col, a) {
+      if (col && col.charAt(0) === "#") {
+        var h = col.slice(1);
+        if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+        var n = parseInt(h, 16);
+        return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
+      }
+      return col;
+    }
+    function readColors() {
+      C.textMain = cssVar("--text-main", "#f8fafc");
+      C.textSub = cssVar("--text-sub", "#94a3b8");
+      C.muted = cssVar("--text-muted", "#64748b");
+      C.accent = cssVar("--accent", "#06b6d4");
+      C.semA = cssVar("--semantic-a", "#10b981");
+      C.semB = cssVar("--semantic-b", "#8b5cf6");
+      C.semC = cssVar("--semantic-c", "#f59e0b");
+      C.danger = cssVar("--semantic-danger", "#ef4444");
+      C.amor = cssVar("--c-amor", "#f59e0b");
+      C.gb = cssVar("--c-gb", "#ef4444");
+      C.ring = cssVar("--c-ring", "#22d3ee");
+      C.gr = cssVar("--c-gr", "#22d3ee");
+      C.fontUI = cssVar("--font-ui", "sans-serif");
+      C.light = document.body.classList.contains("light-theme");
+      C.bgPlot = C.light ? "#ffffff" : "#080c15";
+      C.grid = C.light ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.07)";
+      C.atomNeutral = C.light ? "#475569" : "#cbd5e1";
+    }
+    function oriColor(th) {
+      var hue = (th / (Math.PI / 3)) * 360;
+      return C.light ? "hsl(" + hue.toFixed(0) + ",62%,42%)" : "hsl(" + hue.toFixed(0) + ",65%,60%)";
+    }
+
+    function handleResize() {
+      var w = wrapper.clientWidth, h = wrapper.clientHeight;
+      if (!w || !h) return;
+      dprNow = Math.min(window.devicePixelRatio || 1, 2);
+      cssW = w; cssH = h;
+      canvas.width = Math.round(w * dprNow);
+      canvas.height = Math.round(h * dprNow);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dprNow, dprNow);
+      layout(w, h);
+      needDraw = true;
+    }
+    function layout(W, H) {
+      var pad = 12, titleH = 20;
+      if (W >= 660) {
+        var gap = 16;
+        var availH = Math.max(150, H - 2 * pad - titleH);
+        var availW = Math.max(200, W - 2 * pad - gap);
+        var side = Math.max(140, Math.min(availH, availW * 0.58));
+        var subW = Math.max(150, availW - side);
+        var subH = Math.max(180, Math.min(availH, subW * 1.2));
+        realR = { x: pad, y: pad + titleH + (availH - side) / 2, s: side };
+        subR = { x: pad + side + gap, y: pad + titleH + (availH - subH) / 2, w: subW, h: subH };
+      } else {
+        var side2 = Math.min(W - 2 * pad, (H - 3 * pad - 2 * titleH) * 0.54);
+        side2 = Math.max(120, side2);
+        realR = { x: (W - side2) / 2, y: pad + titleH, s: side2 };
+        var sy = pad + titleH + side2 + pad + titleH;
+        subR = { x: pad, y: sy, w: Math.max(120, W - 2 * pad), h: Math.max(110, H - sy - pad) };
+      }
+    }
+
+    function rx(x) { return realR.x + x / LBOX * realR.s; }
+    function ry(y) { return realR.y + (1 - y / LBOX) * realR.s; }
+    function invX(px) { return (px - realR.x) / realR.s * LBOX; }
+    function invY(py) { return (1 - (py - realR.y) / realR.s) * LBOX; }
+
+    /* ==========================================================
+       绘图
+       ========================================================== */
+    function drawFrame() {
+      var t = T();
+      ctx.clearRect(0, 0, canvas.width / dprNow, canvas.height / dprNow);
+      ctx.textBaseline = "alphabetic";
+      drawRealSpace(t);
+      if (subTab === "gr") drawGr(t); else drawDiff(t);
+    }
+
+    function drawRealSpace(t) {
+      var s = realR.s, sc = s / LBOX;
+      ctx.save();
+      ctx.font = "700 12px " + C.fontUI;
+      ctx.fillStyle = C.textSub;
+      ctx.textAlign = "left";
+      ctx.fillText(t.realTitle, realR.x, realR.y - 7);
+      var titleW = ctx.measureText(t.realTitle).width;
+
+      ctx.fillStyle = C.bgPlot;
+      ctx.fillRect(realR.x, realR.y, s, s);
+      ctx.strokeStyle = withA(C.textSub, 0.35);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(realR.x + 0.5, realR.y + 0.5, s - 1, s - 1);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(realR.x, realR.y, s, s);
+      ctx.clip();
+
+      var rad = Math.max(1.4, 0.42 * sc);
+      var atoms = ST.atoms, i, a;
+
+      if (viewMode === "ori") {
+        var groups = {};
+        for (i = 0; i < atoms.length; i++) {
+          a = atoms[i];
+          var key = (a.c && a.g >= 0) ? a.g : -1;
+          if (!groups[key]) groups[key] = [];
+          groups[key].push(a);
+        }
+        for (var k in groups) {
+          var gid = parseInt(k, 10);
+          ctx.fillStyle = (gid >= 0) ? oriColor(gtheta[gid]) : withA(C.amor, 0.85);
+          ctx.beginPath();
+          var arr = groups[k];
+          for (i = 0; i < arr.length; i++) {
+            ctx.moveTo(rx(arr[i].x) + rad, ry(arr[i].y));
+            ctx.arc(rx(arr[i].x), ry(arr[i].y), rad, 0, 6.283185);
+          }
+          ctx.fill();
+        }
+      } else if (viewMode === "gb") {
+        ctx.fillStyle = withA(C.atomNeutral, 0.42);
+        ctx.beginPath();
+        for (i = 0; i < atoms.length; i++) {
+          a = atoms[i];
+          if (!a.c || a.e < 0.62) continue;
+          ctx.moveTo(rx(a.x) + rad, ry(a.y)); ctx.arc(rx(a.x), ry(a.y), rad, 0, 6.283185);
+        }
+        ctx.fill();
+        ctx.fillStyle = withA(C.amor, 0.75);
+        ctx.beginPath();
+        for (i = 0; i < atoms.length; i++) {
+          a = atoms[i];
+          if (a.c) continue;
+          ctx.moveTo(rx(a.x) + rad, ry(a.y)); ctx.arc(rx(a.x), ry(a.y), rad, 0, 6.283185);
+        }
+        ctx.fill();
+        ctx.fillStyle = C.gb;
+        ctx.beginPath();
+        for (i = 0; i < atoms.length; i++) {
+          a = atoms[i];
+          if (!a.c || a.e >= 0.62) continue;
+          ctx.moveTo(rx(a.x) + rad * 1.05, ry(a.y)); ctx.arc(rx(a.x), ry(a.y), rad * 1.05, 0, 6.283185);
+        }
+        ctx.fill();
+        // 晶界网络（只画晶态胞的真晶界）
+        ctx.strokeStyle = withA(C.gb, 0.75);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (i = 0; i < ST.N; i++) {
+          if (!(gvthr[i] < ST.fc)) continue;
+          var poly = ST.cells[i];
+          if (!poly || poly.length < 3) continue;
+          for (var e = 0; e < poly.length; e++) {
+            var A = poly[e], B = poly[(e + 1) % poly.length];
+            if (isBoxEdge(A, B, LBOX)) continue;
+            ctx.moveTo(rx(A[0]), ry(A[1])); ctx.lineTo(rx(B[0]), ry(B[1]));
+          }
+        }
+        ctx.stroke();
+        if (ST.N === 1 && ST.fc >= 1) {
+          ctx.fillStyle = C.textSub;
+          ctx.font = "700 12px " + C.fontUI;
+          ctx.textAlign = "center";
+          ctx.fillText(T().noGb, realR.x + s / 2, realR.y + 18);
+        }
+      } else {
+        ctx.fillStyle = withA(C.atomNeutral, 0.9);
+        ctx.beginPath();
+        for (i = 0; i < atoms.length; i++) {
+          a = atoms[i];
+          ctx.moveTo(rx(a.x) + rad, ry(a.y)); ctx.arc(rx(a.x), ry(a.y), rad, 0, 6.283185);
+        }
+        ctx.fill();
+      }
+
+      // 全场大孔径示意
+      if (subTab === "diff" && aperture === "full") {
+        ctx.strokeStyle = withA(C.semB, 0.8);
+        ctx.setLineDash([6, 5]);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(rx(LBOX / 2), ry(LBOX / 2), R_FULL * sc, 0, 6.283185);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // 取样圈
+      var hi = (subTab === "gr" || aperture === "ring");
+      ctx.strokeStyle = hi ? C.ring : withA(C.ring, 0.45);
+      ctx.lineWidth = hi ? 2.6 : 1.6;
+      ctx.beginPath();
+      ctx.arc(rx(ringX), ry(ringY), R_RING * sc, 0, 6.283185);
+      ctx.stroke();
+      ctx.fillStyle = withA(C.ring, 0.09);
+      ctx.fill();
+      ctx.fillStyle = C.ring;
+      ctx.beginPath();
+      ctx.arc(rx(ringX), ry(ringY), 3.2, 0, 6.283185);
+      ctx.fill();
+      ctx.restore();
+
+      // 拖动提示与标题同一行、右对齐到方框右缘（放得下时），腾出方框与下方 g(r) 标题之间的空隙
+      ctx.font = "600 10.5px " + C.fontUI;
+      ctx.fillStyle = C.muted;
+      if (titleW + ctx.measureText(t.hintDrag).width + 10 <= s) {
+        ctx.textAlign = "right";
+        ctx.fillText(t.hintDrag, realR.x + s, realR.y - 7);
+      } else {
+        ctx.textAlign = "left";
+        ctx.fillText(t.hintDrag, realR.x, realR.y + s + 13);
+      }
+      ctx.restore();
+    }
+
+    function drawGr(t) {
+      // 标注只有一行结论短语、横轴名不带括注，上下留白收紧，把高度让给曲线
+      var R = subR, ml = 42, mr = 12, mt = 14, mb = 48;
+      var px0 = R.x + ml, py0 = R.y + mt;
+      var pw = Math.max(60, R.w - ml - mr), ph = Math.max(60, R.h - mt - mb);
+      ctx.save();
+      ctx.font = "700 12px " + C.fontUI;
+      ctx.fillStyle = C.textSub; ctx.textAlign = "left";
+      ctx.fillText(t.grTitle, R.x, R.y - 7);
+
+      ctx.fillStyle = C.bgPlot;
+      ctx.fillRect(px0, py0, pw, ph);
+
+      var gmax = 1.5;
+      if (GR) for (var k = 0; k < NBIN; k++) if (GR.g[k] > gmax) gmax = GR.g[k];
+      gmax = Math.min(Math.max(gmax * 1.12, 2.2), 9);
+
+      function X(r) { return px0 + r / RMAX_GR * pw; }
+      function Y(g) { return py0 + ph - Math.max(0, Math.min(g, gmax)) / gmax * ph; }
+
+      // 长程区底色
+      ctx.fillStyle = withA(C.semB, C.light ? 0.07 : 0.10);
+      ctx.fillRect(X(4), py0, X(6) - X(4), ph);
+
+      // 网格
+      ctx.strokeStyle = C.grid; ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (var r = 1; r <= 6; r++) { ctx.moveTo(X(r), py0); ctx.lineTo(X(r), py0 + ph); }
+      for (var gv = 1; gv <= Math.floor(gmax); gv++) { ctx.moveTo(px0, Y(gv)); ctx.lineTo(px0 + pw, Y(gv)); }
+      ctx.stroke();
+
+      // g = 1 参考线
+      ctx.strokeStyle = withA(C.semA, 0.85); ctx.lineWidth = 1.4;
+      ctx.setLineDash([5, 4]); ctx.beginPath();
+      ctx.moveTo(px0, Y(1)); ctx.lineTo(px0 + pw, Y(1)); ctx.stroke(); ctx.setLineDash([]);
+
+      // 曲线
+      if (GR && GR.n > 3) {
+        ctx.strokeStyle = C.gr; ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        for (k = 0; k < NBIN; k++) {
+          var xx = X((k + 0.5) * GR.dr), yy = Y(GR.g[k]);
+          if (k === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+        }
+        ctx.stroke();
+        ctx.fillStyle = withA(C.gr, 0.14);
+        ctx.lineTo(X(RMAX_GR), Y(0)); ctx.lineTo(X(0), Y(0)); ctx.closePath(); ctx.fill();
+        // 第一峰标记
+        if (GR.r1 > 0) {
+          ctx.strokeStyle = withA(C.semC, 0.9); ctx.lineWidth = 1.2;
+          ctx.setLineDash([3, 3]); ctx.beginPath();
+          ctx.moveTo(X(GR.r1), py0 + ph); ctx.lineTo(X(GR.r1), Y(GR.gpeak)); ctx.stroke(); ctx.setLineDash([]);
+        }
+      }
+
+      // 坐标轴
+      ctx.strokeStyle = withA(C.textSub, 0.55); ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(px0, py0); ctx.lineTo(px0, py0 + ph); ctx.lineTo(px0 + pw, py0 + ph); ctx.stroke();
+      ctx.fillStyle = C.textSub; ctx.font = "600 10.5px " + C.fontUI;
+      ctx.textAlign = "center";
+      for (r = 0; r <= 6; r++) ctx.fillText(String(r), X(r), py0 + ph + 13);
+      ctx.textAlign = "right";
+      for (gv = 0; gv <= Math.floor(gmax); gv++) ctx.fillText(String(gv), px0 - 5, Y(gv) + 3.5);
+      ctx.textAlign = "center";
+      ctx.fillText(t.axR, px0 + pw / 2, py0 + ph + 27);
+      ctx.save();
+      ctx.translate(R.x + 12, py0 + ph / 2); ctx.rotate(-Math.PI / 2);
+      ctx.fillText(t.axG, 0, 0);
+      ctx.restore();
+
+      // 标注
+      ctx.font = "700 11px " + C.fontUI; ctx.textAlign = "left";
+      ctx.fillStyle = C.semB;
+      ctx.fillText(t.farBand, X(4) + 3, py0 + 12);
+      ctx.fillStyle = C.textMain;
+      var annY = Math.min(py0 + ph + 44, cssH - 8);
+      wrapText(ctx, lastAnn, px0, annY, pw, 13);
+      ctx.restore();
+    }
+
+    function drawDiff(t) {
+      // 标注只有一行短语，上下留白收紧，把高度让给衍射屏方框
+      var R = subR, mt = 16, mb = 38;
+      var side = Math.max(90, Math.min(R.w, R.h - mt - mb));
+      var x0 = R.x + (R.w - side) / 2, y0 = R.y + mt;
+      ctx.save();
+      ctx.font = "700 12px " + C.fontUI;
+      ctx.fillStyle = C.textSub; ctx.textAlign = "left";
+      ctx.fillText(t.diffTitle, R.x, R.y - 7);
+
+      ctx.fillStyle = C.bgPlot;
+      ctx.fillRect(x0, y0, side, side);
+
+      if (DIFF) {
+        var nq = DIFF.nq;
+        var off = document.createElement("canvas");
+        off.width = nq; off.height = nq;
+        var octx = off.getContext("2d");
+        var im = octx.createImageData(nq, nq);
+        var bg = C.light ? [255, 255, 255] : [10, 14, 26];
+        var acc = hexRGB(C.accent, C.light ? [14, 116, 110] : [6, 182, 212]);
+        var end = C.light ? [17, 24, 39] : [255, 255, 255];
+        for (var j = 0; j < nq; j++) {
+          for (var i = 0; i < nq; i++) {
+            var v = DIFF.img[j * nq + i];
+            var p = ((nq - 1 - j) * nq + i) * 4;
+            if (v < 0) { im.data[p] = bg[0]; im.data[p + 1] = bg[1]; im.data[p + 2] = bg[2]; im.data[p + 3] = 255; continue; }
+            var tt = Math.pow(Math.min(1, v / DIFF.max), 0.42);
+            var col;
+            if (tt < 0.58) col = lerp3(bg, acc, tt / 0.58);
+            else col = lerp3(acc, end, (tt - 0.58) / 0.42);
+            im.data[p] = col[0]; im.data[p + 1] = col[1]; im.data[p + 2] = col[2]; im.data[p + 3] = 255;
+          }
+        }
+        octx.putImageData(im, 0, 0);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(off, x0, y0, side, side);
+        // 中心束挡板
+        ctx.fillStyle = C.light ? "rgba(0,0,0,0.55)" : "rgba(0,0,0,0.85)";
+        ctx.beginPath();
+        ctx.arc(x0 + side / 2, y0 + side / 2, side * (1.35 / DIFF.qmax) / 2, 0, 6.283185);
+        ctx.fill();
+      }
+      ctx.strokeStyle = withA(C.textSub, 0.45); ctx.lineWidth = 1;
+      ctx.strokeRect(x0 + 0.5, y0 + 0.5, side - 1, side - 1);
+
+      ctx.font = "600 10.5px " + C.fontUI; ctx.fillStyle = C.muted; ctx.textAlign = "left";
+      ctx.fillText((aperture === "ring" ? t.apRingLbl : t.apFullLbl) +
+        " · n = " + (DIFF ? DIFF.n : "—"), R.x, y0 + side + 14);
+      ctx.font = "700 11px " + C.fontUI; ctx.fillStyle = C.textMain;
+      wrapText(ctx, lastAnn, R.x, Math.min(y0 + side + 30, cssH - 8), R.w, 13);
+      ctx.restore();
+    }
+
+    function hexRGB(col, fb) {
+      if (col && col.charAt(0) === "#") {
+        var h = col.slice(1);
+        if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+        var n = parseInt(h, 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+      return fb;
+    }
+    function lerp3(a, b, t) {
+      t = Math.max(0, Math.min(1, t));
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    }
+    function wrapText(c, text, x, y, maxW, lh) {
+      if (!text) return;
+      var words = String(text).split("");
+      var line = "", yy = y, rows = 0;
+      for (var i = 0; i < words.length; i++) {
+        var test = line + words[i];
+        if (c.measureText(test).width > maxW && line !== "") {
+          c.fillText(line, x, yy); line = words[i]; yy += lh; rows++;
+          if (rows >= 3) { line = ""; break; }
+        } else line = test;
+      }
+      if (line) c.fillText(line, x, yy);
+    }
+
+    /* ==========================================================
+       取样圈判位
+       ========================================================== */
+    function classify() {
+      var inside = [], nAm = 0, byG = {};
+      ST.grid.near(ringX, ringY, R_RING, function (A) {
+        var dx = A.x - ringX, dy = A.y - ringY;
+        if (dx * dx + dy * dy > R_RING * R_RING) return;
+        inside.push(A);
+        if (!A.c) { nAm++; return; }
+        byG[A.g] = (byG[A.g] || 0) + 1;
+      });
+      var n = inside.length, nCr = n - nAm;
+      var ids = Object.keys(byG).sort(function (a, b) { return byG[b] - byG[a]; });
+      var g1 = ids.length > 0 ? parseInt(ids[0], 10) : -1;
+      var g2 = ids.length > 1 ? parseInt(ids[1], 10) : -1;
+      var type;
+      if (n === 0) type = "in";
+      else if (nAm / n > 0.55) type = "am";
+      else if (nCr > 0 && nAm / n > 0.2) type = "mix";
+      else if (g2 >= 0 && byG[g2] / Math.max(1, nCr) > 0.12) type = "gb";
+      else type = "in";
+      var mis = null;
+      if (type === "gb" && g1 >= 0 && g2 >= 0) {
+        var d = Math.abs(gtheta[g1] - gtheta[g2]) * 180 / Math.PI;
+        d = d % 60; if (d > 30) d = 60 - d;
+        mis = d;
+      }
+      return { n: n, nAm: nAm, g1: g1, g2: g2, type: type, mis: mis };
+    }
+
+    /* ==========================================================
+       状态面板
+       ========================================================== */
+    function rateTagIndex(u) {
+      if (u < 0.14) return 0;
+      if (u < 0.36) return 1;
+      if (u < 0.56) return 2;
+      if (u < 0.74) return 3;
+      if (u < 0.9) return 4;
+      return 5;
+    }
+    function setTxt(id, s) { var el = document.getElementById(id); if (el) el.textContent = s; }
+    function setHtm(id, s) { var el = document.getElementById(id); if (el) el.innerHTML = s; }
+
+    function updateStatus() {
+      var t = T();
+      var cl = classify();
+      var stage, badge;
+      if (ST.fc <= 0) { stage = t.stAmor; badge = t.bdAmor; }
+      else if (ST.fc < 1) { stage = t.stMix; badge = t.bdMix; }
+      else if (ST.N === 1) { stage = t.stSingle; badge = t.bdSingle; }
+      else { stage = t.stPoly; badge = t.bdPoly; }
+      setTxt("s-stage", stage);
+      var bd = document.getElementById("s-badge");
+      bd.textContent = badge;
+      bd.className = "badge " + (ST.fc < 1 ? "warn" : "ok");
+
+      setTxt("s-rate", "lg(Ṙ/Ṙ₀) = " + (uRate * 8).toFixed(1) + t.rateUnit);
+      setTxt("s-ratetag", t.rateTags[rateTagIndex(uRate)]);
+      setTxt("s-n", ST.fc > 0 ? String(ST.nCryst) + " / " + String(ST.N) : "0");
+      setTxt("s-d", ST.fc > 0 ? "≈ " + Math.sqrt(LBOX * LBOX / ST.N).toFixed(1) + " a" : t.noGrain);
+      setTxt("s-fc", ST.fc.toFixed(2));
+      setTxt("s-nat", String(ST.atoms.length));
+      setTxt("s-nin", String(cl.n));
+      setTxt("s-pos", cl.type === "am" ? t.posAm : cl.type === "gb" ? t.posGb : cl.type === "mix" ? t.posMix : t.posIn);
+      setTxt("s-mis", cl.mis === null ? (cl.type === "am" ? "—" : t.needTwo) : "Δθ ≈ " + cl.mis.toFixed(1) + "°");
+      if (GR && GR.n > 3) {
+        setTxt("s-r1", GR.r1.toFixed(2) + " a");
+        setTxt("s-cn", "≈ " + GR.cn.toFixed(1) + (MSE3D.lang === "zh" ? " 个（二维·示意）" : " (2-D, schematic)"));
+        setTxt("s-lr", GR.ripple.toFixed(2));
+      } else { setTxt("s-r1", "—"); setTxt("s-cn", "—"); setTxt("s-lr", "—"); }
+
+      // 画面标注：画布上写结论短语（…S），整句进抽屉 s-ann
+      var ak;
+      if (subTab === "gr") {
+        if (cl.type === "am") ak = ["annAm"];
+        else if (cl.type === "gb" || cl.type === "mix") ak = ["annGb"];
+        else ak = (ST.fc > 0 && Math.sqrt(LBOX * LBOX / ST.N) < 8) ? ["annFine"] : ["annIn"];
+      } else {
+        if (aperture === "ring") {
+          if (cl.type === "am") ak = ["annDiffHalo"];
+          else if (cl.type === "gb" || cl.type === "mix") ak = ["annDiffRing"];
+          else ak = ["annDiffSpot", "annBroad"];
+        } else {
+          if (ST.fc <= 0) ak = ["annDiffHalo"];
+          else if (ST.fc < 1) ak = ["annDiffMix"];
+          else if (ST.N === 1) ak = ["annDiffSpot"];
+          else ak = ["annDiffRing"];
+        }
+      }
+      lastAnn = ak.map(function (k) { return t[k + "S"]; }).join(" · ");
+      setHtm("s-ann", ak.map(function (k) { return t[k]; }).join(" · "));
+      setHtm("s-note", (subTab === "gr" ? t.noteGr : t.noteDiff) + "<br><br>" + t.noteBase);
+      setTxt("s-dnm", "—");
+      document.getElementById("s-dnm").title = MSE3D.lang === "zh"
+        ? "本示意模型未指定材料，a 未定，故不给 nm 数值"
+        : "no material is specified for this schematic model, so a is undefined";
+    }
+
+    /* ==========================================================
+       计算调度
+       ========================================================== */
+    function recomputeGr() {
+      GR = computeGr(ST, ringX, ringY, R_RING);
+    }
+    function scheduleDiff() { diffDirty = true; }
+    function recomputeDiff() {
+      var list = [];
+      if (aperture === "ring") {
+        ST.grid.near(ringX, ringY, R_RING, function (A) {
+          var dx = A.x - ringX, dy = A.y - ringY;
+          if (dx * dx + dy * dy <= R_RING * R_RING) list.push(A);
+        });
+      } else {
+        var cx = LBOX / 2, cy = LBOX / 2;
+        for (var i = 0; i < ST.atoms.length; i++) {
+          var A = ST.atoms[i], dx = A.x - cx, dy = A.y - cy;
+          if (dx * dx + dy * dy <= R_FULL * R_FULL) list.push(A);
+        }
+      }
+      var nq = list.length <= 320 ? 121 : 81;
+      var qmax = 20;
+      DIFF = computeDiff(list, nq, qmax);
+      DIFF.qmax = qmax; DIFF.n = list.length;
+      diffDirty = false; lastDiffAt = performance.now();
+    }
+
+    function rebuild() {
+      ST = buildStructure(uRate, N0);
+      clampRing();
+      recomputeGr();
+      scheduleDiff();
+      updateStatus();
+      needDraw = true;
+    }
+    function clampRing() {
+      ringX = Math.max(R_RING, Math.min(LBOX - R_RING, ringX));
+      ringY = Math.max(R_RING, Math.min(LBOX - R_RING, ringY));
+    }
+
+    /* ==========================================================
+       控件
+       ========================================================== */
+    var sliderRate = document.getElementById("slider-rate");
+    var valRate = document.getElementById("val-rate");
+
+    sliderRate.addEventListener("input", function () {
+      uRate = parseFloat(sliderRate.value) / 80;
+      valRate.textContent = (uRate * 8).toFixed(1);
+      presetActive = "";
+      syncPresetChips();
+      needBuild = true;
+    });
+
+    window.setView = function (m) {
+      MSE3D.vibrate(10);
+      viewMode = m;
+      ["atom", "ori", "gb"].forEach(function (k) {
+        document.getElementById("chip-view-" + k).classList.toggle("active", k === m);
+      });
+      needDraw = true;
+    };
+    window.setTab = function (k) {
+      MSE3D.vibrate(10);
+      subTab = k;
+      document.getElementById("chip-tab-gr").classList.toggle("active", k === "gr");
+      document.getElementById("chip-tab-diff").classList.toggle("active", k === "diff");
+      document.getElementById("sec-aperture").hidden = (k !== "diff");
+      if (k === "diff") scheduleDiff();
+      updateStatus();
+      needDraw = true;
+    };
+    window.setAperture = function (k) {
+      MSE3D.vibrate(10);
+      aperture = k;
+      document.getElementById("chip-ap-ring").classList.toggle("active", k === "ring");
+      document.getElementById("chip-ap-full").classList.toggle("active", k === "full");
+      scheduleDiff();
+      updateStatus();
+      needDraw = true;
+    };
+    function syncPresetChips() {
+      ["in", "gb", "am"].forEach(function (k) {
+        document.getElementById("preset-" + k).classList.toggle("active", presetActive === k);
+      });
+    }
+    function setRateU(u) {
+      uRate = u;
+      sliderRate.value = Math.round(u * 80);
+      valRate.textContent = (u * 8).toFixed(1);
+      ST = buildStructure(uRate, N0);
+    }
+
+    window.applyPreset = function (k) {
+      MSE3D.vibrate(12);
+      var jumped = false;
+      if (k === "am" && ST.fc >= 1) { setRateU(1.0); jumped = true; }
+      if (k === "gb" && (ST.N === 1 || ST.nCryst < 2)) { setRateU(0.5); jumped = true; }
+      if (k === "in" && ST.fc <= 0) { setRateU(0.5); jumped = true; }
+
+      var i, best, bestv;
+      if (k === "in") {
+        best = -1; bestv = -1;
+        for (i = 0; i < ST.N; i++) {
+          if (!(gvthr[i] < ST.fc)) continue;
+          var ar = polyArea(ST.cells[i]);
+          if (ar > bestv) { bestv = ar; best = i; }
+        }
+        if (best >= 0) { ringX = ST.seeds[best][0]; ringY = ST.seeds[best][1]; }
+      } else if (k === "gb") {
+        best = null; bestv = -1;
+        for (i = 0; i < ST.N; i++) {
+          if (!(gvthr[i] < ST.fc)) continue;
+          var poly = ST.cells[i];
+          if (!poly || poly.length < 3) continue;
+          for (var e = 0; e < poly.length; e++) {
+            var A = poly[e], B = poly[(e + 1) % poly.length];
+            if (isBoxEdge(A, B, LBOX)) continue;
+            var mx2 = (A[0] + B[0]) / 2, my2 = (A[1] + B[1]) / 2;
+            var len = Math.hypot(B[0] - A[0], B[1] - A[1]);
+            var dc = Math.min(mx2, my2, LBOX - mx2, LBOX - my2);
+            var score = len + 2.5 * Math.min(dc, R_RING + 1);
+            if (score > bestv) { bestv = score; best = [mx2, my2]; }
+          }
+        }
+        if (best) { ringX = best[0]; ringY = best[1]; }
+      } else {
+        best = -1; bestv = -1;
+        for (i = 0; i < ST.N; i++) {
+          if (gvthr[i] < ST.fc) continue;
+          var ar2 = polyArea(ST.cells[i]);
+          if (ar2 > bestv) { bestv = ar2; best = i; }
+        }
+        if (best >= 0) { ringX = ST.seeds[best][0]; ringY = ST.seeds[best][1]; }
+        else { ringX = LBOX / 2; ringY = LBOX / 2; }
+      }
+      presetActive = k;
+      syncPresetChips();
+      clampRing();
+      recomputeGr();
+      scheduleDiff();
+      updateStatus();
+      if (jumped) {
+        var el = document.getElementById("s-ratetag");
+        el.textContent = T().rateTags[rateTagIndex(uRate)] + T().jumpRate;
+      }
+      needDraw = true;
+    };
+
+    /* ---------- 指针拖动取样圈 ---------- */
+    var dragging = false;
+    function applyPointer(ev) {
+      if (!realR) return;
+      var rect = canvas.getBoundingClientRect();
+      var cx = ev.clientX - rect.left, cy = ev.clientY - rect.top;
+      if (cx < realR.x - 12 || cx > realR.x + realR.s + 12) return;
+      if (cy < realR.y - 12 || cy > realR.y + realR.s + 12) return;
+      ringX = invX(cx); ringY = invY(cy);
+      clampRing();
+      presetActive = ""; syncPresetChips();
+      recomputeGr();
+      scheduleDiff();
+      updateStatus();
+      needDraw = true;
+    }
+    canvas.addEventListener("pointerdown", function (e) {
+      var rect = canvas.getBoundingClientRect();
+      var cx = e.clientX - rect.left, cy = e.clientY - rect.top;
+      if (!realR) return;
+      if (cx >= realR.x && cx <= realR.x + realR.s && cy >= realR.y && cy <= realR.y + realR.s) {
+        dragging = true;
+        try { canvas.setPointerCapture(e.pointerId); } catch (er) {}
+        applyPointer(e);
+      }
+    });
+    canvas.addEventListener("pointermove", function (e) { if (dragging) applyPointer(e); });
+    canvas.addEventListener("pointerup", function () { dragging = false; });
+    canvas.addEventListener("pointercancel", function () { dragging = false; });
+
+    /* ==========================================================
+       双语 / 主题
+       ========================================================== */
+    function updateTranslations() {
+      var t = T();
+      var ld = document.getElementById("loading"); if (ld) ld.textContent = t.loading;
+      setTxt("t-title", t.title);
+      setHtm("t-sub", t.sub);
+      setTxt("t-status", t.status);
+      setHtm("s-goal", t.goal);
+      setTxt("k-rate", t.kRate); setTxt("k-n", t.kN); setTxt("k-d", t.kD); setTxt("k-dnm", t.kDnm);
+      setTxt("k-fc", t.kFc); setTxt("k-nat", t.kNat); setTxt("k-pos", t.kPos); setTxt("k-nin", t.kNin);
+      setTxt("k-mis", t.kMis); setTxt("k-r1", t.kR1); setTxt("k-cn", t.kCN); setTxt("k-lr", t.kLR);
+      setTxt("t-legOri", t.legOri); setTxt("t-legAmor", t.legAmor); setTxt("t-legGb", t.legGb); setTxt("t-legRing", t.legRing);
+      setTxt("l-rate", t.lRate); setTxt("l-view", t.lView); setTxt("l-sub", t.lSub); setTxt("l-ap", t.lAp); setTxt("l-preset", t.lPreset);
+      setTxt("tag-rate", t.tagShiyi);
+      setTxt("c-atom", t.cAtom); setTxt("c-ori", t.cOri); setTxt("c-gb", t.cGb);
+      setTxt("c-tabgr", t.cTabGr); setTxt("c-tabdiff", t.cTabDiff);
+      setTxt("c-apring", t.cApRing); setTxt("c-apfull", t.cApFull);
+      setTxt("p-in", t.pIn); setTxt("p-gb", t.pGb); setTxt("p-am", t.pAm);
+      if (ST) updateStatus();
+      needDraw = true;
+    }
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function () { readColors(); needDraw = true; };
+
+    /* ==========================================================
+       主循环
+       ========================================================== */
+    var drawErr = 0;
+    function loop() {
+      if (needBuild) { needBuild = false; rebuild(); }
+      if (diffDirty && subTab === "diff" && performance.now() - lastDiffAt > 110) {
+        try { recomputeDiff(); needDraw = true; }
+        catch (e) { diffDirty = false; console.error("[order_continuum] 衍射计算异常:", e); }
+      }
+      if (needDraw && realR) {
+        needDraw = false;
+        try { drawFrame(); }
+        catch (e) {
+          drawErr++;
+          if (drawErr <= 3) console.error("[order_continuum] 渲染异常:", e);
+          if (drawErr === 1) {
+            ctx.fillStyle = "#ff0054"; ctx.font = "13px monospace"; ctx.textAlign = "left";
+            ctx.fillText("渲染异常: " + (e.message || e), 20, 24);
+          }
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+
+    /* ==========================================================
+       启动
+       ========================================================== */
+    try {
+      readColors();
+      // 以「单晶」构型确定全程恒定的原子总数 N0（同一批原子的前提）
+      var base = buildStructure(0, 0);
+      N0 = base.atoms.length;
+      ringX = LBOX * 0.47; ringY = LBOX * 0.53;
+      uRate = parseFloat(sliderRate.value) / 80;
+      valRate.textContent = (uRate * 8).toFixed(1);
+      ST = buildStructure(uRate, N0);
+      applyPreset("in");
+      presetActive = "in"; syncPresetChips();
+      updateTranslations();
+      handleResize();
+      if (window.ResizeObserver) new ResizeObserver(handleResize).observe(wrapper);
+      window.addEventListener("resize", handleResize);
+      requestAnimationFrame(loop);
+      setTimeout(function () {
+        var l = document.getElementById("loading");
+        if (l) { l.style.opacity = "0"; setTimeout(function () { if (l.parentNode) l.remove(); }, 600); }
+      }, 320);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[order_continuum] 启动失败:", initErr);
+    }
+  })();
+  </script>
+</body>
+</html>

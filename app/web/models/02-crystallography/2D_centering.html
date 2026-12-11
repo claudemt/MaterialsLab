@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  
+  
+
+  <style>/* ========================================================
+       单胞加心与代数坍缩 · 模型专属样式（纯 Canvas 2D）
+       --------------------------------------------------------
+       语义色映射：
+         初基点 → --color-base (Red)
+         加心点 → --color-center (Cyan)
+         常规单胞 → --color-cell-base (Emerald)
+         约化单胞 → --color-cell-new (Purple)
+         有效   → --c-valid (Cyan)
+         无效   → --c-invalid (Red)
+         坍缩   → --c-purple (Purple)
+       注：toggle-btn 是 on/off 开关（特例，非模式按钮）
+            主题切换需切换 Canvas 配色 (dark/light scheme)
+       ======================================================== */
+
+    :root {
+      --c-valid: #00f5d4;
+      --c-invalid: #ff0054;
+      --c-purple: #bd93f9;
+      --color-base: #ff0054;
+      --color-center: #00f5d4;
+      --color-cell-base-fill: rgba(16, 185, 129, 0.25);
+      --color-cell-base-stroke: rgba(16, 185, 129, 0.8);
+      --color-cell-new-fill: rgba(128, 32, 197, 0.4);
+      --color-cell-new-stroke: rgba(128, 32, 197, 0.4);
+      --color-hex-dashed: rgba(255, 255, 255, 0.25);
+      --color-angle: rgba(255, 255, 255, 0.7);
+      --color-right-angle: rgba(255, 255, 255, 0.7);
+      --color-text-label: #ffffff;
+      --shadow-base: rgba(255, 0, 84, 0.4);
+      --shadow-center: rgba(0, 245, 212, 0.4);
+      --theme-color: var(--text-sub);
+    }
+.light-theme {
+      --color-base: #e11d48;
+      --color-center: #0d9488;
+      --color-cell-base-fill: rgba(16, 185, 129, 0.2);
+      --color-cell-base-stroke: rgba(16, 185, 129, 0.7);
+      --color-cell-new-fill: rgba(147, 51, 234, 0.25);
+      --color-cell-new-stroke: rgba(147, 51, 234, 0.5);
+      --color-hex-dashed: rgba(0, 0, 0, 0.2);
+      --color-angle: rgba(0, 0, 0, 0.6);
+      --color-right-angle: rgba(0, 0, 0, 0.6);
+      --color-text-label: #1a1a2e;
+      --shadow-base: rgba(225, 29, 72, 0.3);
+      --shadow-center: rgba(13, 148, 136, 0.3);
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows:min-content minmax(0,1fr) minmax(0,auto);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.valid-badge { padding: 4px 10px; border-radius: var(--radius-sm); font-size: 12px; font-family: var(--font-ui); font-weight: 800; transition: all var(--duration-hover) var(--ease-smooth); white-space: nowrap; }
+.badge-normal { background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.3); color: var(--text-main); }
+.collapse-alert.show { display: block; animation: pulse 2s infinite; }
+.collapse-target-name { color: var(--c-purple); font-size: 16px; font-style: italic; }
+.collapse-alert.unique .collapse-target-name { color: var(--c-valid); }
+@keyframes pulse{ 0% { box-shadow: 0 0 0 0 rgba(189,147,249,0.4); } 70% { box-shadow: 0 0 0 10px rgba(189,147,249,0); } 100% { box-shadow: 0 0 0 0 rgba(189,147,249,0); } }.legend-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; padding-top: 12px; border-top: 1px dashed var(--panel-border); justify-content: flex-start; }
+.box { width: 12px; height: 12px; border-radius: 2px; }
+.box.base { background: var(--color-cell-base-fill); border: 1px solid var(--color-cell-base-stroke); }
+.box.new { background: var(--color-cell-new-fill); border: 1px solid var(--color-cell-new-stroke); }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cursor: crosshair; }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.collapse-alert { font-size: 12px; padding: 6px; }
+.collapse-target-name { font-size: 14px; }
+.legend-row { gap: 8px; padding-top: 8px; margin-top: 6px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">群论演算中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">单胞加心与代数坍缩</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前点阵态</div>
+      <div class="status-value">
+        <span id="current-name">斜点阵</span>
+        <span class="valid-badge badge-normal" id="current-badge">常规初基态</span>
+      </div>
+      <div class="collapse-alert show" id="collapse-alert">
+        <span class="collapse-target-name" id="current-result">未引入加心平移</span>
+      </div>
+      <div class="status-desc" id="current-desc">原胞由两条线性无关平移矢量生成；引入加心平移后，可能需要约化原胞。</div>
+      <div class="legend-row">
+        <div class="legend-item"><div class="dot base"></div><span id="t-leg-base">初基点</span></div>
+        <div class="legend-item"><div class="dot center"></div><span id="t-leg-center">加心点</span></div>
+        <div class="legend-item"><div class="box base"></div><span id="t-leg-cell1">常规单胞</span></div>
+        <div class="legend-item"><div class="box new"></div><span id="t-leg-cell2">约化单胞</span></div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="render-canvas"></canvas>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-sys">基础布拉维点阵选择：</div>
+        <div class="chip-group">
+          <div class="chip active" id="btn-oblique" onclick='setLattice("oblique")'>斜点阵</div>
+          <div class="chip" id="btn-rectangular" onclick='setLattice("rectangular")'>矩形点阵</div>
+          <div class="chip" id="btn-square" onclick='setLattice("square")'>方形点阵</div>
+          <div class="chip" id="btn-hexagonal" onclick='setLattice("hexagonal")'>六方形点阵</div>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-op">群论验证操作：</div>
+        <div class="toggle-btn" id="btn-toggle" onclick="toggleCentering()">
+          <span id="t-btn-toggle">引入中心点 : OFF</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 主题配色方案（dark/light）
+    var SCHEME_DARK = {
+      atomRed: ["#ffffff", "#ff0054", "#880022", "#33000b"],
+      atomCyan: ["#ffffff", "#00f5d4", "#007766", "#002222"],
+      cellBase: { fill: "rgba(16, 185, 129, 0.25)", stroke: "rgba(16, 185, 129, 0.8)" },
+      cellNew: { fill: "rgba(128, 32, 197, 0.4)", stroke: "rgba(128, 32, 197, 0.4)" },
+      hexDashed: "rgba(255, 255, 255, 0.25)",
+      angle: "rgba(255,255,255,0.7)", rightAngle: "rgba(255,255,255,0.7)",
+      textLabel: "#ffffff",
+      shadowBase: "rgba(255, 0, 84, 0.4)", shadowCenter: "rgba(0, 245, 212, 0.4)"
+    };
+    var SCHEME_LIGHT = {
+      atomRed: ["#ffffff", "#e11d48", "#9f1239", "#4c0519"],
+      atomCyan: ["#ffffff", "#0d9488", "#115e59", "#042f2e"],
+      cellBase: { fill: "rgba(16, 185, 129, 0.2)", stroke: "rgba(16, 185, 129, 0.7)" },
+      cellNew: { fill: "rgba(147, 51, 234, 0.25)", stroke: "rgba(147, 51, 234, 0.5)" },
+      hexDashed: "rgba(0, 0, 0, 0.2)",
+      angle: "rgba(0,0,0,0.6)", rightAngle: "rgba(0,0,0,0.6)",
+      textLabel: "#1a1a2e",
+      shadowBase: "rgba(225, 29, 72, 0.3)", shadowCenter: "rgba(13, 148, 136, 0.3)"
+    };
+    var scheme = SCHEME_DARK;
+
+    var VIEW = { scale: { desktop: 70, mobile: 55 }, offsetX: { desktop: -80, mobile: -80 }, offsetY: { desktop: 100, mobile: 60 } };
+    var SIZE = { atomBase: { desktop: 11, mobile: 7 }, atomCenter: { desktop: 9, mobile: 6 }, rightAngle: { desktop: 25, mobile: 15 }, arcRadius: 0.4 };
+    var FONT = { labelLarge: { desktop: 22, mobile: 16 }, labelSmall: { desktop: 20, mobile: 14 } };
+    var GRID = { baseX: [-1, 0, 1, 2, 3], baseY: [-1, 0, 1, 2], centX: [-1, 0, 1, 2], centY: [-1, 0, 1] };
+    var ANIM = { lerpSpeed: 0.15 };
+
+    // 4 种点阵参数 + 群论结论
+    var LATTICES = {
+      oblique: { a: 1.6, b: 1.9, theta: 70, isValid: false, zh: { name: "斜点阵", result: "代数坍缩 \\(\\rightarrow\\) 初基斜点阵", desc: "加入中心点后，可重新连线划出一个面积减半的斜平行四边形（紫色）。说明“有心斜点阵”在代数上完全等价于一个更小的“初基斜点阵”，无新对称性产生。" }, en: { name: "Oblique", result: "Reduces \\(\\rightarrow\\) Primitive Oblique", desc: "Centering allows defining a new, smaller primitive oblique cell (purple) with half the area. Algebraically redundant, no new symmetry." } },
+      rectangular: { a: 1.6, b: 2.2, theta: 90, isValid: true, zh: { name: "矩形点阵", result: "✨ 唯一独立：有心矩形点阵", desc: "可取面积减半的菱形原胞；改变晶胞选择不改变点阵对称性。有心矩形通常不能改写成同面积的矩形原胞，因此是独立的 Bravais 类型。" }, en: { name: "Rectangular", result: "Centred rectangular", desc: "A rhombic primitive cell has half the area and preserves every lattice symmetry. A centred rectangular lattice generally has no rectangular primitive cell, so it is a distinct Bravais type." } },
+      square: { a: 1.8, b: 1.8, theta: 90, isValid: false, zh: { name: "方形点阵", result: "代数坍缩 \\(\\rightarrow\\) 初基方形点阵", desc: "引入中心点后，只需将坐标轴旋转 \\(45^\\circ\\)，就能得到一个面积更小的纯正方形初基单胞（紫色）。因此，“有心方形”不新增 Bravais 类型。" }, en: { name: "Square", result: "Reduces \\(\\rightarrow\\) Primitive Square", desc: "Centering yields a smaller primitive square cell rotated by \\(45^\\circ\\) (purple). Therefore, a 'Centered Square lattice' is algebraically redundant." } },
+      hexagonal: { a: 1.6, b: 1.6, theta: 60, isValid: false, zh: { name: "六方形点阵", result: "对称降级 \\(\\rightarrow\\) 初基矩形点阵", desc: "六方晶系的灵魂是六重旋转对称。一旦强行在单胞加心，将彻底破坏六重对称性（紫框退化成了矩形），物理系统直接降级。" }, en: { name: "Hexagonal", result: "Degrades \\(\\rightarrow\\) Primitive Rectangular", desc: "Adding a center point breaks the defining 6-fold rotational symmetry. The lattice degrades into a simple Primitive Rectangular symmetry (purple rectangle)." } }
+    };
+
+    var LANG = {
+      zh: { loading: "群论演算中...", title: "单胞加心与代数坍缩",status: "当前点阵态", legBase: "初基阵点", legCenter: "加心阵点", legCell1: "常规单胞", legCell2: "约化单胞", l1: "基础布拉维点阵选择：", l2: "群论验证操作：", btnOb: "斜点阵", btnRec: "矩形点阵", btnSq: "方形点阵", btnHex: "六方形点阵", tglOff: "引入中心点 (Centering) : OFF", tglOn: "撤销中心点 (Centering) : ON" },
+      en: { loading: "Group Theory Calc...", title: "Lattice Centering Collapse",status: "Current Lattice", legBase: "Primitive Point", legCenter: "Center Point", legCell1: "Primitive Cell", legCell2: "Reduced Cell", l1: "Select Bravais Lattice:", l2: "Verification Action:", btnOb: "Oblique", btnRec: "Rectangular", btnSq: "Square", btnHex: "Hexagonal", tglOff: "Apply Centering : OFF", tglOn: "Apply Centering : ON" }
+    };
+
+    var currentLattice = "oblique";
+    var isCentered = false;
+    var curA = 1.6, curB = 1.9, curTheta = 70;
+    var targetA = 1.6, targetB = 1.9, targetTheta = 70;
+    var centerAnim = 0;
+
+    var canvas = document.getElementById("render-canvas");
+    var ctx = canvas.getContext("2d");
+    var centerX, centerY, scale, isMobile;
+
+    function refreshMathJax() {
+      if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise().catch(function (e) { console.log("MathJax error:", e); });
+    }
+
+    function updateToggleText() {
+      document.getElementById("t-btn-toggle").innerHTML = isCentered ? LANG[MSE3D.lang].tglOn : LANG[MSE3D.lang].tglOff;
+    }
+
+    function updateStatus() {
+      var lat = LATTICES[currentLattice];
+      document.getElementById("current-name").innerHTML = lat[MSE3D.lang].name;
+      var badge = document.getElementById("current-badge");
+      var alert = document.getElementById("collapse-alert");
+      var result = document.getElementById("current-result");
+      var desc = document.getElementById("current-desc");
+      var themeColor = "var(--text-sub)";
+
+      if (isCentered) {
+        alert.className = "collapse-alert show";
+        result.innerHTML = lat[MSE3D.lang].result;
+        desc.innerHTML = lat[MSE3D.lang].desc;
+        if (lat.isValid) {
+          badge.className = "valid-badge badge-true";
+          badge.innerHTML = MSE3D.lang === "zh" ? "有效 (独立)" : "Valid (Unique)";
+          themeColor = "var(--c-valid)";
+          alert.classList.add("unique");
+        } else {
+          badge.className = "valid-badge badge-false";
+          badge.innerHTML = MSE3D.lang === "zh" ? "无效 (坍缩)" : "Invalid (Collapse)";
+          themeColor = "var(--c-purple)";
+          alert.classList.remove("unique");
+        }
+      } else {
+        badge.className = "valid-badge badge-normal";
+        badge.innerHTML = MSE3D.lang === "zh" ? "常规初基态" : "Primitive Base";
+        alert.className = "collapse-alert";
+        desc.innerHTML = MSE3D.lang === "zh" ? "原胞由两条线性无关平移矢量生成；引入加心平移后，可能需要约化原胞。" : "Toggle the switch below to insert a lattice point at the cell center, and observe the algebraic evolution of symmetry.";
+      }
+      document.documentElement.style.setProperty("--theme-color", themeColor);
+      refreshMathJax();
+    }
+
+    function updateTranslations() {
+      var e = LANG[MSE3D.lang];
+      var loading = document.getElementById("loading");
+      if (loading) loading.innerHTML = e.loading;
+      document.getElementById("t-title").innerHTML = e.title;
+      
+      document.getElementById("t-status").innerHTML = e.status;
+      document.getElementById("l-sys").innerHTML = e.l1;
+      document.getElementById("l-op").innerHTML = e.l2;
+      document.getElementById("t-leg-base").innerHTML = e.legBase;
+      document.getElementById("t-leg-center").innerHTML = e.legCenter;
+      document.getElementById("t-leg-cell1").innerHTML = e.legCell1;
+      document.getElementById("t-leg-cell2").innerHTML = e.legCell2;
+      document.getElementById("btn-oblique").innerHTML = e.btnOb;
+      document.getElementById("btn-rectangular").innerHTML = e.btnRec;
+      document.getElementById("btn-square").innerHTML = e.btnSq;
+      document.getElementById("btn-hexagonal").innerHTML = e.btnHex;
+      updateToggleText();
+      updateStatus();
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      var themeColor = document.documentElement.style.getPropertyValue("--theme-color") || "var(--text-sub)";
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = themeColor; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = themeColor; panel.style.borderLeftColor = "var(--panel-border)"; }
+    };
+
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function (theme) {
+      scheme = (theme === "light") ? SCHEME_LIGHT : SCHEME_DARK;
+      window.updatePanelBorder();
+      refreshMathJax();
+    };
+    window.addEventListener("resize", window.updatePanelBorder);
+
+    window.setLattice = function (name) {
+      MSE3D.vibrate(10);
+      currentLattice = name;
+      var lat = LATTICES[name];
+      targetA = lat.a; targetB = lat.b; targetTheta = lat.theta;
+      document.querySelectorAll(".chip").forEach(function (c) { c.classList.remove("active"); });
+      document.getElementById("btn-" + name).classList.add("active");
+      updateStatus();
+    };
+
+    window.toggleCentering = function () {
+      MSE3D.vibrate(15);
+      isCentered = !isCentered;
+      document.getElementById("btn-toggle").classList.toggle("on", isCentered);
+      updateToggleText();
+      updateStatus();
+    };
+
+    // Canvas 绘制原子（径向渐变球）
+    function drawAtom(x, y, r, type) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, 2 * Math.PI);
+      var colors = (type === "red") ? scheme.atomRed : scheme.atomCyan;
+      var grad = ctx.createRadialGradient(x - 0.3 * r, y - 0.3 * r, 0.1 * r, x, y, r);
+      grad.addColorStop(0, colors[0]);
+      grad.addColorStop(0.3, colors[1]);
+      grad.addColorStop(0.8, colors[2]);
+      grad.addColorStop(1, colors[3]);
+      ctx.shadowColor = (type === "red") ? scheme.shadowBase : scheme.shadowCenter;
+      ctx.fillStyle = grad;
+      ctx.shadowBlur = 8;
+      ctx.fill();
+      ctx.lineWidth = 0.5;
+      ctx.strokeStyle = "#000";
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    function handleResize() {
+      var wrapper = document.getElementById("graph-wrapper");
+      if (!wrapper) return;
+      var w = wrapper.clientWidth, h = wrapper.clientHeight;
+      if (w === 0 || h === 0) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+      isMobile = window.innerWidth <= 768;
+      centerX = w / 2 + (isMobile ? VIEW.offsetX.mobile : VIEW.offsetX.desktop);
+      centerY = h / 2 + (isMobile ? VIEW.offsetY.mobile : VIEW.offsetY.desktop);
+      scale = isMobile ? VIEW.scale.mobile : VIEW.scale.desktop;
+    }
+
+    new ResizeObserver(handleResize).observe(document.getElementById("graph-wrapper"));
+
+    // 主渲染循环（晶格绘制 + 加心动画）
+    function renderLoop() {
+      curA += (targetA - curA) * ANIM.lerpSpeed;
+      curB += (targetB - curB) * ANIM.lerpSpeed;
+      curTheta += (targetTheta - curTheta) * ANIM.lerpSpeed;
+      centerAnim += ((isCentered ? 1 : 0) - centerAnim) * ANIM.lerpSpeed;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.translate(centerX, centerY);
+      ctx.scale(1, -1);
+
+      var thetaRad = curTheta * Math.PI / 180;
+      var a = curA * scale;
+      var sx = curB * scale * Math.cos(thetaRad);
+      var sy = curB * scale * Math.sin(thetaRad);
+
+      // 六方虚线框
+      if (currentLattice === "hexagonal") {
+        ctx.save();
+        ctx.strokeStyle = scheme.hexDashed;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        var hx = a + sx, hy = sy;
+        var hexPts = [[hx + a, hy], [hx + sx, hy + sy], [hx - a + sx, hy + sy], [hx - a, hy], [hx - sx, hy - sy], [hx + a - sx, hy - sy]];
+        ctx.moveTo(hexPts[0][0], hexPts[0][1]);
+        for (var hp = 1; hp < 6; hp++) ctx.lineTo(hexPts[hp][0], hexPts[hp][1]);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 常规单胞
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(a, 0);
+      ctx.lineTo(a + sx, sy);
+      ctx.lineTo(sx, sy);
+      ctx.closePath();
+      ctx.fillStyle = scheme.cellBase.fill;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = scheme.cellBase.stroke;
+      ctx.stroke();
+
+      // 约化单胞（加心时显示）
+      if (centerAnim > 0.01 && currentLattice !== "rectangular") {
+        ctx.save();
+        ctx.globalAlpha = centerAnim;
+        ctx.beginPath();
+        if (currentLattice === "oblique") {
+          ctx.moveTo(a + sx, sy); ctx.lineTo(2 * a + sx, sy); ctx.lineTo(1.5 * a + 1.5 * sx, 1.5 * sy); ctx.lineTo(0.5 * a + 1.5 * sx, 1.5 * sy);
+        } else if (currentLattice === "square") {
+          ctx.moveTo(a + sx, sy); ctx.lineTo(1.5 * a + 0.5 * sx, 0.5 * sy); ctx.lineTo(2 * a + sx, sy); ctx.lineTo(1.5 * a + 1.5 * sx, 1.5 * sy);
+        } else if (currentLattice === "hexagonal") {
+          ctx.moveTo(1.5 * a + 0.5 * sx, 0.5 * sy); ctx.lineTo(2 * a, 0); ctx.lineTo(2.5 * a + 0.5 * sx, 0.5 * sy); ctx.lineTo(2 * a + sx, sy);
+        }
+        ctx.closePath();
+        ctx.fillStyle = scheme.cellNew.fill;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = scheme.cellNew.stroke;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 初基阵点
+      var baseR = isMobile ? SIZE.atomBase.mobile : SIZE.atomBase.desktop;
+      var centR = isMobile ? SIZE.atomCenter.mobile : SIZE.atomCenter.desktop;
+      GRID.baseX.forEach(function (bx) {
+        GRID.baseY.forEach(function (by) {
+          drawAtom(bx * a + by * sx, by * sy, baseR, "red");
+        });
+      });
+
+      // 加心阵点
+      if (centerAnim > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = centerAnim;
+        GRID.centX.forEach(function (cx) {
+          GRID.centY.forEach(function (cy) {
+            drawAtom((cx + 0.5) * a + (cy + 0.5) * sx, (cy + 0.5) * sy, centR, "cyan");
+          });
+        });
+        ctx.restore();
+      }
+
+      // 标签 a/b
+      ctx.save();
+      ctx.scale(1, -1);
+      ctx.fillStyle = scheme.textLabel;
+      var labelL = isMobile ? FONT.labelLarge.mobile : FONT.labelLarge.desktop;
+      ctx.font = "italic " + labelL + 'px "Times New Roman"';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.shadowColor = "#000";
+      ctx.shadowBlur = 5;
+      ctx.fillText("a", a / 2, 25);
+      var bx = sx / 2 - (currentLattice === "hexagonal" ? -15 : 25);
+      var by = -sy / 2 - 10;
+      ctx.fillText((currentLattice === "square" || currentLattice === "hexagonal") ? "a" : "b", bx, by);
+      ctx.restore();
+
+      // 角度标注
+      if (currentLattice !== "rectangular" && currentLattice !== "square") {
+        ctx.save();
+        ctx.beginPath();
+        var arcR = scale * SIZE.arcRadius;
+        if (currentLattice === "hexagonal") ctx.arc(a, 0, arcR, Math.PI / 3, Math.PI, false);
+        else ctx.arc(0, 0, arcR, 0, thetaRad);
+        ctx.strokeStyle = scheme.angle;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.scale(1, -1);
+        ctx.fillStyle = scheme.textLabel;
+        var labelS = isMobile ? FONT.labelSmall.mobile : FONT.labelSmall.desktop;
+        ctx.font = "italic " + labelS + 'px "Times New Roman"';
+        if (currentLattice === "hexagonal") {
+          var ang2 = 2 * Math.PI / 3;
+          ctx.fillText("θ", a + 1.4 * arcR * Math.cos(ang2), -1.4 * arcR * Math.sin(ang2));
+        } else {
+          var halfT = thetaRad / 2;
+          ctx.fillText("θ", 1.3 * arcR * Math.cos(halfT), 1.3 * -arcR * Math.sin(halfT));
+        }
+        ctx.restore();
+      }
+
+      // 直角标注
+      if (currentLattice === "rectangular" || currentLattice === "square") {
+        ctx.save();
+        ctx.beginPath();
+        var raSize = isMobile ? SIZE.rightAngle.mobile : SIZE.rightAngle.desktop;
+        ctx.moveTo(raSize, 0); ctx.lineTo(raSize, raSize); ctx.lineTo(0, raSize);
+        ctx.strokeStyle = scheme.rightAngle;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.restore();
+      requestAnimationFrame(renderLoop);
+    }
+
+    try {
+      handleResize();
+      window.dispatchEvent(new Event("resize"));
+      renderLoop();
+      setTimeout(function () {
+        var loading = document.getElementById("loading");
+        if (loading) {
+          loading.style.opacity = "0";
+          setTimeout(function () { loading.remove(); }, 600);
+        }
+      }, 300);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[2D_centering] 启动失败:", initErr);
+    }
+  </script>
+
+</body>
+</html>

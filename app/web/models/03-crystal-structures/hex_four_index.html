@@ -1,0 +1,1218 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+  <style>/* ========================================================
+       六方四指数 · 模型专属样式（纯 Canvas 2D）
+       --------------------------------------------------------
+       教材依据：4.4 晶向和晶面
+         eq:2to3_conversion  u=(2U-V)/3, v=(2V-U)/3, t=-(u+v)
+         eq:3to4_conversion  w=W
+         eq:4to3_conversion  U=2u+v, V=u+2v, W=w
+         fr:vector_sum       [s,s,s] 对任意 s 都是零矢量
+         case:hex_dir        (1,1,0)->(0,-1,1/2)  =>  [0 2bar 2 1]
+         case:hex_planes     截距 1, inf, 1  =>  (10 1bar 1)
+       语义色映射：
+         a1 轴 -> --c-a1 ; a2 轴 -> --c-a2 ; a3 轴 -> --c-a3
+         主箭头 -> --c-vec ; 六向副本 -> --c-copy ; 晶面迹线 -> --c-plane
+         约束失效（s != 0）-> --c-warn
+       ======================================================== */
+
+    :root {
+      --c-a1: #22d3ee;
+      --c-a2: #f472b6;
+      --c-a3: #a78bfa;
+      --c-vec: #fbbf24;
+      --c-copy: #64748b;
+      --c-plane: #34d399;
+      --c-warn: #ef4444;
+      --theme-color: var(--c-vec);
+    }
+.light-theme {
+      --c-a1: #0891b2;
+      --c-a2: #db2777;
+      --c-a3: #7c3aed;
+      --c-vec: #b45309;
+      --c-copy: #94a3b8;
+      --c-plane: #059669;
+      --c-warn: #dc2626;
+    }
+[hidden] { display: none !important; }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      /* 状态面板行留 150px 下限：否则控件区按内容撑满，1366×768 下状态面板会被挤到 33px；「更多参数」展开后控件区在自己的滚动条里滚 */
+      grid-template-rows: min-content minmax(150px, 1fr) minmax(0, auto);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.stage-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--text-main); }
+.stage-badge { padding: 3px 10px; border-radius: var(--radius-sm); font-size: 12px; font-family: var(--font-mono); font-weight: 800; white-space: nowrap; background: rgba(52,211,153,0.15); border: 1px solid rgba(52,211,153,0.45); color: var(--c-plane); }
+.stage-badge.broken { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.5); color: var(--c-warn); }
+/* 指数卡片：模型的主角 */
+    #idx-cards { display: flex; gap: 8px; flex-wrap: wrap; }
+.idx-card { flex: 1 1 96px; min-width: 92px; padding: 8px 10px; border-radius: var(--radius-sm); background: rgba(128,128,128,0.10); border: 1px solid var(--panel-border); }
+.idx-card.hi { border-color: var(--c-vec); background: rgba(251,191,36,0.12); }
+.idx-card.warn { border-color: var(--c-warn); background: rgba(239,68,68,0.12); }
+.idx-k { font-size: 12px; font-weight: 800; letter-spacing: .5px; color: var(--text-sub); margin-bottom: 3px; white-space: nowrap; }
+.idx-v { font-family: var(--font-mono); font-size: 19px; font-weight: 800; color: var(--text-main); letter-spacing: .5px; white-space: nowrap; }
+.idx-v.warn { color: var(--c-warn); }
+.ovl { text-decoration: overline; text-decoration-thickness: 1.5px; text-underline-offset: 2px; }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; font-size: 12.5px; color: var(--text-sub); line-height: 1.55; }
+.readout .k { font-weight: 700; color: var(--text-sub); white-space: nowrap; }
+.readout .v { font-family: var(--font-mono); font-weight: 700; color: var(--text-main); word-break: break-word; }
+.readout .v.warn { color: var(--c-warn); }
+.readout .v.ok { color: var(--c-plane); }
+/* 六向对照表 */
+    #six-wrap { margin-top: 2px; }
+#six-table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 12px; }
+#six-table th { font-family: var(--font-ui); font-size: 12px; font-weight: 800; color: var(--text-sub); letter-spacing: .3px; padding: 3px 4px; border-bottom: 1px solid var(--panel-border); text-align: left; white-space: nowrap; }
+#six-table td { padding: 3px 4px; color: var(--text-main); font-weight: 700; border-bottom: 1px dashed var(--panel-border); white-space: nowrap; }
+#six-table td.ang { color: var(--text-sub); font-weight: 700; }
+#six-table tr.cur td { color: var(--c-vec); }
+.six-note { font-size: 12px; color: var(--text-sub); line-height: 1.5; margin-top: 5px; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 2px; padding-top: 9px; border-top: 1px dashed var(--panel-border); justify-content: flex-start; }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cursor: grab; touch-action: none; }
+canvas#render-canvas.dragging { cursor: grabbing; }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 7px; flex-shrink: 0; }
+/* 指数相加小格 */
+    #add-box { padding: 9px 11px; border-radius: var(--radius-sm); background: rgba(128,128,128,0.09); border: 1px dashed var(--panel-border); font-family: var(--font-mono); font-size: 14px; font-weight: 800; color: var(--text-main); display: flex; align-items: center; flex-wrap: wrap; gap: 6px; line-height: 1.6; }
+#add-box .op { color: var(--text-sub); font-weight: 700; }
+#add-note { font-size: 12px; font-family: var(--font-ui); font-weight: 600; color: var(--text-sub); line-height: 1.5; margin-top: 5px; }
+#add-note.warn { color: var(--c-warn); }
+#t-addRef { font-size: 12px; font-weight: 600; color: var(--text-muted); line-height: 1.5; margin-top: 3px; }
+/* 桌面端控件区压紧一点，给状态面板留出完整高度（手机端由 theme.css 统一定 40px 触控高度） */
+    @media (min-width: 769px) {
+      .chip { min-height: 36px; }
+      .slider-item { min-height: 36px; }
+      input[type=range] { height: 36px; }
+      #controls-bottom { gap: 9px; padding: 12px 18px; }
+    }
+@media (max-width: 900px){#app-layout { grid-template-columns: minmax(0, 2fr) minmax(268px, 1fr); }
+.idx-v { font-size: 17px; }
+}
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.stage-name { font-size: 16px; }
+.idx-card { flex: 1 1 88px; min-width: 84px; padding: 7px 8px; }
+.idx-v { font-size: 17px; }
+.readout { font-size: 12.5px; }
+#six-table { font-size: 12px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<script defer src="../../assets/canvas-resize-bridge.js" data-ms-canvas-resize="1"></script>
+
+  
+  
+  
+  
+
+  
+  
+  
+  
+
+  <link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">六方指数换算中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">六方四指数</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+      <div class="stage-row">
+        <span class="stage-name" id="s-stage">晶向模式</span>
+        <span class="stage-badge" id="s-badge">u+v+t = 0</span>
+      </div>
+
+      <div id="idx-cards">
+        <div class="idx-card" id="ic-c1"><div class="idx-k" id="ic-k1">二指数 [UV]</div><div class="idx-v" id="ic-v1">[10]</div></div>
+        <div class="idx-card hi" id="ic-c2"><div class="idx-k" id="ic-k2">三指数 [uvt]</div><div class="idx-v" id="ic-v2">[211]</div></div>
+        <div class="idx-card" id="ic-c3" hidden><div class="idx-k" id="ic-k3">四指数 [uvtw]</div><div class="idx-v" id="ic-v3">[2110]</div></div>
+      </div>
+
+      
+      <div class="readout" id="ro-dir">
+        <span class="k" id="k-move">箭头位移</span><span class="v ok" id="s-move">\(\Delta\) = 0（完全没动）</span>
+      </div>
+      <div class="readout mode-dir mp-fold" id="ro-dir-more">
+        <span class="k" id="k-tip">终点阵点</span><span class="v" id="s-tip">(U, V) = (2, 0)</span>
+        <span class="k" id="k-conv">换算式</span><span class="v" id="s-conv">u = (2U−V)/3 = 4/3</span>
+        <span class="k" id="k-sum">约束和 u+v+t</span><span class="v ok" id="s-sum">0</span>
+        <span class="k" id="k-ang">与 \(a_{1}\) 夹角</span><span class="v" id="s-ang">0.0°</span>
+        <span class="k" id="k-len">矢量长度</span><span class="v" id="s-len">2.000 a</span>
+        <span class="k" id="k-shift">关闭约束后的写法</span><span class="v" id="s-shift">—</span>
+      </div>
+
+      <div class="readout" id="ro-plane" hidden>
+        <span class="k" id="k-i3">\(a_{3}\) 截距（自动读出）</span><span class="v" id="s-i3">−1</span>
+        <span class="k" id="k-hki">校验 h+k+i</span><span class="v ok" id="s-hki">0</span>
+      </div>
+      <div class="readout mode-plane mp-fold" id="ro-plane-more" hidden>
+        <span class="k" id="k-i1">\(a_{1}\) 截距</span><span class="v" id="s-i1">1</span>
+        <span class="k" id="k-i2">\(a_{2}\) 截距</span><span class="v" id="s-i2">\(\infty\)</span>
+        <span class="k" id="k-i4">z 截距</span><span class="v" id="s-i4">1</span>
+        <span class="k" id="k-hkl">三指数</span><span class="v" id="s-hkl">(101)</span>
+        <span class="k" id="k-snapP">截距倒数吸附</span><span class="v">0, \(\pm 1\), \(\pm 2\), \(\pm 3\)</span>
+      </div>
+
+      <div class="status-desc" id="s-goal">u+v+t=0 消除冗余并保留三条基轴的对称地位；加上 (s,s,s) 不改变矢量。</div>
+
+      <div id="six-wrap" hidden>
+        <table id="six-table">
+          <thead><tr>
+            <th id="th-ang">绕 c 轴</th><th id="th-c1">[UV]</th><th id="th-c2">[uvt]</th><th id="th-c3" hidden>[uvtw]</th>
+          </tr></thead>
+          <tbody id="six-body"></tbody>
+        </table>
+        <div class="six-note" id="six-note">60° 逆时针 = 先变号再循环置换；120° 才是纯循环置换。</div>
+      </div>
+
+      <div class="legend-row">
+        <div class="legend-item"><div class="dot a1"></div><span id="t-legA1">\(a_{1}\) 轴</span></div>
+        <div class="legend-item"><div class="dot a2"></div><span id="t-legA2">\(a_{2}\) 轴</span></div>
+        <div class="legend-item"><div class="dot a3"></div><span id="t-legA3">\(a_{3}\) 轴（冗余）</span></div>
+        
+        <div class="legend-item mode-dir"><div class="dot vec"></div><span id="t-legVec">晶向矢量</span></div>
+        <div class="legend-item mode-plane" hidden><div class="dot plane"></div><span id="t-legPlane">晶面迹线</span></div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="render-canvas"></canvas>
+    </div>
+
+    
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-mode">模式</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-dir"><span id="c-dir">晶向</span></div>
+          <div class="chip" id="chip-plane"><span id="c-plane">晶面</span></div>
+          <div class="chip" id="chip-reset"><span id="c-reset">↺ 复位</span></div>
+        </div>
+      </div>
+
+      
+      <div class="ctrl-section mode-dir">
+        <div class="ctrl-label" id="l-cons">约束条件</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-cons"><span id="c-cons">强制约束</span></div>
+          <div class="chip" id="chip-splay"><span id="c-splay">▶ 自动漂移</span></div>
+        </div>
+        <div class="slider-item">
+          <span class="lab">s</span>
+          <input type="range" id="slider-s" min="-3" max="3" step="1" value="0" disabled>
+          <span class="val-display" id="val-s">0（无量纲）</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section mode-dir">
+        <div class="ctrl-label" id="l-w">c 轴分量 W</div>
+        <div class="slider-item">
+          <span class="lab">W</span>
+          <input type="range" id="slider-w" min="-2" max="2" step="0.5" value="0">
+          <span class="val-display" id="val-w">0.0 c</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section mode-dir mp-adv">
+        <div class="ctrl-label" id="l-show">显示</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-a3"><span id="c-a3">\(a_{3}\) 轴</span></div>
+          <div class="chip active" id="chip-net"><span id="c-net">六方网格</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section mode-dir mp-adv">
+        <div class="ctrl-label" id="l-rot">绕 c 轴</div>
+        <div class="chip-row">
+          <div class="chip" id="chip-six"><span id="c-six">六向对照</span></div>
+          <div class="chip" id="chip-rot"><span id="c-rot">逆时针60°</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section mode-dir mp-adv">
+        <div class="ctrl-label" id="l-add">指数相加</div>
+        <div id="add-box">
+          <span id="add-a">[1010]</span><span class="op">+</span><span id="add-b">[0110]</span><span class="op">=</span><span id="add-r">[1120]</span>
+        </div>
+        <div id="add-note">系数尺度一致时可逐项相加；零和规范使结果保持标准形式。</div>
+        <div id="t-addRef">接肖克利不全位错分解</div>
+      </div>
+
+      
+      <div class="ctrl-section mode-plane" hidden>
+        <div class="ctrl-label" id="l-l">z 轴截距倒数</div>
+        <div class="slider-item">
+          <span class="lab">l</span>
+          <input type="range" id="slider-l" min="-3" max="3" step="1" value="1">
+          <span class="val-display"><span id="val-l">l = 1</span><span class="unit" id="u-l">（无量纲）</span></span>
+        </div>
+        <div class="chip-row">
+          <div class="chip" id="chip-case"><span id="c-case">案例 4.8</span></div>
+          <div class="chip" id="chip-basal"><span id="c-basal">基面</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    // ================= 多语言字典 =================
+    var LANG = {
+      zh: {
+        loading: "六方指数换算中...",
+        title: "六方四指数",status: "当前状态",
+        stageDir: "晶向模式", stagePlane: "晶面模式",
+        badgeOk: "u+v+t = 0", badgeBad: "约束已关闭",
+        badgeP: "h+k+i = 0",
+        k1a: "二指数 [UV]", k1b: "三指数 [UVW]", k2a: "三指数 [uvt]", k2b: "三指数 [uvt]", k3: "四指数 [uvtw]",
+        kp1: "三指数 (hkl)", kp2: "四指数 (hkil)",
+        kTip: "终点阵点", kConv: "换算式", kSum: "约束和 u+v+t", kAng: "与 a₁ 夹角",
+        kLen: "矢量长度", kShift: "关闭约束后的写法", kMove: "箭头位移",
+        kI1: "a₁ 截距", kI2: "a₂ 截距", kI3: "a₃ 截距（自动读出）", kI4: "z 截距",
+        kHkl: "三指数 (hkl)", kHki: "校验 h+k+i", kSnapP: "截距倒数吸附",
+        moveZero: "Δ = 0（完全没动）",
+        shiftOff: "—（约束开启，写法唯一）",
+        goalDir: "u+v+t=0 消除冗余并保留三条基轴的对称地位；加上 (s,s,s) 不改变矢量。",
+        goalPlane: "a₁+a₂+a₃=0，因此同一晶面的截距倒数满足 h+k+i=0。",
+        legA1: "a₁ 轴", legA2: "a₂ 轴", legA3: "a₃ 轴（冗余）", legVec: "晶向矢量", legPlane: "晶面迹线",
+        lMode: "模式", lShow: "显示", lCons: "约束条件", lRot: "绕 c 轴",
+        lW: "c 轴分量 W", lAdd: "指数相加", addRef: "接肖克利不全位错分解",
+        lL: "z 轴截距倒数",
+        cDir: "晶向", cPlane: "晶面",
+        cA3: "a₃ 轴", cNet: "六方网格", cSix: "六向对照",
+        cCons: "强制约束", cRot: "逆时针60°",
+        cSplayOn: "▶ 自动漂移", cSplayOff: "⏸ 暂停漂移",
+        cCase: "案例 4.8", cBasal: "基面", cReset: "↺ 复位",
+        thAng: "绕 c 轴", sixNote: "60° 逆时针 = 先变号再循环置换（[2 1̄ 1̄] → [1 1 2̄]）；120° 才是纯循环置换（[2 1̄ 1̄] → [1̄ 2 1̄]）。",
+        addOk: "系数尺度一致时可逐项相加；零和规范使结果保持标准形式。",
+        addBad: "关闭规范后仍可相加，但同一矢量有多组系数；(s,s,s,0) 表示零矢量。",
+        unitless: "（无量纲）",
+        zeroVec: "零矢量",
+        hintDrag: "拖动黄色箭头端点",
+        hintPlane: "拖动 a₁ / a₂ 轴上的手柄",
+        elev: "立面示意（c/a 取理想值 1.633，示意）",
+        inf: "∞", par: "平行于该轴",
+        aNote: "同一支箭头"
+      },
+      en: {
+        loading: "Converting hexagonal indices...",
+        title: "Miller-Bravais Four-Index System",status: "Current State",
+        stageDir: "Direction mode", stagePlane: "Plane mode",
+        badgeOk: "u+v+t = 0", badgeBad: "constraint OFF",
+        badgeP: "h+k+i = 0",
+        k1a: "2-index [UV]", k1b: "3-index [UVW]", k2a: "3-index [uvt]", k2b: "3-index [uvt]", k3: "4-index [uvtw]",
+        kp1: "3-index (hkl)", kp2: "4-index (hkil)",
+        kTip: "Tip lattice pt.", kConv: "Conversion", kSum: "Sum u+v+t", kAng: "Angle to a₁",
+        kLen: "Vector length", kShift: "Writing w/o constraint", kMove: "Arrow shift",
+        kI1: "a₁ intercept", kI2: "a₂ intercept", kI3: "a₃ intercept (read off)", kI4: "z intercept",
+        kHkl: "3-index (hkl)", kHki: "Check h+k+i", kSnapP: "Recip. intercepts snap to",
+        moveZero: "Δ = 0 (arrow did not move)",
+        shiftOff: "— (constraint on, unique)",
+        goalDir: "u+v+t=0 removes redundancy while treating all three basal axes symmetrically; adding (s,s,s) leaves the vector unchanged.",
+        goalPlane: "Because a₁+a₂+a₃=0, reciprocal intercepts of the same plane satisfy h+k+i=0.",
+        legA1: "a₁ axis", legA2: "a₂ axis", legA3: "a₃ axis (redundant)", legVec: "Direction vector", legPlane: "Plane trace",
+        lMode: "Mode", lShow: "Display", lCons: "Constraint", lRot: "About c",
+        lW: "c component W", lAdd: "Index addition", addRef: "links to Shockley partials",
+        lL: "Recip. z intercept",
+        cDir: "Direction", cPlane: "Plane",
+        cA3: "a₃ axis", cNet: "Hex net", cSix: "Six equiv.",
+        cCons: "Enforce", cRot: "60° CCW",
+        cSplayOn: "▶ Auto drift", cSplayOff: "⏸ Pause drift",
+        cCase: "Case 4.8", cBasal: "Basal", cReset: "↺ Reset",
+        thAng: "About c", sixNote: "60° CCW = negate, then cycle ([2 1̄ 1̄] → [1 1 2̄]); only 120° is a pure cyclic permutation ([2 1̄ 1̄] → [1̄ 2 1̄]).",
+        addOk: "Coefficients at a common scale add componentwise; the zero-sum convention preserves the standard form.",
+        addBad: "Addition still works without the convention, but coefficients are nonunique: (s,s,s,0) represents the zero vector.",
+        unitless: " (dimensionless)",
+        zeroVec: "zero vector",
+        hintDrag: "Drag the yellow arrow tip",
+        hintPlane: "Drag the handles on a₁ / a₂",
+        elev: "Elevation sketch (ideal c/a = 1.633, schematic)",
+        inf: "∞", par: "parallel to this axis",
+        aNote: "the same arrow"
+      }
+    };
+    function T() { return LANG[(window.MSE3D && MSE3D.lang) || "zh"]; }
+
+    // ================= 基矢与几何 =================
+    var S3 = Math.sqrt(3);
+    var A1 = [1, 0];
+    var A2 = [-0.5, S3 / 2];
+    var A3 = [-0.5, -S3 / 2];           // A1 + A2 + A3 = 0
+    var COA = 1.633;                     // 理想 hcp c/a，仅用于立面示意
+
+    function pt(U, V) { return [U * A1[0] + V * A2[0], U * A1[1] + V * A2[1]]; }
+    function inv(x, y) { return [x + y / S3, 2 * y / S3]; }   // 笛卡尔 -> (U, V)
+
+    function gcd2(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { var t = a % b; a = b; b = t; } return a; }
+    function reduce(arr) {
+      var i, g = 0, o = [];
+      for (i = 0; i < arr.length; i++) g = gcd2(g, Math.round(arr[i]));
+      for (i = 0; i < arr.length; i++) o.push(g ? (Math.round(arr[i]) === 0 ? 0 : Math.round(arr[i]) / g) : 0);
+      return o;
+    }
+    // eq:2to3_conversion / eq:3to4_conversion（先乘 6 清掉 1/3 与 W 的半整数，再约分）
+    function fourIdx(U, V, W) { return reduce([2 * (2 * U - V), 2 * (2 * V - U), -2 * (U + V), 6 * W]); }
+    function threeIdxBasal(U, V) { return reduce([2 * U - V, 2 * V - U, -(U + V)]); }
+    function twoIdx(U, V) { return reduce([U, V]); }
+    function threeIdxUVW(U, V, W) { return reduce([2 * U, 2 * V, 2 * W]); }
+
+    // ================= 状态 =================
+    var st = {
+      mode: "dir",
+      U: 2, V: 0, W: 0,
+      enforce: true, s: 0, sPlay: false,
+      showA3: true, showNet: true, showSix: false,
+      h: 1, k: 0, l: 1,
+      rot: null            // { t0, from:[x,y], dur }
+    };
+    var DEF = { U: 2, V: 0, W: 0, h: 1, k: 0, l: 1 };
+    var LAT = [];          // 阵点缓存（不在动画里新建）
+    (function () {
+      for (var u = -3; u <= 3; u++) for (var v = -3; v <= 3; v++) {
+        var p = pt(u, v);
+        if (Math.sqrt(p[0] * p[0] + p[1] * p[1]) <= 3.05) LAT.push([u, v, p[0], p[1]]);
+      }
+    })();
+
+    // ================= 画布 =================
+    var canvas = document.getElementById("render-canvas");
+    var ctx = canvas.getContext("2d");
+    var view = { cx: 0, cy: 0, sc: 60, w: 0, h: 0 };
+    var FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Hiragino Sans GB', Roboto, Arial, sans-serif";
+    var MONO = "'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace";
+    function fnt(wt, sz, mono) { return wt + " " + sz + "px " + (mono ? MONO : FONT); }
+
+    var SC = {};   // 由 CSS 变量解析而来的画布配色
+    function cssVar(n, fb) {
+      try {
+        var v = getComputedStyle(document.body).getPropertyValue(n).trim();
+        return v || fb;
+      } catch (e) { return fb; }
+    }
+    function readScheme() {
+      SC.a1 = cssVar("--c-a1", "#22d3ee");
+      SC.a2 = cssVar("--c-a2", "#f472b6");
+      SC.a3 = cssVar("--c-a3", "#a78bfa");
+      SC.vec = cssVar("--c-vec", "#fbbf24");
+      SC.copy = cssVar("--c-copy", "#64748b");
+      SC.plane = cssVar("--c-plane", "#34d399");
+      SC.warn = cssVar("--c-warn", "#ef4444");
+      SC.text = cssVar("--text-main", "#f8fafc");
+      SC.sub = cssVar("--text-sub", "#94a3b8");
+      SC.muted = cssVar("--text-muted", "#64748b");
+      SC.border = cssVar("--panel-border", "rgba(128,128,128,0.3)");
+      var lightNow = document.body.classList.contains("light-theme");
+      SC.net = lightNow ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.09)";
+      SC.dot = lightNow ? "rgba(0,0,0,0.30)" : "rgba(255,255,255,0.28)";
+      SC.panel = lightNow ? "rgba(0,0,0,0.04)" : "rgba(255,255,255,0.045)";
+    }
+
+    function W2Sx(x) { return view.cx + x * view.sc; }
+    function W2Sy(y) { return view.cy - y * view.sc; }
+    function S2W(px, py) { return [(px - view.cx) / view.sc, (view.cy - py) / view.sc]; }
+
+    function handleResize() {
+      var wrap = document.getElementById("graph-wrapper");
+      if (!wrap) return;
+      var w = wrap.clientWidth, h = wrap.clientHeight;
+      if (!w || !h) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+      view.w = w; view.h = h;
+      var pad = 34;
+      view.sc = Math.max(24, Math.min(w - 2 * pad, h - 2 * pad) / (2 * 3.35));
+      view.cx = w / 2;
+      view.cy = h / 2 + 6;
+      dirty = true;
+    }
+
+    // ---- 画布里的指数文本（带上划线） ----
+    function idxW(arr, br) {
+      var w = ctx.measureText(br[0]).width + ctx.measureText(br[1]).width, i;
+      for (i = 0; i < arr.length; i++) { w += ctx.measureText(String(Math.abs(arr[i]))).width; if (i < arr.length - 1) w += 2; }
+      return w;
+    }
+    function drawIdx(arr, x, y, br, fs) {
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      var cx = x, i, sTxt, w;
+      ctx.fillText(br[0], cx, y); cx += ctx.measureText(br[0]).width;
+      for (i = 0; i < arr.length; i++) {
+        sTxt = String(Math.abs(arr[i])); w = ctx.measureText(sTxt).width;
+        ctx.fillText(sTxt, cx, y);
+        if (arr[i] < 0) {
+          ctx.save();
+          ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.moveTo(cx, y - fs * 0.56); ctx.lineTo(cx + w, y - fs * 0.56); ctx.stroke();
+          ctx.restore();
+        }
+        cx += w + 2;
+      }
+      ctx.fillText(br[1], cx, y);
+    }
+    function arrow(x1, y1, x2, y2, col, lw, head) {
+      ctx.save();
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = "round";
+      var dx = x2 - x1, dy = y2 - y1, L = Math.sqrt(dx * dx + dy * dy);
+      if (L < 1e-6) { ctx.restore(); return; }
+      var ux = dx / L, uy = dy / L, bx = x2 - ux * head, by = y2 - uy * head;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(bx - uy * head * 0.40, by + ux * head * 0.40);
+      ctx.lineTo(bx + uy * head * 0.40, by - ux * head * 0.40);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    // ================= DOM 指数节点（不用 innerHTML） =================
+    function idxFrag(arr, br) {
+      var f = document.createDocumentFragment(), i, n, sp;
+      f.appendChild(document.createTextNode(br[0]));
+      for (i = 0; i < arr.length; i++) {
+        n = arr[i];
+        if (n < 0) { sp = document.createElement("span"); sp.className = "ovl"; sp.textContent = String(-n); f.appendChild(sp); }
+        else f.appendChild(document.createTextNode(String(n)));
+        if (i < arr.length - 1) f.appendChild(document.createTextNode(" "));
+      }
+      f.appendChild(document.createTextNode(br[1]));
+      return f;
+    }
+    function setIdx(el, arr, br) { if (!el) return; el.textContent = ""; el.appendChild(idxFrag(arr, br)); }
+    function idxStr(arr, br) {
+      var out = br[0], i;
+      for (i = 0; i < arr.length; i++) {
+        out += (arr[i] < 0 ? "−" : "") + String(Math.abs(arr[i]));
+        if (i < arr.length - 1) out += " ";
+      }
+      return out + br[1];
+    }
+
+    var $ = function (id) { return document.getElementById(id); };
+
+    // ================= 状态面板刷新 =================
+    function fmtFrac(x) {
+      var r = Math.round(x * 1000) / 1000;
+      if (Math.abs(r - Math.round(r)) < 1e-9) return String(Math.round(r));
+      var i;
+      for (i = 2; i <= 12; i++) { if (Math.abs(r * i - Math.round(r * i)) < 1e-6) return (r < 0 ? "−" : "") + Math.abs(Math.round(r * i)) + "/" + i; }
+      return r.toFixed(3);
+    }
+
+    function updateStatus() {
+      var t = T();
+      if (st.mode === "dir") updateDir(t); else updatePlane(t);
+      dirty = true;
+    }
+
+    function updateDir(t) {
+      var U = st.U, V = st.V, W = st.W;
+      var zero = (U === 0 && V === 0 && Math.abs(W) < 1e-9);
+      var i3 = threeIdxBasal(U, V);
+      var i4 = fourIdx(U, V, W);
+      var col1 = (Math.abs(W) > 1e-9) ? threeIdxUVW(U, V, W) : twoIdx(U, V);
+      var hasW = Math.abs(W) > 1e-9;
+
+      $("ic-k1").textContent = hasW ? t.k1b : t.k1a;
+      $("ic-k2").textContent = t.k2a;
+      $("ic-k3").textContent = t.k3;
+      $("ic-c3").hidden = !hasW;
+
+      if (zero) {
+        $("ic-v1").textContent = "[0 0]"; $("ic-v2").textContent = "[0 0 0]";
+      } else {
+        setIdx($("ic-v1"), col1, "[]");
+        var sArr = st.enforce ? i3 : [i3[0] + st.s, i3[1] + st.s, i3[2] + st.s];
+        setIdx($("ic-v2"), sArr, "[]");
+        setIdx($("ic-v3"), st.enforce ? i4 : [i4[0] + st.s, i4[1] + st.s, i4[2] + st.s, i4[3]], "[]");
+      }
+      $("ic-v2").className = "idx-v" + (st.enforce ? "" : " warn");
+      $("ic-v3").className = "idx-v" + (st.enforce ? "" : " warn");
+      $("ic-c2").className = "idx-card " + (st.enforce ? "hi" : "warn");
+
+      $("s-stage").textContent = t.stageDir;
+      var bd = $("s-badge");
+      bd.textContent = st.enforce ? t.badgeOk : (t.badgeBad + " · u+v+t = " + (3 * st.s));
+      bd.className = "stage-badge" + (st.enforce ? "" : " broken");
+
+      $("s-tip").textContent = "(U, V" + (hasW ? ", W" : "") + ") = (" + U + ", " + V + (hasW ? ", " + fmtFrac(W) : "") + ")";
+      $("s-conv").textContent = "u = (2U−V)/3 = " + fmtFrac((2 * U - V) / 3) +
+        " · v = " + fmtFrac((2 * V - U) / 3) + " · t = " + fmtFrac(-(U + V) / 3);
+
+      var sumEl = $("s-sum");
+      sumEl.textContent = st.enforce ? "0" : ("3s = " + (3 * st.s) + " ≠ 0");
+      sumEl.className = "v " + (st.enforce ? "ok" : "warn");
+
+      var p = pt(U, V);
+      var ang = Math.atan2(p[1], p[0]) * 180 / Math.PI;
+      if (ang < 0) ang += 360;
+      var rBas = Math.sqrt(p[0] * p[0] + p[1] * p[1]);
+      $("s-ang").textContent = zero ? "—" : ang.toFixed(1) + "°";
+      $("s-len").textContent = zero ? t.zeroVec
+        : (hasW ? Math.sqrt(rBas * rBas + (W * COA) * (W * COA)).toFixed(3) + " a" + " (c/a=1.633、" + (T() === LANG.zh ? "示意" : "schematic") + ")"
+                : rBas.toFixed(3) + " a");
+
+      // 关闭约束后的等价写法 + 反算矢量（证明箭头没动）
+      var shEl = $("s-shift");
+      if (st.enforce) { shEl.textContent = t.shiftOff; shEl.className = "v"; }
+      else {
+        var a = i3[0] + st.s, b = i3[1] + st.s, c = i3[2] + st.s;
+        shEl.textContent = "[" + a + " " + b + " " + c + "]  →  " + t.aNote;
+        shEl.className = "v warn";
+      }
+      // u·a1 + v·a2 + t·a3 与 s 无关，恒等于同一矢量
+      var mv = $("s-move");
+      var chk = [i3[0] * A1[0] + i3[1] * A2[0] + i3[2] * A3[0], i3[0] * A1[1] + i3[1] * A2[1] + i3[2] * A3[1]];
+      var chk2 = [(i3[0] + st.s) * A1[0] + (i3[1] + st.s) * A2[0] + (i3[2] + st.s) * A3[0],
+                  (i3[0] + st.s) * A1[1] + (i3[1] + st.s) * A2[1] + (i3[2] + st.s) * A3[1]];
+      var d = Math.sqrt(Math.pow(chk[0] - chk2[0], 2) + Math.pow(chk[1] - chk2[1], 2));
+      mv.textContent = "Δ = " + d.toFixed(3) + (T() === LANG.zh ? "（完全没动）" : " (did not move)");
+      mv.className = "v ok";
+
+      $("s-goal").textContent = t.goalDir;
+      updateAddBox(t);
+      updateSixTable(t, hasW);
+    }
+
+    function updateAddBox(t) {
+      var s = st.enforce ? 0 : st.s;
+      var A = [1 + s, 0 + s, -1 + s, 0];
+      var B = [0 + s, 1 + s, -1 + s, 0];
+      var R = [A[0] + B[0], A[1] + B[1], A[2] + B[2], 0];
+      setIdx($("add-a"), A, "[]");
+      setIdx($("add-b"), B, "[]");
+      setIdx($("add-r"), R, "[]");
+      var n = $("add-note");
+      n.textContent = st.enforce ? t.addOk : t.addBad;
+      n.className = st.enforce ? "" : "warn";
+    }
+
+    function rot60(U, V) { return [U - V, U]; }   // 逆时针 60°：a1->a1+a2, a2->-a1
+
+    function updateSixTable(t, hasW) {
+      if (!st.showSix) { $("six-wrap").hidden = true; return; }
+      $("six-wrap").hidden = false;
+      $("th-c3").hidden = !hasW;
+      $("th-c1").textContent = hasW ? "[UVW]" : "[UV]";
+      $("th-ang").textContent = t.thAng;
+      $("six-note").textContent = t.sixNote;
+      var body = $("six-body");
+      body.textContent = "";
+      var U = st.U, V = st.V, i;
+      for (i = 0; i < 6; i++) {
+        var tr = document.createElement("tr");
+        if (i === 0) tr.className = "cur";
+        var td0 = document.createElement("td"); td0.className = "ang"; td0.textContent = (i * 60) + "°"; tr.appendChild(td0);
+        var td1 = document.createElement("td");
+        td1.appendChild(idxFrag(hasW ? threeIdxUVW(U, V, st.W) : twoIdx(U, V), "[]")); tr.appendChild(td1);
+        var td2 = document.createElement("td");
+        td2.appendChild(idxFrag(threeIdxBasal(U, V), "[]")); tr.appendChild(td2);
+        if (hasW) { var td3 = document.createElement("td"); td3.appendChild(idxFrag(fourIdx(U, V, st.W), "[]")); tr.appendChild(td3); }
+        body.appendChild(tr);
+        var r = rot60(U, V); U = r[0]; V = r[1];
+      }
+    }
+
+    function updatePlane(t) {
+      var h = st.h, k = st.k, l = st.l, i = -(h + k);
+      if (h === 0 && k === 0 && l === 0) { st.l = l = 1; $("slider-l").value = "1"; }
+      var hkil = [h, k, i, l];
+      var red = reduce(hkil);
+      $("s-stage").textContent = t.stagePlane;
+      var bd = $("s-badge"); bd.textContent = t.badgeP; bd.className = "stage-badge";
+
+      $("ic-k1").textContent = t.kp1;
+      $("ic-k2").textContent = t.kp2;
+      $("ic-c3").hidden = true;
+      $("ic-c2").className = "idx-card hi";
+      $("ic-v2").className = "idx-v";
+      setIdx($("ic-v1"), reduce([h, k, l]), "()");
+      setIdx($("ic-v2"), red, "()");
+
+      $("s-i1").textContent = h === 0 ? (t.inf + " · " + t.par) : fmtFrac(1 / h);
+      $("s-i2").textContent = k === 0 ? (t.inf + " · " + t.par) : fmtFrac(1 / k);
+      $("s-i3").textContent = i === 0 ? (t.inf + " · " + t.par) : fmtFrac(1 / i);
+      $("s-i4").textContent = l === 0 ? (t.inf + " · " + t.par) : fmtFrac(1 / l);
+      $("s-hkl").textContent = idxStr(reduce([h, k, l]), "()");
+      var hk = $("s-hki");
+      hk.textContent = h + " + " + k + " + (" + (i < 0 ? "−" + (-i) : i) + ") = 0";
+      hk.className = "v ok";
+      $("s-goal").textContent = t.goalPlane;
+      $("six-wrap").hidden = true;
+    }
+
+    // ================= 绘制 =================
+    var dirty = true;
+
+    function drawAxis(dir, col, label, dashed) {
+      var L = 3.15;
+      var x2 = W2Sx(dir[0] * L), y2 = W2Sy(dir[1] * L);
+      ctx.save();
+      if (dashed) ctx.setLineDash([6, 5]);
+      arrow(W2Sx(0), W2Sy(0), x2, y2, col, 2, 11);
+      ctx.restore();
+      // 负半轴（细虚线）
+      ctx.save();
+      ctx.setLineDash([3, 5]); ctx.strokeStyle = col; ctx.globalAlpha = 0.35; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(W2Sx(0), W2Sy(0)); ctx.lineTo(W2Sx(-dir[0] * L * 0.9), W2Sy(-dir[1] * L * 0.9)); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = col; ctx.font = fnt("800", 14);
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(label, W2Sx(dir[0] * (L + 0.24)), W2Sy(dir[1] * (L + 0.24)));
+    }
+
+    function drawNet() {
+      if (!st.showNet) return;
+      ctx.save();
+      ctx.strokeStyle = SC.net; ctx.lineWidth = 1;
+      var dirs = [A1, A2, A3], d, n, i, o, p1, p2;
+      for (d = 0; d < 3; d++) {
+        var dv = dirs[d], ov = dirs[(d + 1) % 3];
+        for (n = -3; n <= 3; n++) {
+          o = [ov[0] * n, ov[1] * n];
+          p1 = [o[0] - dv[0] * 3.3, o[1] - dv[1] * 3.3];
+          p2 = [o[0] + dv[0] * 3.3, o[1] + dv[1] * 3.3];
+          ctx.beginPath(); ctx.moveTo(W2Sx(p1[0]), W2Sy(p1[1])); ctx.lineTo(W2Sx(p2[0]), W2Sy(p2[1])); ctx.stroke();
+        }
+      }
+      ctx.restore();
+      // 阵点
+      ctx.fillStyle = SC.dot;
+      for (i = 0; i < LAT.length; i++) {
+        ctx.beginPath(); ctx.arc(W2Sx(LAT[i][2]), W2Sy(LAT[i][3]), 2.6, 0, 6.2832); ctx.fill();
+      }
+    }
+
+    function drawHint(txt) {
+      ctx.fillStyle = SC.muted; ctx.font = fnt("600", 11.5);
+      ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+      ctx.fillText(txt, view.w / 2, view.h - 8);
+    }
+
+    // 右上角立面示意（只在需要且够宽时画）
+    function drawElevation(t) {
+      if (view.w < 430 || view.h < 300) return;
+      var bw = Math.min(178, view.w * 0.30), bh = Math.min(188, view.h * 0.36);
+      var bx = view.w - bw - 12, by = 12;
+      ctx.save();
+      ctx.fillStyle = SC.panel; ctx.strokeStyle = SC.border; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.rect(bx, by, bw, bh); ctx.fill(); ctx.stroke();
+      var ox = bx + bw * 0.28, oy = by + bh * 0.78;
+      var sx = bw * 0.30, sy = (bh * 0.60) / COA;
+      // 棱柱侧影
+      ctx.strokeStyle = SC.sub; ctx.globalAlpha = 0.55; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.rect(ox - sx * 1.0, oy - COA * sy, sx * 2.0, COA * sy);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      // 轴
+      arrow(ox, oy, ox, oy - COA * sy * 1.18, SC.sub, 1.4, 7);
+      arrow(ox, oy, ox + sx * 1.55, oy, SC.sub, 1.4, 7);
+      ctx.fillStyle = SC.sub; ctx.font = fnt("700", 10.5);
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText("c", ox + 5, oy - COA * sy * 1.18 + 6);
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText("r", ox + sx * 1.55, oy + 4);
+
+      if (st.mode === "dir") {
+        var p = pt(st.U, st.V);
+        var rB = Math.sqrt(p[0] * p[0] + p[1] * p[1]);
+        var rr = Math.min(rB, 1.5), zz = st.W * COA;
+        var tx = ox + rr * sx, ty = oy - zz * sy;
+        // 基面投影与 c 向分量：让 W 滑块的变化在立面里一眼可见
+        if (Math.abs(zz) > 1e-6) {
+          ctx.save();
+          ctx.setLineDash([3, 3]); ctx.globalAlpha = 0.5; ctx.lineWidth = 1.2;
+          ctx.strokeStyle = SC.vec;
+          ctx.beginPath(); ctx.moveTo(tx, oy); ctx.lineTo(tx, ty); ctx.stroke();
+          ctx.restore();
+        }
+        arrow(ox, oy, tx, ty, SC.vec, 2.4, 9);
+        ctx.fillStyle = SC.vec; ctx.font = fnt("700", 11);
+        ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+        ctx.fillText("W = " + (st.W >= 0 ? "+" : "−") + Math.abs(st.W).toFixed(1) + "c", bx + 8, by + bh - 7);
+      } else {
+        var hh = st.h, kk = st.k, ll = st.l;
+        var rInt = (hh === 0 && kk === 0) ? null : 1.0;   // 迹线在底面上的代表点
+        ctx.strokeStyle = SC.plane; ctx.lineWidth = 2.2; ctx.beginPath();
+        if (ll === 0) { ctx.moveTo(ox + 0.15 * sx, oy - 0.6 * COA * sy); ctx.lineTo(ox + 1.45 * sx, oy - 0.6 * COA * sy); }
+        else if (rInt === null) { ctx.moveTo(ox - sx, oy - (1 / ll) * sy * COA * 0.6); ctx.lineTo(ox + sx * 1.4, oy - (1 / ll) * sy * COA * 0.6); }
+        else { ctx.moveTo(ox + rInt * sx, oy); ctx.lineTo(ox, oy - (1 / ll) * sy * COA * 0.6); }
+        ctx.stroke();
+      }
+      // 图注 10px（画布字号下限），比 140px 的框宽：放框内居中会被画布边裁掉，故放框下方、右对齐框右缘
+      ctx.fillStyle = SC.muted; ctx.font = fnt("600", 10);
+      ctx.textAlign = "right"; ctx.textBaseline = "top";
+      ctx.fillText(t.elev, bx + bw, by + bh + 5);
+      ctx.restore();
+    }
+
+    function drawDir(t) {
+      drawNet();
+      drawAxis(A1, SC.a1, "a₁", false);
+      drawAxis(A2, SC.a2, "a₂", false);
+      if (st.showA3) drawAxis(A3, SC.a3, "a₃", true);
+
+      var i, U, V, p, sp;
+      // 六向副本
+      if (st.showSix) {
+        U = st.U; V = st.V;
+        for (i = 1; i < 6; i++) {
+          var r = rot60(U, V); U = r[0]; V = r[1];
+          p = pt(U, V);
+          ctx.save(); ctx.globalAlpha = 0.55;
+          arrow(W2Sx(0), W2Sy(0), W2Sx(p[0]), W2Sy(p[1]), SC.copy, 2, 10);
+          ctx.restore();
+          ctx.fillStyle = SC.copy; ctx.font = fnt("700", 11.5, true);
+          var lab = threeIdxBasal(U, V);
+          var wlab = 0;
+          ctx.save(); ctx.font = fnt("700", 11.5, true); wlab = idxW(lab, "[]");
+          var lx = W2Sx(p[0] * 1.16) - wlab / 2, ly = W2Sy(p[1] * 1.16);
+          drawIdx(lab, lx, ly, "[]", 11.5);
+          ctx.restore();
+        }
+      }
+
+      // 主箭头（旋转动画时用插值位置）
+      var tip = pt(st.U, st.V);
+      if (st.rot) {
+        var frac = Math.min(1, (performance.now() - st.rot.t0) / st.rot.dur);
+        var a0 = st.rot.a0, rad = st.rot.r;
+        var ang = a0 + frac * Math.PI / 3;
+        tip = [rad * Math.cos(ang), rad * Math.sin(ang)];
+      }
+      var px = W2Sx(tip[0]), py = W2Sy(tip[1]);
+      var isZero = (Math.abs(tip[0]) < 1e-9 && Math.abs(tip[1]) < 1e-9);
+
+      if (!isZero) {
+        // 三个分量的分解虚线（u·a1 + v·a2 + t·a3 的可视化用二指数分量，最直观）
+        var UU = st.U, VV = st.V;
+        ctx.save();
+        ctx.setLineDash([4, 4]); ctx.lineWidth = 1.4; ctx.globalAlpha = 0.75;
+        var m = pt(UU, 0);
+        ctx.strokeStyle = SC.a1;
+        ctx.beginPath(); ctx.moveTo(W2Sx(0), W2Sy(0)); ctx.lineTo(W2Sx(m[0]), W2Sy(m[1])); ctx.stroke();
+        ctx.strokeStyle = SC.a2;
+        ctx.beginPath(); ctx.moveTo(W2Sx(m[0]), W2Sy(m[1])); ctx.lineTo(px, py); ctx.stroke();
+        ctx.restore();
+        arrow(W2Sx(0), W2Sy(0), px, py, SC.vec, 3.4, 15);
+        // 端点手柄
+        ctx.fillStyle = SC.vec; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(px, py, 7, 0, 6.2832); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.fillStyle = SC.vec;
+        ctx.beginPath(); ctx.arc(px, py, 6, 0, 6.2832); ctx.fill();
+      }
+
+      // 箭头旁的指数标签
+      var arr = threeIdxBasal(st.U, st.V);
+      if (!st.enforce) arr = [arr[0] + st.s, arr[1] + st.s, arr[2] + st.s];
+      ctx.fillStyle = st.enforce ? SC.vec : SC.warn;
+      ctx.font = fnt("800", 17, true);
+      var wA = idxW(arr, "[]");
+      var nx = px + (tip[0] >= 0 ? 16 : -16 - wA), ny = py + (tip[1] >= 0 ? -18 : 20);
+      nx = Math.max(8, Math.min(view.w - wA - 8, nx));
+      if (!isZero) drawIdx(arr, nx, ny, "[]", 17);
+
+      if (!st.enforce) {
+        ctx.fillStyle = SC.warn; ctx.font = fnt("700", 12);
+        ctx.textAlign = "left"; ctx.textBaseline = "top";
+        ctx.fillText("s = " + (st.s >= 0 ? "+" : "−") + Math.abs(st.s), 14, 12);   // 画布只标当前 s；「指数变了、箭头没动」由面板的箭头位移 Δ 与抽屉里的教学目标说明
+      }
+      drawElevation(t);
+      drawHint(t.hintDrag);
+    }
+
+    // ---- 晶面模式 ----
+    var PARK = 2.75;
+    function interceptPos(m) { return (m === 0) ? PARK : 1 / m; }
+
+    function drawPlane(t) {
+      drawNet();
+      drawAxis(A1, SC.a1, "a₁", false);
+      drawAxis(A2, SC.a2, "a₂", false);
+      drawAxis(A3, SC.a3, "a₃", true);
+
+      var h = st.h, k = st.k, i = -(h + k);
+      // 迹线：h*X + k*Y = 1，笛卡尔形式 A*x + B*y = 1
+      var Ac = h, Bc = (h + 2 * k) / S3;
+      var nn = Ac * Ac + Bc * Bc;
+      if (nn > 1e-9) {
+        var p0x = Ac / nn, p0y = Bc / nn;
+        var dl = Math.sqrt(nn), dx = -Bc / dl, dy = Ac / dl, L = 4.2;
+        ctx.save();
+        ctx.strokeStyle = SC.plane; ctx.lineWidth = 3; ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(W2Sx(p0x - dx * L), W2Sy(p0y - dy * L));
+        ctx.lineTo(W2Sx(p0x + dx * L), W2Sy(p0y + dy * L));
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.fillStyle = SC.plane; ctx.font = fnt("800", 15);
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(T() === LANG.zh ? "基面 (0001)：与底面平行，底面无迹线" : "Basal (0001): parallel to the base, no trace", view.w / 2, view.cy - view.sc * 2.6);
+      }
+
+      // 三根轴上的截距标记
+      var axes = [[A1, h, SC.a1, "1/h"], [A2, k, SC.a2, "1/k"], [A3, i, SC.a3, "1/i"]];
+      var j;
+      for (j = 0; j < 3; j++) {
+        var ax = axes[j][0], m = axes[j][1], col = axes[j][2];
+        var pos = interceptPos(m);
+        if (Math.abs(pos) > 3.2) pos = 3.2 * (pos > 0 ? 1 : -1);
+        var wx = ax[0] * pos, wy = ax[1] * pos;
+        var sx = W2Sx(wx), sy = W2Sy(wy);
+        ctx.save();
+        if (m === 0) {
+          ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.arc(sx, sy, 8, 0, 6.2832); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = col; ctx.font = fnt("800", 14);
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText("∞", sx, sy - 17);
+        } else {
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.arc(sx, sy, j === 2 ? 6.5 : 8, 0, 6.2832); ctx.fill();
+          ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = col; ctx.font = fnt("800", 12.5, true);
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(fmtFrac(1 / m), sx + (ax[0] >= 0 ? 0 : 0), sy - 18);
+        }
+        if (j === 2) {   // a3 截距：强调「自动读出」
+          ctx.fillStyle = SC.a3; ctx.font = fnt("700", 11);
+          ctx.textAlign = "center"; ctx.textBaseline = "top";
+          ctx.fillText(T() === LANG.zh ? "i 由此读出" : "i read off here", sx, sy + 12);
+        }
+        ctx.restore();
+      }
+
+      // 指数大字
+      var red = reduce([h, k, i, st.l]);
+      ctx.fillStyle = SC.plane; ctx.font = fnt("800", 19, true);
+      drawIdx(red, 14, 24, "()", 19);
+      ctx.fillStyle = SC.sub; ctx.font = fnt("700", 12);
+      ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText("h + k + i = " + h + " + " + k + " + (" + (i < 0 ? "−" + (-i) : i) + ") = 0", 14, 40);
+
+      drawElevation(t);
+      drawHint(t.hintPlane);
+    }
+
+    function draw() {
+      var t = T();
+      ctx.clearRect(0, 0, view.w, view.h);
+      if (st.mode === "dir") drawDir(t); else drawPlane(t);
+    }
+
+    // ================= 交互 =================
+    var dragging = null;   // 'tip' | 'h' | 'k'
+    function localXY(ev) {
+      var r = canvas.getBoundingClientRect();
+      return [ev.clientX - r.left, ev.clientY - r.top];
+    }
+    function nearestLattice(wx, wy) {
+      var best = null, bd = 1e9, i, dx, dy, d;
+      for (i = 0; i < LAT.length; i++) {
+        dx = LAT[i][2] - wx; dy = LAT[i][3] - wy; d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = LAT[i]; }
+      }
+      return best;
+    }
+    function snapRecip(X) {
+      var cands = [0, 1, 2, 3, -1, -2, -3], best = 0, bd = 1e9, i, pos, d;
+      for (i = 0; i < cands.length; i++) {
+        pos = (cands[i] === 0) ? PARK * (X >= 0 ? 1 : -1) : 1 / cands[i];
+        d = Math.abs(pos - X);
+        if (d < bd) { bd = d; best = cands[i]; }
+      }
+      return best;
+    }
+    function planeHandleHit(px, py) {
+      var pos1 = interceptPos(st.h), pos2 = interceptPos(st.k);
+      var d1 = Math.hypot(px - W2Sx(A1[0] * pos1), py - W2Sy(A1[1] * pos1));
+      var d2 = Math.hypot(px - W2Sx(A2[0] * pos2), py - W2Sy(A2[1] * pos2));
+      if (d1 < 26 && d1 <= d2) return "h";
+      if (d2 < 26) return "k";
+      return null;
+    }
+    function onDown(ev) {
+      ev.preventDefault();
+      var L = localXY(ev);
+      if (st.mode === "dir") { dragging = "tip"; moveTo(L); }
+      else { dragging = planeHandleHit(L[0], L[1]) || projectPick(L); if (dragging) moveTo(L); }
+      canvas.classList.add("dragging");
+      if (dragging) { try { canvas.setPointerCapture(ev.pointerId); } catch (e) {} }
+    }
+    function projectPick(L) {
+      // 未命中手柄时，按距离哪根轴更近来决定拖谁
+      var w = S2W(L[0], L[1]);
+      var d1 = Math.abs(w[0] * A1[1] - w[1] * A1[0]);
+      var d2 = Math.abs(w[0] * A2[1] - w[1] * A2[0]);
+      return d1 < d2 ? "h" : "k";
+    }
+    function moveTo(L) {
+      var w = S2W(L[0], L[1]);
+      if (dragging === "tip") {
+        var n = nearestLattice(w[0], w[1]);
+        if (n && (n[0] !== st.U || n[1] !== st.V)) {
+          st.U = n[0]; st.V = n[1]; st.rot = null;
+          if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(8);
+          updateStatus();
+        }
+      } else if (dragging === "h" || dragging === "k") {
+        var ax = (dragging === "h") ? A1 : A2;
+        var X = w[0] * ax[0] + w[1] * ax[1];   // 单位基矢，投影即坐标
+        var m = snapRecip(X);
+        var cur = (dragging === "h") ? st.h : st.k;
+        if (m !== cur) {
+          if (dragging === "h") st.h = m; else st.k = m;
+          if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(8);
+          updateStatus();
+        }
+      }
+      dirty = true;
+    }
+    function onMove(ev) { if (!dragging) return; ev.preventDefault(); moveTo(localXY(ev)); }
+    function onUp() { dragging = null; canvas.classList.remove("dragging"); }
+    canvas.addEventListener("pointerdown", onDown);
+    canvas.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+
+    // ================= 控件 =================
+    function chipSet(id, on) { var e = $(id); if (e) { if (on) e.classList.add("active"); else e.classList.remove("active"); } }
+    function setMode(m) {
+      st.mode = m;
+      chipSet("chip-dir", m === "dir"); chipSet("chip-plane", m === "plane");
+      var i, els = document.querySelectorAll(".mode-dir");
+      for (i = 0; i < els.length; i++) els[i].hidden = (m !== "dir");
+      els = document.querySelectorAll(".mode-plane");
+      for (i = 0; i < els.length; i++) els[i].hidden = (m !== "plane");
+      $("ro-dir").hidden = (m !== "dir");
+      $("ro-plane").hidden = (m !== "plane");
+      updateStatus();
+    }
+    $("chip-dir").addEventListener("click", function () { setMode("dir"); });
+    $("chip-plane").addEventListener("click", function () { setMode("plane"); });
+
+    $("chip-a3").addEventListener("click", function () { st.showA3 = !st.showA3; chipSet("chip-a3", st.showA3); dirty = true; });
+    $("chip-net").addEventListener("click", function () { st.showNet = !st.showNet; chipSet("chip-net", st.showNet); dirty = true; });
+    $("chip-six").addEventListener("click", function () { st.showSix = !st.showSix; chipSet("chip-six", st.showSix); updateStatus(); });
+
+    var sliderS = $("slider-s"), valS = $("val-s");
+    function syncCons() {
+      chipSet("chip-cons", st.enforce);
+      $("chip-cons").classList.toggle("danger", !st.enforce);
+      sliderS.disabled = st.enforce;
+      if (st.enforce) { st.s = 0; sliderS.value = "0"; stopDrift(); }
+      valS.textContent = (st.s >= 0 ? "+" : "−") + Math.abs(st.s) + T().unitless;
+      updateStatus();
+    }
+    $("chip-cons").addEventListener("click", function () { st.enforce = !st.enforce; syncCons(); });
+    sliderS.addEventListener("input", function () {
+      st.s = parseInt(sliderS.value, 10) || 0;
+      valS.textContent = (st.s >= 0 ? "+" : "−") + Math.abs(st.s) + T().unitless;
+      stopDrift(); updateStatus();
+    });
+
+    var driftT0 = 0;
+    function stopDrift() { if (st.sPlay) { st.sPlay = false; chipSet("chip-splay", false); $("c-splay").textContent = T().cSplayOn; } }
+    $("chip-splay").addEventListener("click", function () {
+      if (st.enforce) { st.enforce = false; syncCons(); }
+      st.sPlay = !st.sPlay;
+      chipSet("chip-splay", st.sPlay);
+      $("c-splay").textContent = st.sPlay ? T().cSplayOff : T().cSplayOn;
+      driftT0 = performance.now();
+    });
+
+    $("chip-rot").addEventListener("click", function () {
+      if (st.rot) return;
+      var p = pt(st.U, st.V);
+      var r = Math.sqrt(p[0] * p[0] + p[1] * p[1]);
+      if (r < 1e-9) return;
+      st.rot = { t0: performance.now(), dur: 480, a0: Math.atan2(p[1], p[0]), r: r };
+      if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(12);
+    });
+
+    var sliderW = $("slider-w"), valW = $("val-w");
+    sliderW.addEventListener("input", function () {
+      st.W = parseFloat(sliderW.value) || 0;
+      valW.textContent = st.W.toFixed(1) + " c";
+      updateStatus();
+    });
+
+    var sliderL = $("slider-l"), valL = $("val-l");
+    sliderL.addEventListener("input", function () {
+      st.l = parseInt(sliderL.value, 10) || 0;
+      valL.textContent = "l = " + st.l + " (1/l " + (st.l === 0 ? "→ ∞" : "= " + fmtFrac(1 / st.l)) + ")";
+      updateStatus();
+    });
+
+    $("chip-case").addEventListener("click", function () {
+      st.h = 1; st.k = 0; st.l = 1; sliderL.value = "1";
+      valL.textContent = "l = 1 (1/l = 1)";
+      setMode("plane");
+      if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(12);
+    });
+    $("chip-basal").addEventListener("click", function () {
+      st.h = 0; st.k = 0; st.l = 1; sliderL.value = "1";
+      valL.textContent = "l = 1 (1/l = 1)";
+      setMode("plane");
+    });
+
+    $("chip-reset").addEventListener("click", function () {
+      st.U = DEF.U; st.V = DEF.V; st.W = DEF.W;
+      st.h = DEF.h; st.k = DEF.k; st.l = DEF.l;
+      st.enforce = true; st.s = 0; st.rot = null;
+      sliderW.value = "0"; valW.textContent = "0.0 c";
+      sliderL.value = "1"; valL.textContent = "l = 1 (1/l = 1)";
+      syncCons();
+      if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(12);
+    });
+
+    // ================= 双语与主题 =================
+    function updateTranslations() {
+      var t = T();
+      var ld = $("loading"); if (ld) ld.textContent = t.loading;
+      $("t-title").textContent = t.title;
+      $("t-sub").innerHTML = t.sub;   // 仅含常量 &nbsp;，无用户输入
+      $("t-status").textContent = t.status;
+      $("k-tip").textContent = t.kTip; $("k-conv").textContent = t.kConv;
+      $("k-sum").textContent = t.kSum; $("k-ang").textContent = t.kAng;
+      $("k-len").textContent = t.kLen; $("k-shift").textContent = t.kShift;
+      $("k-move").textContent = t.kMove;
+      $("k-i1").textContent = t.kI1; $("k-i2").textContent = t.kI2;
+      $("k-i3").textContent = t.kI3; $("k-i4").textContent = t.kI4;
+      $("k-hkl").textContent = t.kHkl; $("k-hki").textContent = t.kHki; $("k-snapP").textContent = t.kSnapP;
+      $("t-legA1").textContent = t.legA1; $("t-legA2").textContent = t.legA2;
+      $("t-legA3").textContent = t.legA3; $("t-legVec").textContent = t.legVec;
+      $("t-legPlane").textContent = t.legPlane;
+      $("l-mode").textContent = t.lMode; $("l-show").textContent = t.lShow;
+      $("l-cons").textContent = t.lCons; $("l-w").textContent = t.lW;
+      $("l-add").textContent = t.lAdd; $("l-l").textContent = t.lL;
+      $("l-rot").textContent = t.lRot; $("t-addRef").textContent = t.addRef; $("u-l").textContent = t.unitless;
+      $("c-dir").textContent = t.cDir; $("c-plane").textContent = t.cPlane;
+      $("c-a3").textContent = t.cA3; $("c-net").textContent = t.cNet; $("c-six").textContent = t.cSix;
+      $("c-cons").textContent = t.cCons; $("c-rot").textContent = t.cRot;
+      $("c-splay").textContent = st.sPlay ? t.cSplayOff : t.cSplayOn;
+      $("c-case").textContent = t.cCase; $("c-basal").textContent = t.cBasal;
+      $("c-reset").textContent = t.cReset;
+      valS.textContent = (st.s >= 0 ? "+" : "−") + Math.abs(st.s) + t.unitless;
+      valL.textContent = "l = " + st.l + " (1/l " + (st.l === 0 ? "→ ∞" : "= " + fmtFrac(1 / st.l)) + ")";
+      updateStatus();
+    }
+    if (window.MSE3D) {
+      MSE3D.onLangChange = updateTranslations;
+      MSE3D.onThemeChange = function () { readScheme(); dirty = true; };
+    }
+    window.addEventListener("resize", handleResize);
+
+    // ================= 主循环 =================
+    var errCount = 0;
+    function loop() {
+      try {
+        if (st.rot && performance.now() - st.rot.t0 >= st.rot.dur) {
+          var r = rot60(st.U, st.V);
+          st.U = r[0]; st.V = r[1]; st.rot = null;
+          updateStatus();
+        }
+        if (st.sPlay) {
+          var now = performance.now();
+          if (now - driftT0 > 900) {
+            driftT0 = now;
+            st.s = st.s + 1; if (st.s > 3) st.s = -3;
+            sliderS.value = String(st.s);
+            valS.textContent = (st.s >= 0 ? "+" : "−") + Math.abs(st.s) + T().unitless;
+            updateStatus();
+          }
+        }
+        if (dirty || st.rot) { draw(); dirty = false; }
+      } catch (e) {
+        errCount++;
+        if (errCount <= 3) console.error("[hex_four_index] 渲染异常:", e);
+        if (errCount === 1) {
+          ctx.clearRect(0, 0, view.w, view.h);
+          ctx.fillStyle = "#ff0054"; ctx.font = "13px monospace";
+          ctx.textAlign = "left"; ctx.textBaseline = "top";
+          ctx.fillText("渲染异常: " + (e.message || e), 18, 18);
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+
+    // ================= 启动 =================
+    try {
+      readScheme();
+      handleResize();
+      setMode("dir");
+      syncCons();
+      valW.textContent = "0.0 c";
+      valL.textContent = "l = 1 (1/l = 1)";
+      updateTranslations();
+      requestAnimationFrame(loop);
+      setTimeout(function () {
+        var ld = $("loading");
+        if (ld) { ld.style.opacity = "0"; setTimeout(function () { if (ld.parentNode) ld.remove(); }, 600); }
+      }, 300);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[hex_four_index] 启动失败:", initErr);
+    }
+  })();
+  </script>
+</body>
+</html>

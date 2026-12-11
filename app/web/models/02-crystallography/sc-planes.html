@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       sc 简单立方超胞与晶面族 · 模型专属样式
+       --------------------------------------------------------
+       语义色映射：
+         晶格阵点   → --color-atom (Blue) {001}
+面族 → --color-001 (Red) {110}
+面族 → --color-110 (Cyan) {111}
+面族 → --color-111 (Amber)
+         正交视图   → --accent
+       注：晶面按钮为多选 toggle（非互斥）
+       ======================================================== */
+
+    :root {
+      --color-atom: #3a86ff;
+      --color-001: #ff0054;
+      --color-110: #00f5d4;
+      --color-111: #fca311;
+    }
+.light-theme {
+      --color-atom: #1d4ed8;
+      --color-001: #be185d;
+      --color-110: #0d9488;
+      --color-111: #b45309;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.anno-001 { color: var(--color-001); border-left: 4px solid var(--color-001); }
+.anno-110 { color: var(--color-110); border-left: 4px solid var(--color-110); }
+.anno-111 { color: var(--color-111); border-left: 4px solid var(--color-111); }
+.ctrl-title {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text-main);
+      letter-spacing: 1px;
+      border-bottom: 2px solid var(--panel-border);
+      padding-bottom: 6px;
+      width: 100%;
+      text-align: left;
+    }
+.slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+button#btn-plane001.active span.sub { color: var(--color-001); font-weight: 700; }
+button#btn-plane110.active span.sub { color: var(--color-110); font-weight: 700; }
+button#btn-plane111.active span.sub { color: var(--color-111); font-weight: 700; }
+button#btn-ortho.active span.sub { color: var(--accent); font-style: normal; font-family: var(--font-ui); }
+@media (max-width: 768px){#app-layout {
+        display: flex; flex-direction: column; gap: 8px;
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          calc(max(8px, env(safe-area-inset-bottom)) + 12px)
+          max(8px, env(safe-area-inset-left));
+        overflow: hidden;
+      }
+.ctrl-title { display: none; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<div id="lang-toggle" class="hidden" aria-hidden="true"></div>
+<div id="theme-toggle" class="hidden" aria-hidden="true"></div>
+
+
+  <div id="loading">载入晶体超胞数据中...</div>
+
+  
+
+  <div id="app-layout">
+    <div class="top-row">
+      <div id="header" class="glass-panel">
+        <h1 id="t-title">sc 简单立方超胞 (2x2x2)</h1>
+      </div>
+
+      <div id="status-panel" class="glass-panel">
+        <div class="status-title" id="t-status">当前结构信息</div>
+        <div class="status-value" id="t-mode-name">简单立方 (SC)</div>
+        <div class="legend-container">
+          <div class="legend-item"><div class="dot atom"></div><span id="t-leg-atom">晶格阵点</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper"></div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-title" id="t-ctrl-title">系统控制与观测</div>
+      <div class="slider-row">
+        <span class="math-label" id="t-lbl-radius">原子半径</span>
+        <input type="range" id="radius-slider" min="0.05" max="0.8" step="0.005" value="0.20">
+        <span class="val-display" id="radius-value">0.20</span>
+      </div>
+      <div class="btn-group-container">
+        <button class="toggle-btn" id="btn-plane001">
+          <span id="t-btn-001">(001) 面族</span><span class="sub">d = a</span>
+        </button>
+        <button class="toggle-btn" id="btn-plane110">
+          <span id="t-btn-110">(110) 面族</span><span class="sub">d = \(\sqrt{2}\)/2 a</span>
+        </button>
+        <button class="toggle-btn" id="btn-plane111">
+          <span id="t-btn-111">(111) 面族</span><span class="sub">d = \(\sqrt{3}\)/3 a</span>
+        </button>
+        <button class="toggle-btn" id="btn-ortho">
+          <span id="t-btn-view">视图</span><span class="sub" id="ortho-label">开启正交</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function safeSetHTML(id, html) {
+      var el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    }
+
+    var LANG_DICT = {
+      zh: {
+        loading: "载入晶体超胞数据中...",
+        title: "sc 简单立方超胞 (2x2x2)",infoTitle: "当前结构信息",
+        ctrlTitle: "系统控制与观测",
+        modeName: "简单立方 (SC)",
+        legAtom: "晶格阵点",
+        lblRadius: "原子半径",
+        btn001: "(001) 面族", btn110: "(110) 面族", btn111: "(111) 面族",
+        btnView: "视图", btnViewOrtho: "开启正交", btnViewPersp: "开启透视",
+        snapped: "相切"
+      },
+      en: {
+        loading: "Loading Supercell Data...",
+        title: "SC 2x2x2 Supercell",infoTitle: "Structure Info",
+        ctrlTitle: "System Control",
+        modeName: "Simple Cubic (SC)",
+        legAtom: "Lattice Point",
+        lblRadius: "Atom Radius",
+        btn001: "(001) Planes", btn110: "(110) Planes", btn111: "(111) Planes",
+        btnView: "Camera", btnViewOrtho: "Ortho. View", btnViewPersp: "Persp. View",
+        snapped: "Tangent"
+      }
+    };
+
+    window.isOrthoView = false;
+
+    function updateTranslations() {
+      var lang = MSE3D.lang;
+      var t = LANG_DICT[lang];
+
+      var loading = document.getElementById("loading");
+      if (loading && loading.innerHTML.indexOf("Error") === -1) loading.innerHTML = t.loading;
+
+      safeSetHTML("t-title", t.title);safeSetHTML("t-status", t.infoTitle);
+      safeSetHTML("t-ctrl-title", t.ctrlTitle);
+      safeSetHTML("t-mode-name", t.modeName);
+      safeSetHTML("t-leg-atom", t.legAtom);
+      safeSetHTML("t-lbl-radius", t.lblRadius);
+      safeSetHTML("t-btn-001", t.btn001);
+      safeSetHTML("t-btn-110", t.btn110);
+      safeSetHTML("t-btn-111", t.btn111);
+      safeSetHTML("t-btn-view", t.btnView);
+      safeSetHTML("ortho-label", window.isOrthoView ? t.btnViewPersp : t.btnViewOrtho);
+
+      if (window.updateRadiusDisplay) window.updateRadiusDisplay();
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      var themeColor = document.documentElement.style.getPropertyValue("--theme-color") || "var(--color-atom)";
+      var isMobile = window.innerWidth <= 768;
+      if (isMobile) {
+        panel.style.borderLeftColor = themeColor;
+        panel.style.borderTopColor = "var(--panel-border)";
+      } else {
+        panel.style.borderTopColor = themeColor;
+        panel.style.borderLeftColor = "var(--panel-border)";
+      }
+      var langBtn = document.getElementById("lang-toggle");
+      if (langBtn) { langBtn.style.borderColor = themeColor; langBtn.style.color = themeColor; }
+      var themeBtn = document.getElementById("theme-toggle");
+      if (themeBtn) { themeBtn.style.borderColor = themeColor; themeBtn.style.color = themeColor; }
+    };
+
+    MSE3D.onLangChange = updateTranslations;
+    window.addEventListener("resize", window.updatePanelBorder);
+  </script>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../../deps/three/three.module.min.js",
+      "three/addons/": "../../deps/three/addons/"
+    }
+  }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<link rel="modulepreload" href="../../deps/three/addons/environments/RoomEnvironment.js">
+<link rel="modulepreload" href="../../deps/three/addons/renderers/CSS2DRenderer.js">
+
+
+  <script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer, setContextGhost } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+    import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    var COLOR_SCHEMES = {
+      dark: {
+        atom: 0x3a86ff, axisX: 0xff0055, axisY: 0x00f5d4, axisZ: 0xfca311,
+        grid: 0x6493ab, gridOpacity: 0.4,
+        p001: 0xff0054, p110: 0x00f5d4, p111: 0xfca311,
+        planeOpacity: 0.25, planeBlending: THREE.AdditiveBlending,
+        edgeOpacity: 0.85, fillLight: 0x3a86ff, fillLightInt: 0.6,
+        ambientInt: 0.7, dirInt: 1.5, envExposure: 1
+      },
+      light: {
+        atom: 0x1d4ed8, axisX: 0xbe185d, axisY: 0x0d9488, axisZ: 0xb45309,
+        grid: 0x475569, gridOpacity: 0.6,
+        p001: 0xbe185d, p110: 0x0d9488, p111: 0xb45309,
+        planeOpacity: 0.32, planeBlending: THREE.NormalBlending,
+        edgeOpacity: 0.95, fillLight: 0x1d4ed8, fillLightInt: 0.3,
+        ambientInt: 0.85, dirInt: 1.2, envExposure: 0.85
+      }
+    };
+    var COLORS = COLOR_SCHEMES.dark;
+
+    var CONFIG = {
+      metalness: 0.15, roughness: 0.25, clearcoat: 1,
+      mobileFrustum: 5.5, desktopFrustum: 4.5,
+      tangentRadius: 0.5,
+      arrowShaftR: 0.025, arrowHeadR: 0.08, arrowHeadLen: 0.25, arrowLength: 2.6
+    };
+
+    var scene = new THREE.Scene();
+    var wrapper = document.getElementById("graph-wrapper");
+
+    var width = wrapper.clientWidth;
+    var height = wrapper.clientHeight;
+    var aspect = width / height;
+
+    var camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 100);
+    var orthoCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+    var frustumSize = CONFIG.desktopFrustum;
+    var cameraInitialized = false;
+
+    var renderer = new ScientificRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+    renderer.setSize(width, height);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = COLORS.envExposure;
+    wrapper.appendChild(renderer.domElement);
+
+    var labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(width, height);
+    labelRenderer.domElement.style.position = "absolute";
+    labelRenderer.domElement.style.top = "0px";
+    labelRenderer.domElement.style.left = "0px";
+    labelRenderer.domElement.style.pointerEvents = "none";
+    wrapper.appendChild(labelRenderer.domElement);
+
+    var controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.autoRotate = false;
+    window.__mse3dSpin = controls;
+    controls.autoRotateSpeed = 0.6;
+
+    var pmremGenerator = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    var ambientLight = new THREE.AmbientLight(0xffffff, COLORS.ambientInt);
+    scene.add(ambientLight);
+    var dirLight = new THREE.DirectionalLight(0xffffff, COLORS.dirInt);
+    dirLight.position.set(5, 10, 5);
+    scene.add(dirLight);
+    var fillLight = new THREE.DirectionalLight(COLORS.fillLight, COLORS.fillLightInt);
+    fillLight.position.set(-5, -5, -5);
+    scene.add(fillLight);
+
+    var atomGroup = new THREE.Group();
+    var axesGroup = new THREE.Group();
+    var boxGroup = new THREE.Group();
+    var plane001Group = new THREE.Group();
+    var plane110Group = new THREE.Group();
+    var plane111Group = new THREE.Group();
+    scene.add(atomGroup, axesGroup, boxGroup, plane001Group, plane110Group, plane111Group);
+    plane001Group.visible = false;
+    plane110Group.visible = false;
+    plane111Group.visible = false;
+
+    var solidProps = { roughness: CONFIG.roughness, metalness: CONFIG.metalness, clearcoat: CONFIG.clearcoat, clearcoatRoughness: 0.1 };
+    var atomMaterial = new THREE.MeshPhysicalMaterial({ color: COLORS.atom, ...solidProps });
+
+    var mat001 = new THREE.MeshBasicMaterial({ color: COLORS.p001, transparent: true, opacity: COLORS.planeOpacity, side: THREE.DoubleSide, depthWrite: false, blending: COLORS.planeBlending });
+    var mat110 = new THREE.MeshBasicMaterial({ color: COLORS.p110, transparent: true, opacity: COLORS.planeOpacity, side: THREE.DoubleSide, depthWrite: false, blending: COLORS.planeBlending });
+    var mat111 = new THREE.MeshBasicMaterial({ color: COLORS.p111, transparent: true, opacity: COLORS.planeOpacity, side: THREE.DoubleSide, depthWrite: false, blending: COLORS.planeBlending });
+
+    var lineMat001 = new THREE.LineBasicMaterial({ color: COLORS.p001, transparent: true, opacity: COLORS.edgeOpacity });
+    var lineMat110 = new THREE.LineBasicMaterial({ color: COLORS.p110, transparent: true, opacity: COLORS.edgeOpacity });
+    var lineMat111 = new THREE.LineBasicMaterial({ color: COLORS.p111, transparent: true, opacity: COLORS.edgeOpacity });
+    var gridMat = new THREE.LineDashedMaterial({ color: COLORS.grid, dashSize: 0.1, gapSize: 0.1, transparent: true, opacity: COLORS.gridOpacity });
+
+    var markerMats = {
+      sphere001: new THREE.MeshBasicMaterial({ color: COLORS.p001 }),
+      sphere110: new THREE.MeshBasicMaterial({ color: COLORS.p110 }),
+      sphere111: new THREE.MeshBasicMaterial({ color: COLORS.p111 }),
+      line001: new THREE.LineBasicMaterial({ color: COLORS.p001, linewidth: 2 }),
+      line110: new THREE.LineBasicMaterial({ color: COLORS.p110, linewidth: 2 }),
+      line111: new THREE.LineBasicMaterial({ color: COLORS.p111, linewidth: 2 })
+    };
+    var axisMats = { x: null, y: null, z: null };
+
+    function createBeautifulAxis(dir, color, length) {
+      var group = new THREE.Group();
+      var mat = new THREE.MeshPhysicalMaterial({ color: color, metalness: 0.4, roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.2, emissive: color, emissiveIntensity: 0.15 });
+      var shaftLen = length - CONFIG.arrowHeadLen;
+      var shaft = new THREE.Mesh(new THREE.CylinderGeometry(CONFIG.arrowShaftR, CONFIG.arrowShaftR, shaftLen, 16), mat);
+      shaft.position.y = shaftLen / 2;
+      group.add(shaft);
+      var base = new THREE.Mesh(new THREE.SphereGeometry(1.4 * CONFIG.arrowShaftR, 16, 16), mat);
+      group.add(base);
+      var head = new THREE.Mesh(new THREE.ConeGeometry(CONFIG.arrowHeadR, CONFIG.arrowHeadLen, 20), mat);
+      head.position.y = shaftLen + CONFIG.arrowHeadLen / 2;
+      group.add(head);
+      group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      group.userData.mat = mat;
+      return group;
+    }
+
+    var axisX = createBeautifulAxis(new THREE.Vector3(1, 0, 0), COLORS.axisX, CONFIG.arrowLength);
+    var axisY = createBeautifulAxis(new THREE.Vector3(0, 1, 0), COLORS.axisY, CONFIG.arrowLength);
+    var axisZ = createBeautifulAxis(new THREE.Vector3(0, 0, 1), COLORS.axisZ, CONFIG.arrowLength);
+    axesGroup.add(axisX, axisY, axisZ);
+    axisMats.x = axisX.userData.mat;
+    axisMats.y = axisY.userData.mat;
+    axisMats.z = axisZ.userData.mat;
+
+    var baseSphereGeo = new THREE.SphereGeometry(1, 64, 64);
+    var allMatrixAtoms = [];
+    window.currentRadius = 0.2;
+    window.isSnapped = false;
+
+    var gridCoords = [0, 1, 2];
+
+    function createPlane(vertices, fillMat, lineMat, group) {
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(vertices, 3));
+      geo.setIndex(vertices.length === 9 ? [0, 1, 2] : [0, 1, 2, 0, 2, 3]);
+      geo.computeVertexNormals();
+      group.add(new THREE.Mesh(geo, fillMat));
+      group.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), lineMat));
+    }
+
+    function createHexPlane(h, radius, fillMat, lineMat, group) {
+      var center = new THREE.Vector3(h / 3, h / 3, h / 3);
+      var v1 = new THREE.Vector3(1, -1, 0).normalize();
+      var v2 = new THREE.Vector3(1, 1, -2).normalize();
+      var ring = [];
+      for (var i = 0; i < 6; i++) {
+        var ang = i * Math.PI / 3;
+        var p = center.clone().addScaledVector(v1, radius * Math.cos(ang)).addScaledVector(v2, radius * Math.sin(ang));
+        ring.push(p.x, p.y, p.z);
+      }
+      var verts = new Float32Array(21);
+      verts[0] = center.x; verts[1] = center.y; verts[2] = center.z;
+      for (var k = 0; k < 6; k++) { verts[3 + 3 * k] = ring[3 * k]; verts[3 + 3 * k + 1] = ring[3 * k + 1]; verts[3 + 3 * k + 2] = ring[3 * k + 2]; }
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(verts, 3));
+      geo.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 1]);
+      geo.computeVertexNormals();
+
+      var edgeVerts = new Float32Array(36);
+      for (var e = 0; e < 6; e++) {
+        var n = (e + 1) % 6;
+        edgeVerts[6 * e] = ring[3 * e]; edgeVerts[6 * e + 1] = ring[3 * e + 1]; edgeVerts[6 * e + 2] = ring[3 * e + 2];
+        edgeVerts[6 * e + 3] = ring[3 * n]; edgeVerts[6 * e + 4] = ring[3 * n + 1]; edgeVerts[6 * e + 5] = ring[3 * n + 2];
+      }
+      var edgeGeo = new THREE.BufferGeometry();
+      edgeGeo.setAttribute("position", new THREE.BufferAttribute(edgeVerts, 3));
+      group.add(new THREE.Mesh(geo, fillMat));
+      group.add(new THREE.LineSegments(edgeGeo, lineMat));
+    }
+
+    function createDistanceMarker(p1, p2, sphereMat, lineMat, labelHtml, annoClass, group) {
+      group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), lineMat));
+      var s1 = new THREE.Mesh(new THREE.SphereGeometry(0.06), sphereMat);
+      s1.position.copy(p1);
+      var s2 = new THREE.Mesh(new THREE.SphereGeometry(0.06), sphereMat);
+      s2.position.copy(p2);
+      group.add(s1, s2);
+      var div = document.createElement("div");
+      div.className = "anno-label " + annoClass;
+      div.innerHTML = labelHtml;
+      var obj = new CSS2DObject(div);
+      obj.position.copy(p1.clone().lerp(p2, 0.5));
+      group.add(obj);
+    }
+
+    function setupButton(btnId, group, colorVar) {
+      var btn = document.getElementById(btnId);
+      group.traverse(function (child) {
+        if (child.isCSS2DObject) child.element.style.opacity = "0";
+      });
+      btn.onclick = function () {
+        MSE3D.vibrate(10);
+        group.visible = !group.visible;
+        setContextGhost([atomMaterial],plane001Group.visible||plane110Group.visible||plane111Group.visible);
+        btn.classList.toggle("active", group.visible);
+        group.traverse(function (child) {
+          if (child.isCSS2DObject) child.element.style.opacity = group.visible ? "1" : "0";
+        });
+        // 多选：根据当前可见面族回退主题色
+        if (group.visible) {
+          document.documentElement.style.setProperty("--theme-color", colorVar);
+        } else if (plane111Group.visible) {
+          document.documentElement.style.setProperty("--theme-color", "var(--color-111)");
+        } else if (plane110Group.visible) {
+          document.documentElement.style.setProperty("--theme-color", "var(--color-110)");
+        } else if (plane001Group.visible) {
+          document.documentElement.style.setProperty("--theme-color", "var(--color-001)");
+        } else {
+          document.documentElement.style.setProperty("--theme-color", "var(--color-atom)");
+        }
+        window.updatePanelBorder();
+      };
+    }
+
+    // 构建 3×3×3 阵点
+    gridCoords.forEach(function (x) {
+      gridCoords.forEach(function (y) {
+        gridCoords.forEach(function (z) {
+          var atom = new THREE.Mesh(baseSphereGeo, atomMaterial);
+          atom.position.set(x, y, z);
+          atom.scale.setScalar(window.currentRadius);
+          atomGroup.add(atom);
+          allMatrixAtoms.push(atom);
+        });
+      });
+    });
+
+    // 立方网格虚线
+    gridCoords.forEach(function (x) {
+      gridCoords.forEach(function (y) {
+        var l1 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, x, y), new THREE.Vector3(2, x, y)]), gridMat);
+        var l2 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, 0, y), new THREE.Vector3(x, 2, y)]), gridMat);
+        var l3 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, y, 0), new THREE.Vector3(x, y, 2)]), gridMat);
+        l1.computeLineDistances(); l2.computeLineDistances(); l3.computeLineDistances();
+        boxGroup.add(l1, l2, l3);
+      });
+    });
+
+    // {001} 三层
+    createPlane(new Float32Array([0, 0, 0, 2, 0, 0, 2, 2, 0, 0, 2, 0]), mat001, lineMat001, plane001Group);
+    createPlane(new Float32Array([0, 0, 1, 2, 0, 1, 2, 2, 1, 0, 2, 1]), mat001, lineMat001, plane001Group);
+    createPlane(new Float32Array([0, 0, 2, 2, 0, 2, 2, 2, 2, 0, 2, 2]), mat001, lineMat001, plane001Group);
+    createDistanceMarker(new THREE.Vector3(2.2, 1, 0), new THREE.Vector3(2.2, 1, 1), markerMats.sphere001, markerMats.line001, "d = a", "anno-001", plane001Group);
+
+    // {110} 三层
+    createPlane(new Float32Array([1, 0, 0, 0, 1, 0, 0, 1, 2, 1, 0, 2]), mat110, lineMat110, plane110Group);
+    createPlane(new Float32Array([2, 0, 0, 0, 2, 0, 0, 2, 2, 2, 0, 2]), mat110, lineMat110, plane110Group);
+    createPlane(new Float32Array([2, 1, 0, 1, 2, 0, 1, 2, 2, 2, 1, 2]), mat110, lineMat110, plane110Group);
+    createDistanceMarker(new THREE.Vector3(0.5, 0.5, 2.2), new THREE.Vector3(1, 1, 2.2), markerMats.sphere110, markerMats.line110, "d = √2/2 a", "anno-110", plane110Group);
+
+    // {111} 三层（六边形）
+    createHexPlane(2, 2, mat111, lineMat111, plane111Group);
+    createHexPlane(3, 2, mat111, lineMat111, plane111Group);
+    createHexPlane(4, 2, mat111, lineMat111, plane111Group);
+    createDistanceMarker(new THREE.Vector3(2 / 3 + 0.35, 2 / 3 - 0.35, 2 / 3), new THREE.Vector3(1.35, 0.65, 1), markerMats.sphere111, markerMats.line111, "d = √3/3 a", "anno-111", plane111Group);
+
+    /* —— 主题切换回调：刷新全部材质颜色 —— */
+    window.updateThreeMaterials = function (themeName) {
+      COLORS = COLOR_SCHEMES[themeName];
+      renderer.toneMappingExposure = COLORS.envExposure;
+      ambientLight.intensity = COLORS.ambientInt;
+      dirLight.intensity = COLORS.dirInt;
+      fillLight.intensity = COLORS.fillLightInt;
+      fillLight.color.setHex(COLORS.fillLight);
+
+      atomMaterial.color.setHex(COLORS.atom);
+      atomMaterial.needsUpdate = true;
+      gridMat.color.setHex(COLORS.grid);
+      gridMat.opacity = COLORS.gridOpacity;
+      gridMat.needsUpdate = true;
+
+      var axisCs = [COLORS.axisX, COLORS.axisY, COLORS.axisZ];
+      ["x", "y", "z"].forEach(function (k, idx) {
+        axisMats[k].color.setHex(axisCs[idx]);
+        axisMats[k].emissive.setHex(axisCs[idx]);
+        axisMats[k].emissiveIntensity = themeName === "light" ? 0.05 : 0.15;
+        axisMats[k].needsUpdate = true;
+      });
+
+      var fillMats = [mat001, mat110, mat111];
+      var planeCs = [COLORS.p001, COLORS.p110, COLORS.p111];
+      fillMats.forEach(function (m, i) {
+        m.color.setHex(planeCs[i]);
+        m.opacity = COLORS.planeOpacity;
+        m.blending = COLORS.planeBlending;
+        m.needsUpdate = true;
+      });
+      [lineMat001, lineMat110, lineMat111].forEach(function (m, i) {
+        m.color.setHex(planeCs[i]);
+        m.opacity = COLORS.edgeOpacity;
+        m.needsUpdate = true;
+      });
+
+      markerMats.sphere001.color.setHex(COLORS.p001);
+      markerMats.sphere110.color.setHex(COLORS.p110);
+      markerMats.sphere111.color.setHex(COLORS.p111);
+      markerMats.line001.color.setHex(COLORS.p001);
+      markerMats.line110.color.setHex(COLORS.p110);
+      markerMats.line111.color.setHex(COLORS.p111);
+      Object.values(markerMats).forEach(function (m) { m.needsUpdate = true; });
+    };
+
+    MSE3D.onThemeChange = function (theme) {
+      window.updateThreeMaterials(theme);
+      window.updatePanelBorder();
+    };
+
+    setupButton("btn-plane001", plane001Group, "var(--color-001)");
+    setupButton("btn-plane110", plane110Group, "var(--color-110)");
+    setupButton("btn-plane111", plane111Group, "var(--color-111)");
+
+    /* —— 正交/透视相机切换 —— */
+    var orthoBtn = document.getElementById("btn-ortho");
+    orthoBtn.onclick = function () {
+      MSE3D.vibrate(10);
+      window.isOrthoView = !window.isOrthoView;
+      orthoBtn.classList.toggle("active", window.isOrthoView);
+      safeSetHTML("ortho-label", window.isOrthoView ? LANG_DICT[MSE3D.lang].btnViewPersp : LANG_DICT[MSE3D.lang].btnViewOrtho);
+
+      if (window.isOrthoView) {
+        orthoCamera.position.copy(camera.position);
+        orthoCamera.quaternion.copy(camera.quaternion); orthoCamera.up.copy(camera.up);
+        var dist = camera.position.distanceTo(controls.target);
+        orthoCamera.zoom = 2 * frustumSize / (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+        orthoCamera.updateProjectionMatrix();
+        controls.object = orthoCamera;
+      } else {
+        camera.position.copy(orthoCamera.position);
+        camera.quaternion.copy(orthoCamera.quaternion); camera.up.copy(orthoCamera.up);
+        var d = 2 * frustumSize / orthoCamera.zoom / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+        camera.position.copy(controls.target).add(new THREE.Vector3().subVectors(orthoCamera.position, controls.target).normalize().multiplyScalar(d));
+        camera.updateProjectionMatrix();
+        controls.object = camera;
+      }
+    };
+
+    var radiusSlider = document.getElementById("radius-slider");
+    var radiusValueText = document.getElementById("radius-value");
+
+    function adjustCameras() {
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      var isMobile = window.innerWidth <= 768;
+      frustumSize = isMobile ? CONFIG.mobileFrustum : CONFIG.desktopFrustum;
+      orthoCamera.left = -frustumSize * aspect;
+      orthoCamera.right = frustumSize * aspect;
+      orthoCamera.top = frustumSize;
+      orthoCamera.bottom = -frustumSize;
+      orthoCamera.updateProjectionMatrix();
+      if (!cameraInitialized) {
+        camera.position.set(6.5, 5.5, 8.5);
+        controls.target.set(1, 1, 1);
+        orthoCamera.position.copy(camera.position);
+        cameraInitialized = true;
+      }
+      controls.update();
+    }
+
+    window.updateRadiusDisplay = function () {
+      if (window.isSnapped) {
+        var snap = LANG_DICT[MSE3D.lang].snapped;
+        safeSetHTML("radius-value", window.currentRadius.toFixed(2) + '<span style="font-size:12px; display:block; line-height:1; margin-top:2px;">(' + snap + ')</span>');
+        radiusValueText.classList.add("snapped");
+      } else {
+        safeSetHTML("radius-value", window.currentRadius.toFixed(2));
+        radiusValueText.classList.remove("snapped");
+      }
+    };
+
+    radiusSlider.addEventListener("input", function (e) {
+      var v = parseFloat(e.target.value);
+      window.isSnapped = false;
+      if (Math.abs(v - CONFIG.tangentRadius) < 0.025) {
+        v = CONFIG.tangentRadius;
+        window.isSnapped = true;
+        e.target.value = v;
+        MSE3D.vibrate(20);
+      }
+      window.currentRadius = v;
+      window.updateRadiusDisplay();
+      allMatrixAtoms.forEach(function (atom) { atom.scale.setScalar(v); });
+    });
+
+    var resizeObserver = new ResizeObserver(function () {
+      if (!wrapper || !wrapper.clientWidth) return;
+      width = wrapper.clientWidth;
+      height = wrapper.clientHeight;
+      if (width === 0 || height === 0) return;
+      aspect = width / height;
+      renderer.setSize(width, height);
+      labelRenderer.setSize(width, height);
+      adjustCameras();
+      window.updatePanelBorder();
+    });
+
+    
+    // Render only while the user manipulates the scene or the camera damps.
+    // Original geometry updates remain managed by the model's own handlers.
+    let sceneFramePending = false;
+    function requestSceneRender() {
+      if (sceneFramePending || document.hidden) return;
+      sceneFramePending = true;
+      requestAnimationFrame(() => { sceneFramePending = false; animate(); });
+    }
+    function wakeScene() { requestSceneRender(); }
+    window.__msRequestSceneRender = requestSceneRender;
+    controls.addEventListener('change', requestSceneRender);
+    document.addEventListener('input', wakeScene, { passive: true });
+    document.addEventListener('change', wakeScene, { passive: true });
+    document.addEventListener('click', wakeScene, { passive: true });
+    window.addEventListener('resize', requestSceneRender, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) requestSceneRender(); });
+function animate() {
+      
+      controls.update();
+      renderer.render(scene, window.isOrthoView ? orthoCamera : camera);
+      labelRenderer.render(scene, window.isOrthoView ? orthoCamera : camera);
+    
+      if (controls.autoRotate) requestSceneRender();
+    }
+
+    try {
+      resizeObserver.observe(wrapper);
+      adjustCameras();
+      window.updatePanelBorder();
+      if (document.body.classList.contains("light-theme")) window.updateThreeMaterials("light");
+      animate();
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[sc-planes] 启动失败:", initErr);
+    }
+
+    setTimeout(function () {
+      var loading = document.getElementById("loading");
+      if (loading && loading.innerHTML.indexOf("Error") === -1) {
+        loading.style.opacity = "0";
+        setTimeout(function () { loading.remove(); }, 600);
+      }
+    }, 500);
+  </script>
+
+</body>
+</html>

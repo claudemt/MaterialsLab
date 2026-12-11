@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang=zh-CN>
+<head>
+<meta charset=UTF-8>
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "../../deps/three/three.module.min.js",
+    "three/addons/": "../../deps/three/addons/"
+  }
+}
+</script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<style>:root {--c-valid:#00f5d4;--c-invalid:#ff0054;--c-purple:#bd93f9;--bg-dark:#050508;--panel-bg:rgba(10, 12, 16, 0.75);--panel-border:rgba(255, 255, 255, 0.08);--text-main:#ffffff;--text-sub:#8b9bb4;--bg-radial-start:#151a28;--bg-radial-end:#050508;--grid-line-color:rgba(255, 255, 255, 0.015);--theme-color:var(--c-valid);--btn-bg:rgba(10, 12, 16, 0.85);--btn-border:var(--theme-color);--btn-text:var(--theme-color);--btn-hover-bg:rgba(255, 255, 255, 0.05)}
+.light-theme {--bg-dark:#f0f2f5;--panel-bg:rgba(255, 255, 255, 0.75);--panel-border:rgba(0, 0, 0, 0.08);--text-main:#1a1a2e;--text-sub:#4b5563;--bg-radial-start:#e2e8f0;--bg-radial-end:#f8fafc;--grid-line-color:rgba(0, 0, 0, 0.04);--btn-bg:rgba(255, 255, 255, 0.85);--btn-border:var(--theme-color);--btn-text:var(--theme-color);--btn-hover-bg:rgba(0, 0, 0, 0.03)}
+body,html {margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background:var(--bg-dark);font-family:-apple-system,sans-serif;color:var(--text-main);user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent;transition:background .4s ease,color .4s ease}
+body::before {content:"";position:absolute;top:0;left:0;right:0;bottom:0;background:radial-gradient(circle at 50% 50%,var(--bg-radial-start) 0,var(--bg-radial-end) 100%);z-index:-2;transition:background .4s ease}
+body::after {content:"";position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(var(--grid-line-color) 1px,transparent 1px),linear-gradient(90deg,var(--grid-line-color) 1px,transparent 1px);background-size:40px 40px;z-index:-1;transition:background .4s ease}
+#app-layout {display:grid;grid-template-columns:minmax(0,3fr) minmax(280px,1fr);grid-template-rows:min-content minmax(0,1fr) minmax(0,auto);gap:15px;height:100%;box-sizing:border-box;padding:max(15px,env(safe-area-inset-top)) max(15px,env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(15px,env(safe-area-inset-left));position:relative;z-index:10}
+.valid-badge {padding:4px 10px;border-radius:6px;font-size:12px;font-family:-apple-system,sans-serif;font-weight:800;transition:all .3s;white-space:nowrap}
+.collapse-alert.show {display:block;animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(189,147,249,.3)}70%{box-shadow:0 0 0 10px rgba(189,147,249,0)}100%{box-shadow:0 0 0 0 rgba(189,147,249,0)}}.collapse-target-name {color:var(--c-purple);font-size:16px;font-style:italic}
+#canvas-container {width:100%;height:100%;outline:0;cursor:grab}
+#canvas-container:active {cursor:grabbing}
+.ctrl-section {width:100%;display:flex;flex-direction:column;gap:12px}
+@media (max-width:768px){#app-layout {display:flex;flex-direction:column;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+.collapse-alert {font-size:12px;padding:8px 10px}
+.collapse-target-name {font-size:14px}
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<div id="lang-toggle" class="hidden" aria-hidden="true"></div>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+<div id=loading>群论引擎启动中...</div>
+<div class=top-right-buttons>
+</div>
+<div id=app-layout>
+<div id=header class=glass-panel>
+<h1 id=t-title>布拉维点阵</h1>
+</div>
+<div id=status-panel class=glass-panel>
+<div class=status-title id=t-status>群论计算矩阵结果</div>
+<div class=status-value>
+<span id=current-name>简单立方</span>
+<span class="valid-badge badge-true" id=current-badge>Valid (1/14)</span>
+</div>
+<div class=collapse-alert id=collapse-alert>
+<span id=t-alert-pre>\(\rightarrow\) 坍缩 / 降级至：</span><span class=collapse-target-name id=collapse-target-text>四方 初基</span>
+</div>
+<div class=status-desc id=current-desc>标准的初基晶胞。</div>
+</div>
+<div id=graph-wrapper>
+<div id=canvas-container></div>
+</div>
+<div id=controls-bottom class=glass-panel>
+<div class=ctrl-section>
+<div class=ctrl-label id=l-sys>基础晶系：</div>
+<div class=chip-group-sys>
+<div class="chip active" id=s-tri onclick='setSys("tri")'>三斜</div>
+<div class=chip id=s-mono onclick='setSys("mono")'>单斜</div>
+<div class=chip id=s-orth onclick='setSys("orth")'>正交</div>
+<div class=chip id=s-tet onclick='setSys("tet")'>四方</div>
+<div class=chip id=s-cub onclick='setSys("cub")'>立方</div>
+<div class=chip id=s-hex onclick='setSys("hex")'>六方</div>
+<div class=chip id=s-trig onclick='setSys("trig")'>三方</div>
+</div>
+</div>
+<div class=ctrl-section>
+<div class=ctrl-label id=l-cent>加心操作：</div>
+<div class=chip-group-cent>
+<div class="chip chip-p active" id=c-P onclick='setCent("P")'>初基 (P)</div>
+<div class="chip chip-c" id=c-C onclick='setCent("C")'>底心</div>
+<div class="chip chip-i" id=c-I onclick='setCent("I")'>体心 (I)</div>
+<div class="chip chip-f" id=c-F onclick='setCent("F")'>面心 (F)</div>
+</div>
+</div>
+</div>
+</div>
+
+
+<script type="module">
+import * as THREE from 'three';
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+const CONFIG={camera:{type:"ortho",posX:3.5,posY:2.5,posZ:4.5,orthoSize:3.5,fov:35},modelOffset:{x:.5,y:.5,z:.5},light:{ambient:1.2,dirInt:2.5},colors:{atomBase:9211024,atomCenter:62932,faceBase:4878245,faceReduced:12424185,faceOpacity:.15,edgeBase:16777215,edgeReduced:12424185},geometry:{atomR:.05,centerR:.06,edgeR:.012,reducedEdgeR:.018},anim:{fadeSpeed:.05,autoRotate:1}}
+;
+
+/* ============ 布拉维点阵数据库 ============
+   每个晶系：标准晶胞参数 p + 名称 + 合法加心 validCenterings
+   collapses[cent] = { toZH, toEN, basis:[原点,基矢a,基矢b,基矢c], zh, en }
+   basis 为约化晶胞的 4 个基矢（分数坐标），rebuildLattice3D 据此画更小的约化晶胞
+   会坍缩的冗余加心可被选中，用于演示坍缩过程 */
+const LATTICE_DB = {
+  tri:  { p:{a:1,b:1.4,c:1.8,al:75,be:105,ga:110}, nameZH:"三斜", nameEN:"Triclinic", validCenterings:["P"],
+          collapses:{ C:{toZH:"简单三斜 (Tri-P)",toEN:"Triclinic P",basis:[[0,0,0],[.5,.5,0],[-.5,.5,0],[0,0,1]],zh:"重新选取基底连接底心，即可得到体积减半的初基单胞。",en:"Can re-select a smaller primitive cell."},
+                      I:{toZH:"简单三斜 (Tri-P)",toEN:"Triclinic P",basis:[[0,0,0],[1,0,0],[0,1,0],[.5,.5,.5]],zh:"体心点直接被用作新基矢的一个顶点。",en:"Body center becomes a new primitive vertex."},
+                      F:{toZH:"简单三斜 (Tri-P)",toEN:"Triclinic P",basis:[[0,0,0],[.5,.5,0],[.5,0,.5],[0,.5,.5]],zh:"连接三个面心点，构成体积仅为原来 \\(1/4\\) 的新初基单胞。",en:"Face centers form a new primitive cell with \\(1/4\\) volume."} } },
+  mono: { p:{a:1,b:1.4,c:1.8,al:90,be:105,ga:90}, nameZH:"单斜", nameEN:"Monoclinic", validCenterings:["P","C"],
+          collapses:{ I:{toZH:"单斜 底心/侧心 (Mono-C)",toEN:"Monoclinic C",basis:[[0,0,0],[1,0,0],[0,1,0],[1,0,1]],zh:"重新选取 c 轴，保持水平底面不变。左右两个相邻晶胞的体心，恰好完美镶嵌在新晶胞的左右两个侧面上，化作面心！由于单斜晶系的侧心与底心等价，这完美证明了它坍缩为 Mono-C。",en:"Redefining the c-axis shifts the cell. Two adjacent body centers perfectly become the left and right face centers of the new cell. Equivalent to Monoclinic C."},
+                      F:{toZH:"单斜 底心 (Mono-C)",toEN:"Monoclinic C",basis:[[0,0,0],[1,0,0],[0,1,0],[.5,0,.5]],zh:"同时引入所有面心必然退化为底心单斜。",en:"Reduces mathematically to Monoclinic C."} } },
+  orth: { p:{a:1,b:1.4,c:1.8,al:90,be:90,ga:90}, nameZH:"正交", nameEN:"Orthorhombic", validCenterings:["P","C","I","F"], collapses:{} },
+  tet:  { p:{a:1.2,b:1.2,c:1.8,al:90,be:90,ga:90}, nameZH:"四方", nameEN:"Tetragonal", validCenterings:["P","I"],
+          collapses:{ C:{toZH:"简单四方 (Tet-P)",toEN:"Tetragonal P",basis:[[0,0,0],[.5,.5,0],[-.5,.5,0],[0,0,1]],zh:"底面正方形被切分出更小的正方形，得到体积减半、旋转了 \\(45^\\circ\\) 的简单四方晶胞。",en:"Forms a Primitive cell rotated by \\(45^\\circ\\)."},
+                      F:{toZH:"体心四方 (Tet-I)",toEN:"Tetragonal I",basis:[[0,0,0],[.5,.5,0],[-.5,.5,0],[0,0,1]],zh:"在旋转 \\(45^\\circ\\) 的缩减晶胞中，原来的面心点恰好变成了新单胞内部的体心。",en:"Forms a rotated Body-Centered cell."} } },
+  cub:  { p:{a:1.4,b:1.4,c:1.4,al:90,be:90,ga:90}, nameZH:"立方", nameEN:"Cubic", validCenterings:["P","I","F"],
+          collapses:{ C:{toZH:"简单四方 (Tet-P)",toEN:"Tetragonal P",basis:[[0,0,0],[.5,.5,0],[-.5,.5,0],[0,0,1]],zh:"致命破坏：只加底心会摧毁立方的三重对称轴。且新基底比例为 \\(1:\\sqrt{2}\\)，降级为简单四方。",en:"Destroys cubic symmetry. Base ratio \\(1:\\sqrt{2}\\) degrades it to Tetragonal."} } },
+  hex:  { p:{a:1.4,b:1.4,c:2.2,al:90,be:90,ga:120}, nameZH:"六方", nameEN:"Hexagonal", validCenterings:["P"],
+          collapses:{ C:{toZH:"简单正交 (Orth-P)",toEN:"Simple Orthorhombic (Orth-P)",basis:[[0,0,0],[.5,.5,0],[.5,-.5,0],[0,0,1]],zh:"加底心后重取基底，由于 \\(120^\\circ\\) 菱形对角线比例必然是 \\(1:\\sqrt{3}\\)，新底面是长方形而非正方形，因此严格坍缩为简单正交。",en:"Forms an Orthorhombic primitive cell due to the \\(1:\\sqrt{3}\\) diagonal ratio of the hexagon."},
+                      I:{toZH:"单斜/三斜",toEN:"Triclinic/Monoclinic",basis:[[0,0,0],[1,0,0],[0,1,0],[.5,.5,.5]],zh:"彻底摧毁六方柱的宏观旋转对称，晶系严重降级。",en:"Symmetry degrades heavily."},
+                      F:{toZH:"单斜/三斜",toEN:"Triclinic/Monoclinic",basis:[[0,0,0],[.5,.5,0],[0,.5,.5],[.5,0,.5]],zh:"面心组合全面破坏六方对称群。",en:"Symmetry degrades heavily."} } },
+  trig: { p:{a:1.5,b:1.5,c:1.5,al:70,be:70,ga:70}, nameZH:"三方(菱方)", nameEN:"Trigonal", validCenterings:["P"],
+          collapses:{ C:{toZH:"单斜 / 三斜",toEN:"Monoclinic/Triclinic",basis:[[0,0,0],[.5,.5,0],[-.5,.5,0],[0,0,1]],zh:"只加底心会彻底摧毁体对角线上的特征3重旋转主轴，导致晶系降级坍缩。",en:"Breaks 3-fold symmetry, degrades."},
+                      I:{toZH:"简单三方 (Trig-P)",toEN:"Simple Trigonal (Trig-P)",basis:[[.5,.5,.5],[.5,-.5,-.5],[-.5,.5,-.5],[-.5,-.5,.5]],zh:"体心点正好处在三重旋转主轴上。以体心为原点重取基矢，可提取出体积减半的完美菱面体单胞，晶系完全不降级。",en:"Body center preserves 3-fold symmetry, forming a smaller primitive rhombohedron."},
+                      F:{toZH:"简单三方 (Trig-P)",toEN:"Simple Trigonal (Trig-P)",basis:[[0,0,0],[.5,.5,0],[0,.5,.5],[.5,0,.5]],zh:"连接原点与面心作为新基矢，三条向量依然等长且相互夹角相等。构成体积为 \\(1/4\\) 的新菱面体，晶系完全不降级。",en:"Face centers preserve 3-fold symmetry, forming a smaller primitive rhombohedron."} } }
+};
+
+const LANG_UI = {
+  zh: { loading:"群论引擎启动中...", title:"布拉维点阵",statusTitle:"群论计算矩阵结果", l1:"基础晶系：", l2:"加心操作：",
+        cP:"初基 (P)", cC:"底心 (C/S)", cI:"体心 (I)", cF:"面心 (F)",
+        valid:"标准的独立布拉维点阵，物理对称性与几何自由度完美契合，代数上无法被进一步约化。",
+        invalidPre:"\\(\\rightarrow\\) 坍缩 / 降级至：",
+        sysNames:["三斜","单斜","正交","四方","立方","六方","三方(菱方)"] },
+  en: { loading:"Initializing Group Theory Engine...", title:"14 Bravais Lattices",statusTitle:"Group Theory Matrix Result", l1:"Crystal Sys:", l2:"Centering:",
+        cP:"Primitive (P)", cC:"Base (C/S)", cI:"Body (I)", cF:"Face (F)",
+        valid:"Standard independent Bravais lattice. Mathematically cannot be further reduced.",
+        invalidPre:"\\(\\rightarrow\\) Collapses to: ",
+        sysNames:["Triclinic","Monoclinic","Orthorhombic","Tetragonal","Cubic","Hexagonal","Trigonal"] }
+};
+
+/* ============ 状态 ============ */
+let curSys = "cub", curCent = "P", isRedundant = !1, collapseTarget = 0, currentOpacity = 0;
+
+/* ============ 工具 ============ */
+function safeSetHTML(id, html){ const el = document.getElementById(id); if(el) el.innerHTML = html; }
+function refreshMathJax(){
+  if(window.MathJax && typeof MathJax.typesetPromise === "function"){
+    const els = [document.getElementById("current-desc"), document.getElementById("t-alert-pre")].filter(e => e !== null);
+    if(els.length > 0) MathJax.typesetPromise(els).catch(()=>{});
+  }
+}
+/* 当前语言（由 theme.js 的 MSE3D.lang 驱动，回退 zh） */
+function curLang(){ return MSE3D.lang === "en" ? "en" : "zh"; }
+/* 统计 14 种独立布拉维点阵总数，并定位当前组合的序号 */
+function getValidCount(){
+  let c = 0, total = 0;
+  for(let sys in LATTICE_DB){
+    LATTICE_DB[sys].validCenterings.forEach(cent => {
+      total++;
+      if(sys === curSys && cent === curCent) c = total;
+    });
+  }
+  return { c, t: total };
+}
+
+/* ============ UI 更新 ============ */
+function updateUI(){
+  /* 高亮当前晶系 / 加心按钮 */
+  document.querySelectorAll("#s-tri,#s-mono,#s-orth,#s-tet,#s-cub,#s-hex,#s-trig").forEach(e => e.classList.remove("active"));
+  document.getElementById("s-"+curSys).classList.add("active");
+  document.querySelectorAll("#c-P,#c-C,#c-I,#c-F").forEach(e => e.classList.remove("active"));
+  document.getElementById("c-"+curCent).classList.add("active");
+
+  const lk = curLang();
+  const info = LATTICE_DB[curSys];
+  safeSetHTML("current-name", `${lk === "zh" ? info.nameZH : info.nameEN}-${curCent}`);
+  isRedundant = !info.validCenterings.includes(curCent);
+
+  const badge = document.getElementById("current-badge");
+  const alertEl = document.getElementById("collapse-alert");
+  let accent = "var(--c-valid)";
+
+  if(isRedundant){
+    badge.className = "valid-badge badge-false";
+    safeSetHTML("current-badge", "Invalid / Redundant");
+    const r = info.collapses[curCent];
+    alertEl.classList.add("show");
+    safeSetHTML("collapse-target-text", lk === "zh" ? r.toZH : r.toEN);
+    safeSetHTML("current-desc", lk === "zh" ? r.zh : r.en);
+    safeSetHTML("t-alert-pre", LANG_UI[lk].invalidPre);
+    collapseTarget = 1;
+    accent = "var(--c-purple)";
+  } else {
+    const cnt = getValidCount();
+    badge.className = "valid-badge badge-true";
+    safeSetHTML("current-badge", `Valid (${cnt.c}/${cnt.t})`);
+    alertEl.classList.remove("show");
+    safeSetHTML("current-desc", LANG_UI[lk].valid);
+    collapseTarget = 0;
+    accent = "var(--c-valid)";
+  }
+  if(!isRedundant) currentOpacity = 0;
+  document.documentElement.style.setProperty("--theme-color", accent);
+  refreshMathJax();
+  if(window.rebuildLattice3D) rebuildLattice3D();
+}
+
+/* ============ i18n 回调（依赖 theme.js，使用传入的 lang） ============ */
+MSE3D.onLangChange = function(lang){
+  try{ navigator.userActivation && navigator.userActivation.hasBeenActive && navigator.vibrate(10); }catch(e){}
+  const lk = lang === "en" ? "en" : "zh";
+  safeSetHTML("lang-toggle", lk === "en" ? "中" : "EN");
+  const e = LANG_UI[lk];
+  const loading = document.getElementById("loading");
+  if(loading && !loading.innerHTML.includes("Error")) loading.innerHTML = e.loading;
+  safeSetHTML("t-title", e.title);
+  safeSetHTML("t-sub", e.sub);
+  safeSetHTML("t-status", e.statusTitle);
+  safeSetHTML("l-sys", e.l1);
+  safeSetHTML("l-cent", e.l2);
+  safeSetHTML("c-P", e.cP); safeSetHTML("c-C", e.cC); safeSetHTML("c-I", e.cI); safeSetHTML("c-F", e.cF);
+  safeSetHTML("t-alert-pre", e.invalidPre);
+  ["tri","mono","orth","tet","cub","hex","trig"].forEach((t, a) => { safeSetHTML("s-"+t, e.sysNames[a]); });
+  updateUI();
+};
+
+/* ============ 主题回调（class/emoji 交给 theme.js，本页只做边框适配） ============ */
+MSE3D.onThemeChange = function(){
+  const panel = document.getElementById("status-panel");
+  if(!panel) return;
+  if(window.innerWidth <= 768){
+    panel.style.borderLeftColor = "var(--theme-color)";
+    panel.style.borderTopColor = "var(--panel-border)";
+  } else {
+    panel.style.borderTopColor = "var(--theme-color)";
+    panel.style.borderLeftColor = "var(--panel-border)";
+  }
+};
+
+/* ============ 晶系 / 加心按钮处理 ============ */
+window.setSys = function(sys){
+  try{ navigator.userActivation && navigator.userActivation.hasBeenActive && navigator.vibrate(10); }catch(e){}
+  curSys = sys; updateUI();
+};
+window.setCent = function(cent){
+  try{ navigator.userActivation && navigator.userActivation.hasBeenActive && navigator.vibrate(10); }catch(e){}
+  curCent = cent; updateUI();
+};
+
+/* 响应式面板边框色 */
+window.addEventListener("resize", () => MSE3D.onThemeChange());
+
+;
+const container=document.getElementById("canvas-container"),scene=new THREE.Scene,baseGroup=new THREE.Group,reducedGroup=new THREE.Group,atomGroup=new THREE.Group;let activeCamera,controls;scene.add(baseGroup),scene.add(reducedGroup),scene.add(atomGroup);const renderer=new ScientificRenderer({alpha:!0,antialias:!0});renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio()),renderer.domElement.style.position="absolute",renderer.domElement.style.top="0",renderer.domElement.style.left="0",container.appendChild(renderer.domElement),scene.add(new THREE.AmbientLight(16777215,CONFIG.light.ambient));const dirLight=new THREE.DirectionalLight(16777215,CONFIG.light.dirInt);dirLight.position.set(2,4,3),scene.add(dirLight);const matAtomBase=new THREE.MeshPhysicalMaterial({color:CONFIG.colors.atomBase,metalness:.5,roughness:.3,clearcoat:1}),matAtomCent=new THREE.MeshPhysicalMaterial({color:CONFIG.colors.atomCenter,emissive:17476,metalness:.6,roughness:.2,clearcoat:1}),matFaceBase=new THREE.MeshPhysicalMaterial({color:CONFIG.colors.faceBase,transparent:!0,opacity:CONFIG.colors.faceOpacity,side:THREE.DoubleSide,depthWrite:!1}),matFaceRedu=new THREE.MeshPhysicalMaterial({color:CONFIG.colors.faceReduced,transparent:!0,opacity:0,side:THREE.DoubleSide,depthWrite:!1}),matEdgeBase=new THREE.MeshStandardMaterial({color:CONFIG.colors.edgeBase}),matEdgeRedu=new THREE.MeshStandardMaterial({color:CONFIG.colors.edgeReduced,transparent:!0,opacity:0}),geoAtom=new THREE.SphereGeometry(CONFIG.geometry.atomR,32,32),geoCent=new THREE.SphereGeometry(CONFIG.geometry.centerR,32,32),geoEdge=new THREE.CylinderGeometry(CONFIG.geometry.edgeR,CONFIG.geometry.edgeR,1,8);geoEdge.translate(0,.5,0);const geoEdgeRedu=new THREE.CylinderGeometry(CONFIG.geometry.reducedEdgeR,CONFIG.geometry.reducedEdgeR,1,8);function clearGroup(e){for(;e.children.length>0;){const t=e.children[0];e.remove(t),t.geometry&&t.geometry!==geoEdge&&t.geometry!==geoEdgeRedu&&t.geometry!==geoAtom&&t.geometry!==geoCent&&t.geometry.dispose()}}let V_A,V_B,V_C;function calcCartesianBasis(e){const t=Math.PI/180;V_A=new THREE.Vector3(e.a,0,0),V_B=new THREE.Vector3(e.b*Math.cos(e.ga*t),e.b*Math.sin(e.ga*t),0);const a=e.c*Math.cos(e.be*t);let o=Math.max(0,1-Math.cos(e.al*t)**2-Math.cos(e.be*t)**2-Math.cos(e.ga*t)**2+2*Math.cos(e.al*t)*Math.cos(e.be*t)*Math.cos(e.ga*t));const r=e.c*(Math.cos(e.al*t)-Math.cos(e.be*t)*Math.cos(e.ga*t))/Math.sin(e.ga*t),c=e.c*Math.sqrt(o)/Math.sin(e.ga*t);V_C=new THREE.Vector3(a,r,isNaN(c)?0:c)}function getVec(e,t,a){return(new THREE.Vector3).addScaledVector(V_A,e).addScaledVector(V_B,t).addScaledVector(V_C,a)}function addEdge(e,t,a,o){const r=(new THREE.Vector3).subVectors(a,t),c=r.length();if(c<1e-4)return;const n=new THREE.Mesh(o?geoEdgeRedu:geoEdge,o?matEdgeRedu:matEdgeBase);n.position.copy(t),n.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),r.clone().normalize()),n.scale.set(1,c,1),e.add(n)}function addFace(e,t,a,o,r,c){const n=new THREE.BufferGeometry;n.setAttribute("position",new THREE.BufferAttribute(new Float32Array([t.x,t.y,t.z,a.x,a.y,a.z,o.x,o.y,o.z,t.x,t.y,t.z,o.x,o.y,o.z,r.x,r.y,r.z]),3)),n.computeVertexNormals(),e.add(new THREE.Mesh(n,c?matFaceRedu:matFaceBase))}function animate(){const fading=Math.abs(currentOpacity-collapseTarget)>.001;currentOpacity+=(collapseTarget-currentOpacity)*CONFIG.anim.fadeSpeed;matFaceRedu.opacity=.45*currentOpacity;matEdgeRedu.opacity=currentOpacity;reducedGroup.visible=currentOpacity>.01;const cameraChanged=controls?controls.update():false;if(activeCamera&&renderer)renderer.render(scene,activeCamera);return fading||cameraChanged}function handleResize(){if(!container)return;const e=container.clientWidth,t=container.clientHeight;if(0===e||0===t)return;const a=e/t;if(activeCamera){if(activeCamera.isOrthographicCamera){const e=CONFIG.camera.orthoSize;activeCamera.left=-e*a/2,activeCamera.right=e*a/2,activeCamera.top=e/2,activeCamera.bottom=-e/2}else activeCamera.isPerspectiveCamera&&(activeCamera.aspect=a);activeCamera.updateProjectionMatrix()}renderer.setSize(e,t)}geoEdgeRedu.translate(0,.5,0),window.rebuildLattice3D=function(){clearGroup(baseGroup),clearGroup(reducedGroup),clearGroup(atomGroup);calcCartesianBasis(LATTICE_DB[curSys].p);const e=getVec(0,0,0),t=getVec(1,0,0),a=getVec(0,1,0),o=getVec(1,1,0),r=getVec(0,0,1),c=getVec(1,0,1),n=getVec(0,1,1),s=getVec(1,1,1);let d=[[e,t],[e,a],[e,r],[t,o],[t,c],[a,o],[a,n],[r,c],[r,n],[o,s],[c,s],[n,s]],i=[e,t,a,o,r,c,n,s];if("mono"===curSys&&"I"===curCent){const e=getVec(2,0,0),a=getVec(2,1,0),r=getVec(2,0,1),n=getVec(2,1,1);d.push([t,e],[o,a],[c,r],[s,n],[e,a],[e,r],[a,n],[r,n]),i.push(e,a,r,n)}if(d.forEach((e=>addEdge(baseGroup,e[0],e[1],!1))),addFace(baseGroup,e,t,o,a,!1),addFace(baseGroup,r,c,s,n,!1),addFace(baseGroup,e,t,c,r,!1),addFace(baseGroup,a,o,s,n,!1),addFace(baseGroup,e,a,n,r,!1),addFace(baseGroup,t,o,s,c,!1),"mono"===curSys&&"I"===curCent){const e=getVec(2,0,0),a=getVec(2,1,0),r=getVec(2,0,1),n=getVec(2,1,1);addFace(baseGroup,t,e,a,o,!1),addFace(baseGroup,c,r,n,s,!1)}i.forEach((e=>{let t=new THREE.Mesh(geoAtom,matAtomBase);t.position.copy(e),atomGroup.add(t)}));let u=[];if("C"===curCent&&u.push([.5,.5,0],[.5,.5,1]),"I"===curCent&&(u.push([.5,.5,.5]),"mono"===curSys&&u.push([1.5,.5,.5])),"F"===curCent&&u.push([.5,.5,0],[.5,.5,1],[.5,0,.5],[.5,1,.5],[0,.5,.5],[1,.5,.5]),u.forEach((e=>{let t=new THREE.Mesh(geoCent,matAtomCent);t.position.copy(getVec(e[0],e[1],e[2])),atomGroup.add(t)})),isRedundant){const e=LATTICE_DB[curSys].collapses[curCent];if(e&&e.basis&&4===e.basis.length){const t=e.basis[0],a=e.basis[1],o=e.basis[2],r=e.basis[3];let c=[];for(let e=0;e<=1;e++)for(let n=0;n<=1;n++)for(let s=0;s<=1;s++)c.push(getVec(t[0]+e*a[0]+n*o[0]+s*r[0],t[1]+e*a[1]+n*o[1]+s*r[1],t[2]+e*a[2]+n*o[2]+s*r[2]));const n=c[0],s=c[4],d=c[2],i=c[6],u=c[1],l=c[5],m=c[3],g=c[7];[[n,s],[n,d],[n,u],[s,i],[s,l],[d,i],[d,m],[u,l],[u,m],[i,g],[l,g],[m,g]].forEach((e=>addEdge(reducedGroup,e[0],e[1],!0))),addFace(reducedGroup,n,s,i,d,!0),addFace(reducedGroup,u,l,g,m,!0),addFace(reducedGroup,n,s,l,u,!0),addFace(reducedGroup,d,i,g,m,!0),addFace(reducedGroup,n,d,m,u,!0),addFace(reducedGroup,s,i,g,l,!0),c.forEach((e=>{let t=new THREE.Mesh(geoCent,matAtomCent);t.position.copy(e),reducedGroup.add(t)}))}}let l=CONFIG.modelOffset.x,m=CONFIG.modelOffset.y,g=CONFIG.modelOffset.z;"mono"===curSys&&"I"===curCent&&(l=1);const p=getVec(l,m,g);[baseGroup,reducedGroup,atomGroup].forEach((e=>{e.position.set(-p.x,-p.y,-p.z)}))},setTimeout((()=>{const e=(container.clientWidth||window.innerWidth)/(container.clientHeight||400);if("persp"===CONFIG.camera.type)activeCamera=new THREE.PerspectiveCamera(CONFIG.camera.fov,e,.1,100);else{const t=CONFIG.camera.orthoSize;activeCamera=new THREE.OrthographicCamera(-t*e/2,t*e/2,t/2,-t/2,.1,100)}activeCamera.position.set(CONFIG.camera.posX,CONFIG.camera.posY,CONFIG.camera.posZ),controls=new OrbitControls(activeCamera,renderer.domElement),controls.enableDamping=!0,controls.dampingFactor=.05,controls.autoRotate=!1,window.__mse3dSpin=controls,controls.autoRotateSpeed=CONFIG.anim.autoRotate,controls.enableZoom=!0,controls.enablePan=!1;new ResizeObserver((()=>handleResize())).observe(container),updateUI(),handleResize();const t=document.getElementById("loading");t&&(t.style.opacity="0",setTimeout((()=>t.remove()),600)),window.__mlRenderLoop=window.MLRenderLoop.start({controls:controls,step:animate,active:()=>Math.abs(currentOpacity-collapseTarget)>.001})}),100)
+</script>
+
+</body>
+</html>

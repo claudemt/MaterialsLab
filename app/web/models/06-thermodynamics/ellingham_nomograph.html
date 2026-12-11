@@ -1,0 +1,1096 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       埃林厄姆图与分压换算尺 · 模型专属样式（纯 Canvas 2D）
+       --------------------------------------------------------
+       物理（与教材 §8.5 subsec:ellingham / eq:ellingham 一致）：
+         ΔG°(T) = ΔH° − T ΔS°          （每消耗 1 mol O2 折算）
+       换算尺（教材图之外的增量，严格解析）：
+         O 点 (0 K, 0)      ：ΔG°_MO(T) = R T ln p(O2)
+         H 点 (0 K, −483.6) ：ΔG°_MO(T) = ΔG°_H2(T) − 2RT ln(p_H2/p_H2O)
+       语义色映射：沿用教材埃林厄姆图的配色
+         Al 紫 / Ti 蓝 / Si 橙 / Fe 绿 / Cu 金 / C 红（虚线）
+         H2 青（本页新增）/ Mn 粉 / Cr 松石 / Zr 靛（补充线）
+       ======================================================== */
+
+    :root {
+      --c-al: #a78bfa;  --c-ti: #38bdf8;  --c-si: #fb923c;
+      --c-fe: #34d399;  --c-cu: #fbbf24;  --c-c:  #f87171;
+      --c-h2: #22d3ee;  --c-mn: #f472b6;  --c-cr: #2dd4bf;
+      --c-zr: #818cf8;
+      --c-ray: #facc15;
+      --c-grid: rgba(255,255,255,0.055);
+      --c-window: rgba(52,211,153,0.13);
+      --c-labelbg: #0a0e1a;
+      --theme-color: var(--c-h2);
+    }
+.light-theme {
+      --c-al: #7c3aed;  --c-ti: #0369a1;  --c-si: #c2410c;
+      --c-fe: #047857;  --c-cu: #b45309;  --c-c:  #dc2626;
+      --c-h2: #0891b2;  --c-mn: #be185d;  --c-cr: #0f766e;
+      --c-zr: #4338ca;
+      --c-ray: #b45309;
+      --c-grid: rgba(0,0,0,0.07);
+      --c-window: rgba(4,120,87,0.12);
+      --c-labelbg: #f4f6fa;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      /* 状态面板行留 136px 下限（状态行 + 两行关键读数）：展开「更多参数」时控件区内部滚动，免得把读数挤成 0 高 */
+      grid-template-rows: min-content minmax(136px, 1fr) minmax(0, auto);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.stage-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--text-main); }
+.badge { padding: 3px 9px; border-radius: var(--radius-sm); font-size: 12.5px; font-family: var(--font-ui); font-weight: 800; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.35); color: var(--text-sub); }
+.badge.book { background: rgba(34,211,238,0.14); border-color: rgba(34,211,238,0.45); color: var(--c-h2); }
+.light-theme .badge.book { background: rgba(8,145,178,0.10); border-color: rgba(8,145,178,0.45); }
+.badge.supp { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.45); color: var(--c-cu); }
+.light-theme .badge.supp { background: rgba(180,83,9,0.09); border-color: rgba(180,83,9,0.4); }
+.badge.ok { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.5); color: var(--c-fe); }
+.light-theme .badge.ok { background: rgba(4,120,87,0.10); }
+.badge.no { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.5); color: var(--c-c); }
+.light-theme .badge.no { background: rgba(185,28,28,0.09); }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; font-size: 12.5px; color: var(--text-sub); line-height: 1.5; }
+.readout .k { font-weight: 700; color: var(--text-sub); white-space: nowrap; }
+.readout .v { font-family: var(--font-serif); font-weight: 700; color: var(--text-main); word-break: break-word; }
+.readout .v .num { font-family: var(--font-mono); }
+.readout .v sup { font-family: var(--font-mono); font-size: 0.78em; }
+.readout .v.dim { color: var(--text-muted); font-weight: 600; }
+.goal { font-size: 12px; color: var(--text-sub); line-height: 1.55; text-align: left; margin-top: 4px; padding: 9px 11px; border-radius: var(--radius-sm); background: var(--accent-soft); border-left: 3px solid var(--accent); }
+.status-note { font-size: 12px; color: var(--text-muted); line-height: 1.6; text-align: left; }
+.status-note p { margin: 0 0 6px 0; }
+.status-note b { color: var(--text-sub); }
+.legend-row { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 4px; padding-top: 9px; border-top: 1px dashed var(--panel-border); justify-content: flex-start; }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cursor: crosshair; touch-action: none; }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 7px; flex-shrink: 0; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.stage-name { font-size: 16px; }
+.readout { font-size: 12.5px; }
+.goal { font-size: 12px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">埃林厄姆图计算中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">埃林厄姆图与分压换算尺</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+      <div class="stage-row">
+        <span class="stage-name" id="s-stage">Fe → FeO</span>
+        <span class="badge book" id="s-src">基准线</span>
+        <span class="badge" id="s-verdict">—</span>
+      </div>
+      
+      <div class="readout">
+        <span class="k" id="k-dg">标准 \(\Delta G\)°</span><span class="v"><span class="num" id="s-dg">−372.2</span> kJ/mol \(O_{2}\)</span>
+        <span class="k" id="k-scale">换算尺读数</span><span class="v" id="s-scaleval">—</span>
+      </div>
+      <div class="legend-row" id="legend-row"></div>
+
+      
+      <div class="readout mp-fold">
+        <span class="k" id="k-T">温度</span><span class="v"><span class="num" id="s-Tc">900</span> ℃ &nbsp;(<span class="num" id="s-Tk">1173</span> K)</span>
+        <span class="k" id="k-rxn">反应</span><span class="v" id="s-rxn">2Fe + \(O_{2}\) → 2FeO</span>
+        <span class="k" id="k-ratio">设定氢水比</span><span class="v"><span class="num" id="s-ratio">1.00</span></span>
+        <span class="k" id="k-rmin">还原最低比</span><span class="v" id="s-rmin">—</span>
+        <span class="k" id="k-eta">氢利用率上限</span><span class="v"><span class="num" id="s-eta">—</span></span>
+        <span class="k" id="k-cross">氢线交点</span><span class="v" id="s-cross">—</span>
+        <span class="k" id="k-cint">碳线交点</span><span class="v dim" id="s-cint">先找再核对</span>
+      </div>
+      <div class="legend-row mp-fold" id="legend-row2"></div>
+      <div class="goal" id="s-goal"></div>
+      <div class="status-note" id="t-cvnote"></div>
+      <div class="status-note" id="s-note"></div>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="render-canvas"></canvas>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-section nolab-m">
+        <div class="ctrl-label" id="l-temp">温度游标</div>
+        <div class="slider-item">
+          <span class="lab">T</span>
+          <input type="range" id="slider-t" min="100" max="2000" step="5" value="900">
+          <span class="val-display" id="val-t">900 ℃</span>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-ratio">氢水比</div>
+        <div class="slider-item">
+          <span class="lab">r</span>
+          <input type="range" id="slider-r" min="-2" max="6" step="0.05" value="0">
+          <span class="val-display" id="val-r">1.00</span>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-scale">换算尺</div>
+        <div class="chip-row">
+          <div class="chip active" id="sc-off" onclick="setScale('off')"><span id="c-scoff">关闭</span></div>
+          <div class="chip" id="sc-o" onclick="setScale('o')"><span id="c-sco">O 点</span></div>
+          <div class="chip" id="sc-h" onclick="setScale('h')"><span id="c-sch">H 点</span></div>
+        </div>
+      </div>
+      <div class="ctrl-section nolab-m">
+        <div class="ctrl-label" id="l-preset">常见情景</div>
+        <div class="chip-row">
+          <div class="chip preset" id="pr-thermite" onclick="applyPreset('thermite')"><span id="p-thermite">铝热反应</span></div>
+          <div class="chip preset" id="pr-blast" onclick="applyPreset('blast')"><span id="p-blast">高炉炼铁</span></div>
+          <div class="chip preset active" id="pr-dri" onclick="applyPreset('dri')"><span id="p-dri">氢冶金 DRI</span></div>
+        </div>
+      </div>
+      
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-species">氧化线·可点图选</div>
+        <div class="chip-row" id="species-row"></div>
+      </div>
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-view">显示要素</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-heff" onclick="toggleChip('heff')"><span id="c-heff">有效氢线</span></div>
+          <div class="chip active" id="chip-window" onclick="toggleChip('window')"><span id="c-window">碳热还原窗口</span></div>
+          <div class="chip" id="chip-cint" onclick="toggleChip('cint')"><span id="c-cint">碳线交点</span></div>
+          <div class="chip active" id="chip-supp" onclick="toggleChip('supp')"><span id="c-supp">Mn/Cr/Zr</span></div>
+        </div>
+      </div>
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-preset2">其他情景</div>
+        <div class="chip-row">
+          <div class="chip preset" id="pr-deox" onclick="applyPreset('deox')"><span id="p-deox">钢的脱氧</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    // ============================================================
+    // 1. 物理数据
+    //    ΔG°(T) = ΔH° − T ΔS°，单位 kJ / mol O2，T 用开尔文
+    //    src="book"：系数逐字取自教材埃林厄姆图
+    //    src="std" ：教材图未画，取 298 K 标准生成数据外推（与教材同法）
+    // ============================================================
+    var R = 8.314;                       // J/(mol·K)
+    var KO = R * Math.LN10 / 1000;       // 0.019144 kJ/(mol·K)：每个 lg p(O2) 十进位
+    var KH = 2 * R * Math.LN10 / 1000;   // 0.038287 kJ/(mol·K)：每个 lg(H2/H2O) 十进位
+
+    var SPEC = [
+      { k: "Al", H: -1117,   S:  0.2088, ox: "Al₂O₃", rxn: "4/3 Al + O₂ → 2/3 Al₂O₃", src: "book", cv: "--c-al", narrow: true,  supp: false },
+      { k: "Zr", H: -1100.6, S:  0.1938, ox: "ZrO₂",  rxn: "Zr + O₂ → ZrO₂",           src: "std",  cv: "--c-zr", narrow: false, supp: true  },
+      { k: "Ti", H:  -941,   S:  0.1780, ox: "TiO₂",  rxn: "Ti + O₂ → TiO₂",           src: "book", cv: "--c-ti", narrow: true,  supp: false },
+      { k: "Si", H:  -907,   S:  0.1750, ox: "SiO₂",  rxn: "Si + O₂ → SiO₂",           src: "book", cv: "--c-si", narrow: true,  supp: false },
+      { k: "Mn", H:  -770.4, S:  0.1498, ox: "MnO",   rxn: "2Mn + O₂ → 2MnO",          src: "std",  cv: "--c-mn", narrow: true,  supp: true  },
+      { k: "Cr", H:  -759.8, S:  0.1827, ox: "Cr₂O₃", rxn: "4/3 Cr + O₂ → 2/3 Cr₂O₃",  src: "std",  cv: "--c-cr", narrow: false, supp: true  },
+      { k: "Fe", H:  -519,   S:  0.1251, ox: "FeO",   rxn: "2Fe + O₂ → 2FeO",          src: "book", cv: "--c-fe", narrow: true,  supp: false },
+      { k: "H2", H:  -483.6, S:  0.0888, ox: "H₂O",   rxn: "2H₂ + O₂ → 2H₂O(g)",       src: "std",  cv: "--c-h2", narrow: true,  supp: false },
+      { k: "Cu", H:  -341,   S:  0.1569, ox: "Cu₂O",  rxn: "4Cu + O₂ → 2Cu₂O",         src: "book", cv: "--c-cu", narrow: true,  supp: false },
+      { k: "C",  H:  -223,   S: -0.1753, ox: "CO",    rxn: "2C + O₂ → 2CO",            src: "book", cv: "--c-c",  narrow: true,  supp: false }
+    ];
+    var IDX = {}; for (var _i = 0; _i < SPEC.length; _i++) IDX[SPEC[_i].k] = SPEC[_i];
+    var H2 = IDX.H2, FE = IDX.Fe, CC = IDX.C;
+
+    function G(sp, TK) { return sp.H + sp.S * TK; }                 // kJ/mol O2
+    // 有效氢线：ΔG = ΔG° + RT ln Q 的图解 —— 绕 H 点 (0 K, ΔH°) 转动，不是平移
+    function Geff(TK, L) { return H2.H + (H2.S - KH * L) * TK; }
+    function crossTK(a, b) { var dS = a.S - b.S; if (Math.abs(dS) < 1e-9) return null; var t = (b.H - a.H) / dS; return (t > 0 && isFinite(t)) ? t : null; }
+    // 有效氢线与金属线的交点（对数比 L）
+    function crossHeffTK(sp, L) {
+      var dS = (H2.S - KH * L) - sp.S;
+      if (Math.abs(dS) < 1e-9) return null;
+      var t = (sp.H - H2.H) / dS;
+      return (t > 0 && isFinite(t)) ? t : null;
+    }
+    // 平衡氧分压：ΔG°_MO(T) = R T ln p(O2)
+    function lgPO2(sp, TK) { return G(sp, TK) / (KO * TK); }
+    // 平衡氢水比：½[ΔG°_H2 − ΔG°_MO] = R T ln(p_H2/p_H2O)
+    function lgRatio(sp, TK) { return (G(H2, TK) - G(sp, TK)) / (KH * TK); }
+
+    var TK0 = 273.15;
+    var TK_MIN = 0, TK_MAX = 2000 + TK0;      // 横轴：0 K → 2000 ℃（三个原点落在左边框上）
+    var GMIN = -1200, GMAX = 140;             // 纵轴 kJ/mol O2（教材图为 −1150 … +120）
+
+    // ============================================================
+    // 2. 状态
+    // ============================================================
+    var state = {
+      Tc: 900,                 // 温度游标（℃）
+      L: 0,                    // lg(H2/H2O)
+      sel: "Fe",               // 选中氧化线
+      scale: "off",            // off | o | h
+      heff: true, window: true, cint: false, supp: true,
+      preset: "dri"
+    };
+
+    // ============================================================
+    // 3. 双语字典
+    // ============================================================
+    var LANG = {
+      zh: {
+        loading: "埃林厄姆图计算中...",
+        title: "埃林厄姆图与分压换算尺",status: "当前状态",
+        kT: "温度", kRxn: "反应", kDg: "标准 ΔG°", kScale: "换算尺读数",
+        kRatio: "设定氢水比", kRmin: "还原最低比", kEta: "氢利用率上限",
+        kCross: "氢线交点", kCint: "碳线交点",
+        lTemp: "温度游标", lRatio: "氢水比",
+        lSpecies: "氧化线·可点图选", lScale: "换算尺",
+        lView: "显示要素", lPreset: "常见情景", lPreset2: "其他情景",
+        scOff: "关闭", scO: "O 点", scH: "H 点",
+        cHeff: "有效氢线", cWindow: "碳热还原窗口", cCint: "碳线交点", cSupp: "Mn/Cr/Zr",
+        pThermite: "铝热反应", pBlast: "高炉炼铁", pDri: "氢冶金 DRI", pDeox: "钢的脱氧",
+        srcBook: "基准线", srcSupp: "补充线",
+        goal: "换算尺就是 RT ln Q：氢水比越高，氢线绕 H 点转得越低，交点左移。",
+        cintHidden: "先找再核对",
+        scaleOff: "—（已关）",
+        selfDef: "（定义点）",
+        cNote: "（设 p(CO)=1 atm）",
+        vOK: "可还原", vNO: "不能还原",
+        noCross: "不相交",
+        crossBelow: "＜0 ℃，全程可还原",
+        atm: " atm",
+        lgRay: "换算尺", lgHeff: "有效氢线", lgWindow: "还原窗口", lgCursor: "温度游标", lgCint: "碳线交点",
+        note: "<p><b>金属线与碳线</b>（Al、Ti、Si、Fe、Cu、C→CO）采用标准生成焓、熵的直线近似，本页算出的碳线交点 712 / 1680 / 1759 ℃、铜线穿越 ΔG°=0 的 1900 ℃ 与常见图注一致。</p><p><b>标「补充」的四条线</b>（H₂、Mn、Cr、Zr）取 298 K 标准生成数据外推，视 ΔH°、ΔS° 与温度无关。</p><p><b>一处要说清的出入：</b>按本页系数，H₂ 线与铁线在 702 ℃ 相交，高于此温 FeO 的 ΔG° 已略为负。但两条线在整个温区内相差不到 10 kJ/mol O₂，交点温度对系数极敏感（±4 kJ 可挪动约 ±80 ℃）——这恰恰说明：标准态判不了工业成败，能不能还原要看 H₂/H₂O 比。</p><p><b>换算尺</b>补的是氧分压这一层；读出的 p(O₂) 可直接接回 FeO 的缺陷化学（½O₂ ⇌ V″_Fe + 2h· + O_O，缺陷浓度 ∝ p(O₂)^1/6）。</p><p><b>没画的线：</b>Ca、Mg、稀土。其脱氧顺序以「钢液中溶解态」为基准，与纯元素标准态的埃林厄姆线不是同一口径，画上去会互相打架，故留白。</p><p><b>本页按纯直线处理</b>，不加熔点、沸点处的斜率折点。</p>",
+        axT: "温度 T（℃）", axG: "ΔG°（kJ/mol O₂）",
+        lbl0K: "0 K", lblO: "O", lblH: "H",
+        lblScaleO: "lg p(O₂)", lblScaleH: "lg(H₂/H₂O)",
+        lblWindow: "碳热还原 FeO 窗口", lblZero: "ΔG° > 0：氧化物不能自发生成", lblZeroS: "ΔG° > 0",
+        lblSet: "设定", lblEq: "平衡",
+        hintPick: "点线选中 · 左右拖动移温度游标"
+      },
+      en: {
+        loading: "Building Ellingham diagram...",
+        title: "Ellingham Diagram & Nomographic Scales",status: "Current State",
+        kT: "T", kRxn: "Reaction", kDg: "Std. ΔG°", kScale: "Scale reading",
+        kRatio: "Set H₂/H₂O", kRmin: "Min. ratio", kEta: "Max. H₂ use",
+        kCross: "H₂ crossing", kCint: "C crossings",
+        lTemp: "T cursor", lRatio: "H₂/H₂O",
+        lSpecies: "Oxide line · tap plot", lScale: "Scale",
+        lView: "Display", lPreset: "Scenarios", lPreset2: "More scenarios",
+        scOff: "Off", scO: "O point", scH: "H point",
+        cHeff: "Eff. H₂ line", cWindow: "C window", cCint: "C crossings", cSupp: "Mn/Cr/Zr",
+        pThermite: "Thermite", pBlast: "Blast furnace", pDri: "H₂ DRI", pDeox: "Deoxidation",
+        srcBook: "reference line", srcSupp: "extra line",
+        goal: "The scale ray is RT ln Q: a higher H₂/H₂O pivots the H₂ line lower about H and moves the crossing left.",
+        cintHidden: "find first, then check",
+        scaleOff: "— (off)",
+        selfDef: "(definition point)",
+        cNote: "(p(CO)=1 atm assumed)",
+        vOK: "reducible", vNO: "not reducible",
+        noCross: "no crossing",
+        crossBelow: "< 0 ℃, reducible throughout",
+        atm: " atm",
+        lgRay: "scale ray", lgHeff: "eff. H₂ line", lgWindow: "C window", lgCursor: "T cursor", lgCint: "C crossings",
+        note: "<p><b>The metal and carbon lines</b> (Al, Ti, Si, Fe, Cu, C→CO) use a straight-line approximation of the standard formation enthalpy and entropy, so the crossings computed here (712 / 1680 / 1759 ℃, and Cu crossing ΔG°=0 at 1900 ℃) match common chart values.</p><p><b>The four lines badged \"supplementary\"</b> (H₂, Mn, Cr, Zr) extrapolate 298 K standard formation data with ΔH° and ΔS° taken temperature-independent.</p><p><b>One discrepancy worth stating:</b> with the coefficients used here the H₂ and iron lines cross at 702 ℃, so FeO's ΔG° turns slightly negative above that. But the two lines differ by less than 10 kJ/mol O₂ over the whole range, so the crossing temperature is extremely sensitive to the coefficients (±4 kJ moves it about ±80 ℃) — which is precisely the lesson: the standard state cannot decide an industrial outcome; the H₂/H₂O ratio can.</p><p><b>The nomographic scales</b> add the oxygen-partial-pressure layer; the p(O₂) readout feeds straight back into FeO defect chemistry (½O₂ ⇌ V″_Fe + 2h· + O_O, defect concentration ∝ p(O₂)^1/6).</p><p><b>Lines deliberately omitted:</b> Ca, Mg, rare earths. Their deoxidiser ranking is based on species dissolved in liquid steel, a different reference state from pure-element Ellingham lines; drawing them would contradict that ordering.</p><p><b>Straight lines only</b> — no slope breaks at melting or boiling points.</p>",
+        axT: "Temperature T (℃)", axG: "ΔG° (kJ/mol O₂)",
+        lbl0K: "0 K", lblO: "O", lblH: "H",
+        lblScaleO: "lg p(O₂)", lblScaleH: "lg(H₂/H₂O)",
+        lblWindow: "carbothermic FeO window", lblZero: "ΔG° > 0: oxide not spontaneous", lblZeroS: "ΔG° > 0",
+        lblSet: "set", lblEq: "eq.",
+        hintPick: "click a line to select · drag to move the T cursor"
+      }
+    };
+    function T() { return LANG[MSE3D.lang] || LANG.zh; }
+
+    // ============================================================
+    // 4. 颜色（全部从 theme.css / 本页变量读，切主题重读）
+    // ============================================================
+    var C = {};
+    function readColors() {
+      var cs = getComputedStyle(document.body);
+      function v(n, fb) { var s = cs.getPropertyValue(n); s = s ? s.trim() : ""; return s || fb; }
+      C.textMain = v("--text-main", "#f8fafc");
+      C.textSub = v("--text-sub", "#94a3b8");
+      C.textMuted = v("--text-muted", "#64748b");
+      C.border = v("--panel-border", "rgba(255,255,255,0.15)");
+      C.accent = v("--accent", "#06b6d4");
+      C.danger = v("--semantic-danger", "#ef4444");
+      C.grid = v("--c-grid", "rgba(255,255,255,0.06)");
+      C.window = v("--c-window", "rgba(52,211,153,0.13)");
+      C.ray = v("--c-ray", "#facc15");
+      C.labelbg = v("--c-labelbg", "#0a0e1a");
+      for (var i = 0; i < SPEC.length; i++) SPEC[i].col = v(SPEC[i].cv, "#888");
+    }
+
+    // ============================================================
+    // 5. 画布与布局
+    // ============================================================
+    var canvas = document.getElementById("render-canvas");
+    var ctx = canvas.getContext("2d");
+    var wrapper = document.getElementById("graph-wrapper");
+    var plot = { x: 60, y: 34, w: 500, h: 420 };
+    var W = 800, Hgt = 500;
+    var FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    var MONO = "'SF Mono', 'Courier New', monospace";
+
+    function wide() { return W >= 700; }        // 宽屏才画 L 形副标尺
+    function veryNarrow() { return W < 560; }   // 窄屏减线、只标选中线
+
+    function handleResize() {
+      if (!wrapper) return;
+      var w = wrapper.clientWidth, h = wrapper.clientHeight;
+      if (!w || !h) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+      W = w; Hgt = h;
+      layoutPlot(w, h);
+      // 改 canvas.width 会清空画布：尺寸一变（转屏、拖窗口、展开折叠区挤动画布）就立即重画，免得留白到下一次操作
+      if (C.textMain) drawAll();
+    }
+    function layoutPlot(w, h) {
+      var scaleOn = (state.scale !== "off");
+      var ml = w < 560 ? 48 : 58;
+      var mr = (wide() && scaleOn) ? 84 : (w < 560 ? 20 : 34);
+      var mt = 30;
+      var mb = (wide() && scaleOn) ? 66 : 46;
+      plot = {
+        x: ml, y: mt,
+        w: Math.max(80, w - ml - mr),
+        h: Math.max(80, h - mt - mb)
+      };
+    }
+    function pxT(TK) { return plot.x + (TK - TK_MIN) / (TK_MAX - TK_MIN) * plot.w; }
+    function pyG(g) { return plot.y + (1 - (g - GMIN) / (GMAX - GMIN)) * plot.h; }
+    function invT(cx) { return TK_MIN + (cx - plot.x) / plot.w * (TK_MAX - TK_MIN); }
+    if (window.ResizeObserver) new ResizeObserver(handleResize).observe(wrapper);
+    window.addEventListener("resize", handleResize);
+
+    // ============================================================
+    // 6. 绘图小工具
+    // ============================================================
+    function clipPlot() { ctx.save(); ctx.beginPath(); ctx.rect(plot.x, plot.y, plot.w, plot.h); ctx.clip(); }
+    function line(x1, y1, x2, y2, col, lw, dash) {
+      ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = lw || 1;
+      ctx.setLineDash(dash || []); ctx.beginPath();
+      ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.restore();
+    }
+    function txt(s, x, y, col, size, weight, align, base, mono) {
+      ctx.save();
+      ctx.fillStyle = col;
+      ctx.font = (weight || 600) + " " + (size || 11) + "px " + (mono ? MONO : FONT);
+      ctx.textAlign = align || "left"; ctx.textBaseline = base || "middle";
+      ctx.fillText(s, x, y); ctx.restore();
+    }
+    function txtBg(s, x, y, col, size, weight, align, mono) {
+      ctx.save();
+      ctx.font = (weight || 700) + " " + (size || 11) + "px " + (mono ? MONO : FONT);
+      var wd = ctx.measureText(s).width, pad = 3;
+      var x0 = align === "right" ? x - wd : (align === "center" ? x - wd / 2 : x);
+      ctx.globalAlpha = 0.82; ctx.fillStyle = C.labelbg;
+      ctx.fillRect(x0 - pad, y - (size || 11) * 0.72, wd + pad * 2, (size || 11) * 1.44);
+      ctx.globalAlpha = 1; ctx.fillStyle = col;
+      ctx.textAlign = align || "left"; ctx.textBaseline = "middle";
+      ctx.fillText(s, x, y); ctx.restore();
+    }
+    // 画 "10^-16.6"：底数正常、指数缩小抬高
+    function sci(base, expo, suffix, x, y, col, size, align) {
+      ctx.save();
+      var fb = 700 + " " + size + "px " + FONT, fe = 700 + " " + (size * 0.74) + "px " + MONO;
+      ctx.font = fb; var w1 = ctx.measureText(base).width;
+      ctx.font = fe; var w2 = ctx.measureText(expo).width;
+      ctx.font = fb; var w3 = suffix ? ctx.measureText(suffix).width : 0;
+      var tot = w1 + w2 + w3;
+      var x0 = align === "right" ? x - tot : (align === "center" ? x - tot / 2 : x);
+      // 读数徽章整块留在画布内（窄屏尺子从右边框出去时，居中徽章会被画布右缘裁掉半截）
+      x0 = Math.max(6, Math.min(W - tot - 6, x0));
+      ctx.globalAlpha = 0.85; ctx.fillStyle = C.labelbg;
+      ctx.fillRect(x0 - 4, y - size * 0.95, tot + 8, size * 1.85);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = col; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+      ctx.font = fb; ctx.fillText(base, x0, y);
+      ctx.font = fe; ctx.fillText(expo, x0 + w1, y - size * 0.36);
+      if (suffix) { ctx.font = fb; ctx.fillText(suffix, x0 + w1 + w2, y); }
+      ctx.restore();
+    }
+
+    function visible(sp) {
+      if (sp.supp && !state.supp) return false;
+      if (veryNarrow() && !sp.narrow) return false;
+      return true;
+    }
+    function visibleList() { return SPEC.filter(visible); }
+
+    // ============================================================
+    // 7. 各图层
+    // ============================================================
+    function drawWindow() {
+      if (!state.window) return;
+      var tx = crossTK(CC, FE); if (!tx || tx > TK_MAX) return;
+      clipPlot();
+      ctx.fillStyle = C.window;
+      ctx.beginPath();
+      ctx.moveTo(pxT(tx), pyG(G(CC, tx)));
+      ctx.lineTo(pxT(TK_MAX), pyG(G(FE, TK_MAX)));
+      ctx.lineTo(pxT(TK_MAX), pyG(G(CC, TK_MAX)));
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+      if (!veryNarrow()) {
+        var mtk = (tx + TK_MAX) / 2;
+        var my = (pyG(G(CC, mtk)) + pyG(G(FE, mtk))) / 2;
+        txt(T().lblWindow, pxT(mtk), my, C.textSub, 10.5, 700, "center");
+      }
+    }
+
+    function drawGrid() {
+      var g, t;
+      for (g = -1000; g <= 0; g += 200) line(plot.x, pyG(g), plot.x + plot.w, pyG(g), C.grid, 1);
+      for (t = 0; t <= 2000; t += 500) { var xx = pxT(t + TK0); line(xx, plot.y, xx, plot.y + plot.h, C.grid, 1); }
+      // ΔG° = 0 基准线（教材图为虚线）
+      line(plot.x, pyG(0), plot.x + plot.w, pyG(0), C.textMuted, 1, [5, 4]);
+      // 画布只标「ΔG° > 0」，整句「氧化物不能自发生成」进「说明与公式」抽屉（#t-cvnote）
+      if (!veryNarrow()) txt(T().lblZeroS, pxT(120 + TK0), pyG(0) - 11, C.textMuted, 10, 600, "left");
+    }
+
+    function drawFrame() {
+      var t = T();
+      ctx.save();
+      ctx.strokeStyle = C.border; ctx.lineWidth = 1;
+      ctx.strokeRect(plot.x, plot.y, plot.w, plot.h);
+      ctx.restore();
+      var g, tc;
+      for (g = -1200; g <= 0; g += 200) {
+        var y = pyG(g);
+        line(plot.x - 4, y, plot.x, y, C.textMuted, 1);
+        txt(String(g), plot.x - 7, y, C.textSub, veryNarrow() ? 10 : 10.5, 600, "right", "middle", true);
+      }
+      for (tc = 0; tc <= 2000; tc += 500) {
+        var x = pxT(tc + TK0);
+        line(x, plot.y + plot.h, x, plot.y + plot.h + 4, C.textMuted, 1);
+        txt(String(tc), x, plot.y + plot.h + 14, C.textSub, veryNarrow() ? 10 : 10.5, 600, "center", "middle", true);
+      }
+      // 左边框即 0 K：三个换算原点就落在这条线上
+      txt(t.lbl0K, plot.x, plot.y + plot.h + 14, C.textMuted, 10, 700, "center");
+      var bt = plot.y + plot.h + ((wide() && state.scale !== "off") ? 50 : 31);
+      txt(t.axT, plot.x + plot.w / 2, bt, C.textSub, veryNarrow() ? 10 : 11.5, 700, "center");
+      ctx.save();
+      ctx.translate(veryNarrow() ? 10 : 15, plot.y + plot.h / 2);
+      ctx.rotate(-Math.PI / 2);
+      txt(t.axG, 0, 0, C.textSub, veryNarrow() ? 10 : 11.5, 700, "center");
+      ctx.restore();
+    }
+
+    function drawLines() {
+      var list = visibleList(), i, sp;
+      clipPlot();
+      for (i = 0; i < list.length; i++) {
+        sp = list[i];
+        var isSel = (sp.k === state.sel);
+        ctx.save();
+        ctx.globalAlpha = isSel ? 1 : (veryNarrow() ? 0.42 : 0.72);
+        ctx.setLineDash(sp.k === "C" ? [7, 4] : (sp.k === "H2" ? [2, 3] : []));
+        ctx.strokeStyle = sp.col;
+        ctx.lineWidth = isSel ? 3.2 : (veryNarrow() ? 1 : 1.7);
+        ctx.beginPath();
+        ctx.moveTo(pxT(TK_MIN), pyG(G(sp, TK_MIN)));
+        ctx.lineTo(pxT(TK_MAX), pyG(G(sp, TK_MAX)));
+        ctx.stroke(); ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    function drawHeff() {
+      if (!state.heff) return;
+      if (Math.abs(state.L) < 1e-6) return;   // 与标准氢线重合，不重复画
+      clipPlot();
+      ctx.save();
+      ctx.strokeStyle = H2.col; ctx.lineWidth = 2.6; ctx.setLineDash([8, 4]);
+      ctx.beginPath();
+      ctx.moveTo(pxT(TK_MIN), pyG(Geff(TK_MIN, state.L)));
+      ctx.lineTo(pxT(TK_MAX), pyG(Geff(TK_MAX, state.L)));
+      ctx.stroke(); ctx.restore();
+      ctx.restore();
+      // H 支点：转动中心，不是平移
+      var hx = pxT(0), hy = pyG(H2.H);
+      ctx.save();
+      ctx.fillStyle = H2.col; ctx.beginPath(); ctx.arc(hx, hy, 4, 0, 6.2832); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawCross() {
+      // 有效氢线与目标金属线的交点（本模型的核心读数）
+      var tgt = targetSpec();
+      if (!tgt) return;
+      var tk = crossHeffTK(tgt, state.L);
+      if (!tk || tk < TK0 || tk > TK_MAX) return;   // 低于 0 ℃ 的交点是纯外推，不画
+      var x = pxT(tk), y = pyG(G(tgt, tk));
+      if (y < plot.y - 2 || y > plot.y + plot.h + 2) return;
+      ctx.save();
+      ctx.fillStyle = C.labelbg; ctx.beginPath(); ctx.arc(x, y, 5.4, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = H2.col; ctx.beginPath(); ctx.arc(x, y, 3.4, 0, 6.2832); ctx.fill();
+      ctx.restore();
+      line(x, y, x, plot.y + plot.h, H2.col, 1, [3, 3]);
+      txtBg(Math.round(tk - TK0) + " ℃", x, plot.y + plot.h - 10, H2.col, veryNarrow() ? 10 : 11, 800, "center", true);
+    }
+
+    function drawCints() {
+      if (!state.cint) return;
+      var list = visibleList();
+      for (var i = 0; i < list.length; i++) {
+        var sp = list[i];
+        if (sp.k === "C" || sp.k === "H2") continue;
+        var tk = crossTK(CC, sp);
+        if (!tk || tk < TK_MIN || tk > TK_MAX) continue;
+        var x = pxT(tk), y = pyG(G(sp, tk));
+        if (y < plot.y || y > plot.y + plot.h) continue;
+        ctx.save();
+        ctx.fillStyle = C.labelbg; ctx.beginPath(); ctx.arc(x, y, 5, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = CC.col; ctx.beginPath(); ctx.arc(x, y, 3, 0, 6.2832); ctx.fill();
+        ctx.restore();
+        txtBg(Math.round(tk - TK0) + " ℃", x, y - 13, CC.col, 10, 800, "center", true);
+      }
+    }
+
+    // ---- 换算尺：原点 → (T, ΔG°) → 出框；副标尺挂右边框与下边框 ----
+    function scaleOrigin() { return state.scale === "h" ? H2.H : 0; }
+    function rayExit(TK, g) {
+      var y0 = scaleOrigin();
+      var m = (g - y0) / TK;                        // 斜率 kJ/(mol·K)
+      var yR = y0 + m * TK_MAX;
+      if (yR >= GMIN) return { TK: TK_MAX, g: yR, side: "right" };
+      var tHit = (GMIN - y0) / m;
+      return { TK: tHit, g: GMIN, side: "bottom" };
+    }
+    function readingFrom(sp, TK) {
+      return state.scale === "h" ? lgRatio(sp, TK) : lgPO2(sp, TK);
+    }
+    function drawRay() {
+      if (state.scale === "off") return;
+      var sp = IDX[state.sel]; if (!sp || !visible(sp)) return;
+      var TK = state.Tc + TK0;
+      var g = G(sp, TK);
+      var y0 = scaleOrigin();
+      var ex = rayExit(TK, g);
+      // 原点标记
+      var ox = pxT(0), oy = pyG(y0);
+      ctx.save();
+      ctx.fillStyle = C.ray; ctx.beginPath(); ctx.arc(ox, oy, 5, 0, 6.2832); ctx.fill();
+      ctx.restore();
+      txtBg(state.scale === "h" ? T().lblH : T().lblO, ox + 12, oy, C.ray, 12, 800, "left");
+      // 尺
+      clipPlot();
+      line(ox, oy, pxT(ex.TK), pyG(ex.g), C.ray, 2.2, [9, 5]);
+      ctx.restore();
+      // 落点
+      var mx = pxT(TK), my = pyG(g);
+      ctx.save();
+      ctx.strokeStyle = C.ray; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(mx, my, 5.5, 0, 6.2832); ctx.stroke();
+      ctx.restore();
+
+      var lg = readingFrom(sp, TK);
+      // 窄屏：不画刻度条，改成跟着尺子走的大读数徽章
+      if (!wide()) {
+        var bx = pxT(ex.TK), by = pyG(ex.g);
+        bx = Math.max(plot.x + 8, Math.min(plot.x + plot.w - 8, bx));
+        by = Math.max(plot.y + 14, Math.min(plot.y + plot.h - 14, by));
+        if (state.scale === "o") {
+          sci("p(O₂)=10", fmt1(lg), T().atm, bx, by - 14, C.ray, 12.5, "center");
+        } else {
+          sci("H₂/H₂O=10", fmt1(lg), "", bx, by - 14, C.ray, 12.5, "center");
+        }
+        return;
+      }
+      drawScaleBar(lg);
+    }
+
+    function scaleTicks() {
+      // 返回 [{L, side, x|y}]，右边框 + 下边框构成 L 形副标尺
+      var out = [], i, L, y0 = scaleOrigin(), cand;
+      if (state.scale === "o") cand = [3, 0, -3, -6, -9, -12, -15, -18, -21, -24, -27, -30, -35, -40, -50, -60, -80, -100, -140, -200];
+      else cand = [-4, -2, 0, 2, 4, 6, 8, 10, 11, 12, 14, 16, 20, 25, 30, 40, 50];
+      for (i = 0; i < cand.length; i++) {
+        L = cand[i];
+        var m = (state.scale === "o") ? KO * L : (H2.S - KH * L);
+        var yR = y0 + m * TK_MAX;
+        if (yR <= GMAX && yR >= GMIN) { out.push({ L: L, side: "right", p: pyG(yR) }); continue; }
+        if (yR < GMIN && Math.abs(m) > 1e-9) {
+          var tHit = (GMIN - y0) / m;
+          if (tHit > TK_MIN + 60 && tHit <= TK_MAX) out.push({ L: L, side: "bottom", p: pxT(tHit) });
+        }
+      }
+      return out;
+    }
+    function drawScaleBar(cur) {
+      var t = T(), ticks = scaleTicks(), i, k;
+      var rx = plot.x + plot.w, by = plot.y + plot.h;
+      line(rx + 10, plot.y, rx + 10, by, C.ray, 1.4);
+      line(plot.x, by + 10, rx + 10, by + 10, C.ray, 1.4);
+      for (i = 0; i < ticks.length; i++) {
+        k = ticks[i];
+        if (k.side === "right") {
+          line(rx + 10, k.p, rx + 16, k.p, C.ray, 1);
+          txt(String(k.L), rx + 19, k.p, C.textSub, 9.5, 700, "left", "middle", true);
+        } else {
+          line(k.p, by + 10, k.p, by + 16, C.ray, 1);
+          txt(String(k.L), k.p, by + 24, C.textSub, 9.5, 700, "center", "middle", true);
+        }
+      }
+      txt(state.scale === "o" ? t.lblScaleO : t.lblScaleH, rx + 12, plot.y - 12, C.ray, 10.5, 800, "left");
+      // 平衡值游标
+      markOnScale(cur, C.ray, t.lblEq);
+      // H 尺上再标一个「设定值」，设定与平衡并排就是能不能还原
+      if (state.scale === "h") markOnScale(state.L, H2.col, t.lblSet);
+    }
+    function markOnScale(L, col, label) {
+      var y0 = scaleOrigin();
+      var m = (state.scale === "o") ? KO * L : (H2.S - KH * L);
+      var yR = y0 + m * TK_MAX, rx = plot.x + plot.w, by = plot.y + plot.h;
+      ctx.save(); ctx.fillStyle = col;
+      if (yR <= GMAX && yR >= GMIN) {
+        var y = pyG(yR);
+        ctx.beginPath(); ctx.moveTo(rx + 9, y); ctx.lineTo(rx + 1, y - 5); ctx.lineTo(rx + 1, y + 5); ctx.closePath(); ctx.fill();
+        ctx.restore();
+        txt(label, rx + 40, y, col, 9.5, 800, "left");
+        return;
+      }
+      if (Math.abs(m) > 1e-9) {
+        var tHit = (GMIN - y0) / m;
+        if (tHit > TK_MIN && tHit <= TK_MAX) {
+          var x = pxT(tHit);
+          ctx.beginPath(); ctx.moveTo(x, by + 9); ctx.lineTo(x - 5, by + 1); ctx.lineTo(x + 5, by + 1); ctx.closePath(); ctx.fill();
+          ctx.restore();
+          txt(label, x, by + 36, col, 9.5, 800, "center");
+          return;
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawCursor() {
+      var TK = state.Tc + TK0, x = pxT(TK);
+      line(x, plot.y, x, plot.y + plot.h, C.accent, 1.6, [6, 4]);
+      ctx.save();
+      ctx.fillStyle = C.accent;
+      ctx.beginPath(); ctx.moveTo(x, plot.y + 1); ctx.lineTo(x - 6, plot.y - 8); ctx.lineTo(x + 6, plot.y - 8); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      var list = visibleList();
+      for (var i = 0; i < list.length; i++) {
+        var sp = list[i], y = pyG(G(sp, TK));
+        if (y < plot.y || y > plot.y + plot.h) continue;
+        ctx.save();
+        ctx.fillStyle = sp.col; ctx.globalAlpha = (sp.k === state.sel) ? 1 : 0.65;
+        ctx.beginPath(); ctx.arc(x, y, sp.k === state.sel ? 4.2 : 2.6, 0, 6.2832); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawLabels() {
+      var list = visibleList(), i, items = [];
+      for (i = 0; i < list.length; i++) {
+        var sp = list[i];
+        var show = !veryNarrow() || sp.k === state.sel || sp.k === "Fe" || sp.k === "C" || sp.k === "H2";
+        if (!show) continue;
+        var y = pyG(G(sp, TK_MAX));
+        items.push({ sp: sp, y: Math.max(plot.y + 8, Math.min(plot.y + plot.h - 8, y)) });
+      }
+      items.sort(function (a, b) { return a.y - b.y; });
+      var gap = 13;
+      for (i = 1; i < items.length; i++) if (items[i].y - items[i - 1].y < gap) items[i].y = items[i - 1].y + gap;
+      for (i = items.length - 1; i >= 0; i--) {
+        if (items[i].y > plot.y + plot.h - 6) items[i].y = plot.y + plot.h - 6;
+        if (i < items.length - 1 && items[i + 1].y - items[i].y < gap) items[i].y = items[i + 1].y - gap;
+      }
+      var xr = plot.x + plot.w - 5;
+      for (i = 0; i < items.length; i++) {
+        var it = items[i], sel = (it.sp.k === state.sel);
+        txtBg(it.sp.ox, xr, it.y, it.sp.col, sel ? 11.5 : 10.5, sel ? 900 : 700, "right");
+      }
+    }
+
+    // 操作提示「点线选中 · 左右拖动移温度游标」不画在画布上，放在「说明与公式」抽屉（#t-cvnote）
+
+    function drawAll() {
+      ctx.clearRect(0, 0, W, Hgt);
+      drawWindow();
+      drawGrid();
+      drawLines();
+      drawHeff();
+      drawFrame();
+      drawRay();
+      drawCints();
+      drawCross();
+      drawCursor();
+      drawLabels();
+    }
+
+    // ============================================================
+    // 8. 读数面板
+    // ============================================================
+    function fmt1(v) { return (v >= 0 ? "" : "−") + Math.abs(v).toFixed(1); }
+    function fmtR(L) {
+      var r = Math.pow(10, L);
+      if (r >= 1000) return "10^" + fmt1(L);
+      if (r >= 100) return r.toFixed(0);
+      if (r >= 10) return r.toFixed(1);
+      return r.toFixed(2);
+    }
+    function targetSpec() {
+      var sp = IDX[state.sel];
+      if (!sp || sp.k === "H2" || sp.k === "C") return FE;
+      return sp;
+    }
+    function setTxt(id, s) { var e = document.getElementById(id); if (e) e.textContent = s; }
+
+    function updateStatus() {
+      var t = T(), sp = IDX[state.sel], TK = state.Tc + TK0;
+      setTxt("s-Tc", String(Math.round(state.Tc)));
+      setTxt("s-Tk", String(Math.round(TK)));
+      setTxt("s-stage", sp.k === "H2" ? "H₂ → H₂O" : (sp.k === "C" ? "C → CO" : sp.k + " → " + sp.ox));
+      setTxt("s-rxn", sp.rxn);
+      setTxt("s-dg", fmt1(G(sp, TK)));
+      var srcEl = document.getElementById("s-src");
+      srcEl.textContent = sp.src === "book" ? t.srcBook : t.srcSupp;
+      srcEl.className = "badge " + (sp.src === "book" ? "book" : "supp");
+
+      // 换算尺读数
+      var sv = document.getElementById("s-scaleval");
+      while (sv.firstChild) sv.removeChild(sv.firstChild);
+      if (state.scale === "off") {
+        sv.className = "v dim";
+        sv.appendChild(document.createTextNode(t.scaleOff));
+      } else if (state.scale === "h" && sp.k === "H2") {
+        sv.className = "v dim";
+        sv.appendChild(document.createTextNode("H₂/H₂O = 1 " + t.selfDef));
+      } else {
+        sv.className = "v";
+        var lg = readingFrom(sp, TK);
+        var head = document.createTextNode(state.scale === "o" ? "p(O₂) = 10" : "H₂/H₂O = 10");
+        var sup = document.createElement("sup");
+        sup.textContent = fmt1(lg);
+        sv.appendChild(head); sv.appendChild(sup);
+        sv.appendChild(document.createTextNode(state.scale === "o" ? t.atm : ""));
+        if (state.scale === "o" && sp.k === "C") sv.appendChild(document.createTextNode("　" + t.cNote));
+      }
+
+      setTxt("s-ratio", fmtR(state.L));
+
+      // 还原判据：设定比 vs 平衡比（对目标金属线）
+      var tgt = targetSpec();
+      var Lmin = lgRatio(tgt, TK);
+      var rminEl = document.getElementById("s-rmin");
+      rminEl.className = "v";
+      rminEl.textContent = "≥ " + fmtR(Lmin) + " (10^" + fmt1(Lmin) + ")";
+      var eta = 100 / (1 + Math.pow(10, Lmin));
+      setTxt("s-eta", (isFinite(eta) ? eta.toFixed(1) : "—") + " %");
+
+      var vd = document.getElementById("s-verdict");
+      if (state.L > Lmin) { vd.textContent = "H₂ " + t.vOK + " " + tgt.ox; vd.className = "badge ok"; }
+      else { vd.textContent = "H₂ " + t.vNO + " " + tgt.ox; vd.className = "badge no"; }
+
+      var ctk = crossHeffTK(tgt, state.L);
+      var crossMsg;
+      if (!ctk || ctk > TK_MAX) crossMsg = t.noCross;
+      else if (ctk < TK0) crossMsg = t.crossBelow;
+      else crossMsg = Math.round(ctk - TK0) + " ℃";
+      setTxt("s-cross", crossMsg);
+
+      var ci = document.getElementById("s-cint");
+      if (!state.cint) { ci.className = "v dim"; ci.textContent = t.cintHidden; }
+      else {
+        ci.className = "v";
+        var parts = [], keys = ["Fe", "Si", "Ti"];
+        for (var i = 0; i < keys.length; i++) {
+          var tk2 = crossTK(CC, IDX[keys[i]]);
+          if (tk2) parts.push("C×" + IDX[keys[i]].ox + " " + Math.round(tk2 - TK0) + " ℃");
+        }
+        ci.textContent = parts.join("， ");
+      }
+    }
+
+    // ============================================================
+    // 9. 界面文字
+    // ============================================================
+    function buildSpeciesChips() {
+      var row = document.getElementById("species-row");
+      while (row.firstChild) row.removeChild(row.firstChild);
+      for (var i = 0; i < SPEC.length; i++) {
+        (function (sp) {
+          var d = document.createElement("div");
+          d.className = "chip sp" + (sp.k === state.sel ? " active" : "");
+          d.id = "spchip-" + sp.k;
+          d.textContent = sp.k === "H2" ? "H₂" : sp.k;
+          d.style.borderColor = (sp.k === state.sel) ? sp.col : "";
+          d.style.color = sp.col;
+          d.onclick = function () { MSE3D.vibrate(10); selectSpec(sp.k); };
+          row.appendChild(d);
+        })(SPEC[i]);
+      }
+    }
+    function refreshSpeciesChips() {
+      for (var i = 0; i < SPEC.length; i++) {
+        var e = document.getElementById("spchip-" + SPEC[i].k);
+        if (!e) continue;
+        var on = (SPEC[i].k === state.sel);
+        e.classList.toggle("active", on);
+        e.style.borderColor = on ? SPEC[i].col : "";
+        e.style.opacity = visible(SPEC[i]) ? "1" : "0.4";
+      }
+    }
+    function buildLegend() {
+      // 各条氧化线的颜色已由氧化线 chip 与画布标注给出，图例只解释画布上的其他要素
+      // 外面只放前三项（换算尺 / 有效氢线 / 还原窗口），温度游标与碳线交点两项放进抽屉里的 #legend-row2
+      var t = T(), row = document.getElementById("legend-row"), row2 = document.getElementById("legend-row2");
+      var LEG_OUT = 3;
+      while (row.firstChild) row.removeChild(row.firstChild);
+      if (row2) while (row2.firstChild) row2.removeChild(row2.firstChild);
+      var items = [
+        { c: C.ray, l: t.lgRay }, { c: H2.col, l: t.lgHeff }, { c: FE.col, l: t.lgWindow, soft: true },
+        { c: C.accent, l: t.lgCursor }, { c: CC.col, l: t.lgCint }
+      ];
+      for (var i = 0; i < items.length; i++) {
+        var it = document.createElement("div"); it.className = "legend-item";
+        var dot = document.createElement("div"); dot.className = "dot";
+        if (items[i].soft) { dot.style.background = C.window; dot.style.border = "1px solid " + items[i].c; }
+        else { dot.style.background = items[i].c; dot.style.boxShadow = "0 0 6px " + items[i].c; }
+        var lab = document.createElement("span"); lab.textContent = items[i].l;
+        it.appendChild(dot); it.appendChild(lab);
+        ((i < LEG_OUT || !row2) ? row : row2).appendChild(it);
+      }
+    }
+    // 抽屉里的画布说明：操作提示 + ΔG° = 0 基准线的含义
+    function buildCanvasNote() {
+      var t = T(), el = document.getElementById("t-cvnote");
+      if (!el) return;
+      while (el.firstChild) el.removeChild(el.firstChild);
+      [t.hintPick, t.lblZero].forEach(function (s) {
+        var p = document.createElement("p"); p.textContent = s; el.appendChild(p);
+      });
+    }
+
+    function updateTranslations() {
+      var t = T();
+      setTxt("loading", t.loading);
+      setTxt("t-title", t.title);
+      
+      setTxt("t-status", t.status);
+      setTxt("k-T", t.kT); setTxt("k-rxn", t.kRxn); setTxt("k-dg", t.kDg);
+      setTxt("k-scale", t.kScale); setTxt("k-ratio", t.kRatio); setTxt("k-rmin", t.kRmin);
+      setTxt("k-eta", t.kEta); setTxt("k-cross", t.kCross); setTxt("k-cint", t.kCint);
+      setTxt("l-temp", t.lTemp); setTxt("l-ratio", t.lRatio); setTxt("l-species", t.lSpecies);
+      setTxt("l-scale", t.lScale); setTxt("l-view", t.lView); setTxt("l-preset", t.lPreset); setTxt("l-preset2", t.lPreset2);
+      setTxt("c-scoff", t.scOff); setTxt("c-sco", t.scO); setTxt("c-sch", t.scH);
+      setTxt("c-heff", t.cHeff); setTxt("c-window", t.cWindow); setTxt("c-cint", t.cCint); setTxt("c-supp", t.cSupp);
+      setTxt("p-thermite", t.pThermite); setTxt("p-blast", t.pBlast); setTxt("p-dri", t.pDri); setTxt("p-deox", t.pDeox);
+      document.getElementById("s-goal").innerHTML = t.goal;
+      document.getElementById("s-note").innerHTML = t.note;
+      buildCanvasNote();
+      document.getElementById("val-t").textContent = Math.round(state.Tc) + " ℃";
+      document.getElementById("val-r").textContent = fmtR(state.L);
+      buildLegend();
+      updateStatus();
+      drawAll();
+    }
+
+    // ============================================================
+    // 10. 交互
+    // ============================================================
+    var sliderT = document.getElementById("slider-t");
+    var sliderR = document.getElementById("slider-r");
+
+    function selectSpec(k) {
+      state.sel = k;
+      refreshSpeciesChips();
+      updateStatus(); drawAll();
+    }
+    window.setScale = function (m) {
+      MSE3D.vibrate(10);
+      state.scale = m;
+      document.getElementById("sc-off").classList.toggle("active", m === "off");
+      document.getElementById("sc-o").classList.toggle("active", m === "o");
+      document.getElementById("sc-h").classList.toggle("active", m === "h");
+      handleResize();
+      updateStatus(); drawAll();
+    };
+    window.toggleChip = function (key) {
+      MSE3D.vibrate(10);
+      state[key] = !state[key];
+      document.getElementById("chip-" + key).classList.toggle("active", state[key]);
+      if (key === "supp") {
+        if (!state.supp && IDX[state.sel] && IDX[state.sel].supp) state.sel = "Fe";
+        refreshSpeciesChips();
+      }
+      updateStatus(); drawAll();
+    };
+    window.applyPreset = function (key) {
+      MSE3D.vibrate(12);
+      state.preset = key;
+      if (key === "thermite") { state.Tc = 800; state.sel = "Al"; state.scale = "o"; state.cint = false; }
+      else if (key === "blast") { state.Tc = 1000; state.sel = "Fe"; state.scale = "off"; state.window = true; }
+      else if (key === "dri") { state.Tc = 900; state.sel = "Fe"; state.scale = "h"; state.L = 0.5; }
+      else { state.Tc = 1600; state.sel = "Al"; state.scale = "o"; state.supp = true; }
+      sliderT.value = state.Tc; sliderR.value = state.L;
+      document.getElementById("val-t").textContent = Math.round(state.Tc) + " ℃";
+      document.getElementById("val-r").textContent = fmtR(state.L);
+      ["thermite", "blast", "dri", "deox"].forEach(function (p) {
+        document.getElementById("pr-" + p).classList.toggle("active", p === key);
+      });
+      document.getElementById("chip-window").classList.toggle("active", state.window);
+      document.getElementById("chip-cint").classList.toggle("active", state.cint);
+      document.getElementById("chip-supp").classList.toggle("active", state.supp);
+      window.setScale(state.scale);
+      refreshSpeciesChips();
+    };
+
+    sliderT.addEventListener("input", function () {
+      state.Tc = parseFloat(sliderT.value);
+      document.getElementById("val-t").textContent = Math.round(state.Tc) + " ℃";
+      updateStatus(); drawAll();
+    });
+    sliderR.addEventListener("input", function () {
+      state.L = parseFloat(sliderR.value);
+      document.getElementById("val-r").textContent = fmtR(state.L);
+      updateStatus(); drawAll();
+    });
+
+    // 画布：点线选中 / 左右拖动移温度游标
+    var dragging = false;
+    function hitLine(cx, cy, tol) {
+      var list = visibleList(), best = null, bd = tol;
+      for (var i = 0; i < list.length; i++) {
+        var sp = list[i];
+        var TKp = Math.max(TK_MIN + 1, Math.min(TK_MAX, invT(cx)));
+        var y = pyG(G(sp, TKp));
+        var d = Math.abs(y - cy);
+        if (d < bd) { bd = d; best = sp.k; }
+      }
+      return best;
+    }
+    function setTfromX(cx) {
+      var tc = invT(cx) - TK0;
+      tc = Math.max(100, Math.min(2000, Math.round(tc / 5) * 5));
+      if (tc === state.Tc) return;
+      state.Tc = tc; sliderT.value = tc;
+      document.getElementById("val-t").textContent = tc + " ℃";
+      updateStatus(); drawAll();
+    }
+    canvas.addEventListener("pointerdown", function (e) {
+      var r = canvas.getBoundingClientRect();
+      var cx = e.clientX - r.left, cy = e.clientY - r.top;
+      if (cx < plot.x - 10 || cx > plot.x + plot.w + 10) return;
+      var k = hitLine(cx, cy, e.pointerType === "touch" ? 18 : 11);   // 手指命中半径 ≥ 18 px
+      if (k) selectSpec(k);
+      dragging = true;
+      setTfromX(cx);
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    canvas.addEventListener("pointermove", function (e) {
+      if (!dragging) return;
+      var r = canvas.getBoundingClientRect();
+      setTfromX(e.clientX - r.left);
+    });
+    canvas.addEventListener("pointerup", function () { dragging = false; });
+    canvas.addEventListener("pointercancel", function () { dragging = false; });
+
+    // ============================================================
+    // 11. 主题 / 语言回调
+    // ============================================================
+    function updatePanelBorder() {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = "var(--theme-color)"; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = "var(--theme-color)"; panel.style.borderLeftColor = "var(--panel-border)"; }
+    }
+    window.addEventListener("resize", updatePanelBorder);
+
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function () {
+      readColors();
+      refreshSpeciesChips();
+      buildLegend();
+      updatePanelBorder();
+      drawAll();
+    };
+
+    // ============================================================
+    // 12. 启动
+    // ============================================================
+    try {
+      readColors();
+      buildSpeciesChips();
+      buildLegend();
+      sliderT.value = state.Tc;
+      sliderR.value = state.L;
+      handleResize();
+      updateTranslations();
+      updatePanelBorder();
+      window.applyPreset("dri");
+      // 布局稳定后再画一次，避免首帧尺寸为 0
+      requestAnimationFrame(function () { handleResize(); drawAll(); });
+      setTimeout(function () { handleResize(); drawAll(); }, 120);
+      setTimeout(function () {
+        var l = document.getElementById("loading");
+        if (l) { l.style.opacity = "0"; setTimeout(function () { if (l.parentNode) l.parentNode.removeChild(l); }, 600); }
+      }, 320);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        while (loadingEl.firstChild) loadingEl.removeChild(loadingEl.firstChild);
+        var box = document.createElement("div");
+        box.style.cssText = "text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;";
+        var h = document.createElement("b"); h.textContent = "💥 启动失败: ";
+        box.appendChild(h);
+        box.appendChild(document.createTextNode(String(initErr && initErr.message ? initErr.message : initErr)));
+        box.appendChild(document.createElement("br"));
+        box.appendChild(document.createElement("br"));
+        var h2 = document.createElement("b"); h2.textContent = "📝 堆栈:";
+        box.appendChild(h2);
+        var pre = document.createElement("pre");
+        pre.style.cssText = "white-space:pre-wrap;color:#a0aab5;font-size:12px;";
+        pre.textContent = (initErr && initErr.stack) ? initErr.stack : "无堆栈";
+        box.appendChild(pre);
+        loadingEl.appendChild(box);
+      }
+      console.error("[ellingham_nomograph] 启动失败:", initErr);
+    }
+  })();
+  </script>
+</body>
+</html>

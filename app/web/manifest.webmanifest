@@ -1,0 +1,12 @@
+{
+  "name": "材料科学交互学习站",
+  "short_name": "材料科学",
+  "description": "材料科学三维交互模型库与晶体学工作台（离线）",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "favicon.svg", "type": "image/svg+xml", "sizes": "any" }
+  ],
+  "display": "standalone",
+  "background_color": "#0b0d0f",
+  "theme_color": "#0b0d0f"
+}

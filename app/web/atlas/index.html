@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MaterialsLab</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="stylesheet" href="../assets/pointgroups-atlas.css">
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script defer src="../deps/mathjax/tex-svg.js"></script>
+<script defer src="../assets/pointgroups-atlas.js"></script>
+<script defer src="../assets/theme.js"></script>
+</head>
+<body class="page pg-page">
+<header class="site-bar"><a class="site-bar-back" href="../index.html">返回</a><span class="site-bar-title">晶体点群</span><span class="site-bar-spacer"></span><nav class="site-bar-actions"><a class="text-btn" href="../molecules/index.html">分子</a><a class="text-btn" href="../docs/crystallography-point-groups.html">推导</a><button class="text-btn" id="ms-theme-toggle" type="button" aria-label="切换主题"></button></nav></header>
+<main class="pg-layout">
+  <button class="pg-backdrop" id="pg-index-backdrop" type="button" aria-label="关闭点群选择" hidden></button>
+  <aside class="pg-index" id="pg-index" aria-label="点群选择" hidden>
+    <div class="pg-index-head"><label class="sr-only" for="pg-system">晶系</label><select id="pg-system"><option>全部</option><option>三斜</option><option>单斜</option><option>正交</option><option>四方</option><option>三方</option><option>六方</option><option>立方</option></select><button id="pg-index-close" class="pg-icon" type="button" aria-label="关闭点群选择">×</button></div>
+    <label class="sr-only" for="pg-search">查找点群</label><input id="pg-search" type="search" placeholder="名称 / 国际符号" autocomplete="off">
+    <div class="pg-group-list" id="pg-group-list" role="group" aria-label="32 个点群"></div><p class="pg-index-count" id="pg-index-count"></p>
+  </aside>
+  <article class="pg-content">
+    <div id="pg-status" class="pg-status" aria-live="polite"></div>
+    <section id="pg-result" hidden>
+      <header class="pg-group-head">
+        <h1><button class="pg-group-picker" id="pg-index-toggle" type="button" aria-label="选择点群" aria-controls="pg-index" aria-expanded="false" title="选择点群"><span id="pg-title"></span><span class="pg-chevron" aria-hidden="true">⌄</span></button></h1>
+        <div class="pg-task-controls"><nav class="pg-tabs" aria-label="计算任务" role="tablist">
+          <button type="button" class="pg-tab active" id="pg-task-representation" role="tab" aria-selected="true" aria-controls="pg-panel-characters" data-pg-task="representation" tabindex="0">表示</button>
+          <button type="button" class="pg-tab" id="pg-task-algebra" role="tab" aria-selected="false" aria-controls="pg-panel-multiply" data-pg-task="algebra" tabindex="-1">运算</button>
+          <button type="button" class="pg-tab" id="pg-task-transitions" role="tab" aria-selected="false" aria-controls="pg-panel-transitions" data-pg-task="transitions" tabindex="-1">跃迁</button>
+        </nav><label class="sr-only" for="pg-view">当前结果</label><select id="pg-view" aria-label="当前结果"><option value="characters">χ 特征标</option><option value="basis">物理基</option><option value="elements">D(g) 矩阵</option></select></div>
+        <button class="pg-icon pg-details-toggle" id="pg-details-toggle" type="button" aria-label="群资料" title="群资料" aria-controls="pg-details-drawer" aria-expanded="false">i</button>
+      </header>
+      <div class="pg-panel pg-character-panel" id="pg-panel-characters" role="tabpanel" aria-labelledby="pg-task-representation">
+        <div class="pg-table-frame"><div class="pg-table-scroll" tabindex="0" aria-label="特征标表"><table class="pg-table" id="pg-character-table"></table></div></div><span class="pg-scroll-hint" id="pg-scroll-hint" title="左右滚动查看完整表格" aria-label="左右滚动查看完整表格" hidden>↔</span>
+      </div>
+      <div class="pg-panel" id="pg-panel-basis" role="tabpanel" aria-labelledby="pg-task-representation" hidden><div class="pg-decompositions" id="pg-decompositions"></div><div id="pg-invariants" class="pg-invariants"></div></div>
+      <div class="pg-panel" id="pg-panel-elements" role="tabpanel" aria-labelledby="pg-task-representation" hidden><div class="pg-controls"><label>g<select id="pg-element" aria-label="群元"></select></label><label>D<select id="pg-representation" aria-label="表示"></select></label></div><div id="pg-matrix-detail" class="pg-matrix-detail" aria-live="polite"></div></div>
+      <div class="pg-panel" id="pg-panel-multiply" role="tabpanel" aria-labelledby="pg-task-algebra" hidden><div class="pg-controls"><label>g<select id="pg-product-a" aria-label="后作用群元 g"></select></label><label>h<select id="pg-product-b" aria-label="先作用群元 h"></select></label></div><div id="pg-product-result" class="pg-algebra-result" aria-live="polite"></div></div>
+      <div class="pg-panel" id="pg-panel-products" role="tabpanel" aria-labelledby="pg-task-algebra" hidden><div class="pg-controls"><label>Γ₁<select id="pg-tensor-a" aria-label="第一表示"></select></label><label>Γ₂<select id="pg-tensor-b" aria-label="第二表示"></select></label></div><div id="pg-tensor-result" class="pg-tensor-result" aria-live="polite"></div><details class="pg-note"><summary>关系式</summary><p>分解系数由特征标内积计算；不同不可约表示的张量积通常是可约表示。</p></details></div>
+      <div class="pg-panel" id="pg-panel-transitions" role="tabpanel" aria-labelledby="pg-task-transitions" hidden><div class="pg-controls"><label>i<select id="pg-transition-i" aria-label="初态"></select></label><label>f<select id="pg-transition-f" aria-label="末态"></select></label><label>Ô<select id="pg-transition-o" aria-label="算符"><option value="polar">电偶极</option><option value="axial">磁偶极</option><option value="quadratic">对称二次张量</option></select></label></div><div id="pg-transition-result" class="pg-transition-result" aria-live="polite"></div><div id="pg-transition-grid" class="pg-transition-grid" aria-label="跃迁重数矩阵"></div><details class="pg-note"><summary>判据</summary><p>允许 ≠ 非零矩阵元；对称性不决定强度。</p></details></div>
+    </section>
+  </article>
+  <aside id="pg-character-inspector" class="pg-character-inspector" aria-label="特征标与表示矩阵" hidden><header><strong id="pg-character-caption"></strong><button id="pg-character-close" class="pg-icon" type="button" aria-label="关闭表示矩阵">×</button></header><div id="pg-character-matrix"></div></aside>
+  <aside class="pg-details-drawer" id="pg-details-drawer" aria-label="群资料" hidden><header class="pg-details-head"><span>群资料</span><button class="pg-icon" id="pg-details-close" type="button" aria-label="关闭群资料">×</button></header><div class="pg-details-body" id="pg-panel-details"><div id="pg-stat" class="pg-stat"></div><p id="pg-info"></p><details class="pg-class-detail" open><summary>共轭类</summary><div id="pg-class-members" class="pg-class-members"></div></details><details class="pg-examples-detail"><summary>分子实例</summary><div class="pg-molecule-examples" id="pg-molecule-examples" hidden></div></details><a class="pg-theory-link" href="../docs/crystallography-point-groups.html">推导 ↗</a></div></aside>
+</main>
+</body>
+</html>

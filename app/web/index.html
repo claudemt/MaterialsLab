@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MaterialsLab</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/theme.css"><link rel="stylesheet" href="assets/platform.css">
+<script type="importmap">{"imports":{"three":"./deps/three/three.module.min.js","three/addons/":"./deps/three/addons/"}}</script>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+<script defer src="deps/mathjax/tex-svg.js"></script>
+</head>
+<body class="platform studio-app">
+<header class="studio-top">
+  <button id="studio-rail-toggle" class="studio-switch" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="studio-picker" title="选择模型 /">
+    <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z"/></svg>
+    <span id="studio-model-title">MaterialsLab</span><span class="studio-chevron" aria-hidden="true">⌄</span>
+  </button>
+  <nav id="studio-experiment" class="studio-experiment" aria-label="关联实验"><div id="studio-experiment-steps" class="studio-experiment-steps"></div><select id="studio-experiment-select" aria-label="当前实验"></select></nav>
+  <div class="studio-actions">
+    <details id="studio-connections" class="studio-connections"><summary aria-label="关联模型与参数交接" title="关联模型与参数交接">关联</summary><div id="studio-connections-list" class="studio-connections-list"></div></details>
+    <button class="studio-action studio-book" id="studio-theory-toggle" type="button" aria-pressed="false" aria-controls="studio-reading" aria-label="讲义" title="讲义"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 4C7 2.6 4.5 2.6 2 3.6v12c2.5-1 5-1 8 .4 3-1.4 5.5-1.4 8-.4v-12c-2.5-1-5-1-8 .4Zm0 0v12"/></svg></button>
+    <details id="studio-menu" class="studio-menu"><summary aria-label="工作区选项" title="工作区选项">⋯</summary><div class="studio-menu-items">
+      <button id="studio-integrated" type="button" hidden>材料主线</button>
+      <button id="studio-reload" type="button"><span aria-hidden="true">↺</span>恢复默认</button>
+      <button id="ms-theme-toggle" type="button"><span aria-hidden="true">◐</span>明暗</button>
+      <a id="studio-standalone" href="structures.html" target="_blank" rel="noopener"><span aria-hidden="true">↗</span>独立打开</a>
+    </div></details>
+  </div>
+</header>
+<main id="studio-shell" class="studio-shell">
+  <section id="studio-stage" class="studio-stage" aria-label="交互场景">
+    <div class="studio-viewport" id="studio-viewport"><div id="studio-content" class="studio-content"></div><div class="studio-load" id="studio-load" role="status">载入…</div><div id="studio-error" class="studio-error" role="alert" hidden><h2>场景未能载入</h2><p id="studio-error-text"></p><button id="studio-retry" class="platform-btn" type="button">重新载入</button></div></div>
+  </section>
+  <section id="studio-reading" class="studio-reading" aria-label="理论讲义" hidden>
+    <div class="studio-reading-tools"><label class="sr-only" for="studio-reading-section">讲义章节</label><select id="studio-reading-section" class="platform-select"><option value="">全文</option></select><a id="studio-doc-link" class="studio-action" href="docs.html" target="_blank" rel="noopener" title="独立讲义" aria-label="独立讲义">↗</a></div>
+    <div id="studio-reading-scroll" class="studio-reading-scroll"><article id="studio-theory" class="studio-theory"></article></div>
+  </section>
+</main>
+<dialog id="studio-picker" class="studio-picker" aria-label="选择模型">
+  <div class="studio-picker-head"><label class="sr-only" for="studio-search">搜索模型与讲义</label><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg><input id="studio-search" type="search" placeholder="搜索模型 / 讲义" autocomplete="off" spellcheck="false"><button id="studio-picker-close" type="button" class="studio-close" aria-label="关闭模型选择器" title="关闭 Esc">×</button></div>
+  <div class="studio-picker-modes" role="tablist" aria-label="浏览方式"><button type="button" role="tab" data-catalogue-mode="materials" aria-selected="true">材料</button><button type="button" role="tab" data-catalogue-mode="experiments" aria-selected="false" tabindex="-1">基础</button><button type="button" role="tab" data-catalogue-mode="models" aria-selected="false" tabindex="-1">模型</button></div>
+  <div class="studio-picker-body"><nav id="studio-domains" class="studio-domains" aria-label="物理主题"></nav><div id="studio-picker-results" class="studio-picker-results"><div id="studio-workspaces" class="studio-workspaces" aria-label="综合工作区"></div><div id="studio-experiment-list" class="studio-experiment-list" aria-label="连续实验"></div><div id="studio-model-list" class="studio-model-list" aria-label="专题模型"></div><div id="studio-document-results" class="studio-document-results" aria-label="讲义章节" hidden></div><p id="studio-search-empty" class="studio-empty" hidden>没有匹配项</p></div></div>
+  <footer class="studio-picker-footer"><div id="studio-resources"></div><kbd aria-hidden="true">Esc</kbd></footer>
+</dialog>
+<script defer src="assets/platform-theme.js"></script><script type="module" src="assets/platform-studio.js"></script>
+</body></html>

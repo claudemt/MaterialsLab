@@ -1,0 +1,1101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+  <style>/* ==========================================================
+       17 种平面群 · 模型专属样式（纯 Canvas 2D，无 three.js）
+       依据：§3.8 平面群
+         3.8.1 共型与非共型：g = m ⊕ τ，τ = T/2，g² 须落回点阵
+         3.8.2 生成与穷举：矩晶系 2mm → p2mm / p2mg / p2gg / c2mm
+         3.8.3 符号解读与识别：EG3.4 毛衣图案；习题 C16 棋盘 / 蜂窝 / h-BN
+       语义色：右手基元=绿、左手基元=红、镜线=青、滑移线=琥珀、旋转轴=紫
+       ========================================================== */
+    :root {
+      --c-right:#10b981; --c-left:#ef4444; --c-mir:#22d3ee; --c-gld:#f59e0b;
+      --c-rot:#a78bfa; --c-ok:#22c55e; --c-bad:#f43f5e; --c-hint:#38bdf8;
+      --theme-color:var(--c-mir);
+    }
+body.light-theme {
+      --c-right:#059669; --c-left:#dc2626; --c-mir:#0891b2; --c-gld:#d97706;
+      --c-rot:#7c3aed; --c-ok:#16a34a; --c-bad:#e11d48; --c-hint:#0284c7;
+    }
+#app-layout {
+      display:grid;
+      grid-template-columns:minmax(0,3fr) minmax(300px,1fr);
+      grid-template-rows:min-content minmax(0,1fr) min-content;
+      gap:13px; padding:13px; box-sizing:border-box;
+      height:100vh; height:100dvh; width:100%;
+    }
+#canvas-wrap {grid-column:1/2; grid-row:2/3; position:relative; min-height:0; min-width:0;
+      border-radius:var(--radius-lg); overflow:hidden; border:1px solid var(--panel-border); background:var(--panel-bg);}
+#render-canvas {display:block; width:100%; height:100%; touch-action:none; cursor:crosshair;}
+.group-row {display:flex; align-items:baseline; gap:10px; flex-wrap:wrap;}
+.group-sym {font-size:30px; font-weight:800; font-family:var(--font-mono); color:var(--theme-color); line-height:1.1;}
+.group-badge {font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; border:1px solid;}
+.badge-ok {color:var(--c-ok); border-color:var(--c-ok); background:rgba(34,197,94,.10);}
+.badge-bad {color:var(--c-bad); border-color:var(--c-bad); background:rgba(244,63,94,.10);}
+.readout {display:grid; grid-template-columns:auto 1fr; gap:4px 10px; font-size:12px; align-items:baseline;}
+.readout .k {color:var(--text-muted);}
+.readout .v {color:var(--text-main); font-family:var(--font-mono); text-align:right; word-break:break-word;}
+.note {font-size:12.5px; line-height:1.6; color:var(--text-sub); border-left:2px solid var(--accent);
+      padding:2px 0 2px 9px; margin-top:2px;}
+.goal {font-size:12.5px; line-height:1.6; color:var(--text-sub); background:rgba(128,128,128,.10);
+      border-radius:var(--radius-sm); padding:8px 10px;}
+.goal b {color:var(--text-main);}
+.legend-row {display:flex; flex-wrap:wrap; gap:7px 12px; margin-top:2px;}
+.found-list {font-size:12.5px; line-height:1.65; color:var(--text-sub); font-family:var(--font-mono);}
+.found-list div {padding-left:12px; text-indent:-12px;}
+.ans-box {font-size:12.5px; line-height:1.65; color:var(--text-sub); border:1px dashed var(--panel-border);
+      border-radius:var(--radius-sm); padding:9px 11px;}
+.ans-box b {color:var(--text-main);}
+/* 控件区：桌面端左侧一列放两个模式按钮，右侧是本模式的控件；
+       「更多参数」折叠区由 theme.js 追加在末尾、独占一行 */
+    #controls {grid-column:1/3; grid-row:3/4; padding:11px 15px; display:flex; flex-direction:row; flex-wrap:wrap;
+      align-items:flex-start; gap:9px 16px; max-height:31vh; overflow-y:auto;}
+#modebar {display:flex; flex-direction:column; flex-wrap:nowrap; gap:7px; flex:0 0 140px;}
+#ctrl-gen,#ctrl-id {flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:9px;}
+.ctrl-block {display:flex; flex-direction:column; gap:5px; flex:1 1 250px; min-width:0;}
+.hidden {display:none !important;}
+@media (max-width:768px){#app-layout {display:flex; flex-direction:column; gap:8px; height:100dvh;
+        padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));}
+#canvas-wrap {flex:1 1 auto; min-height:44vh;}
+.group-sym {font-size:24px;}
+#controls {flex:0 0 auto; max-height:none; overflow-y:visible; padding:9px 11px; border-radius:var(--radius-md);
+        flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:9px;}
+#modebar {flex-direction:row; flex:0 0 auto;}
+.ctrl-block {flex:1 1 100%;}
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">平面群生成中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">17 种平面群的生成与识别</h1>
+    </div>
+
+    
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+      <div class="group-row">
+        <span class="group-sym" id="s-sym">p2mm</span>
+        <span class="group-badge badge-ok" id="s-badge">共型</span>
+      </div>
+      <div class="readout" id="ro-gen">
+        <span class="k" id="k-2tx">g_\(x^{2}\) 平移 2\(\tau_{x}\)</span><span class="v" id="s-2tx">0.00 a ✓ 落回点阵</span>
+        <span class="k" id="k-2ty">g_\(y^{2}\) 平移 2\(\tau_{y}\)</span><span class="v" id="s-2ty">0.00 b ✓ 落回点阵</span>
+      </div>
+      <div class="readout hidden" id="ro-id">
+        <span class="k" id="k-res">逐基元比对</span><span class="v" id="s-res">尚未检验</span>
+      </div>
+      <div class="found-list hidden" id="s-found"></div>
+      <div class="ans-box hidden" id="s-ans"></div>
+      <div class="legend-row" id="s-legend"></div>
+      
+      <div class="readout mp-fold" id="ro-gen2">
+        <span class="k" id="k-tx">水平镜线的滑移量</span><span class="v" id="s-tx">\(\tau_x = 0.00 a\)</span>
+        <span class="k" id="k-ty">竖直镜线的滑移量</span><span class="v" id="s-ty">\(\tau_y = 0.00 b\)</span>
+        <span class="k" id="k-lat">布拉维点阵</span><span class="v" id="s-lat">初基矩形 p</span>
+        <span class="k" id="k-z">单胞内基元数 Z</span><span class="v" id="s-z">4</span>
+      </div>
+      <div class="readout mp-fold hidden" id="ro-id2">
+        <span class="k" id="k-pat">图案</span><span class="v" id="s-pat">毛衣式图案</span>
+        <span class="k" id="k-op">正在检验</span><span class="v" id="s-op">绕点旋转 180°</span>
+        <span class="k" id="k-pos">操作位置</span><span class="v" id="s-pos">(0.00, 0.00)</span>
+      </div>
+      <div class="note" id="s-note">按图示周期归一化，2τ 须为整数。整数滑移与镜面属于同一平移陪集。</div>
+      <div class="goal" id="s-goal">g² = T(2τ)；平移周期固定后，τ 模周期取 0 或 1/2。</div>
+      <div class="legend-row mp-fold" id="s-legend2"></div>
+    </div>
+
+    <div id="canvas-wrap">
+      <canvas id="render-canvas"></canvas>
+    </div>
+
+    
+    <div id="controls" class="glass-panel">
+      <div class="chip-row" id="modebar">
+        <div class="chip active" id="tab-gen" onclick="setTab('gen')"><span id="t-tabgen">① 生成</span></div>
+        <div class="chip" id="tab-id" onclick="setTab('id')"><span id="t-tabid">② 识别</span></div>
+      </div>
+
+      
+      <div id="ctrl-gen">
+        <div class="ctrl-row">
+          <div class="ctrl-block">
+            <div class="ctrl-label m-hide" id="l-tx">水平镜线的滑移量</div>
+            <div class="slider-item">
+              <span class="lab">\(\tau_{x}\)</span>
+              <input type="range" id="sl-tx" min="0" max="1" step="0.05" value="0">
+              <span class="val-display" id="v-tx">0.00 a</span>
+            </div>
+          </div>
+          <div class="ctrl-block">
+            <div class="ctrl-label m-hide" id="l-ty">竖直镜线的滑移量</div>
+            <div class="slider-item">
+              <span class="lab">\(\tau_{y}\)</span>
+              <input type="range" id="sl-ty" min="0" max="1" step="0.05" value="0">
+              <span class="val-display" id="v-ty">0.00 b</span>
+            </div>
+          </div>
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-block">
+            <div class="ctrl-label m-hide" id="l-quick">合法值 / 加心</div>
+            <div class="chip-row">
+              <div class="chip" id="q-mm" onclick="quickSet(0,0)"><span id="c-qmm">p2mm</span></div>
+              <div class="chip" id="q-mg" onclick="quickSet(0.5,0)"><span id="c-qmg">p2mg</span></div>
+              <div class="chip" id="q-gg" onclick="quickSet(0.5,0.5)"><span id="c-qgg">p2gg</span></div>
+              <div class="chip" id="q-cent" onclick="toggleCent()"><span id="c-qcent">加心 c</span></div>
+            </div>
+          </div>
+          <div class="ctrl-block">
+            <div class="ctrl-label m-hide" id="l-show">演示</div>
+            <div class="chip-row">
+              <div class="chip go" id="q-play" onclick="togglePlay()"><span id="c-qplay">▶ g = m + \(\tau\)</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      
+      <div id="ctrl-id" class="hidden">
+        <div class="ctrl-row">
+          <div class="ctrl-block">
+            <div class="ctrl-label m-hide" id="l-pat">选图案</div>
+            <div class="chip-row">
+              <div class="chip active" id="p-sweater" onclick="setPat('sweater')"><span id="c-psw">毛衣</span></div>
+              <div class="chip" id="p-checker" onclick="setPat('checker')"><span id="c-pck">棋盘</span></div>
+              <div class="chip" id="p-honey" onclick="setPat('honey')"><span id="c-phc">蜂窝</span></div>
+              <div class="chip" id="p-hbn" onclick="setPat('hbn')"><span id="c-phb">h-BN</span></div>
+            </div>
+          </div>
+          <div class="ctrl-block">
+            <div class="ctrl-label m-hide" id="l-probe">检验元素</div>
+            <div class="chip-row">
+              <div class="chip active" id="pr-rot" onclick="setProbe('rot')"><span id="c-prot">旋转轴</span></div>
+              <div class="chip" id="pr-mir" onclick="setProbe('mir')"><span id="c-pmir">镜线 m</span></div>
+              <div class="chip" id="pr-gld" onclick="setProbe('gld')"><span id="c-pgld">滑移线 g</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-block" id="blk-ang">
+            <div class="ctrl-label" id="l-ang">转角</div>
+            <div class="chip-row" id="row-ang">
+              <div class="chip" id="a-60" onclick="setAng(60)"><span>60°</span></div>
+              <div class="chip" id="a-90" onclick="setAng(90)"><span>90°</span></div>
+              <div class="chip" id="a-120" onclick="setAng(120)"><span>120°</span></div>
+              <div class="chip active" id="a-180" onclick="setAng(180)"><span>180°</span></div>
+            </div>
+          </div>
+          <div class="ctrl-block hidden" id="blk-dir">
+            <div class="ctrl-label" id="l-dir">线的方向</div>
+            <div class="chip-row" id="row-dir"></div>
+          </div>
+          <div class="ctrl-block">
+            <div class="ctrl-label m-hide" id="l-act">操作</div>
+            <div class="chip-row">
+              <div class="chip go" id="b-test" onclick="runTest()"><span id="c-test">检验 ✓</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      
+      <div class="ctrl-block mp-adv" id="adv-gen">
+        <div class="chip-row">
+          <div class="chip active" id="q-sym" onclick="toggleSym()"><span id="c-qsym">对称元素</span></div>
+        </div>
+      </div>
+      <div class="ctrl-block mp-adv hidden" id="adv-id">
+        <div class="chip-row">
+          <div class="chip active" id="b-sym2" onclick="toggleSym()"><span id="c-sym2">对称元素图谱</span></div>
+          <div class="chip" id="b-ans" onclick="toggleAns()"><span id="c-ans">给出群符号</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+"use strict";
+/* =========================================================================
+   17 种平面群 · 生成与识别
+   §3.8.1  g = m ⊕ τ，闭合律 g² = t(2τ) 必须落回布拉维点阵
+   §3.8.2  矩晶系 2mm：τ_x、τ_y 各取 0 或 1/2，再加心 → p2mm/p2mg/p2gg/c2mm
+   §3.8.3  EG3.4 毛衣（p2mm）；习题 C16 棋盘 / 蜂窝 / 单层 h-BN
+   全部为 2D 仿射变换 + 逐基元比对，无任何数值求解。
+   ========================================================================= */
+
+/* ---------------- 多语言字典 ---------------- */
+var LANG={
+ zh:{
+  loading:"平面群生成中...",
+  title:"17 种平面群的生成与识别",tabgen:"① 生成", tabid:"② 识别",
+  status:"当前状态",
+  kTx:"水平镜线的滑移量", k2Tx:"g_x² 平移 2τ_x", kTy:"竖直镜线的滑移量", k2Ty:"g_y² 平移 2τ_y",
+  kLat:"布拉维点阵", kZ:"单胞内基元数 Z",
+  kPat:"图案", kOp:"正在检验", kPos:"操作位置", kRes:"逐基元比对",
+  latP:"初基矩形 p（a≠b, γ=90°）", latC:"有心矩形 c（加心平移 a/2+b/2）",
+  inLat:"落回点阵 ✓", notLat:"不在点阵中 ✗",
+  bSym:"共型", bNon:"非共型", bBad:"非法：不构成平面群", bC:"共型 · 有心",
+  lTx:"水平镜线的滑移量", lTy:"竖直镜线的滑移量",
+  lQuick:"合法值 / 加心", lShow:"演示",
+  qmm:"p2mm", qmg:"p2mg", qgg:"p2gg",
+  qcentOn:"加心 c ✓", qcentOff:"加心 c", qsym:"对称元素",
+  qplay:"▶ g = m + τ", qstop:"⏸ 暂停",
+  lPat:"选图案", lProbe:"检验元素", lAng:"转角", lDir:"线的方向", lAct:"操作",
+  psw:"毛衣", pck:"棋盘", phc:"蜂窝", phb:"h-BN",
+  prot:"旋转轴", pmir:"镜线 m", pgld:"滑移线 g",
+  cTest:"检验 ✓", cSym2:"对称元素图谱", cAnsOn:"收起答案", cAnsOff:"给出群符号",
+  opRot:"绕点旋转 ", opMir:"镜线，方向 ", opGld:"滑移线（自带 τ=半周期），方向 ",
+  resNone:"尚未检验，点「检验 ✓」",
+  resOk:"全部重合 ✓ 是对称操作", resBad:"处错位 ✗ 不是对称操作",
+  goal:"g² = T(2τ)；平移周期固定后，τ 模周期取 0 或 1/2。",
+  noteLegal:"按图示周期归一化，2τ 须为整数。τ = 0 与 1 同属镜面的平移陪集；τ = 1/2 给出非平凡滑移。",
+  noteBad:"g² 产生的平移 2τ 不属于当前点阵，不能保持所选原始周期。",
+  noteId:"拖动标记并检验：逐基元比对，绿色重合，红色错位。",
+  legRight:"右手基元", legLeft:"左手基元", legMir:"镜线 m", legGld:"滑移线 g",
+  legRot:"旋转轴", legOk:"重合", legBad:"错位", legProbe:"可拖动的检验标记",
+  foundTitle:"已确认的对称元素：", foundNone:"（还没有确认任何元素）",
+  eRot:"次旋转轴 @ ", eMir:"° 方向镜线", eGld:"° 方向滑移线",
+  trunc:"（基元过多，已截断显示）",
+  cellA:"a", cellB:"b"
+ },
+ en:{
+  loading:"Generating plane group...",
+  title:"Plane Groups: Generation & Identification",tabgen:"1 Generate", tabid:"2 Identify",
+  status:"Current State",
+  kTx:"Glide of horizontal line", k2Tx:"g_x² translation", kTy:"Glide of vertical line", k2Ty:"g_y² translation",
+  kLat:"Bravais lattice", kZ:"Motifs per cell Z",
+  kPat:"Pattern", kOp:"Testing", kPos:"Position", kRes:"Motif-by-motif check",
+  latP:"primitive rectangular p (a≠b, γ=90°)", latC:"centred rectangular c (+ a/2+b/2)",
+  inLat:"in lattice ✓", notLat:"not in lattice ✗",
+  bSym:"symmorphic", bNon:"non-symmorphic", bBad:"illegal: not a plane group", bC:"symmorphic · centred",
+  lTx:"Glide of horizontal line", lTy:"Glide of vertical line",
+  lQuick:"Legal presets / centring", lShow:"Demo",
+  qmm:"p2mm", qmg:"p2mg", qgg:"p2gg",
+  qcentOn:"Centred c ✓", qcentOff:"Centred c", qsym:"Symmetry elements",
+  qplay:"▶ g = m + τ", qstop:"⏸ Pause",
+  lPat:"Pattern", lProbe:"Element to test", lAng:"Angle", lDir:"Line direction", lAct:"Actions",
+  psw:"Sweater", pck:"Chessboard", phc:"Honeycomb", phb:"h-BN",
+  prot:"Rotation axis", pmir:"Mirror m", pgld:"Glide g",
+  cTest:"Test ✓", cSym2:"Element map", cAnsOn:"Hide answer", cAnsOff:"Reveal symbol",
+  opRot:"rotation by ", opMir:"mirror line at ", opGld:"glide line (τ = half period) at ",
+  resNone:"not tested yet — press Test ✓",
+  resOk:"all coincide ✓ it IS a symmetry", resBad:" mismatches ✗ not a symmetry",
+  goal:"g² = T(2τ). For the fixed primitive period, τ is 0 or 1/2 modulo that period.",
+  noteLegal:"With τ measured in periods, 2τ must be an integer. τ = 0 and 1 belong to the same translation coset as a mirror; τ = 1/2 gives a nontrivial glide.",
+  noteBad:"The translation 2τ generated by g² is absent from the selected lattice, so the chosen primitive period is not preserved.",
+  noteId:"Drag the marker and test: matching motifs are green; mismatches are red.",
+  legRight:"right-handed motif", legLeft:"left-handed motif", legMir:"mirror m", legGld:"glide g",
+  legRot:"rotation axis", legOk:"coincides", legBad:"mismatch", legProbe:"draggable test marker",
+  foundTitle:"Confirmed elements:", foundNone:"(nothing confirmed yet)",
+  eRot:"-fold axis @ ", eMir:"° mirror line", eGld:"° glide line",
+  trunc:"(too many motifs, display truncated)",
+  cellA:"a", cellB:"b"
+ }
+};
+function T(){return LANG[MSE3D.lang||"zh"];}
+
+/* ---------------- 主题配色（canvas 用，不能写 var(--...)） ---------------- */
+var SCH_DARK={bg:"#0b1020",grid:"rgba(255,255,255,.09)",cell:"rgba(255,255,255,.20)",
+  txt:"#f1f5f9",right:"#10b981",left:"#ef4444",edge:"rgba(255,255,255,.55)",
+  mir:"#22d3ee",gld:"#f59e0b",rot:"#a78bfa",ok:"#22c55e",bad:"#f43f5e",hint:"#38bdf8",
+  markK:"#e2e8f0",markW:"#334155",atomA:"#38bdf8",atomB:"#f472b6",bond:"rgba(255,255,255,.35)"};
+var SCH_LIGHT={bg:"#f8fafc",grid:"rgba(0,0,0,.09)",cell:"rgba(0,0,0,.22)",
+  txt:"#1a1a2e",right:"#059669",left:"#dc2626",edge:"rgba(0,0,0,.55)",
+  mir:"#0891b2",gld:"#d97706",rot:"#7c3aed",ok:"#16a34a",bad:"#e11d48",hint:"#0284c7",
+  markK:"#1e293b",markW:"#e2e8f0",atomA:"#0284c7",atomB:"#db2777",bond:"rgba(0,0,0,.35)"};
+var SC=SCH_DARK;
+var FONT="600 12px 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif";
+var FONTS="700 14px 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif";
+function themeColors(){
+  var cs=getComputedStyle(document.body);
+  var tm=(cs.getPropertyValue("--text-main")||"").trim();
+  var ts=(cs.getPropertyValue("--text-sub")||"").trim();
+  if(tm) SC.txt=tm; if(ts) SC.sub=ts;
+}
+
+/* ---------------- 状态 ---------------- */
+var ST={tab:"gen",tauX:0,tauY:0,cent:false,showSym:true,playing:false,animT:0,
+        pat:"sweater",probe:"rot",ang:180,cx:0.0,cy:0.0,dirIdx:0,off:0,
+        test:null,reveal:false,found:{}};
+
+/* ---------------- 通用小工具 ---------------- */
+function gcdi(a,b){a=Math.abs(a);b=Math.abs(b);while(b){var t=a%b;a=b;b=t;}return a;}
+function nearlyIn(v,set,eps){for(var i=0;i<set.length;i++)if(Math.abs(v-set[i])<eps)return true;return false;}
+
+/* ---------------- ① 生成台：矩晶系 2mm 一族 ---------------- */
+var GA=1.00, GB=0.72;                 // 初基矩形单胞：a≠b
+var LPTS=[[0,0],[0.60,0],[0.60,0.20],[0.22,0.20],[0.22,0.80],[0,0.80]]; // 手性 L 形基元
+var MS=0.40, BU=0.28, BV=0.22;        // 基元缩放与基点（避开对称元素）
+
+function tauInfo(t){                  // 返回 {n, legal, per, N}
+  var n=Math.round(t*20);             // τ = n/20
+  var g=gcdi(n,10); if(g===0)g=10;
+  var per=g/10;                       // g² 逼出的最短平移（单位 a）
+  return {n:n,legal:(per>0.999),per:per,N:Math.round(1/per)};
+}
+function genGroupName(){
+  var ix=tauInfo(ST.tauX), iy=tauInfo(ST.tauY);
+  if(!ix.legal||!iy.legal) return {sym:"—",kind:"bad"};
+  if(ST.cent) return {sym:"c2mm",kind:"c"};
+  var gx=(ix.n===10)?1:0, gy=(iy.n===10)?1:0;
+  if(gx+gy===0) return {sym:"p2mm",kind:"sym"};
+  if(gx+gy===1) return {sym:"p2mg",kind:"non"};
+  return {sym:"p2gg",kind:"non"};
+}
+// 群的四个陪集元（分数坐标）：x→sx·x+ox, y→sy·y+oy
+function genOrbit(){
+  var tx=ST.tauX, ty=ST.tauY;
+  return [{sx:1,sy:1,ox:0,oy:0,c:1},
+          {sx:1,sy:-1,ox:tx,oy:0,c:-1},
+          {sx:-1,sy:1,ox:0,oy:ty,c:-1},
+          {sx:-1,sy:-1,ox:tx,oy:-ty,c:1}];
+}
+
+/* ---------------- ② 判定台：四张图案（按基元路径重画） ---------------- */
+var PAT={};
+PAT.sweater={
+  a1:[1,0],a2:[0,0.72],span:2.9,dirs:[0,90],ans:"p2mm",
+  gen:function(R){var m=[],n=Math.ceil(R/0.72)+2;
+    for(var i=-n;i<=n;i++)for(var j=-n;j<=n;j++){
+      var x=i*1,y=j*0.72; if(x*x+y*y<R*R)m.push({x:x,y:y,t:"A"});
+      var x2=(i+0.5)*1,y2=(j+0.5)*0.72; if(x2*x2+y2*y2<R*R)m.push({x:x2,y:y2,t:"B"});}
+    return m;},
+  draw:function(c,m,px){
+    for(var i=0;i<m.length;i++){var p=w2s(m[i].x,m[i].y);
+      if(m[i].t==="A"){c.fillStyle=SC.atomA;c.beginPath();
+        c.moveTo(p[0],p[1]-0.19*px);c.lineTo(p[0]+0.13*px,p[1]);c.lineTo(p[0],p[1]+0.19*px);c.lineTo(p[0]-0.13*px,p[1]);
+        c.closePath();c.fill();}
+      else{c.fillStyle=SC.atomB;var s=0.10*px;c.fillRect(p[0]-s,p[1]-s,2*s,2*s);}}}
+};
+PAT.checker={
+  a1:[0.5,0.5],a2:[0.5,-0.5],span:2.9,dirs:[0,45,90,135],ans:"p4mm",
+  gen:function(R){var m=[],s=0.5,n=Math.ceil(R/s)+2;
+    for(var i=-n;i<=n;i++)for(var j=-n;j<=n;j++){
+      var x=(i+0.5)*s,y=(j+0.5)*s; if(x*x+y*y<R*R)m.push({x:x,y:y,t:((i+j)&1)?"W":"K"});}
+    return m;},
+  draw:function(c,m,px){var s=0.5*px;
+    for(var i=0;i<m.length;i++){var p=w2s(m[i].x,m[i].y);
+      c.fillStyle=(m[i].t==="K")?SC.markK:SC.markW;
+      c.fillRect(p[0]-s/2,p[1]-s/2,s,s);}
+    c.strokeStyle=SC.grid;c.lineWidth=1;
+    for(var k=0;k<m.length;k++){var q=w2s(m[k].x,m[k].y);c.strokeRect(q[0]-s/2,q[1]-s/2,s,s);}}
+};
+function hexGen(tA,tB){
+  return function(R){var m=[],a1=[1,0],a2=[0.5,0.8660254],n=Math.ceil(R)+3;
+    for(var i=-n;i<=n;i++)for(var j=-n;j<=n;j++){
+      var bx=i*a1[0]+j*a2[0], by=i*a1[1]+j*a2[1];
+      var p1x=bx+(1/3)*a1[0]+(1/3)*a2[0], p1y=by+(1/3)*a1[1]+(1/3)*a2[1];
+      var p2x=bx+(2/3)*a1[0]+(2/3)*a2[0], p2y=by+(2/3)*a1[1]+(2/3)*a2[1];
+      if(p1x*p1x+p1y*p1y<R*R)m.push({x:p1x,y:p1y,t:tA});
+      if(p2x*p2x+p2y*p2y<R*R)m.push({x:p2x,y:p2y,t:tB});}
+    return m;};
+}
+function hexDraw(c,m,px){
+  // 键：预先按近邻距离画（0.5774 = 1/√3）
+  c.strokeStyle=SC.bond;c.lineWidth=Math.max(1.4,0.035*px);c.beginPath();
+  for(var i=0;i<m.length;i++)for(var j=i+1;j<m.length;j++){
+    var dx=m[i].x-m[j].x,dy=m[i].y-m[j].y,d2=dx*dx+dy*dy;
+    if(d2<0.40&&d2>0.20){var p=w2s(m[i].x,m[i].y),q=w2s(m[j].x,m[j].y);c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1]);}}
+  c.stroke();
+  for(var k=0;k<m.length;k++){var s=w2s(m[k].x,m[k].y);
+    c.fillStyle=(m[k].t==="B")?SC.atomB:SC.atomA;
+    c.beginPath();c.arc(s[0],s[1],0.11*px,0,6.2832);c.fill();}
+}
+PAT.honey={a1:[1,0],a2:[0.5,0.8660254],span:3.4,dirs:[0,30,60,90,120,150],ans:"p6mm",
+  gen:hexGen("C","C"),draw:hexDraw};
+PAT.hbn={a1:[1,0],a2:[0.5,0.8660254],span:3.4,dirs:[0,30,60,90,120,150],ans:"p3m1",
+  gen:hexGen("A","B"),draw:hexDraw};
+
+var PATINFO={
+ sweater:{zh:"毛衣式周期图案（示意重画）",en:"Sweater-like pattern (redrawn schematic)",
+   hm_zh:"<b>p2mm</b>　p = 初基矩形点阵（a≠b，两基矢正交）；2 = 图案的主旋转轴是 2 次轴；两个 m = 两个正交方向上都是<b>纯镜面</b>，全图找不到「翻转后平移半周期才复原」的滑移线，故为共型群。",
+   hm_en:"<b>p2mm</b> p = primitive rectangular cell; 2 = a two-fold axis; the two m's = pure mirrors along both orthogonal directions, with no glide anywhere — a symmorphic group.",
+   tip_zh:"提取周期后是初基矩形点阵，孤立基元点群为 2mm，全图无滑移 → p2mm。",
+   tip_en:"Primitive rectangular lattice, motif point group 2mm, no glide → p2mm."},
+ checker:{zh:"国际象棋棋盘（黑白格<b>区分</b>，向四周无限延展的理想图案）",en:"Chessboard (black and white DO count as different), idealised to infinity",
+   hm_zh:"<b>p4mm</b>　p = 初基方点阵（注意：把黑格中心当阵点时，基矢沿棋盘格的<b>对角线</b>）；4 = 4 次主轴，落在<b>格子中心</b>；两个 m = 两套方向上都有纯镜面（一套平行于格边并穿过格心，一套沿格子对角线）。附带的滑移线沿着黑白格相接的那些网格线，τ 为半个点阵平移。",
+   hm_en:"<b>p4mm</b> primitive square lattice (basis vectors run along the square diagonals if black centres are taken as lattice points); the 4-fold sits at the CENTRE of a square; mirrors exist in both directions. Glide lines run along the grid lines between squares.",
+   tip_zh:"关键陷阱：四格相交的<b>角点上转 90° 会全红，转 180° 才变绿</b>——那里只是 2 次轴，4 次轴在格子中心。",
+   tip_en:"Key trap: at a corner where four squares meet, 90° fails and only 180° works — that point is only a 2-fold; the 4-fold is at the square centre."},
+ honey:{zh:"普通六角蜂窝（所有顶点<b>等价</b>）",en:"Plain honeycomb (all vertices equivalent)",
+   hm_zh:"<b>p6mm</b>　二维最高对称的平面群。p = 初基六方点阵；6 = 六角环心处的 6 次主轴；第一个 m 是平行于晶格主基矢方向上的纯镜面，第二个 m 是与之成 30° 的次级方向上的纯镜面。顶点处为 3 次轴，键中点处为 2 次轴。",
+   hm_en:"<b>p6mm</b> the highest symmetry plane group: 6-fold at the ring centre, mirrors both along the primary axes and along the directions 30° from them; 3-folds at the vertices, 2-folds at the bond midpoints.",
+   tip_zh:"顶点全同，60° 旋转把任一顶点送到另一个同种顶点上 → 6 次轴成立。",
+   tip_en:"All vertices identical, so a 60° rotation maps a vertex onto an equivalent vertex — the 6-fold survives."},
+ hbn:{zh:"单层六方氮化硼 h-BN（B 与 N 交替占据蜂窝顶点）",en:"Monolayer h-BN (B and N alternate on the honeycomb vertices)",
+   hm_zh:"<b>p3m1</b>　几何骨架和蜂窝一模一样，但 B ≠ N 让 60° 旋转把 B 送到 N 上，<b>6 次轴降为 3 次轴</b>。3 = 3 次主轴；符号第二位是 m、第三位是 1，表示只有<b>一套</b>方向上有镜线（本例镜线垂直于 a 轴那一套方向），另一套方向上没有对称元素。若镜线落在另一套方向，符号就写作 p31m —— p3m1 与 p31m 的全部差别就在这个取向。",
+   hm_en:"<b>p3m1</b> same geometry as honeycomb, but B ≠ N sends B to N under 60°, so the 6-fold drops to a 3-fold. Only ONE of the two sets of directions carries mirrors (here the set normal to the a axes); the other position is 1. Putting the mirrors on the other set gives p31m — that orientation is the ONLY difference between p3m1 and p31m.",
+   tip_zh:"(b) 与 (c) 的差别源自顶点是否等价——B/N 不等价把 6 次轴打成 3 次轴。",
+   tip_en:"The difference between (b) and (c) comes from whether the two vertices are equivalent."}
+};
+
+/* ---------------- 图案缓存 ---------------- */
+var RPAD=7.2, RTEST=2.6, TOL=0.03;
+var cache={};
+function buildPat(key){
+  if(cache[key])return cache[key];
+  var P=PAT[key], marks=P.gen(RPAD);
+  var grid={},CS=0.35;
+  for(var i=0;i<marks.length;i++){
+    var k=Math.floor(marks[i].x/CS)*8192+Math.floor(marks[i].y/CS);
+    (grid[k]||(grid[k]=[])).push(marks[i]);
+  }
+  var test=[];for(var j=0;j<marks.length;j++)if(marks[j].x*marks[j].x+marks[j].y*marks[j].y<RTEST*RTEST)test.push(marks[j]);
+  var obj={def:P,marks:marks,grid:grid,CS:CS,test:test,els:null};
+  cache[key]=obj; obj.els=detectElements(obj); return obj;
+}
+function lookup(P,x,y){
+  var CS=P.CS,ix=Math.floor(x/CS),iy=Math.floor(y/CS),best=null,bd=TOL*TOL;
+  for(var a=-1;a<=1;a++)for(var b=-1;b<=1;b++){
+    var arr=P.grid[(ix+a)*8192+(iy+b)];if(!arr)continue;
+    for(var i=0;i<arr.length;i++){var dx=arr[i].x-x,dy=arr[i].y-y,d=dx*dx+dy*dy;
+      if(d<bd){bd=d;best=arr[i];}}}
+  return best;
+}
+function applyOp(op,x,y){
+  if(op.k==="rot"){var a=op.ang*Math.PI/180,c=Math.cos(a),s=Math.sin(a),dx=x-op.cx,dy=y-op.cy;
+    return [op.cx+c*dx-s*dy, op.cy+s*dx+c*dy];}
+  var vx=x-op.px, vy=y-op.py, al=vx*op.dx+vy*op.dy;
+  var rx=op.px+2*al*op.dx-vx, ry=op.py+2*al*op.dy-vy;
+  if(op.k==="gld"){rx+=op.tau*op.dx; ry+=op.tau*op.dy;}
+  return [rx,ry];
+}
+function testOp(P,op,full){
+  var src=full?P.test:P.test, n=src.length, ok=0, res=full?[]:null;
+  for(var i=0;i<n;i++){
+    var m=src[i], q=applyOp(op,m.x,m.y), f=lookup(P,q[0],q[1]);
+    var good=!!(f&&f.t===m.t);
+    if(good)ok++;
+    if(full)res.push({x:q[0],y:q[1],ok:good});
+  }
+  return {ok:ok===n,matched:ok,total:n,res:res};
+}
+// 沿方向 d 的最短点阵平移长度
+function inlinePeriod(P,dx,dy){
+  var a1=P.def.a1,a2=P.def.a2,best=1e9;
+  for(var i=-6;i<=6;i++)for(var j=-6;j<=6;j++){
+    if(!i&&!j)continue;
+    var vx=i*a1[0]+j*a2[0], vy=i*a1[1]+j*a2[1];
+    if(Math.abs(vx*dy-vy*dx)<1e-9){var L=Math.sqrt(vx*vx+vy*vy);if(L<best)best=L;}}
+  return best<1e8?best:0;
+}
+// 数值探测全部对称元素（每种图案只算一次并缓存）
+function detectElements(P){
+  var a1=P.def.a1,a2=P.def.a2,els={rot:[],lines:[]},NG=12,angs=[60,90,120,180];
+  for(var i=0;i<NG;i++)for(var j=0;j<NG;j++){
+    var u=i/NG,v=j/NG, cx=u*a1[0]+v*a2[0], cy=u*a1[1]+v*a2[1];
+    for(var k=0;k<angs.length;k++){
+      if(testOp(P,{k:"rot",cx:cx,cy:cy,ang:angs[k]}).ok){els.rot.push({x:cx,y:cy,n:Math.round(360/angs[k])});break;}
+    }
+  }
+  var area=Math.abs(a1[0]*a2[1]-a1[1]*a2[0]);
+  var dirs=P.def.dirs;
+  for(var d=0;d<dirs.length;d++){
+    var th=dirs[d]*Math.PI/180, dx=Math.cos(th), dy=Math.sin(th);
+    var L=inlinePeriod(P,dx,dy); if(L<1e-6)continue;
+    var spac=area/L, nx=-dy, ny=dx, NS=24;
+    for(var s=0;s<NS;s++){
+      var o=spac*s/NS, px=o*nx, py=o*ny;
+      if(testOp(P,{k:"mir",px:px,py:py,dx:dx,dy:dy}).ok){els.lines.push({a:dirs[d],o:o,sp:spac,g:false});continue;}
+      if(testOp(P,{k:"gld",px:px,py:py,dx:dx,dy:dy,tau:L/2}).ok)els.lines.push({a:dirs[d],o:o,sp:spac,g:true});
+    }
+  }
+  return els;
+}
+
+/* ---------------- 画布 ---------------- */
+var cv=document.getElementById("render-canvas"), ctx=cv.getContext("2d");
+var W=0,H=0,CXp=0,CYp=0,PX=100;
+function w2s(x,y){return [CXp+x*PX, CYp-y*PX];}
+function s2w(sx,sy){return [(sx-CXp)/PX, (CYp-sy)/PX];}
+function resize(){
+  var wrap=document.getElementById("canvas-wrap");
+  var w=wrap.clientWidth,h=wrap.clientHeight; if(!w||!h)return;
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
+  ctx.setTransform(1,0,0,1,0,0); ctx.scale(dpr,dpr);
+  W=w;H=h;CXp=w/2;CYp=h/2;
+  if(ST.tab==="gen") PX=Math.min(w/(3.3*GA), h/(2.8*GB));
+  else PX=Math.min(w,h)/PAT[ST.pat].span;
+  draw();
+}
+window.addEventListener("resize",resize);
+// 「更多参数」展开收起会改变桌面端网格第 2 行（画布）的高度，但不触发 window resize：直接盯住画布容器
+if(window.ResizeObserver){try{new ResizeObserver(function(){resize();}).observe(document.getElementById("canvas-wrap"));}catch(e){}}
+
+/* ---------------- 绘图：① 生成台 ---------------- */
+function drawLShape(c,el,tu,tv,fill,alpha,flipAnim){
+  c.globalAlpha=alpha; c.fillStyle=fill;
+  c.strokeStyle=SC.edge; c.lineWidth=1.1;
+  c.beginPath();
+  for(var i=0;i<LPTS.length;i++){
+    var au=BU+MS*LPTS[i][0], av=BV+MS*LPTS[i][1];
+    var sy=(flipAnim!==undefined)?flipAnim:el.sy;
+    var u=el.sx*au+el.ox+tu, v=sy*av+el.oy+tv;
+    var p=w2s(u*GA,v*GB);
+    if(i===0)c.moveTo(p[0],p[1]);else c.lineTo(p[0],p[1]);
+  }
+  c.closePath(); c.fill(); c.stroke(); c.globalAlpha=1;
+}
+function drawGen(){
+  var ix=tauInfo(ST.tauX), iy=tauInfo(ST.tauY);
+  var dU=ix.per, dV=iy.per;
+  var halfU=W/(2*PX)/GA+0.9, halfV=H/(2*PX)/GB+0.9;
+
+  // 单胞网格
+  ctx.strokeStyle=SC.grid; ctx.lineWidth=1;
+  ctx.beginPath();
+  for(var i=Math.ceil(-halfU);i<=halfU;i++){var p=w2s(i*GA,-halfV*GB),q=w2s(i*GA,halfV*GB);ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);}
+  for(var j=Math.ceil(-halfV);j<=halfV;j++){var r=w2s(-halfU*GA,j*GB),s=w2s(halfU*GA,j*GB);ctx.moveTo(r[0],r[1]);ctx.lineTo(s[0],s[1]);}
+  ctx.stroke();
+
+  // 基元阵列
+  var orb=genOrbit(), cnt=0, CAP=900, trunc=false;
+  var kx0=Math.ceil((-halfU)/dU), kx1=Math.floor((halfU)/dU);
+  var ky0=Math.ceil((-halfV)/dV), ky1=Math.floor((halfV)/dV);
+  var legal=ix.legal&&iy.legal;
+  outer:
+  for(var kx=kx0;kx<=kx1;kx++)for(var ky=ky0;ky<=ky1;ky++){
+    var tu=kx*dU, tv=ky*dV;
+    for(var e=0;e<orb.length;e++){
+      var el=orb[e];
+      var fill=(el.c>0)?SC.right:SC.left;
+      var extra=(!legal)&&(kx%Math.round(1/dU)!==0||ky%Math.round(1/dV)!==0);
+      drawLShape(ctx,el,tu,tv,fill,extra?0.42:0.95);
+      if(ST.cent) drawLShape(ctx,el,tu+0.5,tv+0.5,fill,extra?0.34:0.85);
+      cnt+=ST.cent?2:1;
+      if(cnt>CAP){trunc=true;break outer;}
+    }
+  }
+
+  // 对称元素
+  if(ST.showSym&&legal) drawGenSym(halfU,halfV);
+
+  // 点阵矢量 / 被逼出的新平移
+  drawGenVectors(ix,iy);
+
+  if(trunc){ctx.font=FONT;ctx.fillStyle=SC.bad;ctx.textAlign="left";ctx.textBaseline="top";
+    ctx.fillText(T().trunc,12,12);}
+
+  // g = m + τ 演示
+  if(ST.playing) drawGenAnim();
+}
+function drawGenSym(halfU,halfV){
+  var tx=ST.tauX%1, ty=ST.tauY%1;
+  var solidX=(Math.abs(tx)<1e-6), solidY=(Math.abs(ty)<1e-6);
+  var lw=Math.max(1.6,0.022*PX);
+  // 水平线（由 m_x 生成）：v = j/2
+  for(var j=Math.ceil(-halfV*2);j<=halfV*2;j++){
+    var v=j/2;
+    ctx.strokeStyle=solidX?SC.mir:SC.gld; ctx.lineWidth=lw;
+    ctx.setLineDash(solidX?[]:[9,7]);
+    var p=w2s(-halfU*GA,v*GB),q=w2s(halfU*GA,v*GB);
+    ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();
+  }
+  // 竖直线（由 m_y 生成）：u = i/2
+  for(var i=Math.ceil(-halfU*2);i<=halfU*2;i++){
+    var u=i/2;
+    ctx.strokeStyle=solidY?SC.mir:SC.gld; ctx.lineWidth=lw;
+    ctx.setLineDash(solidY?[]:[9,7]);
+    var r=w2s(u*GA,-halfV*GB),s=w2s(u*GA,halfV*GB);
+    ctx.beginPath();ctx.moveTo(r[0],r[1]);ctx.lineTo(s[0],s[1]);ctx.stroke();
+  }
+  // 加心带来的附加滑移线（c2mm：v=1/4,3/4 与 u=1/4,3/4）
+  if(ST.cent){
+    ctx.strokeStyle=SC.gld;ctx.lineWidth=lw*0.8;ctx.setLineDash([5,6]);
+    for(var jj=Math.ceil(-halfV*2);jj<=halfV*2;jj++){
+      var vv=jj/2+0.25,a=w2s(-halfU*GA,vv*GB),b=w2s(halfU*GA,vv*GB);
+      ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();}
+    for(var ii=Math.ceil(-halfU*2);ii<=halfU*2;ii++){
+      var uu=ii/2+0.25,c=w2s(uu*GA,-halfV*GB),d=w2s(uu*GA,halfV*GB);
+      ctx.beginPath();ctx.moveTo(c[0],c[1]);ctx.lineTo(d[0],d[1]);ctx.stroke();}
+  }
+  ctx.setLineDash([]);
+  // 2 次轴：(τx/2 + i/2, −τy/2 + j/2)（加心时再加 (1/4,1/4) 一套）
+  var offs=ST.cent?[[0,0],[0.25,0.25]]:[[0,0]];
+  ctx.fillStyle=SC.rot; ctx.strokeStyle=SC.rot; ctx.lineWidth=1.4;
+  for(var k=0;k<offs.length;k++)
+  for(var a2=Math.ceil(-halfU*2);a2<=halfU*2;a2++)for(var b2=Math.ceil(-halfV*2);b2<=halfV*2;b2++){
+    var u2=ST.tauX/2+a2/2+offs[k][0], v2=-ST.tauY/2+b2/2+offs[k][1];
+    lensSym(w2s(u2*GA,v2*GB),Math.max(4,0.055*PX));
+  }
+}
+function lensSym(p,r){
+  ctx.beginPath();
+  ctx.moveTo(p[0]-r,p[1]);
+  ctx.quadraticCurveTo(p[0],p[1]-r*0.95,p[0]+r,p[1]);
+  ctx.quadraticCurveTo(p[0],p[1]+r*0.95,p[0]-r,p[1]);
+  ctx.closePath(); ctx.fill();
+}
+function rotSym(p,n,r){
+  ctx.beginPath();
+  if(n===2){lensSym(p,r);return;}
+  var k=(n===3)?3:(n===4?4:6), a0=(n===3)?-Math.PI/2:(n===4?Math.PI/4:0);
+  for(var i=0;i<k;i++){var a=a0+i*2*Math.PI/k,x=p[0]+r*Math.cos(a),y=p[1]+r*Math.sin(a);
+    if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
+  ctx.closePath(); ctx.fill();
+}
+function arrow(p,q,col,lab){
+  ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=2.2; ctx.setLineDash([]);
+  ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();
+  var an=Math.atan2(q[1]-p[1],q[0]-p[0]),h=8;
+  ctx.beginPath();ctx.moveTo(q[0],q[1]);
+  ctx.lineTo(q[0]-h*Math.cos(an-0.42),q[1]-h*Math.sin(an-0.42));
+  ctx.lineTo(q[0]-h*Math.cos(an+0.42),q[1]-h*Math.sin(an+0.42));
+  ctx.closePath();ctx.fill();
+  if(lab){ctx.font=FONTS;ctx.textAlign="center";ctx.textBaseline="bottom";
+    ctx.fillText(lab,(p[0]+q[0])/2,(p[1]+q[1])/2-5);}
+}
+function drawGenVectors(ix,iy){
+  var o=w2s(0,0);
+  arrow(o,w2s(GA,0),SC.hint,"a");
+  arrow(o,w2s(0,GB),SC.hint,"b");
+  if(!ix.legal){
+    var y0=-0.62*GB;
+    arrow(w2s(0,y0),w2s(2*ST.tauX*GA,y0),SC.bad,"2τ_x = "+(2*ST.tauX).toFixed(2)+"a");
+    arrow(w2s(0,y0-0.22*GB),w2s(ix.per*GA,y0-0.22*GB),SC.bad,"→ a/"+ix.N);
+  }
+  if(!iy.legal){
+    var x0=-0.62*GA;
+    arrow(w2s(x0,0),w2s(x0,2*ST.tauY*GB),SC.bad,"2τ_y = "+(2*ST.tauY).toFixed(2)+"b");
+    arrow(w2s(x0-0.22*GA,0),w2s(x0-0.22*GA,iy.per*GB),SC.bad,"→ b/"+iy.N);
+  }
+}
+function drawGenAnim(){
+  var t=ST.animT%3.0;
+  var el={sx:1,sy:1,ox:0,oy:0,c:1};
+  if(t<0.6){ drawLShape(ctx,el,0,0,SC.right,0.55); }
+  else if(t<1.6){ // 镜像翻转
+    var p=(t-0.6)/1.0, sy=1-2*p;
+    drawLShape(ctx,{sx:1,sy:1,ox:0,oy:0,c:1},0,0,SC.right,0.30);
+    drawLShape(ctx,{sx:1,sy:sy,ox:0,oy:0,c:-1},0,0,(p<0.5?SC.right:SC.left),0.62,sy);
+  } else if(t<2.6){ // 沿 x 滑移 τ_x
+    var p2=(t-1.6)/1.0;
+    drawLShape(ctx,{sx:1,sy:1,ox:0,oy:0,c:1},0,0,SC.right,0.30);
+    drawLShape(ctx,{sx:1,sy:-1,ox:ST.tauX*p2,oy:0,c:-1},0,0,SC.left,0.75);
+  } else { drawLShape(ctx,{sx:1,sy:-1,ox:ST.tauX,oy:0,c:-1},0,0,SC.left,0.85); }
+  ctx.font=FONTS; ctx.fillStyle=SC.txt; ctx.textAlign="left"; ctx.textBaseline="bottom";
+  var lab=(t<0.6)?"L1":(t<1.6?"① 镜像 m（手性反转）":(t<2.6?"② 沿镜线平移 τ_x":"g = m + τ_x"));
+  ctx.fillText(lab,14,H-12);
+}
+
+/* ---------------- 绘图：② 判定台 ---------------- */
+function currentOp(){
+  var P=buildPat(ST.pat), d=P.def.dirs[ST.dirIdx]||0;
+  var th=d*Math.PI/180, dx=Math.cos(th), dy=Math.sin(th);
+  if(ST.probe==="rot") return {k:"rot",cx:ST.cx,cy:ST.cy,ang:ST.ang};
+  var nx=-dy, ny=dx, px=ST.off*nx, py=ST.off*ny;
+  if(ST.probe==="mir") return {k:"mir",px:px,py:py,dx:dx,dy:dy};
+  return {k:"gld",px:px,py:py,dx:dx,dy:dy,tau:inlinePeriod(P,dx,dy)/2};
+}
+function drawId(){
+  var P=buildPat(ST.pat), def=P.def;
+  var hx=W/(2*PX)+0.6, hy=H/(2*PX)+0.6, vis=[];
+  for(var i=0;i<P.marks.length;i++){var m=P.marks[i];
+    if(Math.abs(m.x)<hx&&Math.abs(m.y)<hy)vis.push(m);}
+  def.draw(ctx,vis,PX);
+
+  if(ST.showSym) drawIdSym(P,hx,hy);
+  drawProbe(P,hx,hy);
+
+  if(ST.test&&ST.test.res){
+    var r=ST.test.res;
+    for(var k=0;k<r.length;k++){
+      if(Math.abs(r[k].x)>hx||Math.abs(r[k].y)>hy)continue;
+      var p=w2s(r[k].x,r[k].y);
+      ctx.strokeStyle=r[k].ok?SC.ok:SC.bad; ctx.lineWidth=2.2; ctx.setLineDash([]);
+      ctx.beginPath();ctx.arc(p[0],p[1],0.13*PX,0,6.2832);ctx.stroke();
+      if(!r[k].ok){ctx.beginPath();
+        ctx.moveTo(p[0]-0.08*PX,p[1]-0.08*PX);ctx.lineTo(p[0]+0.08*PX,p[1]+0.08*PX);
+        ctx.moveTo(p[0]+0.08*PX,p[1]-0.08*PX);ctx.lineTo(p[0]-0.08*PX,p[1]+0.08*PX);ctx.stroke();}
+    }
+  }
+}
+function drawIdSym(P,hx,hy){
+  var els=P.els, a1=P.def.a1, a2=P.def.a2;
+  var n=Math.ceil(Math.max(hx,hy))+2;
+  ctx.lineWidth=Math.max(1.4,0.018*PX);
+  for(var L=0;L<els.lines.length;L++){
+    var ln=els.lines[L], th=ln.a*Math.PI/180, dx=Math.cos(th), dy=Math.sin(th), nx=-dy, ny=dx;
+    ctx.strokeStyle=ln.g?SC.gld:SC.mir; ctx.setLineDash(ln.g?[8,6]:[]);
+    var kmax=Math.ceil((hx+hy)/ln.sp)+1;
+    for(var k=-kmax;k<=kmax;k++){
+      var o=ln.o+k*ln.sp, px=o*nx, py=o*ny, ext=hx+hy+2;
+      var p=w2s(px-dx*ext,py-dy*ext), q=w2s(px+dx*ext,py+dy*ext);
+      ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();
+    }
+  }
+  ctx.setLineDash([]); ctx.fillStyle=SC.rot;
+  for(var e=0;e<els.rot.length;e++){
+    var el=els.rot[e];
+    for(var i=-n;i<=n;i++)for(var j=-n;j<=n;j++){
+      var x=el.x+i*a1[0]+j*a2[0], y=el.y+i*a1[1]+j*a2[1];
+      if(Math.abs(x)>hx||Math.abs(y)>hy)continue;
+      rotSym(w2s(x,y),el.n,Math.max(4.5,0.052*PX));
+    }
+  }
+}
+function drawProbe(P,hx,hy){
+  ctx.setLineDash([]);
+  if(ST.probe==="rot"){
+    var p=w2s(ST.cx,ST.cy), R=Math.max(13,0.16*PX);
+    ctx.strokeStyle=SC.hint; ctx.lineWidth=2.6;
+    ctx.beginPath();ctx.arc(p[0],p[1],R,0,6.2832);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(p[0]-R*1.5,p[1]);ctx.lineTo(p[0]+R*1.5,p[1]);
+    ctx.moveTo(p[0],p[1]-R*1.5);ctx.lineTo(p[0],p[1]+R*1.5);ctx.stroke();
+    // 转角弧
+    ctx.strokeStyle=SC.rot; ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(p[0],p[1],R*2.1,-Math.PI/2,-Math.PI/2-ST.ang*Math.PI/180,true);ctx.stroke();
+    ctx.font=FONTS;ctx.fillStyle=SC.rot;ctx.textAlign="left";ctx.textBaseline="middle";
+    ctx.fillText(ST.ang+"°",p[0]+R*2.4,p[1]-R*1.4);
+  }else{
+    var d=P.def.dirs[ST.dirIdx]||0, th=d*Math.PI/180, dx=Math.cos(th), dy=Math.sin(th), nx=-dy, ny=dx;
+    var px=ST.off*nx, py=ST.off*ny, ext=hx+hy+2;
+    var glide=(ST.probe==="gld");
+    ctx.strokeStyle=glide?SC.gld:SC.mir; ctx.lineWidth=3.4; ctx.setLineDash(glide?[10,8]:[]);
+    var a=w2s(px-dx*ext,py-dy*ext), b=w2s(px+dx*ext,py+dy*ext);
+    ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+    ctx.setLineDash([]);
+    var h=w2s(px,py);
+    ctx.fillStyle=glide?SC.gld:SC.mir;
+    ctx.beginPath();ctx.arc(h[0],h[1],Math.max(9,0.10*PX),0,6.2832);ctx.fill();
+    if(glide){ // 画出自带的 τ
+      var tau=inlinePeriod(P,dx,dy)/2;
+      arrow(w2s(px,py),w2s(px+dx*tau,py+dy*tau),SC.gld,"τ="+tau.toFixed(2));
+    }
+  }
+}
+
+/* ---------------- 总绘制 ---------------- */
+var drawErr=0;
+function draw(){
+  if(!W||!H)return;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle=SC.bg; ctx.fillRect(0,0,W,H);
+  try{ if(ST.tab==="gen") drawGen(); else drawId(); }
+  catch(e){
+    drawErr++; if(drawErr<=3)console.error("[plane_group_17] 渲染异常:",e);
+    ctx.fillStyle=SC.bad; ctx.font=FONT; ctx.textAlign="left"; ctx.textBaseline="top";
+    ctx.fillText("渲染异常: "+(e.message||e),16,16);
+  }
+}
+
+/* ---------------- 状态面板 ---------------- */
+function fmt(v,u){return v.toFixed(2)+" "+u;}
+function updateStatus(){
+  var t=T();
+  document.getElementById("ro-gen").classList.toggle("hidden",ST.tab!=="gen");
+  document.getElementById("ro-id").classList.toggle("hidden",ST.tab!=="id");
+  document.getElementById("ro-gen2").classList.toggle("hidden",ST.tab!=="gen");   // 抽屉里的次要读数行
+  document.getElementById("ro-id2").classList.toggle("hidden",ST.tab!=="id");
+  document.getElementById("s-found").classList.toggle("hidden",ST.tab!=="id");
+  document.getElementById("s-ans").classList.toggle("hidden",!(ST.tab==="id"&&ST.reveal));
+
+  if(ST.tab==="gen"){
+    var ix=tauInfo(ST.tauX), iy=tauInfo(ST.tauY), g=genGroupName();
+    document.getElementById("s-sym").textContent=g.sym;
+    var bd=document.getElementById("s-badge");
+    bd.textContent=(g.kind==="bad")?t.bBad:(g.kind==="c"?t.bC:(g.kind==="non"?t.bNon:t.bSym));
+    bd.className="group-badge "+((g.kind==="bad")?"badge-bad":"badge-ok");
+    document.getElementById("s-tx").textContent="τ_x = "+fmt(ST.tauX,"a");
+    document.getElementById("s-ty").textContent="τ_y = "+fmt(ST.tauY,"b");
+    document.getElementById("s-2tx").textContent=fmt(2*ST.tauX,"a")+"  "+(ix.legal?t.inLat:t.notLat);
+    document.getElementById("s-2ty").textContent=fmt(2*ST.tauY,"b")+"  "+(iy.legal?t.inLat:t.notLat);
+    document.getElementById("s-lat").textContent=ST.cent?t.latC:t.latP;
+    document.getElementById("s-z").textContent=String(ST.cent?8:4);
+    document.getElementById("s-note").textContent=(ix.legal&&iy.legal)?t.noteLegal:t.noteBad;
+  }else{
+    var P=buildPat(ST.pat), inf=PATINFO[ST.pat], lg=MSE3D.lang||"zh";
+    document.getElementById("s-sym").textContent=ST.reveal?P.def.ans:"?";
+    var b2=document.getElementById("s-badge");
+    b2.textContent=ST.reveal?(P.def.ans.indexOf("g")>=0?t.bNon:t.bSym):"—";
+    b2.className="group-badge badge-ok";
+    var pn=document.createElement("span"); pn.innerHTML=inf[lg==="en"?"en":"zh"];
+    var pc=document.getElementById("s-pat"); pc.textContent=""; pc.appendChild(pn);
+    var d=P.def.dirs[ST.dirIdx]||0;
+    document.getElementById("s-op").textContent=
+      (ST.probe==="rot")?(t.opRot+ST.ang+"°"):
+      (ST.probe==="mir")?(t.opMir+d+"°"):(t.opGld+d+"°");
+    document.getElementById("s-pos").textContent=
+      (ST.probe==="rot")?("("+ST.cx.toFixed(2)+", "+ST.cy.toFixed(2)+")")
+      :("d = "+ST.off.toFixed(2));
+    var rs=document.getElementById("s-res");
+    if(!ST.test){rs.textContent=t.resNone; rs.style.color="";}
+    else if(ST.test.ok){rs.textContent=ST.test.matched+"/"+ST.test.total+" "+t.resOk; rs.style.color="var(--c-ok)";}
+    else{rs.textContent=(ST.test.total-ST.test.matched)+"/"+ST.test.total+" "+t.resBad; rs.style.color="var(--c-bad)";}
+    document.getElementById("s-note").textContent=t.noteId;
+
+    var fl=document.getElementById("s-found"); fl.textContent="";
+    var keys=Object.keys(ST.found[ST.pat]||{});
+    var head=document.createElement("div"); head.textContent=t.foundTitle+(keys.length?"":" "+t.foundNone);
+    head.style.color="var(--text-muted)"; fl.appendChild(head);
+    keys.sort();
+    for(var i=0;i<keys.length;i++){var row=document.createElement("div");row.textContent="✓ "+keys[i];
+      row.style.color="var(--c-ok)";fl.appendChild(row);}
+
+    var ans=document.getElementById("s-ans");
+    if(ST.reveal){
+      ans.textContent="";
+      var d1=document.createElement("div"); d1.innerHTML=inf[lg==="en"?"hm_en":"hm_zh"];
+      var d2=document.createElement("div"); d2.innerHTML=inf[lg==="en"?"tip_en":"tip_zh"];
+      d2.style.marginTop="7px"; d2.style.color="var(--c-hint)";
+      ans.appendChild(d1); ans.appendChild(d2);
+    }
+  }
+  buildLegend();
+}
+function buildLegend(){
+  // 外面的图例只放前 4 项，其余进抽屉里的第二行图例 #s-legend2
+  var t=T(), el=document.getElementById("s-legend"), el2=document.getElementById("s-legend2");
+  el.textContent=""; el2.textContent="";
+  var items=(ST.tab==="gen")
+    ?[["var(--c-right)",t.legRight],["var(--c-left)",t.legLeft],["var(--c-mir)",t.legMir],["var(--c-gld)",t.legGld],["var(--c-rot)",t.legRot]]
+    :[["var(--c-hint)",t.legProbe],["var(--c-mir)",t.legMir],["var(--c-gld)",t.legGld],["var(--c-rot)",t.legRot],["var(--c-ok)",t.legOk],["var(--c-bad)",t.legBad]];
+  for(var i=0;i<items.length;i++){
+    var w=document.createElement("div"); w.className="legend-item";
+    var d=document.createElement("div"); d.className="dot"; d.style.background=items[i][0];
+    var s=document.createElement("span"); s.textContent=items[i][1];
+    w.appendChild(d); w.appendChild(s); (i<4?el:el2).appendChild(w);
+  }
+}
+
+/* ---------------- 交互：① ---------------- */
+var slTx=document.getElementById("sl-tx"), slTy=document.getElementById("sl-ty");
+slTx.addEventListener("input",function(){ST.tauX=parseFloat(slTx.value);syncGen();});
+slTy.addEventListener("input",function(){ST.tauY=parseFloat(slTy.value);syncGen();});
+function syncGen(){
+  var ix=tauInfo(ST.tauX), iy=tauInfo(ST.tauY);
+  var vx=document.getElementById("v-tx"), vy=document.getElementById("v-ty");
+  vx.textContent=fmt(ST.tauX,"a")+(ix.legal?"":" ⚠");
+  vy.textContent=fmt(ST.tauY,"b")+(iy.legal?"":" ⚠");
+  vx.classList.toggle("bad",!ix.legal); vy.classList.toggle("bad",!iy.legal);
+  updateStatus(); draw();
+}
+window.quickSet=function(a,b){
+  if(MSE3D.vibrate)MSE3D.vibrate(12);
+  ST.tauX=a; ST.tauY=b; slTx.value=String(a); slTy.value=String(b);
+  // 按钮只写群名（p2mm / p2mg / p2gg），按下即取初基点阵：加心开着就一并关掉，保证按钮名与结果一致
+  if(ST.cent){ST.cent=false; document.getElementById("q-cent").classList.remove("active");
+    document.getElementById("c-qcent").textContent=T().qcentOff;}
+  syncGen();
+};
+window.toggleCent=function(){
+  if(MSE3D.vibrate)MSE3D.vibrate(12);
+  ST.cent=!ST.cent;
+  document.getElementById("q-cent").classList.toggle("active",ST.cent);
+  document.getElementById("c-qcent").textContent=ST.cent?T().qcentOn:T().qcentOff;
+  updateStatus(); draw();
+};
+window.toggleSym=function(){
+  ST.showSym=!ST.showSym;
+  document.getElementById("q-sym").classList.toggle("active",ST.showSym);
+  document.getElementById("b-sym2").classList.toggle("active",ST.showSym);
+  draw();
+};
+window.togglePlay=function(){
+  ST.playing=!ST.playing;
+  document.getElementById("q-play").classList.toggle("active",ST.playing);
+  document.getElementById("c-qplay").textContent=ST.playing?T().qstop:T().qplay;
+  if(ST.playing){ST.animT=0; lastTs=0; requestAnimationFrame(loop);} else draw();
+};
+var lastTs=0;
+function loop(ts){
+  if(!ST.playing||ST.tab!=="gen")return;
+  if(!lastTs)lastTs=ts;
+  ST.animT+=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts;
+  draw(); requestAnimationFrame(loop);
+}
+
+/* ---------------- 交互：② ---------------- */
+window.setTab=function(k){
+  ST.tab=k; ST.playing=false;
+  document.getElementById("q-play").classList.remove("active");
+  document.getElementById("c-qplay").textContent=T().qplay;
+  document.getElementById("tab-gen").classList.toggle("active",k==="gen");
+  document.getElementById("tab-id").classList.toggle("active",k==="id");
+  document.getElementById("ctrl-gen").classList.toggle("hidden",k!=="gen");
+  document.getElementById("ctrl-id").classList.toggle("hidden",k!=="id");
+  document.getElementById("adv-gen").classList.toggle("hidden",k!=="gen");   // 「更多参数」里的本模式开关
+  document.getElementById("adv-id").classList.toggle("hidden",k!=="id");
+  resize(); updateStatus();
+};
+window.setPat=function(k){
+  ST.pat=k; ST.test=null; ST.reveal=false; ST.off=0; ST.cx=0; ST.cy=0; ST.dirIdx=0;
+  ["sweater","checker","honey","hbn"].forEach(function(n){
+    document.getElementById("p-"+(n==="honey"?"honey":n)).classList.toggle("active",n===k);});
+  document.getElementById("c-ans").textContent=T().cAnsOff;
+  buildDirChips(); resize(); updateStatus();
+};
+window.setProbe=function(k){
+  ST.probe=k; ST.test=null;
+  ["rot","mir","gld"].forEach(function(n){document.getElementById("pr-"+n).classList.toggle("active",n===k);});
+  document.getElementById("blk-ang").classList.toggle("hidden",k!=="rot");
+  document.getElementById("blk-dir").classList.toggle("hidden",k==="rot");
+  updateStatus(); draw();
+};
+window.setAng=function(a){
+  ST.ang=a; ST.test=null;
+  [60,90,120,180].forEach(function(n){document.getElementById("a-"+n).classList.toggle("active",n===a);});
+  updateStatus(); draw();
+};
+function buildDirChips(){
+  var row=document.getElementById("row-dir"); row.textContent="";
+  var dirs=PAT[ST.pat].dirs;
+  for(var i=0;i<dirs.length;i++){
+    (function(idx){
+      var c=document.createElement("div"); c.className="chip"+(idx===ST.dirIdx?" active":"");
+      var s=document.createElement("span"); s.textContent=dirs[idx]+"°"; c.appendChild(s);
+      c.onclick=function(){ST.dirIdx=idx;ST.test=null;buildDirChips();updateStatus();draw();};
+      row.appendChild(c);
+    })(i);
+  }
+}
+window.runTest=function(){
+  if(MSE3D.vibrate)MSE3D.vibrate(14);
+  var P=buildPat(ST.pat), op=currentOp();
+  ST.test=testOp(P,op,true);
+  if(ST.test.ok){
+    var t=T(), d=P.def.dirs[ST.dirIdx]||0, key;
+    if(ST.probe==="rot") key=(360/ST.ang)+t.eRot+"("+ST.cx.toFixed(2)+", "+ST.cy.toFixed(2)+")";
+    else if(ST.probe==="mir") key=d+t.eMir;
+    else key=d+t.eGld;
+    if(!ST.found[ST.pat])ST.found[ST.pat]={};
+    ST.found[ST.pat][key]=1;
+  }
+  updateStatus(); draw();
+};
+window.toggleAns=function(){
+  ST.reveal=!ST.reveal;
+  document.getElementById("c-ans").textContent=ST.reveal?T().cAnsOn:T().cAnsOff;
+  updateStatus();
+};
+
+/* 拖动检验标记 */
+var dragging=false, coarse=false;
+try{coarse=window.matchMedia&&window.matchMedia("(pointer:coarse)").matches;}catch(e){}
+var HITR=coarse?44:26, LIFT=coarse?38:0;
+function probeScreen(){
+  var P=buildPat(ST.pat);
+  if(ST.probe==="rot")return w2s(ST.cx,ST.cy);
+  var d=P.def.dirs[ST.dirIdx]||0, th=d*Math.PI/180, nx=-Math.sin(th), ny=Math.cos(th);
+  return w2s(ST.off*nx,ST.off*ny);
+}
+function moveProbe(sx,sy){
+  var P=buildPat(ST.pat), wp=s2w(sx,sy-LIFT);
+  if(ST.probe==="rot"){
+    ST.cx=Math.max(-2.2,Math.min(2.2,wp[0])); ST.cy=Math.max(-2.2,Math.min(2.2,wp[1]));
+  }else{
+    var d=P.def.dirs[ST.dirIdx]||0, th=d*Math.PI/180, nx=-Math.sin(th), ny=Math.cos(th);
+    ST.off=Math.max(-2.2,Math.min(2.2,wp[0]*nx+wp[1]*ny));
+  }
+  ST.test=null; updateStatus(); draw();
+}
+cv.addEventListener("pointerdown",function(ev){
+  if(ST.tab!=="id")return;
+  var r=cv.getBoundingClientRect(), sx=ev.clientX-r.left, sy=ev.clientY-r.top;
+  var p=probeScreen(), dx=sx-p[0], dy=sy-p[1];
+  if(dx*dx+dy*dy<=HITR*HITR){dragging=true; cv.setPointerCapture(ev.pointerId); ev.preventDefault();}
+  else{ moveProbe(sx,sy); }
+});
+cv.addEventListener("pointermove",function(ev){
+  if(!dragging||ST.tab!=="id")return;
+  var r=cv.getBoundingClientRect(); moveProbe(ev.clientX-r.left,ev.clientY-r.top); ev.preventDefault();
+});
+cv.addEventListener("pointerup",function(ev){dragging=false;try{cv.releasePointerCapture(ev.pointerId);}catch(e){}});
+cv.addEventListener("pointercancel",function(){dragging=false;});
+
+/* ---------------- 翻译 ---------------- */
+function setTxt(id,s){var e=document.getElementById(id);if(e)e.textContent=s;}
+function setHtm(id,s){var e=document.getElementById(id);if(e)e.innerHTML=s;}
+function updateTranslations(){
+  var t=T();
+  var ld=document.getElementById("loading"); if(ld)ld.textContent=t.loading;
+  setTxt("t-title",t.title); setHtm("t-sub",t.sub);
+  setTxt("t-tabgen",t.tabgen); setTxt("t-tabid",t.tabid);
+  setTxt("t-status",t.status);
+  setTxt("k-tx",t.kTx); setTxt("k-2tx",t.k2Tx); setTxt("k-ty",t.kTy); setTxt("k-2ty",t.k2Ty);
+  setTxt("k-lat",t.kLat); setTxt("k-z",t.kZ);
+  setTxt("k-pat",t.kPat); setTxt("k-op",t.kOp); setTxt("k-pos",t.kPos); setTxt("k-res",t.kRes);
+  setTxt("l-tx",t.lTx); setTxt("l-ty",t.lTy); setTxt("l-quick",t.lQuick); setTxt("l-show",t.lShow);
+  setTxt("c-qmm",t.qmm); setTxt("c-qmg",t.qmg); setTxt("c-qgg",t.qgg);
+  setTxt("c-qcent",ST.cent?t.qcentOn:t.qcentOff); setTxt("c-qsym",t.qsym);
+  setTxt("c-qplay",ST.playing?t.qstop:t.qplay);
+  setTxt("l-pat",t.lPat); setTxt("l-probe",t.lProbe); setTxt("l-ang",t.lAng); setTxt("l-dir",t.lDir); setTxt("l-act",t.lAct);
+  setTxt("c-psw",t.psw); setTxt("c-pck",t.pck); setTxt("c-phc",t.phc); setTxt("c-phb",t.phb);
+  setTxt("c-prot",t.prot); setTxt("c-pmir",t.pmir); setTxt("c-pgld",t.pgld);
+  setTxt("c-test",t.cTest); setTxt("c-sym2",t.cSym2); setTxt("c-ans",ST.reveal?t.cAnsOn:t.cAnsOff);
+  setHtm("s-goal",t.goal);
+  syncGenLabels(); updateStatus();
+}
+function syncGenLabels(){
+  var ix=tauInfo(ST.tauX), iy=tauInfo(ST.tauY);
+  document.getElementById("v-tx").textContent=fmt(ST.tauX,"a")+(ix.legal?"":" ⚠");
+  document.getElementById("v-ty").textContent=fmt(ST.tauY,"b")+(iy.legal?"":" ⚠");
+}
+MSE3D.onLangChange=updateTranslations;
+MSE3D.onThemeChange=function(theme){
+  SC=(theme==="light")?SCH_LIGHT:SCH_DARK; themeColors(); draw();
+};
+
+/* ---------------- 启动 ---------------- */
+try{
+  var isLight=document.body.classList.contains("light-theme");
+  SC=isLight?SCH_LIGHT:SCH_DARK; themeColors();
+  ST.found.sweater={};ST.found.checker={};ST.found.honey={};ST.found.hbn={};
+  buildDirChips();
+  updateTranslations();
+  resize();
+  window.dispatchEvent(new Event("resize"));
+  setTimeout(function(){resize();},60);
+  setTimeout(function(){
+    var l=document.getElementById("loading");
+    if(l){l.style.opacity="0";setTimeout(function(){if(l.parentNode)l.remove();},600);}
+  },320);
+}catch(initErr){
+  var le=document.getElementById("loading");
+  if(le){
+    le.innerHTML='<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;'+
+      'background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">'+
+      '<b>💥 启动失败:</b> '+(initErr.message||initErr)+'<br><br><b>📝 堆栈:</b><br>'+
+      '<pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">'+(initErr.stack||"无堆栈")+'</pre></div>';
+  }
+  console.error("[plane_group_17] 启动失败:",initErr);
+}
+</script>
+
+</body>
+</html>

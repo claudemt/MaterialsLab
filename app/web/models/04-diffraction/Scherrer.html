@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       谢乐公式与纳米宽化 · 模型专属样式（纯 Canvas 2D）
+       --------------------------------------------------------
+       语义色映射：
+         块体 bulk → --color-bulk (Sky Blue)
+         纳米 nano → --color-nano (Pink/Red)
+       注：Canvas 主题切换需主动重绘 (triggerRedraw)
+            light-theme 由 theme.js 切 body（全库一致）
+       ======================================================== */
+
+    :root {
+      --color-bulk: #0ea5e9;
+      --color-nano: #ff2a6d;
+    }
+.light-theme {
+      --color-bulk: #0284c7;
+      --color-nano: #dc2626;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.math-text {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      font-weight: 700;
+      font-style: italic;
+      letter-spacing: 1px;
+      color: var(--text-main);
+      margin: 6px 0 12px;
+      white-space: nowrap;
+    }
+.data-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+.data-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+.val-beta-display {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 18px;
+      color: var(--theme-color, var(--color-nano));
+      transition: color var(--duration-hover) var(--ease-smooth),
+                  text-shadow var(--duration-hover) var(--ease-smooth);
+    }
+.math-alert-box { margin-top: 2px; margin-bottom: 4px; width: 100%; }
+.math-alert {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      background: color-mix(in srgb, var(--theme-color, var(--color-nano)) 10%, transparent);
+      border: 1px solid color-mix(in srgb, var(--theme-color, var(--color-nano)) 55%, transparent);
+      color: var(--text-main);
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      text-align: center;
+      width: 100%;
+      box-sizing: border-box;
+      transition: border-color var(--duration-theme) var(--ease-smooth),
+                  background var(--duration-theme) var(--ease-smooth);
+    }
+.math-alert .ratio-tag {
+      font-size: 12px;
+      font-weight: 700;
+      font-style: normal;
+      color: var(--theme-color, var(--color-nano));
+    }
+.line-dash {
+      width: 22px; height: 2px;
+      background: var(--color-bulk);
+      border-style: dashed;
+      flex-shrink: 0;
+    }
+.line-solid {
+      width: 22px; height: 3px; border-radius: 2px;
+      background: var(--color-nano);
+      box-shadow: 0 0 5px var(--color-nano);
+      flex-shrink: 0;
+    }
+.ctrl-title {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text-main);
+      letter-spacing: 1px;
+      border-bottom: 2px solid var(--panel-border);
+      padding-bottom: 6px;
+      width: 100%;
+      text-align: left;
+    }
+.slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      margin-top: 8px;
+    }
+@media (max-width: 768px){#app-layout {
+        display: flex; flex-direction: column; gap: 8px;
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          calc(max(8px, env(safe-area-inset-bottom)) + 12px)
+          max(8px, env(safe-area-inset-left));
+        overflow: hidden;
+      }
+.math-text { font-size: 16px; margin-bottom: 6px; }
+.data-row { width: 100%; margin-bottom: 6px; justify-content: flex-start; gap: 10px; }
+.val-beta-display { font-size: 15px; }
+.math-alert-box { margin-top: 2px; }
+.math-alert { font-size: 13px; padding: 5px 10px; justify-content: flex-start; text-align: left; }
+.math-alert .ratio-tag { font-size: 12px; }
+.line-dash, .line-solid { width: 16px; }
+.ctrl-title { font-size: 12px; border: none; padding-bottom: 0; }
+.slider-row { gap: 10px; margin-top: 0; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+<link rel="stylesheet" href="rail-polish.css" data-rail-polish="1">
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<div id="lang-toggle" class="hidden" aria-hidden="true"></div>
+<div id="theme-toggle" class="hidden" aria-hidden="true"></div>
+
+
+  <div id="loading">解析衍射图谱中...</div>
+
+  
+
+  <div id="app-layout">
+    <div class="top-row">
+      <div id="header" class="glass-panel">
+        <h1 id="t-title">谢乐公式与纳米宽化</h1>
+      </div>
+
+      <div id="status-panel" class="glass-panel">
+        <div class="status-title" id="t-math-title">谢乐公式</div>
+        <div class="math-text">\(D=K\lambda/(\beta_{\rm size}\cos\theta)\)</div>
+        <div class="data-row">
+          <span class="data-label" id="t-beta-desc">晶粒贡献 FWHM： </span>
+          <span class="val-beta-display" id="val-beta">0.84°</span>
+        </div>
+        <div class="math-alert-box">
+          <div class="math-alert" id="math-d-result">D = <span id="val-d-result">10.0</span> nm · <span class="ratio-tag" id="t-d-result-tag">谢乐粒径</span></div>
+        </div>
+        <div class="legend-container">
+          <div class="legend-item"><div class="line-dash"></div> <span id="t-leg-bulk">块体晶体 (D → \(\infty\))</span></div>
+          <div class="legend-item"><div class="line-solid"></div> <span id="t-leg-nano">纳米微晶 (D = 动态值)</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="xrd-canvas"></canvas>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-title" id="t-ctrl-title">晶粒尺寸控制</div>
+      <div class="slider-row">
+        <span class="math-label">D (nm)</span>
+        <input type="range" id="d-slider" min="0" max="100" step="0.5" value="43.5">
+        <span class="val-display" id="d-val">10.0</span>
+      </div>
+      <div class="rp-block">
+        <div class="rp-title" id="t-readout">峰宽读数</div>
+        <div class="rp-grid">
+          <span>仪器宽化 \(\beta_{\rm inst}\)</span><b id="rp-binst">0.15°</b>
+          <span>晶粒宽化 \(\beta_{\rm size}\)</span><b id="rp-bsize">—</b>
+          <span>观测 FWHM \(\beta_{\rm obs}\)</span><b id="rp-bobs">—</b>
+          <span>相对峰高</span><b id="rp-h">—</b>
+        </div>
+        <p class="rp-note" id="t-readout-note">\(D\downarrow \;\Rightarrow\; \beta_{\rm size}\uparrow\)：尺寸越小，倒易峰越宽。上方是固定 200 nm 视窗中的等尺寸方形相干域截面示意；域边界表示相干长度，不是原子。峰形采用同面积高斯近似及高斯仪器卷积。</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function safeSetHTML(id, html) {
+      var el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    }
+
+    var LANG_DICT = {
+      zh: {
+        loading: "解析衍射图谱中...",
+        title: "谢乐公式与纳米宽化",mathTitle: "谢乐公式 (Scherrer Equation)",
+        betaDesc: "FWHM (β) 值:",
+        legBulk: "宏观块体 (D → ∞)",
+        legNano: "纳米微晶 (动态)",
+        ctrlTitle: "晶粒尺寸控制 (Crystallite Size)",
+        axisY: "衍射强度", axisX: "2θ (度)",
+        valInf: "∞", valInst: "仪器极限",
+        dResultTag: "谢乐粒径",
+        readout: "峰宽读数",
+        readoutNote: "\\(D\\downarrow \\;\\Rightarrow\\; \\beta_{\\rm size}\\uparrow\\)：尺寸越小，倒易峰越宽。上方是固定 200 nm 视窗中的等尺寸方形相干域截面示意；域边界表示相干长度，不是原子。峰形采用同面积高斯近似及高斯仪器卷积。"
+      },
+      en: {
+        loading: "Parsing XRD Pattern...",
+        title: "Scherrer Eq. & Broadening",mathTitle: "Scherrer Equation",
+        betaDesc: "FWHM (β) Value:",
+        legBulk: "Bulk Crystal (D → ∞)",
+        legNano: "Nanocrystal (Dynamic)",
+        ctrlTitle: "Crystallite Size Control",
+        axisY: "Intensity", axisX: "2θ (Deg)",
+        valInf: "∞ (Bulk)", valInst: "Inst. Limit",
+        dResultTag: "Scherrer Size",
+        readout: "Peak Width",
+        readoutNote: "\\(D\\downarrow \\;\\Rightarrow\\; \\beta_{\\rm size}\\uparrow\\): smaller crystallites broaden and lower the peak."
+      }
+    };
+
+    function updateTranslations() {
+      var lang = MSE3D.lang;
+      var t = LANG_DICT[lang];
+      var loading = document.getElementById("loading");
+      if (loading && loading.innerHTML.indexOf("Error") === -1) loading.innerHTML = t.loading;
+
+      safeSetHTML("t-title", t.title);safeSetHTML("t-math-title", t.mathTitle);
+      safeSetHTML("t-beta-desc", t.betaDesc);
+      safeSetHTML("t-leg-bulk", t.legBulk);
+      safeSetHTML("t-leg-nano", t.legNano);
+      safeSetHTML("t-ctrl-title", t.ctrlTitle);
+      safeSetHTML("t-d-result-tag", t.dResultTag);
+      safeSetHTML("t-readout", t.readout);
+      safeSetHTML("t-readout-note", t.readoutNote);
+      var rn = document.getElementById("t-readout-note");
+      if (rn && window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([rn]).catch(function () {});
+
+      if (window.triggerRedraw) window.triggerRedraw();
+      if (window.updateSliderText) window.updateSliderText();
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      var themeColor = document.documentElement.style.getPropertyValue("--theme-color") || "var(--color-nano)";
+      var isMobile = window.innerWidth <= 768;
+      if (isMobile) {
+        panel.style.borderLeftColor = themeColor;
+        panel.style.borderTopColor = "var(--panel-border)";
+      } else {
+        panel.style.borderTopColor = themeColor;
+        panel.style.borderLeftColor = "var(--panel-border)";
+      }
+      var langBtn = document.getElementById("lang-toggle");
+      if (langBtn) { langBtn.style.borderColor = themeColor; langBtn.style.color = themeColor; }
+      var themeBtn = document.getElementById("theme-toggle");
+      if (themeBtn) { themeBtn.style.borderColor = themeColor; themeBtn.style.color = themeColor; }
+    };
+
+    MSE3D.onLangChange = updateTranslations;
+    window.addEventListener("resize", window.updatePanelBorder);
+  </script>
+
+  <script>
+    var PHYSICS = { K: 0.89, lambda: 0.15406, thetaCenter: 20, instBroaden: 0.15 };
+    var CONFIG = { min2Theta: 36, max2Theta: 44, peak2Theta: 40 };
+    var state = { sliderValue: 43.5, D: 10 };
+
+    function mapSliderToD(v) {
+      return v === 100 ? Infinity : Math.pow(200, v / 100);
+    }
+
+    // 以 2θ 的角度 FWHM 为唯一宽度约定；仪器宽化与晶粒宽化均按高斯卷积。
+    function scherrerPeak(D) {
+      var theta = PHYSICS.thetaCenter * Math.PI / 180;
+      var betaSize = Number.isFinite(D) ?
+        PHYSICS.K * PHYSICS.lambda / (D * Math.cos(theta)) * 180 / Math.PI : 0;
+      var betaInstrument = PHYSICS.instBroaden;
+      var betaObserved = Math.hypot(betaSize, betaInstrument);
+      return { betaSize: betaSize, betaInstrument: betaInstrument,
+        betaObserved: betaObserved, relativeHeight: betaInstrument / betaObserved };
+    }
+    // FWHM=β: 在偏离峰心 ±β/2 处指数恰为 ln(1/2)。
+    function gaussianAt(offset, beta, amplitude) {
+      return amplitude * Math.exp(-4 * Math.LN2 * Math.pow(offset / beta, 2));
+    }
+
+    var canvas = document.getElementById("xrd-canvas");
+    var ctx = canvas.getContext("2d", { alpha: false });
+    var wrapper = document.getElementById("graph-wrapper");
+    var width, height;
+
+    function getPaddingConfig() {
+      var isMobile = window.innerWidth <= 768;
+      return { padT: isMobile ? 190 : 190, padR: isMobile ? 20 : 40, padB: 58, padL: isMobile ? 45 : 60 };
+    }
+
+    function getChartColors() {
+      // 主题由 theme.js 切 body.light-theme
+      var isLight = document.body.classList.contains("light-theme");
+      var cs = getComputedStyle(document.documentElement);
+      return {
+        bg: isLight ? "#f8fafc" : "#0b0c10",
+        grid: isLight ? "rgba(0, 0, 0, 0.06)" : "rgba(255, 255, 255, 0.05)",
+        axis: isLight ? "#64748b" : "#475569",
+        label: isLight ? "#46566a" : "#bbcdd9",
+        tick: isLight ? "#526273" : "#b7c8d4",
+        bulk: cs.getPropertyValue("--color-bulk").trim() || "#0ea5e9",
+        nano: cs.getPropertyValue("--color-nano").trim() || "#ff2a6d"
+      };
+    }
+
+    function drawDoubleArrow(x1, y1, x2, y2, color, label) {
+      var ang = Math.atan2(y2 - y1, x2 - x1);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 + 8 * Math.cos(ang - Math.PI / 6), y1 + 8 * Math.sin(ang - Math.PI / 6));
+      ctx.lineTo(x1 + 8 * Math.cos(ang + Math.PI / 6), y1 + 8 * Math.sin(ang + Math.PI / 6));
+      ctx.fillStyle = color; ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - 8 * Math.cos(ang - Math.PI / 6), y2 - 8 * Math.sin(ang - Math.PI / 6));
+      ctx.lineTo(x2 - 8 * Math.cos(ang + Math.PI / 6), y2 - 8 * Math.sin(ang + Math.PI / 6));
+      ctx.fillStyle = color; ctx.fill();
+
+      ctx.font = 'italic bold 15px "Times New Roman"';
+      ctx.fillStyle = color;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      /* Chip behind the tag: the FWHM labels sit on top of the peak traces. */
+      var tw = ctx.measureText(label).width;
+      var tx = (x1 + x2) / 2, ty = y1 - 5;
+      /* Narrow instrument-broadening arrow: move the tag beside the spike so the
+         dashed bulk peak stays visible. */
+      if (Math.abs(x2 - x1) < tw + 20) tx = Math.max(x1, x2) + tw / 2 + 12;
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = (getChartColors().bg || "#0b0c10") + "e6";
+      ctx.beginPath();
+      var bx = tx - tw / 2 - 5, by = ty - 16, bw = tw + 10, bh = 19, br = 4;
+      ctx.moveTo(bx + br, by);
+      ctx.lineTo(bx + bw - br, by); ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + br);
+      ctx.lineTo(bx + bw, by + bh - br); ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - br, by + bh);
+      ctx.lineTo(bx + br, by + bh); ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - br);
+      ctx.lineTo(bx, by + br); ctx.quadraticCurveTo(bx, by, bx + br, by);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = color;
+      ctx.shadowColor = "#000";
+      ctx.shadowBlur = 4;
+      ctx.fillText(label, tx, ty);
+      ctx.shadowBlur = 0;
+    }
+
+    function drawDomains(col,peak) {
+      // A fixed 200 nm window makes the coherence length a geometric input.
+      // Square isotropic domains are a section schematic, not atom positions.
+      var x=width<=768?45:60,y=42,w=Math.max(100,width-x-(width<=768?20:40)),h=88,scale=w/200;
+      var D=state.D,step=Number.isFinite(D)?D*scale:w+h,columns=Number.isFinite(D)?Math.ceil(200/D):1;
+      ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+      for(var row=0;row<Math.ceil(h/step);row++)for(var column=0;column<Math.ceil(w/step);column++){
+        var hash=((row*92821+column*68917+47)>>>0),shade=hash%4;
+        ctx.fillStyle=document.body.classList.contains('light-theme')?'hsl('+(183+shade*8)+' 28% '+(66+shade*5)+'%)':'hsl('+(183+shade*8)+' 24% '+(25+shade*5)+'%)';
+        ctx.fillRect(x+column*step,y+row*step,step,step);
+        if(step>3){ctx.strokeStyle=col.axis;ctx.lineWidth=.8;ctx.strokeRect(x+column*step,y+row*step,step,step);}
+      }
+      ctx.restore();ctx.strokeStyle=col.axis;ctx.lineWidth=1;ctx.strokeRect(x,y,w,h);
+      ctx.font='14px system-ui';ctx.textBaseline='alphabetic';ctx.fillStyle=col.label;ctx.textAlign='left';ctx.fillText('D = '+(Number.isFinite(D)?D.toFixed(1)+' nm':'∞'),x,y-13);ctx.textAlign='right';ctx.fillText('β_size = '+peak.betaSize.toFixed(3)+'°',x+w,y-13);
+      ctx.textAlign='center';[0,50,100,150,200].forEach(function(v){var px=x+v*scale;ctx.beginPath();ctx.moveTo(px,y+h);ctx.lineTo(px,y+h+5);ctx.stroke();ctx.fillText(String(v),px,y+h+22);});ctx.textAlign='right';ctx.fillText('x / nm',x+w,y+h+41);
+      canvas.dataset.physicalState=JSON.stringify({D:Number.isFinite(D)?D:null,domainColumns:columns,physicalWindowNm:200,betaSize:peak.betaSize,betaInstrument:peak.betaInstrument,betaObserved:peak.betaObserved,relativeHeight:peak.relativeHeight});
+    }
+
+    function drawGraph() {
+      if (!width || !height) return;
+      var pad = getPaddingConfig();
+      var padL = pad.padL, padR = pad.padR, padT = pad.padT, padB = pad.padB;
+      var dict = LANG_DICT[MSE3D.lang];
+      var col = getChartColors();
+
+      var peak = scherrerPeak(state.D);
+      var betaNano = peak.betaSize;
+      var betaInst = peak.betaInstrument;
+      var betaObserved = peak.betaObserved;
+      // 同面积高斯峰的峰高正比于 1/FWHM，非经验 0.75 次幂。
+      var AMP = 0.95;                       // 顶部留 5% 余量，块体峰顶不越出画框
+      var peakNano = peak.relativeHeight * AMP;
+
+      document.getElementById("val-beta").innerText = Number.isFinite(state.D) ? betaNano.toFixed(3) + "°" : "0.000°";
+      /* rail readout mirrors the same peak numbers */
+      var rb = document.getElementById("rp-binst"), rs = document.getElementById("rp-bsize"),
+          ro = document.getElementById("rp-bobs"), rh = document.getElementById("rp-h");
+      if (rb) rb.innerText = betaInst.toFixed(2) + "°";
+      if (rs) rs.innerText = Number.isFinite(state.D) ? betaNano.toFixed(2) + "°" : "0.00°";
+      if (ro) ro.innerText = betaObserved.toFixed(2) + "°";
+      if (rh) rh.innerText = Math.round(peakNano * 100) + "%";
+
+      ctx.fillStyle = col.bg;
+      ctx.fillRect(0, 0, width, height);
+      drawDomains(col,peak);
+
+      ctx.strokeStyle = col.grid;
+      ctx.lineWidth = 1;
+      for (var i = 1; i < 10; i++) {
+        ctx.beginPath(); ctx.moveTo(padL, padT + i * (height - padT - padB) / 10); ctx.lineTo(width - padR, padT + i * (height - padT - padB) / 10); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(padL + i * (width - padL - padR) / 10, padT); ctx.lineTo(padL + i * (width - padL - padR) / 10, height - padB); ctx.stroke();
+      }
+
+      ctx.strokeStyle = col.axis;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(padL, padT - 10);
+      ctx.lineTo(padL, height - padB);
+      ctx.lineTo(width - padR + 10, height - padB);
+      ctx.stroke();
+
+      ctx.fillStyle = col.label;
+      ctx.font = "14px -apple-system, sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(dict.axisX, width - padR, height - padB + 45);
+      ctx.textAlign = "right";
+      ctx.fillText(dict.axisY, padL + 20, padT - 15);
+
+      var baseline = 0.05;
+      var xMap = function (t2) { return padL + (t2 - CONFIG.min2Theta) / (CONFIG.max2Theta - CONFIG.min2Theta) * (width - padL - padR); };
+      var yMap = function (v) { return height - padB - v * (height - padT - padB); };
+
+      ctx.fillStyle = col.tick;
+      ctx.textAlign = "center";
+      ctx.font = "14px -apple-system, sans-serif";
+      [36, 38, 40, 42, 44].forEach(function (t2) {
+        var xx = xMap(t2);
+        ctx.beginPath(); ctx.moveTo(xx, height - padB); ctx.lineTo(xx, height - padB + 5); ctx.stroke();
+        ctx.fillText(t2 + "°", xx, height - padB + 22);
+      });
+
+      // 纳米峰（填充）
+      ctx.beginPath();
+      for (var px2 = padL; px2 <= width - padR; px2 += 1) {
+        var theta2 = CONFIG.min2Theta + (px2 - padL) / (width - padL - padR) * (CONFIG.max2Theta - CONFIG.min2Theta);
+        var inten2 = baseline + gaussianAt(theta2 - CONFIG.peak2Theta, betaObserved, peakNano);
+        if (px2 === padL) ctx.moveTo(px2, yMap(inten2)); else ctx.lineTo(px2, yMap(inten2));
+      }
+      ctx.lineTo(width - padR, yMap(baseline));
+      ctx.lineTo(padL, yMap(baseline));
+      ctx.closePath();
+
+      var isBulk = !Number.isFinite(state.D);
+      var strokeColor = isBulk ? col.bulk : col.nano;
+      var rgbStr;
+      if (document.body.classList.contains("light-theme")) {
+        rgbStr = isBulk ? "2, 132, 199" : "220, 38, 38";
+      } else {
+        rgbStr = isBulk ? "14, 165, 233" : "255, 42, 109";
+      }
+      var grad = ctx.createLinearGradient(0, yMap(baseline + peakNano), 0, yMap(0));
+      grad.addColorStop(0, "rgba(" + rgbStr + ", 0.5)");
+      grad.addColorStop(1, "rgba(" + rgbStr + ", 0)");
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = 4;
+      ctx.shadowColor = strokeColor;
+      ctx.shadowBlur = 15;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // 块体峰（虚线）画在纳米填充之上，否则大晶粒时会被峰体遮住
+      var halfInst = betaInst / 2;
+      ctx.beginPath();
+      for (var px = padL; px <= width - padR; px += 2) {
+        var theta = CONFIG.min2Theta + (px - padL) / (width - padL - padR) * (CONFIG.max2Theta - CONFIG.min2Theta);
+        var inten = baseline + gaussianAt(theta - CONFIG.peak2Theta, betaInst, AMP);
+        if (px === padL) ctx.moveTo(px, yMap(inten)); else ctx.lineTo(px, yMap(inten));
+      }
+      ctx.strokeStyle = col.bulk;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      drawDoubleArrow(xMap(CONFIG.peak2Theta - halfInst), yMap(0.55), xMap(CONFIG.peak2Theta + halfInst), yMap(0.55), col.bulk, "β bulk");
+
+      if (!isBulk) {
+        var halfNano = betaObserved / 2;
+        drawDoubleArrow(xMap(CONFIG.peak2Theta - halfNano), yMap(baseline + peakNano / 2), xMap(CONFIG.peak2Theta + halfNano), yMap(baseline + peakNano / 2), col.nano, "β 总");
+      }
+    }
+    window.triggerRedraw = drawGraph;
+
+    var slider = document.getElementById("d-slider");
+    var valDisp = document.getElementById("d-val");
+    window.updateSliderText = function () {
+      if (!Number.isFinite(state.D)) valDisp.innerText = LANG_DICT[MSE3D.lang].valInf;
+      else valDisp.innerText = state.D.toFixed(1);
+      var dResult = document.getElementById("val-d-result");
+      if (dResult) dResult.innerText = !Number.isFinite(state.D) ? "∞" : state.D.toFixed(1);
+    };
+
+    state.D = mapSliderToD(state.sliderValue);
+    window.updateSliderText();
+
+    slider.addEventListener("input", function (e) {
+      var v = parseFloat(e.target.value);
+      var snapped = false;
+      if (v > 98) {
+        state.sliderValue = 100;
+        slider.value = 100;
+        state.D = Infinity;
+        snapped = true;
+        MSE3D.vibrate(15);
+      } else {
+        state.sliderValue = v;
+        state.D = mapSliderToD(v);
+      }
+      window.updateSliderText();
+
+      var root = document.documentElement;
+      var betaDisp = document.getElementById("val-beta");
+      if (snapped) {
+        valDisp.style.color = "var(--color-bulk)";
+        valDisp.style.textShadow = "0 0 10px rgba(14, 165, 233, 0.8)";
+        betaDisp.style.color = "var(--color-bulk)";
+        betaDisp.style.textShadow = "0 0 10px rgba(14, 165, 233, 0.4)";
+        root.style.setProperty("--theme-color", "var(--color-bulk)");
+      } else {
+        valDisp.style.color = "var(--color-nano)";
+        valDisp.style.textShadow = "none";
+        betaDisp.style.color = "var(--color-nano)";
+        betaDisp.style.textShadow = "0 0 10px rgba(255, 42, 109, 0.4)";
+        root.style.setProperty("--theme-color", "var(--color-nano)");
+      }
+      window.updatePanelBorder();
+      drawGraph();
+    });
+
+    var resizeObserver = new ResizeObserver(function () {
+      if (!wrapper || !wrapper.clientWidth) return;
+      var rect = wrapper.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = rect.width;
+      height = rect.height;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+      drawGraph();
+      window.updatePanelBorder();
+    });
+
+    try {
+      resizeObserver.observe(wrapper);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[Scherrer] 启动失败:", initErr);
+    }
+
+    // 主题切换回调：主动重绘 Canvas
+    MSE3D.onThemeChange = function (theme) {
+      window.updatePanelBorder();
+      if (window.triggerRedraw) window.triggerRedraw();
+    };
+
+    setTimeout(function () {
+      var loading = document.getElementById("loading");
+      if (loading && loading.innerHTML.indexOf("Error") === -1) {
+        loading.style.opacity = "0";
+        setTimeout(function () { loading.remove(); }, 600);
+      }
+    }, 500);
+  </script>
+</body>
+</html>

@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MaterialsLab</title>
+
+<script src="../../assets/theme.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "../../deps/three/three.module.min.js",
+    "three/addons/": "../../deps/three/addons/"
+  }
+}
+</script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<style>:root {
+  --bg-dark:#050508;--panel-bg:rgba(10,12,16,0.75);--panel-border:rgba(255,255,255,0.08);
+  --text-main:#ffffff;--text-sub:#8b9bb4;
+  --bg-radial-start:#151a28;--bg-radial-end:#050508;--grid-line-color:rgba(255,255,255,0.015);
+  --c-direct:#ff0054;--c-recip:#00f5d4;--theme-color:var(--c-recip);
+  --math-alert-bg:rgba(0,245,212,0.05);--legend-border:rgba(255,255,255,0.1);
+  --graph-bg:rgba(0,0,0,0.3);--graph-shadow:inset 0 0 50px rgba(0,0,0,0.8);
+  --drag-hint-color:rgba(255,255,255,0.3);--label-shadow:0 0 8px rgba(0,0,0,0.9),0 0 4px rgba(0,0,0,1);
+  --slider-track-bg:rgba(255,255,255,0.2)
+}
+.light-theme {
+  --bg-dark:#f0f2f5;--panel-bg:rgba(255,255,255,0.75);--panel-border:rgba(0,0,0,0.08);
+  --text-main:#1a1a2e;--text-sub:#4b5563;
+  --bg-radial-start:#e2e8f0;--bg-radial-end:#f8fafc;--grid-line-color:rgba(0,0,0,0.04);
+  --c-direct:#be185d;--c-recip:#0d9488;
+  --math-alert-bg:rgba(13,148,136,0.08);--legend-border:rgba(0,0,0,0.1);
+  --graph-bg:rgba(255,255,255,0.4);--graph-shadow:inset 0 0 40px rgba(15,23,42,0.06);
+  --drag-hint-color:rgba(0,0,0,0.45);--label-shadow:0 0 8px rgba(255,255,255,0.95),0 0 4px rgba(255,255,255,1);
+  --slider-track-bg:rgba(0,0,0,0.15)
+}
+html,body {margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background:var(--bg-dark);font-family:-apple-system,sans-serif;color:var(--text-main);user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent;transition:background .4s ease,color .4s ease}
+body::before {content:"";position:absolute;top:0;left:0;right:0;bottom:0;background:radial-gradient(circle at 50% 50%,var(--bg-radial-start) 0,var(--bg-radial-end) 100%);z-index:-2;transition:background .4s ease}
+body::after {content:"";position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(var(--grid-line-color) 1px,transparent 1px),linear-gradient(90deg,var(--grid-line-color) 1px,transparent 1px);background-size:40px 40px;z-index:-1;transition:background .4s ease}
+#app-layout {display:grid;grid-template-columns:minmax(0,3fr) minmax(280px,1fr);grid-template-rows:min-content min-content minmax(0,1fr);gap:15px;height:100%;box-sizing:border-box;padding:max(15px,env(safe-area-inset-top)) max(15px,env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(15px,env(safe-area-inset-left));position:relative;z-index:10}
+.math-alert-box {display:flex;flex-direction:column;gap:6px;width:100%;margin-top:4px}
+.math-alert {display:flex;justify-content:flex-end;align-items:center;gap:8px;background:var(--math-alert-bg);border:1px solid var(--theme-color);padding:8px 12px;border-radius:8px;font-weight:700;font-size:16px;font-family:"Times New Roman",serif;font-style:italic;box-shadow:inset 0 0 10px rgba(0,0,0,.5);transition:all .4s ease;text-align:right}
+.light-theme .math-alert {box-shadow:inset 0 0 10px rgba(0,0,0,.05)}
+.val-hl {font-size:18px;font-family:monospace;color:var(--c-direct);text-shadow:0 0 10px var(--c-direct);font-weight:900}
+.val-hl.recip {color:var(--c-recip);text-shadow:0 0 10px var(--c-recip)}
+.light-theme .val-hl,.light-theme .val-hl.recip {text-shadow:none}
+.legend-row {display:flex;flex-direction:column;gap:8px;margin-top:8px;padding-top:12px;border-top:1px dashed var(--legend-border);justify-content:flex-start}
+canvas {display:block;width:100%;height:100%;outline:0}
+.scene-label {position:absolute;font-family:"Times New Roman",serif;font-size:22px;font-weight:700;text-shadow:var(--label-shadow);transform:translate(-50%,-50%);pointer-events:none;z-index:5;transition:opacity .2s,color .4s,text-shadow .4s}
+.c-dir {color:var(--c-direct)}
+.c-rec {color:var(--c-recip)}
+.ctrl-section {width:100%;display:flex;flex-direction:column;gap:10px}
+.slider-stack {display:flex;flex-direction:column;gap:16px;width:100%;padding-top:4px}
+@media(max-width:768px){#app-layout {display:flex;flex-direction:column;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) calc(max(8px,env(safe-area-inset-bottom)) + 12px) max(8px,env(safe-area-inset-left));overflow:hidden}
+.math-alert-box {align-items:stretch;margin-top:2px}
+.math-alert {font-size:14px;padding:6px 10px;flex-wrap:wrap;justify-content:space-between}
+.val-hl {font-size:14px}
+.legend-row {flex-direction:row;flex-wrap:wrap;padding-top:8px;margin-top:6px;gap:6px 12px}
+.scene-label {font-size:16px}
+.slider-stack {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px;background:rgba(0,0,0,.2);padding:12px 10px;border-radius:8px;margin-top:0}
+.light-theme .slider-stack {background:rgba(0,0,0,.04)}
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+<div id="t-drag" class="hidden" aria-hidden="true"></div>
+
+
+
+
+<div id="loading">倒易空间引擎启动中...</div>
+
+
+
+<div id="app-layout">
+  <div id="header" class="glass-panel">
+    <h1 id="t-title">三维正空间与倒易空间</h1>
+  </div>
+
+  <div id="status-panel" class="glass-panel">
+    <div class="status-title" id="t-status">实时体积代数演算</div>
+    <div class="math-alert-box">
+      <div class="math-alert">
+        <span id="math-vol1" style="color:var(--c-direct)">\(V = \mathbf{a}_1 \cdot (\mathbf{a}_2 \times \mathbf{a}_3) =\)</span>&nbsp;
+        <span class="val-hl" id="val-vol">0.00</span>
+      </div>
+      <div class="math-alert">
+        <span id="math-vol2" style="color:var(--c-recip)">\(V^* = \frac{(2\pi)^3}{V} =\)</span>&nbsp;
+        <span class="val-hl recip" id="val-vol-recip">0.00</span>
+      </div>
+      <div class="math-alert">
+        <span id="math-sys-label" style="color:var(--c-highlight)">晶系判定</span>&nbsp;
+        <span class="val-hl" id="val-sys" style="color:var(--c-highlight);font-size:15px">三斜晶系</span>
+      </div>
+    </div>
+    <div class="legend-row">
+      <div class="legend-item"><div class="dot direct"></div><span id="t-leg-dir">正空间基底 (实线)</span></div>
+      <div class="legend-item"><div class="dot recip"></div><span id="t-leg-rec">倒空间基底 (虚线)</span></div>
+    </div>
+  </div>
+
+  <div id="graph-wrapper">
+    <div id="canvas-container" style="width:100%;height:100%"></div>
+    <div id="lbl-a1" class="scene-label c-dir">\(\mathbf{a}_1\)</div>
+    <div id="lbl-a2" class="scene-label c-dir">\(\mathbf{a}_2\)</div>
+    <div id="lbl-a3" class="scene-label c-dir">\(\mathbf{a}_3\)</div>
+    <div id="lbl-b1" class="scene-label c-rec">\(\mathbf{b}_1\)</div>
+    <div id="lbl-b2" class="scene-label c-rec">\(\mathbf{b}_2\)</div>
+    <div id="lbl-b3" class="scene-label c-rec">\(\mathbf{b}_3\)</div>
+  </div>
+
+  <div id="controls-bottom" class="glass-panel">
+    <div class="ctrl-section">
+      <div class="ctrl-label" id="l-param">基础空间参数：</div>
+      <div class="slider-stack">
+        <div class="slider-item">
+          <span class="math-label dir">\(|\mathbf{a}_1|\)</span>
+          <input type="range" id="sl-a" min="1.0" max="4.0" step="0.1" value="2.5" oninput="onSl('a')">
+          <span class="val-display" id="v-a">2.5</span>
+        </div>
+        <div class="slider-item">
+          <span class="math-label dir">\(|\mathbf{a}_2|\)</span>
+          <input type="range" id="sl-b" min="1.0" max="4.0" step="0.1" value="2.0" oninput="onSl('b')">
+          <span class="val-display" id="v-b">2.0</span>
+        </div>
+        <div class="slider-item">
+          <span class="math-label dir">\(|\mathbf{a}_3|\)</span>
+          <input type="range" id="sl-c" min="1.0" max="4.0" step="0.1" value="2.2" oninput="onSl('c')">
+          <span class="val-display" id="v-c">2.2</span>
+        </div>
+        <div class="slider-item">
+          <span class="math-label">\(\alpha\)</span>
+          <input type="range" id="sl-al" min="40" max="140" step="1" value="80" oninput="onSl('al')">
+          <span class="val-display" id="v-al">\(80^\circ\)</span>
+        </div>
+        <div class="slider-item">
+          <span class="math-label">\(\beta\)</span>
+          <input type="range" id="sl-be" min="40" max="140" step="1" value="100" oninput="onSl('be')">
+          <span class="val-display" id="v-be">\(100^\circ\)</span>
+        </div>
+        <div class="slider-item">
+          <span class="math-label">\(\gamma\)</span>
+          <input type="range" id="sl-ga" min="40" max="140" step="1" value="110" oninput="onSl('ga')">
+          <span class="val-display" id="v-ga">\(110^\circ\)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+<script type="module">
+import * as THREE from 'three';
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+import { validCellMetric, classifyCellMetric } from '../../assets/crystal-metric.mjs';
+/* —— i18n 字典（中/英） —— */
+var LANG_UI = {
+  zh: { t: "三维正空间与倒易空间",stat: "实时体积代数演算 (Volume Eval)",
+        drag: "← 全景观察 →", lParam: "基础空间参数：", legDir: "正空间基底 (实线)", legRec: "倒空间基底 (虚线)",
+        vol1: "\\(V = \\mathbf{a}_1 \\cdot (\\mathbf{a}_2 \\times \\mathbf{a}_3) =\\)",
+        vol2: "\\(V^* = \\frac{(2\\pi)^3}{V} =\\)",
+        sysLabel: "晶系判定",
+        sysNames: { invalid: "无效晶胞参数", tri: "三斜晶系", mono: "单斜晶系", ortho: "正交晶系", tetra: "四方晶系", hex: "六方晶系", rhomb: "三方晶系", cubic: "立方晶系" } },
+  en: { t: "3D Real & Reciprocal Space",stat: "Real-time Volume Algebra",
+        drag: "← Drag to Rotate →", lParam: "Basis Parameters:", legDir: "Direct Basis (Solid)", legRec: "Reciprocal Basis (Dashed)",
+        vol1: "\\(V = \\mathbf{a}_1 \\cdot (\\mathbf{a}_2 \\times \\mathbf{a}_3) =\\)",
+        vol2: "\\(V^* = \\frac{(2\\pi)^3}{V} =\\)",
+        sysLabel: "Crystal System",
+        sysNames: { invalid: "Invalid cell metric", tri: "Triclinic", mono: "Monoclinic", ortho: "Orthorhombic", tetra: "Tetragonal", hex: "Hexagonal", rhomb: "Rhombohedral", cubic: "Cubic" } }
+};
+
+/* —— 物理状态：6 个晶格参数（与滑块默认值一致） —— */
+var pState = { a: 2.5, b: 2.0, c: 2.2, al: 80, be: 100, ga: 110 };
+
+/* 三个晶胞角必须形成正定 Gram 矩阵，负行列式不能以假高度代替。
+   metricDeterminant / validCellMetric 由共享内核 ../../assets/crystal-metric.mjs 提供。 */
+
+/* —— 晶系判定（共享内核；轴置换与基矢反号不改变结果） —— */
+var SYSTEM_KEYS = { invalid:"invalid", triclinic:"tri", monoclinic:"mono", orthorhombic:"ortho", tetragonal:"tetra", hexagonal:"hex", trigonal:"rhomb", cubic:"cubic" };
+function classifySystem(s) {
+  return SYSTEM_KEYS[classifyCellMetric(s.a,s.b,s.c,s.al,s.be,s.ga,{lengthTolerance:0.06,angleTolerance:3.5})];
+}
+
+function refreshMathJax(els) {
+  if (window.MathJax && MathJax.typesetPromise) {
+    MathJax.typesetPromise(els || []).catch(function () {});
+  }
+}
+function setText(id, txt) { var el = document.getElementById(id); if (el) el.textContent = txt; }
+function setHTML(id, html) { var el = document.getElementById(id); if (el) el.innerHTML = html; }
+
+/* —— 语言切换：挂到 theme.js 的 MSE3D.onLangChange —— */
+MSE3D.onLangChange = function (lang) {
+  var t = LANG_UI[lang] || LANG_UI.zh;
+  setHTML("t-title", t.t);
+  setHTML("t-sub", t.sub);
+  setHTML("t-status", t.stat);
+  setHTML("t-drag", t.drag);
+  setHTML("l-param", t.lParam);
+  setHTML("t-leg-dir", t.legDir);
+  setHTML("t-leg-rec", t.legRec);
+  setHTML("math-vol1", t.vol1);
+  setHTML("math-vol2", t.vol2);
+  setHTML("math-sys-label", t.sysLabel);
+  setText("val-sys", t.sysNames[classifySystem(pState)]);
+  refreshMathJax();
+};
+
+/* —— 滑块回调：更新 pState + 显示值 —— */
+window.onSl = function (src) {
+  pState.a = parseFloat(document.getElementById("sl-a").value);
+  pState.b = parseFloat(document.getElementById("sl-b").value);
+  pState.c = parseFloat(document.getElementById("sl-c").value);
+  pState.al = parseFloat(document.getElementById("sl-al").value);
+  pState.be = parseFloat(document.getElementById("sl-be").value);
+  pState.ga = parseFloat(document.getElementById("sl-ga").value);
+  setText("v-a", pState.a.toFixed(1));
+  setText("v-b", pState.b.toFixed(1));
+  setText("v-c", pState.c.toFixed(1));
+  setHTML("v-al", "\\(" + Math.round(pState.al) + "^\\circ\\)");
+  setHTML("v-be", "\\(" + Math.round(pState.be) + "^\\circ\\)");
+  setHTML("v-ga", "\\(" + Math.round(pState.ga) + "^\\circ\\)");
+  refreshMathJax([document.getElementById("v-al"), document.getElementById("v-be"), document.getElementById("v-ga")]);
+  setText("val-sys", LANG_UI[MSE3D.lang].sysNames[classifySystem(pState)]);
+};
+
+/* —— 面板边框方向随屏宽切换 —— */
+window.updatePanelBorder = function () {
+  var panel = document.getElementById("status-panel");
+  if (!panel) return;
+  if (window.innerWidth <= 768) {
+    panel.style.borderLeftColor = "var(--theme-color)";
+    panel.style.borderTopColor = "var(--panel-border)";
+  } else {
+    panel.style.borderTopColor = "var(--theme-color)";
+    panel.style.borderLeftColor = "var(--panel-border)";
+  }
+};
+window.addEventListener("resize", window.updatePanelBorder);
+window.updatePanelBorder();
+
+;
+
+/* —— 主题配色（dark/light，颜色与 CSS 变量一致） —— */
+var COLOR_SCHEMES = {
+  dark:  { bg: 0x050508, ambientInt: 0.6, dirInt: 1.2, cDirect: 0xff0054, cRecip: 0x00f5d4, cellDirectOpacity: 0.15, cellRecipOpacity: 0.08 },
+  light: { bg: 0xf0f2f5, ambientInt: 1.0, dirInt: 1.0, cDirect: 0xbe185d, cRecip: 0x0d9488, cellDirectOpacity: 0.18, cellRecipOpacity: 0.10 }
+};
+window.COLOR_SCHEMES = COLOR_SCHEMES;
+var COLORS = COLOR_SCHEMES.dark;
+
+var CONFIG = {
+  /* Mobile keeps the desktop viewing direction and a slightly wider fov, so the
+     cell fills the narrow stage instead of shrinking to the middle third. */
+  view: { desktop: { pos: [6, 6, 9], target: [1, 1, 1], fov: 25 }, mobile: { pos: [6.6, 6.6, 10], target: [1, 1, 1], fov: 34 } },
+  anim: { easeSpeed: 0.1, autoRotateSpeed: 1.0 }
+};
+
+var container = document.getElementById("canvas-container");
+var isMobileInit = window.innerWidth <= 768;
+var curCfg = isMobileInit ? CONFIG.view.mobile : CONFIG.view.desktop;
+
+var scene = new THREE.Scene();
+var aspect = (container.clientWidth || 800) / (container.clientHeight || 600);
+var camera = new THREE.PerspectiveCamera(curCfg.fov, aspect, 0.1, 100);
+camera.position.set(curCfg.pos[0], curCfg.pos[1], curCfg.pos[2]);
+
+var renderer = new ScientificRenderer({ alpha: true, antialias: true });
+renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+
+renderer.setClearColor(COLORS.bg, 1);
+renderer.domElement.style.position = "absolute";
+renderer.domElement.style.top = "0";
+renderer.domElement.style.left = "0";
+renderer.domElement.style.width = "100%";
+renderer.domElement.style.height = "100%";
+renderer.domElement.style.zIndex = "0";
+renderer.domElement.style.borderRadius = "16px";
+container.appendChild(renderer.domElement);
+
+var controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.05;
+controls.autoRotate = false; window.__mse3dSpin = controls; controls.autoRotateSpeed = CONFIG.anim.autoRotateSpeed;
+controls.enableZoom = true; controls.enablePan = false;
+controls.target.set(curCfg.target[0], curCfg.target[1], curCfg.target[2]);
+
+var ambientLight = new THREE.AmbientLight(0xffffff, COLORS.ambientInt);
+scene.add(ambientLight);
+var dirLight = new THREE.DirectionalLight(0xffffff, COLORS.dirInt);
+dirLight.position.set(10, 20, 10); scene.add(dirLight);
+var fillLight = new THREE.DirectionalLight(0xffffff, 0.4);
+fillLight.position.set(-8, 5, -8); scene.add(fillLight);
+
+var latticeGroup = new THREE.Group(); scene.add(latticeGroup);
+var arrows = {};
+var cellMesh, cellWireframe, recipCellMesh, recipCellWireframe;
+
+function initHelpers() {
+  var createArrow = function (color) {
+    var arrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 0), 1, color, 0.3, 0.15);
+    latticeGroup.add(arrow); return arrow;
+  };
+  arrows.a1 = createArrow(COLORS.cDirect); arrows.a2 = createArrow(COLORS.cDirect); arrows.a3 = createArrow(COLORS.cDirect);
+  arrows.b1 = createArrow(COLORS.cRecip); arrows.b2 = createArrow(COLORS.cRecip); arrows.b3 = createArrow(COLORS.cRecip);
+  /* 倒空间箭头半透明 */
+  [arrows.b1, arrows.b2, arrows.b3].forEach(function (a) {
+    a.line.material.transparent = true; a.line.material.opacity = 0.8;
+    a.cone.material.transparent = true; a.cone.material.opacity = 0.8;
+  });
+  cellMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshPhysicalMaterial({
+    color: COLORS.cDirect, transparent: true, opacity: COLORS.cellDirectOpacity, roughness: 0.1, side: THREE.DoubleSide, depthWrite: false
+  }));
+  cellWireframe = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: COLORS.cDirect, linewidth: 2 }));
+  latticeGroup.add(cellMesh, cellWireframe);
+  recipCellMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshPhysicalMaterial({
+    color: COLORS.cRecip, transparent: true, opacity: COLORS.cellRecipOpacity, roughness: 0.1, side: THREE.DoubleSide, depthWrite: false
+  }));
+  recipCellWireframe = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({
+    color: COLORS.cRecip, dashSize: 0.2, gapSize: 0.1, transparent: true, opacity: 0.8
+  }));
+  latticeGroup.add(recipCellMesh, recipCellWireframe);
+}
+initHelpers();
+
+function updateParallelepipedGeometry(v1, v2, v3, mesh, wireframe, isDashed) {
+  var p0 = new THREE.Vector3(0, 0, 0);
+  var p12 = new THREE.Vector3().addVectors(v1, v2);
+  var p23 = new THREE.Vector3().addVectors(v2, v3);
+  var p31 = new THREE.Vector3().addVectors(v3, v1);
+  var p123 = new THREE.Vector3().addVectors(p12, v3);
+  var pts = [p0, v2, v1, v1, v2, p12, v3, p31, p23, p31, p123, p23, p0, v1, v3, v1, p31, v3, v2, p23, p12, p12, p23, p123, p0, v3, v2, v2, v3, p23, v1, p12, p31, p12, p123, p31];
+  var positions = new Float32Array(pts.length * 3);
+  pts.forEach(function (p, i) { positions[i * 3] = p.x; positions[i * 3 + 1] = p.y; positions[i * 3 + 2] = p.z; });
+  mesh.geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  mesh.geometry.computeVertexNormals();
+  var edgePts = [p0, v1, p0, v2, p0, v3, v1, p12, v2, p12, v1, p31, v3, p31, v2, p23, v3, p23, p12, p123, p23, p123, p31, p123];
+  var linePositions = new Float32Array(edgePts.length * 3);
+  edgePts.forEach(function (p, i) { linePositions[i * 3] = p.x; linePositions[i * 3 + 1] = p.y; linePositions[i * 3 + 2] = p.z; });
+  wireframe.geometry.setAttribute("position", new THREE.BufferAttribute(linePositions, 3));
+  if (isDashed) wireframe.computeLineDistances();
+}
+
+var va1 = new THREE.Vector3(), va2 = new THREE.Vector3(), va3 = new THREE.Vector3();
+var vb1 = new THREE.Vector3(), vb2 = new THREE.Vector3(), vb3 = new THREE.Vector3();
+var smoothState = Object.assign({}, pState);
+
+function updatePhysics() {
+  ["a", "b", "c", "al", "be", "ga"].forEach(function (k) {
+    if (Math.abs(pState[k] - smoothState[k]) > 0.005) smoothState[k] += (pState[k] - smoothState[k]) * CONFIG.anim.easeSpeed;
+  });
+  var a = smoothState.a, b = smoothState.b, c = smoothState.c, al = smoothState.al, be = smoothState.be, ga = smoothState.ga;
+  if (!validCellMetric(a,b,c,al,be,ga)) {
+    setText("val-vol", "—");
+    setText("val-vol-recip", "—");
+    setText("val-sys", LANG_UI[MSE3D.lang].sysNames.invalid);
+    [arrows.a1, arrows.a2, arrows.a3, arrows.b1, arrows.b2, arrows.b3].forEach(function(o){o.visible=false;});
+    cellMesh.visible=false; cellWireframe.visible=false;
+    recipCellMesh.visible=false; recipCellWireframe.visible=false;
+    return;
+  }
+  cellMesh.visible=true; cellWireframe.visible=true;
+  recipCellMesh.visible=true; recipCellWireframe.visible=true;
+  var rad = Math.PI / 180;
+  var alpha = al * rad, beta = be * rad, gamma = ga * rad;
+  va1.set(a, 0, 0);
+  va2.set(b * Math.cos(gamma), b * Math.sin(gamma), 0);
+  var cx = c * Math.cos(beta);
+  var cy = c * (Math.cos(alpha) - Math.cos(beta) * Math.cos(gamma)) / Math.sin(gamma);
+  var cz2 = c * c - cx * cx - cy * cy;
+  var cz = Math.sqrt(cz2);
+  va3.set(cx, cy, cz);
+  var cross23 = new THREE.Vector3().crossVectors(va2, va3);
+  var volume = va1.dot(cross23);
+  var drawScale = 0.5; // 仅作用于图形大小；显示的 V* 使用未经缩放的物理倒格矢
+  var recipVolume = 0;
+  if (Math.abs(volume) > 0.001) {
+    vb1.copy(cross23).multiplyScalar(2 * Math.PI / volume * drawScale);
+    var cross31 = new THREE.Vector3().crossVectors(va3, va1);
+    vb2.copy(cross31).multiplyScalar(2 * Math.PI / volume * drawScale);
+    var cross12 = new THREE.Vector3().crossVectors(va1, va2);
+    vb3.copy(cross12).multiplyScalar(2 * Math.PI / volume * drawScale);
+    recipVolume = Math.pow(2 * Math.PI, 3) / Math.abs(volume);
+  }
+  setText("val-vol", Math.abs(volume).toFixed(2));
+  setText("val-vol-recip", recipVolume.toFixed(2));
+  var updateArr = function (arrow, vec) {
+    var len = vec.length();
+    if (len > 0) { arrow.setDirection(vec.clone().normalize()); arrow.setLength(len, 0.3, 0.15); arrow.visible = true; }
+    else arrow.visible = false;
+  };
+  updateArr(arrows.a1, va1); updateArr(arrows.a2, va2); updateArr(arrows.a3, va3);
+  updateArr(arrows.b1, vb1); updateArr(arrows.b2, vb2); updateArr(arrows.b3, vb3);
+  updateParallelepipedGeometry(va1, va2, va3, cellMesh, cellWireframe, false);
+  updateParallelepipedGeometry(vb1, vb2, vb3, recipCellMesh, recipCellWireframe, true);
+}
+
+var labels = {
+  a1: { el: document.getElementById("lbl-a1"), getVec: function () { return va1; } },
+  a2: { el: document.getElementById("lbl-a2"), getVec: function () { return va2; } },
+  a3: { el: document.getElementById("lbl-a3"), getVec: function () { return va3; } },
+  b1: { el: document.getElementById("lbl-b1"), getVec: function () { return vb1; } },
+  b2: { el: document.getElementById("lbl-b2"), getVec: function () { return vb2; } },
+  b3: { el: document.getElementById("lbl-b3"), getVec: function () { return vb3; } }
+};
+
+function updateLabels() {
+  if(!validCellMetric(smoothState.a,smoothState.b,smoothState.c,
+    smoothState.al,smoothState.be,smoothState.ga)){
+    for(var name in labels) labels[name].el.style.opacity=0;
+    return;
+  }
+  var w = container.clientWidth, h = container.clientHeight;
+  for (var key in labels) {
+    var item = labels[key];
+    var vec = item.getVec().clone();
+    vec.multiplyScalar(1.15);
+    vec.project(camera);
+    if (vec.z > 1.0) { item.el.style.opacity = 0; continue; }
+    item.el.style.opacity = 1;
+    var hw = (item.el.offsetWidth || 40) / 2 + 4, hh = (item.el.offsetHeight || 20) / 2 + 4;
+    var px = (vec.x * 0.5 + 0.5) * w, py = (vec.y * -0.5 + 0.5) * h;
+    item.el.style.left = Math.min(w - hw, Math.max(hw, px)) + "px";
+    item.el.style.top = Math.min(h - hh, Math.max(hh, py)) + "px";
+  }
+}
+
+var lastIsMobile = isMobileInit;
+function handleResize() {
+  /* 容器布局未就绪时用父元素尺寸兜底，确保 renderer 至少有有效尺寸（避免 0×0 buffer 不渲染） */
+  var w = container.clientWidth || container.parentElement.clientWidth || window.innerWidth;
+  var h = container.clientHeight || container.parentElement.clientHeight || window.innerHeight;
+  if (w === 0 || h === 0) return;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  var isMobileNow = window.innerWidth <= 768;
+  curCfg = isMobileNow ? CONFIG.view.mobile : CONFIG.view.desktop;
+  camera.fov = curCfg.fov;
+  if (isMobileNow !== lastIsMobile) { controls.target.set(curCfg.target[0], curCfg.target[1], curCfg.target[2]); lastIsMobile = isMobileNow; }
+  camera.updateProjectionMatrix();
+}
+
+var resizePending = false;
+var resizeObserver = new ResizeObserver(function () {
+  /* rAF 防抖，避免 setSize → ResizeObserver 循环报错 */
+  if (resizePending) return;
+  resizePending = true;
+  requestAnimationFrame(function () { resizePending = false; handleResize(); });
+});
+
+/* —— 主题切换：刷新 3D 材质 / 灯光 / 背景 —— */
+MSE3D.onThemeChange = function (theme) {
+  COLORS = COLOR_SCHEMES[theme] || COLOR_SCHEMES.dark;
+  renderer.setClearColor(COLORS.bg, 1);
+  ambientLight.intensity = COLORS.ambientInt;
+  dirLight.intensity = COLORS.dirInt;
+  /* 正空间箭头 */
+  [arrows.a1, arrows.a2, arrows.a3].forEach(function (a) { a.line.material.color.setHex(COLORS.cDirect); a.cone.material.color.setHex(COLORS.cDirect); });
+  /* 倒空间箭头 */
+  [arrows.b1, arrows.b2, arrows.b3].forEach(function (a) { a.line.material.color.setHex(COLORS.cRecip); a.cone.material.color.setHex(COLORS.cRecip); });
+  /* 晶胞面 + 线框 */
+  cellMesh.material.color.setHex(COLORS.cDirect);
+  cellMesh.material.opacity = COLORS.cellDirectOpacity;
+  cellMesh.material.needsUpdate = true;
+  cellWireframe.material.color.setHex(COLORS.cDirect);
+  recipCellMesh.material.color.setHex(COLORS.cRecip);
+  recipCellMesh.material.opacity = COLORS.cellRecipOpacity;
+  recipCellMesh.material.needsUpdate = true;
+  recipCellWireframe.material.color.setHex(COLORS.cRecip);
+  recipCellWireframe.material.opacity = theme === "light" ? 0.9 : 0.8;
+  recipCellWireframe.material.needsUpdate = true;
+  /* computeLineDistances 需 geometry 已有 position 属性；主题首次回调时可能尚未计算物理，跳过避免报错 */
+  if (recipCellWireframe.geometry && recipCellWireframe.geometry.attributes && recipCellWireframe.geometry.attributes.position) {
+    recipCellWireframe.computeLineDistances();
+  }
+};
+
+function animate() {
+  updatePhysics();
+  var cameraChanged = controls.update();
+  renderer.render(scene, camera);
+  updateLabels();
+  return cameraChanged;
+}
+
+/* —— 启动 —— */
+try {
+  resizeObserver.observe(container);
+  setTimeout(function () {
+    handleResize();
+    updatePhysics(); /* 预先填充几何体，避免首帧渲染空网格 */
+    var loading = document.getElementById("loading");
+    if (loading) { loading.style.opacity = "0"; setTimeout(function () { loading.remove(); }, 600); }
+    window.__mlRenderLoop = window.MLRenderLoop.start(({controls:controls,step:animate}));
+  }, 100);
+} catch (initErr) {
+  var el = document.getElementById("loading");
+  if (el) el.innerHTML = '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto"><b>💥 启动失败:</b> ' + (initErr.message || initErr) + "</div>";
+  console.error("[3D_reciprocal] 启动失败:", initErr);
+}
+
+</script>
+</body>
+</html>

@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  
+  
+
+  <style>:root {
+      --color-cubic: #10b981;
+      --color-tetra: #3b82f6;
+      --color-ortho: #f59e0b;
+      --theme-color: var(--color-cubic);
+    }
+.light-theme {
+      --color-cubic: #059669;
+      --color-tetra: #2563eb;
+      --color-ortho: #d97706;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding: max(15px,env(safe-area-inset-top)) max(15px,env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(15px,env(safe-area-inset-left));
+      position: relative; z-index: 10;
+    }
+.status-hm { font-size: 13px; color: var(--text-sub); font-weight: 600; }
+.system-tabs { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; }
+.system-tabs button { flex: 1; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); padding: 10px 4px; font-size: 13px; color: var(--text-sub); border-radius: var(--radius-md); font-weight: 600; cursor: pointer; transition: all var(--duration-hover) var(--ease-smooth); white-space: nowrap; }
+.light-theme .system-tabs button { background: rgba(0,0,0,0.03); border-color: rgba(0,0,0,0.1); }
+.system-tabs button:active { transform: scale(0.95); }
+.system-tabs button.active { background: color-mix(in srgb, var(--theme-color) 12%, transparent); border-color: var(--theme-color); color: var(--text-main); box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+.light-theme .system-tabs button.active { background: color-mix(in srgb, var(--theme-color) 10%, transparent); }
+.control-divider { width: 100%; height: 1px; background: linear-gradient(90deg,transparent,rgba(255,255,255,0.1) 50%,transparent); margin: 0; }
+.controls-group { display: none; flex-direction: column; gap: 10px; width: 100%; }
+.controls-group.active { display: flex; }
+.control-row { display: flex; align-items: center; gap: 10px; width: 100%; justify-content: center; flex-wrap: wrap; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) calc(max(8px,env(safe-area-inset-bottom)) + 12px) max(8px,env(safe-area-inset-left)); overflow: hidden; }
+.status-hm { font-size: 12px; }
+.system-tabs { flex-wrap: nowrap; gap: 6px; }
+.system-tabs button { padding: 8px 4px; font-size: 12px; }
+.control-divider { display: none; }
+.control-row { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<div id="lang-toggle" class="hidden" aria-hidden="true"></div>
+<div id="theme-toggle" class="hidden" aria-hidden="true"></div>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">
+    <div id="t-load-main">载入晶体解析引擎中...</div>
+  </div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">晶系对称操作</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-sys-label">当前所属点群</div>
+      <div class="status-value" id="sys-title">立方晶系 (\(O_h\))</div>
+      <div class="status-desc" id="sys-desc">\( a = b = c, \alpha = \beta = \gamma = 90^\circ \)</div>
+      <div class="status-hm" id="sys-hm">国际符号 (H-M): \( m\bar{3}m \)</div>
+      <div class="legend-container">
+        <div class="legend-item"><div class="dot" style="background:#00f5d4;box-shadow:0 0 8px #00f5d4"></div> <span id="t-leg-axis">旋转对称轴</span></div>
+        <div class="legend-item"><div class="dot" style="background:#ff0054;box-shadow:0 0 8px #ff0054"></div> <span id="t-leg-plane">反映镜面</span></div>
+        <div class="legend-item"><div class="dot" style="background:#fca311;box-shadow:0 0 8px #fca311"></div> <span id="t-leg-center">反演中心</span></div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper"></div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="system-tabs">
+        <button id="tab-cubic" class="active" onclick='switchSystem("cubic")'>立方晶系</button>
+        <button id="tab-tetragonal" onclick='switchSystem("tetragonal")'>四方晶系</button>
+        <button id="tab-orthorhombic" onclick='switchSystem("orthorhombic")'>正交晶系</button>
+      </div>
+      <div class="control-divider"></div>
+      <div id="panel-cubic" class="controls-group active">
+        <div class="control-row">
+          <button onclick='showElement("cubic","axis4")' class="toggle-btn btn-axis active" id="btn-cubic-axis4"><span name="t-btn-ax4">4次轴</span><span class="sub">⟨100⟩ (<span name="t-num-3">3个</span>)</span></button>
+          <button onclick='showElement("cubic","axis3")' class="toggle-btn btn-axis" id="btn-cubic-axis3"><span name="t-btn-ax3">3次轴</span><span class="sub">⟨111⟩ (<span name="t-num-4">4个</span>)</span></button>
+          <button onclick='showElement("cubic","axis2")' class="toggle-btn btn-axis" id="btn-cubic-axis2"><span name="t-btn-ax2">2次轴</span><span class="sub">⟨110⟩ (<span name="t-num-6">6个</span>)</span></button>
+          <button onclick='showElement("cubic","center")' class="toggle-btn btn-center" id="btn-cubic-center"><span name="t-btn-cen">中心</span><span class="sub">i (0,0,0)</span></button>
+        </div>
+        <div class="control-row">
+          <button onclick='showElement("cubic","mirrorPrincipal")' class="toggle-btn btn-plane" id="btn-cubic-mirrorPrincipal"><span name="t-btn-mp">主镜面</span><span class="sub">{100} (<span name="t-num-3">3个</span>)</span></button>
+          <button onclick='showElement("cubic","mirrorDiagonal")' class="toggle-btn btn-plane" id="btn-cubic-mirrorDiagonal"><span name="t-btn-md">对角面</span><span class="sub">{110} (<span name="t-num-6">6个</span>)</span></button>
+          <button onclick='showElement("cubic","all")' class="toggle-btn btn-all" id="btn-cubic-all"><span name="t-btn-all">全显</span><span class="sub" name="t-sub-oh">\(O_h\) 群</span></button>
+        </div>
+      </div>
+      <div id="panel-tetragonal" class="controls-group">
+        <div class="control-row">
+          <button onclick='showElement("tetragonal","axis4")' class="toggle-btn btn-axis" id="btn-tetragonal-axis4"><span name="t-btn-ax4">4次轴</span><span class="sub">[001] (<span name="t-num-1">1个</span>)</span></button>
+          <button onclick='showElement("tetragonal","axis2")' class="toggle-btn btn-axis" id="btn-tetragonal-axis2"><span name="t-btn-ax2">2次轴</span><span class="sub">⟨100⟩等 (<span name="t-num-4">4个</span>)</span></button>
+          <button onclick='showElement("tetragonal","center")' class="toggle-btn btn-center" id="btn-tetragonal-center"><span name="t-btn-cen">中心</span><span class="sub">i (0,0,0)</span></button>
+        </div>
+        <div class="control-row">
+          <button onclick='showElement("tetragonal","mirrorPrincipal")' class="toggle-btn btn-plane" id="btn-tetragonal-mirrorPrincipal"><span name="t-btn-mp">主镜面</span><span class="sub">{001}等 (<span name="t-num-3">3个</span>)</span></button>
+          <button onclick='showElement("tetragonal","mirrorDiagonal")' class="toggle-btn btn-plane" id="btn-tetragonal-mirrorDiagonal"><span name="t-btn-md">对角面</span><span class="sub">{110} (<span name="t-num-2">2个</span>)</span></button>
+          <button onclick='showElement("tetragonal","all")' class="toggle-btn btn-all" id="btn-tetragonal-all"><span name="t-btn-all">全显</span><span class="sub" name="t-sub-d4h">\(D_{4h}\) 群</span></button>
+        </div>
+      </div>
+      <div id="panel-orthorhombic" class="controls-group">
+        <div class="control-row">
+          <button onclick='showElement("orthorhombic","axis2")' class="toggle-btn btn-axis" id="btn-orthorhombic-axis2"><span name="t-btn-ax2">2次轴</span><span class="sub">沿a,b,c (<span name="t-num-3">3个</span>)</span></button>
+          <button onclick='showElement("orthorhombic","center")' class="toggle-btn btn-center" id="btn-orthorhombic-center"><span name="t-btn-cen">中心</span><span class="sub">i (0,0,0)</span></button>
+        </div>
+        <div class="control-row">
+          <button onclick='showElement("orthorhombic","mirrorPrincipal")' class="toggle-btn btn-plane" id="btn-orthorhombic-mirrorPrincipal"><span name="t-btn-mp">主镜面</span><span class="sub">\(\perp a\),b,c (<span name="t-num-3">3个</span>)</span></button>
+          <button onclick='showElement("orthorhombic","all")' class="toggle-btn btn-all" id="btn-orthorhombic-all"><span name="t-btn-all">全显</span><span class="sub" name="t-sub-d2h">\(D_{2h}\) 群</span></button>
+        </div>
+      </div>
+      <div class="control-divider"></div>
+      <button class="toggle-btn btn-view" id="btn-ortho" onclick="MSE3D.toggleView()">
+        <span id="t-view">视图</span><span class="sub" id="ortho-label">开启正交</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    function safeSetHTML(id, html) { var el = document.getElementById(id); if (el) el.innerHTML = html; }
+
+    var LANG_DICT = {
+      zh: { loadMain: "载入晶体解析引擎中...", title: "晶系对称操作",sysLabel: "当前所属点群", tabCub: "立方晶系", tabTet: "四方晶系", tabOrt: "正交晶系", legAxis: "旋转对称轴", legPlane: "反映镜面", legCenter: "反演中心", btnAx4: "4次轴", btnAx3: "3次轴", btnAx2: "2次轴", btnCen: "反演中心", btnMp: "主镜面", btnMd: "对角面", btnAll: "系统全显", num1: "1个", num2: "2个", num3: "3个", num4: "4个", num6: "6个", subOh: "\\(O_h\\) (\\(m\\bar{3}m\\))", subD4h: "\\(D_{4h}\\) (\\(4/mmm\\))", subD2h: "\\(D_{2h}\\) (\\(mmm\\))", hmLabel: "国际符号 (H-M): ", btnView: "视图", viewOrtho: "开启正交", viewOrthoOff: "关闭正交" },
+      en: { loadMain: "Loading Crystal Engine...", title: "Crystal Symmetry Ops",sysLabel: "Current Point Group", tabCub: "Cubic", tabTet: "Tetragonal", tabOrt: "Orthorhombic", legAxis: "Rotation Axis", legPlane: "Mirror Plane", legCenter: "Inversion Center", btnAx4: "4-Fold", btnAx3: "3-Fold", btnAx2: "2-Fold", btnCen: "Inv. Center", btnMp: "Principal", btnMd: "Diagonal", btnAll: "Show All", num1: "1 Pc", num2: "2 Pcs", num3: "3 Pcs", num4: "4 Pcs", num6: "6 Pcs", subOh: "\\(O_h\\) (\\(m\\bar{3}m\\))", subD4h: "\\(D_{4h}\\) (\\(4/mmm\\))", subD2h: "\\(D_{2h}\\) (\\(mmm\\))", hmLabel: "Int. Symbol (H-M): ", btnView: "View", viewOrtho: "Ortho. View", viewOrthoOff: "Persp. View" }
+    };
+
+    var SYS_INFO = {
+      cubic: { zh: { title: "立方晶系 (\\(O_h\\))" }, en: { title: "Cubic Sys (\\(O_h\\))" }, desc: "\\( a = b = c, \\alpha = \\beta = \\gamma = 90^\\circ \\)", hm: "\\( m\\bar{3}m \\)", theme: "var(--color-cubic)" },
+      tetragonal: { zh: { title: "四方晶系 (\\(D_{4h}\\))" }, en: { title: "Tetragonal Sys (\\(D_{4h}\\))" }, desc: "\\( a = b \\neq c, \\alpha = \\beta = \\gamma = 90^\\circ \\)", hm: "\\( 4/mmm \\)", theme: "var(--color-tetra)" },
+      orthorhombic: { zh: { title: "正交晶系 (\\(D_{2h}\\))" }, en: { title: "Orthorhombic Sys (\\(D_{2h}\\))" }, desc: "\\( a \\neq b \\neq c, \\alpha = \\beta = \\gamma = 90^\\circ \\)", hm: "\\( mmm \\)", theme: "var(--color-ortho)" }
+    };
+
+    window.currentSystem = "cubic";
+    window.currentElement = "axis4";
+
+    function updateTranslations() {
+      var e = LANG_DICT[MSE3D.lang];
+      safeSetHTML("t-load-main", e.loadMain);
+      safeSetHTML("t-title", e.title);
+      safeSetHTML("t-sub", e.sub);
+      safeSetHTML("t-sys-label", e.sysLabel);
+      safeSetHTML("tab-cubic", e.tabCub);
+      safeSetHTML("tab-tetragonal", e.tabTet);
+      safeSetHTML("tab-orthorhombic", e.tabOrt);
+      safeSetHTML("t-leg-axis", e.legAxis);
+      safeSetHTML("t-leg-plane", e.legPlane);
+      safeSetHTML("t-leg-center", e.legCenter);
+      var mappings = { "t-btn-ax4": e.btnAx4, "t-btn-ax3": e.btnAx3, "t-btn-ax2": e.btnAx2, "t-btn-cen": e.btnCen, "t-btn-mp": e.btnMp, "t-btn-md": e.btnMd, "t-btn-all": e.btnAll, "t-num-1": e.num1, "t-num-2": e.num2, "t-num-3": e.num3, "t-num-4": e.num4, "t-num-6": e.num6, "t-sub-oh": e.subOh, "t-sub-d4h": e.subD4h, "t-sub-d2h": e.subD2h };
+      for (var key in mappings) {
+        document.querySelectorAll('span[name="' + key + '"]').forEach(function (el) { el.innerHTML = mappings[key]; });
+      }
+      // 视角按钮文案：主文案「视图/View」固定，副文案随当前正交态切换
+      var orthoBtn = document.getElementById("btn-ortho");
+      if (orthoBtn) {
+        safeSetHTML("t-view", e.btnView);
+        var lbl = document.getElementById("ortho-label");
+        if (lbl) lbl.innerHTML = orthoBtn.classList.contains("active") ? e.viewOrthoOff : e.viewOrtho;
+      }
+      updateSystemInfoUI();
+    }
+
+    function updateSystemInfoUI() {
+      var sys = SYS_INFO[window.currentSystem];
+      var dict = LANG_DICT[MSE3D.lang];
+      safeSetHTML("sys-title", sys[MSE3D.lang].title);
+      safeSetHTML("sys-desc", sys.desc);
+      safeSetHTML("sys-hm", dict.hmLabel + sys.hm);
+      document.documentElement.style.setProperty("--theme-color", sys.theme);
+      window.updatePanelBorder();
+      if (window.MathJax && typeof MathJax.typesetPromise === "function") {
+        var els = [document.getElementById("sys-title"), document.getElementById("sys-desc"), document.getElementById("sys-hm")].concat(Array.from(document.querySelectorAll('span[name="t-sub-oh"], span[name="t-sub-d4h"], span[name="t-sub-d2h"]'))).filter(function (e) { return e !== null; });
+        MathJax.typesetPromise(els).catch(function () {});
+      }
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      var t = document.documentElement.style.getPropertyValue("--theme-color") || "var(--color-cubic)";
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = t; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = t; panel.style.borderLeftColor = "var(--panel-border)"; }
+      var langBtn = document.getElementById("lang-toggle");
+      if (langBtn) { langBtn.style.borderColor = t; langBtn.style.color = t; }
+      var themeBtn = document.getElementById("theme-toggle");
+      if (themeBtn) { themeBtn.style.borderColor = t; themeBtn.style.color = themeBtn; }
+    };
+
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function (theme) {
+      window.updatePanelBorder();
+      if (window.updateThreeTheme) window.updateThreeTheme(theme === "light");
+    };
+    window.addEventListener("resize", window.updatePanelBorder);
+
+    window.switchSystem = function (sys) {
+      MSE3D.vibrate(15);
+      window.currentSystem = sys;
+      document.querySelectorAll(".system-tabs button").forEach(function (b) { b.classList.remove("active"); });
+      document.getElementById("tab-" + sys).classList.add("active");
+      document.querySelectorAll(".controls-group").forEach(function (g) { g.classList.remove("active"); });
+      document.getElementById("panel-" + sys).classList.add("active");
+      updateSystemInfoUI();
+      var el = (sys === "cubic" || sys === "tetragonal") ? "axis4" : "axis2";
+      window.showElement(sys, el);
+      if (typeof window.render3DSystem === "function") window.render3DSystem(sys);
+    };
+
+    window.showElement = function (sys, el) {
+      MSE3D.vibrate(10);
+      window.currentElement = el;
+      var panel = document.getElementById("panel-" + sys);
+      if (panel) {
+        panel.querySelectorAll(".toggle-btn").forEach(function (b) { b.classList.remove("active"); });
+        var btn = document.getElementById("btn-" + sys + "-" + el);
+        if (btn) btn.classList.add("active");
+      }
+      if (typeof window.render3DElement === "function") window.render3DElement(sys, el);
+    };
+  </script>
+
+  <script type="importmap">
+  { "imports": { "three": "../../deps/three/three.module.min.js", "three/addons/": "../../deps/three/addons/" } }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<link rel="modulepreload" href="../../deps/three/addons/environments/RoomEnvironment.js">
+
+
+  <script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    var DARK_COLORS = { wire: 0x64748b, glass: 0xf0c75e, axisRod: 0x475569, axisNeon: 0x00f5d4, mirror: 0xff0054, center: 0xfca311, atom: 0x94a3b8 };
+    var LIGHT_COLORS = { wire: 0x475569, glass: 0xe2c46d, axisRod: 0x64748b, axisNeon: 0x0d9488, mirror: 0xbe185d, center: 0xb45309, atom: 0x475569 };
+    var currentColors = DARK_COLORS;
+
+    var scene, camera, orthoCamera, renderer, controls;
+    var wrapper = document.getElementById("graph-wrapper");
+    var width = wrapper.clientWidth, height = wrapper.clientHeight, aspect = width / height;
+    var isOrthoView = false;            // 当前是否正交视角
+    var frustumSize = 9;                 // 正交相机视野基准（按屏幕大小动态调整）
+
+    var SYSTEM_DIMS = { cubic: [2, 2, 2], tetragonal: [1.8, 2.8, 1.8], orthorhombic: [2.5, 2.8, 1.5] };
+    var dim = SYSTEM_DIMS.cubic;
+    var baseGroup = new THREE.Group();
+    var activeElements = new THREE.Group();
+    var targetScale = 1, baseTargetScale = 1;
+
+    var edgeMaterial = new THREE.LineBasicMaterial({ color: currentColors.wire, linewidth: 2, transparent: true, opacity: 0.5 });
+    var cubeGlassMaterial = new THREE.MeshPhysicalMaterial({ color: currentColors.glass, transparent: true, opacity: 0.3, roughness: 0.2, clearcoat: 1, depthWrite: false });
+    var mirrorMaterial = new THREE.MeshBasicMaterial({ color: currentColors.mirror, transparent: true, opacity: 0.15, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    var rodMaterial = new THREE.MeshStandardMaterial({ color: currentColors.axisRod, metalness: 0.8, roughness: 0.2 });
+    var symbolMaterial = new THREE.MeshBasicMaterial({ color: currentColors.axisNeon });
+    var centerMaterial = new THREE.MeshStandardMaterial({ color: currentColors.center, emissive: currentColors.center, emissiveIntensity: 0.5, roughness: 0.1, metalness: 0.8 });
+    var atomMaterial = new THREE.MeshPhysicalMaterial({ color: currentColors.atom, roughness: 0.3, metalness: 0.6 });
+
+    function init() {
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(40, aspect, 0.1, 100);
+      orthoCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+      renderer = new ScientificRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+      renderer.setSize(width, height);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      wrapper.appendChild(renderer.domElement);
+      var pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      var dirL = new THREE.DirectionalLight(0xffffff, 2);
+      dirL.position.set(5, 10, 7);
+      scene.add(dirL);
+      var backL = new THREE.DirectionalLight(currentColors.axisNeon, 0.5);
+      backL.position.set(-5, -5, -5);
+      scene.add(backL);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+      scene.add(baseGroup);
+      scene.add(activeElements);
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+      controls.autoRotate = false;
+      window.__mse3dSpin = controls;
+      controls.autoRotateSpeed = 0.8;
+      new ResizeObserver(function () {
+        if (!wrapper || !wrapper.clientWidth) return;
+        width = wrapper.clientWidth; height = wrapper.clientHeight;
+        if (width === 0 || height === 0) return;
+        aspect = width / height;
+        renderer.setSize(width, height);
+        adjustCameraForScreen();
+        window.updatePanelBorder();
+      }).observe(wrapper);
+      window.render3DSystem(window.currentSystem);
+      window.render3DElement(window.currentSystem, window.currentElement);
+      setTimeout(function () {
+        var loading = document.getElementById("loading");
+        if (loading && !loading.innerHTML.includes("Error")) { loading.style.opacity = "0"; setTimeout(function () { loading.remove(); }, 600); }
+      }, 500);
+    }
+
+    function adjustCameraForScreen() {
+      // —— 透视相机：宽高比 + 位置 ——
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      if (window.innerWidth <= 768) { camera.position.set(5.5, 5, 6.5); frustumSize = 7.5; }
+      else { camera.position.set(5, 4, 6); frustumSize = 9; }
+      controls.target.set(0, 0, 0);
+      // —— 正交相机：宽高比 / 位置 / 朝向与透视同步，zoom 按透视 fov+距离反算 ——
+      // 使切换瞬间画面连续：正交视野半高 = dist * tan(fov/2)，故 zoom = frustumSize / 半高
+      orthoCamera.left = -frustumSize * aspect;
+      orthoCamera.right = frustumSize * aspect;
+      orthoCamera.top = frustumSize;
+      orthoCamera.bottom = -frustumSize;
+      orthoCamera.position.copy(camera.position);
+      orthoCamera.quaternion.copy(camera.quaternion); orthoCamera.up.copy(camera.up);
+      var dist = camera.position.distanceTo(controls.target);
+      orthoCamera.zoom = frustumSize / (dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+      orthoCamera.updateProjectionMatrix();
+      controls.update();
+    }
+
+    function createMirrorPlane(w, h, rotations) {
+      var mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mirrorMaterial);
+      var edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), new THREE.LineBasicMaterial({ color: currentColors.mirror, transparent: true, opacity: 0.6 }));
+      mesh.add(edges);
+      rotations.forEach(function (r) { if (r[0] === "x") mesh.rotateX(r[1]); if (r[0] === "y") mesh.rotateY(r[1]); if (r[0] === "z") mesh.rotateZ(r[1]); });
+      return mesh;
+    }
+
+    function createAxisLine(dir, fold) {
+      var group = new THREE.Group();
+      var len = 1.35 * (Math.hypot(dim[0], dim[1], dim[2]) / 2);
+      var totalLen = 2 * len;
+      var n = new THREE.Vector3(dir[0], dir[1], dir[2]).normalize();
+      var cylGeo = new THREE.CylinderGeometry(0.015, 0.015, totalLen, 8);
+      cylGeo.translate(0, totalLen / 2, 0);
+      var rod1 = new THREE.Mesh(cylGeo, rodMaterial);
+      var quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+      rod1.setRotationFromQuaternion(quat);
+      var rod2 = rod1.clone();
+      rod2.rotateX(Math.PI);
+      group.add(rod1, rod2);
+
+      var symGeo;
+      if (fold === "4") symGeo = new THREE.BoxGeometry(0.18, 0.03, 0.18);
+      else if (fold === "3") symGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.03, 3);
+      else symGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.03, 16); symGeo.scale(1, 1, 0.5);
+
+      var sym1 = new THREE.Mesh(symGeo, symbolMaterial);
+      sym1.position.copy(n).multiplyScalar(len);
+      sym1.quaternion.copy(quat);
+      var sym2 = new THREE.Mesh(symGeo, symbolMaterial);
+      sym2.position.copy(n).multiplyScalar(-len);
+      sym2.quaternion.copy(quat);
+      group.add(sym1, sym2);
+      return group;
+    }
+
+    function animate() {
+      if (activeElements.scale.x < targetScale) {
+        var s = THREE.MathUtils.lerp(activeElements.scale.x, targetScale, 0.15);
+        activeElements.scale.set(s, s, s);
+      }
+      if (baseGroup.scale.x < baseTargetScale) {
+        var bs = THREE.MathUtils.lerp(baseGroup.scale.x, baseTargetScale, 0.15);
+        baseGroup.scale.set(bs, bs, bs);
+      }
+      var cameraChanged = controls ? controls.update() : false;
+      var renderCam = isOrthoView ? orthoCamera : camera;
+      if (renderer && scene && renderCam) renderer.render(scene, renderCam);
+      return cameraChanged || activeElements.scale.x < targetScale - 1e-3 || baseGroup.scale.x < baseTargetScale - 1e-3;
+    }
+
+    window.updateThreeTheme = function (isLight) {
+      currentColors = isLight ? LIGHT_COLORS : DARK_COLORS;
+      edgeMaterial.color.setHex(currentColors.wire);
+      cubeGlassMaterial.color.setHex(currentColors.glass);
+      mirrorMaterial.color.setHex(currentColors.mirror);
+      rodMaterial.color.setHex(currentColors.axisRod);
+      symbolMaterial.color.setHex(currentColors.axisNeon);
+      centerMaterial.color.setHex(currentColors.center);
+      centerMaterial.emissive.setHex(currentColors.center);
+      atomMaterial.color.setHex(currentColors.atom);
+    };
+
+    // —— 视角切换：透视 ↔ 正交 ——
+    // 切换瞬间把活动相机的位置/朝向同步到目标相机，避免画面跳变；
+    // 并把 OrbitControls 绑定到目标相机，使其可继续拖拽/缩放。
+    window.MSE3D = window.MSE3D || {};
+    MSE3D.toggleView = function () {
+      if (!camera || !orthoCamera || !controls) return;
+      MSE3D.vibrate(15);
+      isOrthoView = !isOrthoView;
+      var fromCam = isOrthoView ? camera : orthoCamera;       // 切换前所用相机
+      var toCam = isOrthoView ? orthoCamera : camera;         // 切换后所用相机
+      toCam.position.copy(fromCam.position);
+      toCam.quaternion.copy(fromCam.quaternion); toCam.up.copy(fromCam.up);
+      // 正交相机需按当前透视距离/视野重算 zoom，保证视野连续
+      if (isOrthoView) {
+        var dist = orthoCamera.position.distanceTo(controls.target);
+        orthoCamera.zoom = frustumSize / (dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+        orthoCamera.updateProjectionMatrix();
+      }
+      controls.object = toCam;
+      controls.update();
+      // 按钮态：激活高亮 + 副文案切换「开启正交 ↔ 关闭正交」
+      var btn = document.getElementById("btn-ortho");
+      var lbl = document.getElementById("ortho-label");
+      if (btn) btn.classList.toggle("active", isOrthoView);
+      if (lbl) lbl.innerHTML = isOrthoView ? LANG_DICT[MSE3D.lang].viewOrthoOff : LANG_DICT[MSE3D.lang].viewOrtho;
+    };
+
+    window.render3DSystem = function (sys) {
+      dim = SYSTEM_DIMS[sys] || SYSTEM_DIMS.cubic;
+      baseGroup.clear();
+      var boxGeo = new THREE.BoxGeometry(dim[0], dim[1], dim[2]);
+      baseGroup.add(new THREE.Mesh(boxGeo, cubeGlassMaterial));
+      baseGroup.add(new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), edgeMaterial));
+      var atomGeo = new THREE.SphereGeometry(0.12, 32, 32);
+      var hx = dim[0] / 2, hy = dim[1] / 2, hz = dim[2] / 2;
+      [[hx,hy,hz],[hx,hy,-hz],[hx,-hy,hz],[hx,-hy,-hz],[-hx,hy,hz],[-hx,hy,-hz],[-hx,-hy,hz],[-hx,-hy,-hz]].forEach(function (p) {
+        var atom = new THREE.Mesh(atomGeo, atomMaterial);
+        atom.position.set(p[0], p[1], p[2]);
+        baseGroup.add(atom);
+      });
+      baseGroup.scale.set(0.1, 0.1, 0.1);
+      baseTargetScale = 1;
+    };
+
+    window.render3DElement = function (sys, el) {
+      activeElements.clear();
+      activeElements.scale.set(0.01, 0.01, 0.01);
+      targetScale = 1;
+      var t = 1.15;
+
+      if (sys === "cubic") {
+        if (el === "axis4" || el === "all") activeElements.add(createAxisLine([1,0,0],"4"), createAxisLine([0,1,0],"4"), createAxisLine([0,0,1],"4"));
+        if (el === "axis3" || el === "all") activeElements.add(createAxisLine([1,1,1],"3"), createAxisLine([1,1,-1],"3"), createAxisLine([1,-1,1],"3"), createAxisLine([-1,1,1],"3"));
+        if (el === "axis2" || el === "all") [[1,1,0],[1,-1,0],[1,0,1],[1,0,-1],[0,1,1],[0,1,-1]].forEach(function(d) { activeElements.add(createAxisLine(d,"2")); });
+        if (el === "center" || el === "all") activeElements.add(new THREE.Mesh(new THREE.SphereGeometry(0.18,32,32), centerMaterial));
+        if (el === "mirrorPrincipal" || el === "all") { activeElements.add(createMirrorPlane(dim[0]*t,dim[1]*t,[])); activeElements.add(createMirrorPlane(dim[0]*t,dim[2]*t,[["x",Math.PI/2]])); activeElements.add(createMirrorPlane(dim[2]*t,dim[1]*t,[["y",Math.PI/2]])); }
+        if (el === "mirrorDiagonal" || el === "all") {
+          var d01 = Math.hypot(dim[0],dim[1])*t, d02 = Math.hypot(dim[0],dim[2])*t, d12 = Math.hypot(dim[1],dim[2])*t;
+          activeElements.add(createMirrorPlane(dim[0]*t,d01,[["x",Math.PI/4]]), createMirrorPlane(dim[0]*t,d01,[["x",-Math.PI/4]]));
+          activeElements.add(createMirrorPlane(d02,dim[1]*t,[["y",Math.PI/4]]), createMirrorPlane(d02,dim[1]*t,[["y",-Math.PI/4]]));
+          activeElements.add(createMirrorPlane(d12,dim[2]*t,[["x",Math.PI/2],["y",Math.PI/4]]), createMirrorPlane(d12,dim[2]*t,[["x",Math.PI/2],["y",-Math.PI/4]]));
+        }
+      } else if (sys === "tetragonal") {
+        if (el === "axis4" || el === "all") activeElements.add(createAxisLine([0,1,0],"4"));
+        if (el === "axis2" || el === "all") [[1,0,0],[0,0,1],[1,0,1],[1,0,-1]].forEach(function(d) { activeElements.add(createAxisLine(d,"2")); });
+        if (el === "center" || el === "all") activeElements.add(new THREE.Mesh(new THREE.SphereGeometry(0.18,32,32), centerMaterial));
+        if (el === "mirrorPrincipal" || el === "all") { activeElements.add(createMirrorPlane(dim[0]*t,dim[2]*t,[["x",Math.PI/2]])); activeElements.add(createMirrorPlane(dim[0]*t,dim[1]*t,[])); activeElements.add(createMirrorPlane(dim[2]*t,dim[1]*t,[["y",Math.PI/2]])); }
+        if (el === "mirrorDiagonal" || el === "all") { var d = Math.hypot(dim[0],dim[2])*t; activeElements.add(createMirrorPlane(d,dim[1]*t,[["y",Math.PI/4]]), createMirrorPlane(d,dim[1]*t,[["y",-Math.PI/4]])); }
+      } else if (sys === "orthorhombic") {
+        if (el === "axis2" || el === "all") [[1,0,0],[0,1,0],[0,0,1]].forEach(function(d) { activeElements.add(createAxisLine(d,"2")); });
+        if (el === "center" || el === "all") activeElements.add(new THREE.Mesh(new THREE.SphereGeometry(0.18,32,32), centerMaterial));
+        if (el === "mirrorPrincipal" || el === "all") { activeElements.add(createMirrorPlane(dim[0]*t,dim[1]*t,[])); activeElements.add(createMirrorPlane(dim[0]*t,dim[2]*t,[["x",Math.PI/2]])); activeElements.add(createMirrorPlane(dim[2]*t,dim[1]*t,[["y",Math.PI/2]])); }
+      }
+    };
+
+    try {
+      init();
+      window.__mlRenderLoop = window.MLRenderLoop.start(({controls:controls,step:animate,active:function(){return activeElements.scale.x < targetScale - 1e-3 || baseGroup.scale.x < baseTargetScale - 1e-3;}}));
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML = '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;"><b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br><b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' + (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[symmetry_operations] 启动失败:", initErr);
+    }
+  </script>
+
+</body>
+</html>

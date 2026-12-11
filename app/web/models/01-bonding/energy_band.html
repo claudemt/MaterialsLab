@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>MaterialsLab</title>
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml"><script src="../../assets/theme.js"></script>
+<link rel="stylesheet" href="../../assets/theme.css"><link rel="stylesheet" href="../../assets/math-ui.css"><link rel="stylesheet" href="../../assets/model-surface.css"><link rel="stylesheet" href="../../assets/linked-experiment.css">
+<script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']]},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+<script defer src="../../deps/mathjax/tex-svg.js"></script><script defer src="../../assets/math-ui.js"></script>
+<style>#app-layout{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto minmax(0,1fr);gap:12px;padding:12px;box-sizing:border-box}#header{grid-column:1/-1}#graph-wrapper{grid-column:1;grid-row:2}#controls-bottom{grid-column:2;grid-row:2;display:grid;align-content:start;gap:18px;padding:14px}#controls-bottom label{display:grid;gap:8px}.band-experiment > #status-panel,.band-experiment > #formula-panel{display:none}.band-experiment .ml-linked-stage{grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr)}.band-experiment .ml-linked-aux{grid-template-rows:minmax(0,1fr) minmax(0,1fr)}@media(max-width:760px){.band-experiment .ml-linked-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.15fr) minmax(230px,1fr)}}
+</style></head><body>
+<div id="app-layout" class="band-experiment">
+<header id="header"><h1 id="t-title">能带与占据</h1></header>
+<div id="graph-wrapper" class="ml-linked-stage">
+ <section class="ml-linked-main ml-linked-pane"><canvas id="band-canvas" tabindex="0" aria-label="能带色深表示占据数，拖动选择能态"></canvas><div class="ml-linked-heading"><strong>E(κ)</strong><span class="ml-linked-legend"><span><i style="--phase-color:#80d6dc"></i>CB</span><span><i style="--phase-color:#bda5e2"></i>VB</span></span></div><div class="ml-linked-readout"><span id="band-current">E = 0.500 eV</span><strong id="band-probe"></strong></div></section>
+ <div class="ml-linked-aux">
+  <div class="ml-linked-aux-tabs" role="tablist" aria-label="占据与热激发"><button role="tab" aria-selected="true" data-pane="occupation">占据</button><button role="tab" aria-selected="false" data-pane="thermal">带边</button></div>
+  <section class="ml-linked-pane" data-pane="occupation" data-active="true"><canvas id="fermi-canvas" tabindex="0" aria-label="费米分布，拖动选定能量"></canvas><div class="ml-linked-heading"><strong>f(E)</strong><span title="虚线为零温分布" class="ml-linked-legend">T = 0 ···</span></div><div class="ml-linked-readout"><span id="fermi-width" data-no-math="1"></span></div></section>
+  <section class="ml-linked-pane" data-pane="thermal" data-active="false"><canvas id="thermal-canvas" tabindex="0" aria-label="带边占据随温度变化，拖动改变温度"></canvas><div class="ml-linked-heading"><strong>f_c · h_v</strong><span class="ml-linked-legend" title="f_c=f(E_c)，h_v=1−f(E_v)；均为单态占据概率，不是载流子浓度">带边</span></div><div class="ml-linked-readout"><span id="thermal-fc"></span><span id="thermal-hv"></span></div></section>
+ </div>
+</div>
+<div id="controls-bottom">
+ <label>E_g <output id="gap-val">1.00 eV</output><input id="gap-slider" aria-label="带隙，电子伏" type="range" min="-1" max="4" step="0.01" value="1"></label>
+ <label>E_F <output id="ef-val">0.00 eV</output><input id="ef-slider" aria-label="费米能，电子伏" type="range" min="-3" max="3" step="0.01" value="0"></label>
+ <label>T <output id="temp-val">300 K</output><input id="temp-slider" aria-label="温度，开尔文" type="range" min="0" max="1500" step="10" value="300"></label>
+</div>
+<div id="status-panel"><div id="phase-text"></div></div>
+<div id="formula-panel"><p>对称双抛物线模型：\(E_c(\kappa)=E_g/2+A\kappa^2\)，\(E_v(\kappa)=-E_g/2-A\kappa^2\)，其中 \(\kappa\) 为无量纲波数，\(A=2.5\,\mathrm{eV}\)。</p><p>\[f(E)=\frac{1}{1+\exp[(E-E_F)/(k_BT)]},\qquad k_B=8.617333262145\times10^{-5}\,\mathrm{eV/K}.\]</p><p>占据由 90% 下降至 10% 的能量宽度为 \(\Delta E_{10-90}=2\ln9\,k_BT\)。右侧局部能窗固定为 \(E-E_F\in[-0.55,0.55]\,\mathrm{eV}\)。</p><p>带边量 \(f_c=f(E_g/2)\)、\(h_v=1-f(-E_g/2)\) 是单态占据概率。载流子浓度还需要态密度积分及电中性条件；本模型独立指定 \(E_F\)。禁带中即使分布函数非零，也没有可供占据的能态。</p></div>
+</div><script type="module" src="../../assets/band-experiment.js"></script></body></html>

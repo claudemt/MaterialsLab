@@ -1,0 +1,1300 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+<style>/* ========================================================
+       无规网络与径向分布函数 · 模型专属样式（纯 Canvas 2D）
+       物理口径：
+         g(r) = ρ(r)/ρ0            （教材式 eq:RDF，4.9.1 节）
+         二维统计：ρ(r) = dN/(2πr dr)，ρ0 = N/(Lx·Ly)
+         S(Q) = 1 + 2πρ0 ∫[g(r)-1] J0(Qr) M(r) r dr  （二维，示意）
+       语义色：
+         晶态参考曲线 → --c-cryst   非晶当前曲线 → --c-amor
+         阳离子 → --c-cat   桥氧 → --c-obr   非桥氧 → --c-nbo
+         Na+ → --c-na       壳层 1/2/3 → --c-s1/--c-s2/--c-s3
+       ======================================================== */
+    :root {
+      --c-cryst: #10b981;
+      --c-amor:  #ef4444;
+      --c-cat:   #38bdf8;
+      --c-obr:   #94a3b8;
+      --c-nbo:   #f59e0b;
+      --c-na:    #a78bfa;
+      --c-s1:    #22d3ee;
+      --c-s2:    #f472b6;
+      --c-s3:    #fbbf24;
+      --c-sq:    #a78bfa;
+      --theme-color: var(--c-amor);
+    }
+.light-theme {
+      --c-cryst: #047857;
+      --c-amor:  #dc2626;
+      --c-cat:   #0284c7;
+      --c-obr:   #64748b;
+      --c-nbo:   #b45309;
+      --c-na:    #7c3aed;
+      --c-s1:    #0891b2;
+      --c-s2:    #db2777;
+      --c-s3:    #b45309;
+      --c-sq:    #7c3aed;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      grid-template-rows: min-content minmax(0, 1fr) minmax(0, auto);
+      gap: 15px; height: 100%; box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative; z-index: 10;
+    }
+.stage-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--text-main); }
+.stage-badge { padding: 3px 10px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 800; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.3); color: var(--text-main); }
+.stage-badge.cryst { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.45); color: #34d399; }
+.light-theme .stage-badge.cryst { color: #047857; }
+.stage-badge.mid { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.45); color: #fbbf24; }
+.light-theme .stage-badge.mid { color: #b45309; }
+.stage-badge.amor { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.5); color: #f87171; }
+.light-theme .stage-badge.amor { color: #dc2626; }
+.goal { font-size: 12.5px; line-height: 1.55; color: var(--text-main); background: rgba(128,128,128,0.10); border-left: 3px solid var(--theme-color); padding: 8px 10px; border-radius: var(--radius-sm); }
+.goal b { color: var(--text-sub); font-size: 12px; letter-spacing: 1px; display: block; margin-bottom: 3px; font-weight: 800; }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; font-size: 13px; color: var(--text-sub); line-height: 1.5; }
+.readout .k { font-weight: 700; white-space: nowrap; }
+.readout .v { font-family: var(--font-serif); font-weight: 700; color: var(--text-main); word-break: break-word; }
+.note { font-size: 12.5px; color: var(--text-muted); line-height: 1.5; }
+.zlist { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-sub); line-height: 1.45; }
+.zlist .zi { display: flex; gap: 7px; align-items: flex-start; }
+.zlist .zm { font-weight: 900; flex-shrink: 0; width: 14px; text-align: center; }
+.zlist .zi.ok .zm { color: var(--c-cryst); }
+.zlist .zi.bad .zm { color: var(--c-amor); }
+.zlist .zi.bad { color: var(--text-main); }
+.legend-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 2px; padding-top: 9px; border-top: 1px dashed var(--panel-border); }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cursor: crosshair; touch-action: none; }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+/* 1) hidden 属性要真能藏住——.ctrl-section / .legend-row / .readout 自带 display，会盖过浏览器默认的 [hidden] {display:none}
+；
+       2) 控件标签只留短名，括注改成同一行的小字 hint；
+       3) 三个壳层并成一项图例（三颗色点 + 一个标签）；
+       4) 抽屉里的次要读数沿用读数排版，字号略小。 */
+    #app-layout [hidden] { display: none !important; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px;
+        padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.stage-name { font-size: 16px; }
+.readout { font-size: 12px; }
+}
+/* 横屏手机仍按 theme.css 的 70vh（上面的 52vh 选择器更具体，会把它压成 52vh） */
+    @media (max-width: 900px) and (max-height: 480px) and (orientation: landscape) {
+      #app-layout > #graph-wrapper { min-height: 70vh; }
+    }
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<script defer src="../../assets/canvas-resize-bridge.js" data-ms-canvas-resize="1"></script>
+
+  
+  
+  
+  
+
+  
+  
+  
+  
+
+  <link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">网络弛豫计算中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title" data-i18n="title">无规网络与径向分布函数</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" data-i18n="statusTitle">当前状态</div>
+      <div class="stage-row">
+        <span class="stage-name" id="s-stage">晶态（周期网络）</span>
+        <span class="stage-badge cryst" id="s-badge">\(\sigma = 0 \%\)</span>
+      </div>
+
+      <div class="goal">
+        <b data-i18n="goalLabel"></b>
+        <span id="s-goal" data-i18n="goalA">二维 A₂O₃ 类比网：固定连接拓扑，主要改变键角；网络连线长度亦可展宽。</span>
+      </div>
+
+      
+      
+      <div id="pane-sro">
+        <div class="readout">
+          <span class="k" data-i18n="kAngle">键角 ⟨\(\theta\)⟩</span><span class="v" id="s-angle">120.0° \(\pm\) 0.0°</span>
+          <span class="k" data-i18n="kBond">A–A 长度 ⟨d⟩</span><span class="v" id="s-bond">1.000 a \(\pm\) 0.000 a</span>
+        </div>
+      </div>
+
+      
+      <div id="pane-mod" hidden>
+        <div class="readout">
+          <span class="k" data-i18n="kBO">平均桥氧数／阳离子</span><span class="v" id="m-bo">3.00</span>
+          <span class="k" data-i18n="kNBO">非桥氧占全部氧</span><span class="v" id="m-nbo">0.0 %</span>
+          <span class="k" data-i18n="kBig">最大连通团占比</span><span class="v" id="m-big">100.0 %</span>
+        </div>
+      </div>
+
+      <div class="legend-row" id="legend-sro">
+        <div class="legend-item"><div class="dot cryst"></div><span data-i18n="legCryst">晶态参考 (\(\sigma\)=0)</span></div>
+        <div class="legend-item"><div class="dot amor"></div><span data-i18n="legAmor">当前网络 g</span></div>
+        <div class="legend-item"><div class="dot s1"></div><div class="dot s2"></div><div class="dot s3"></div><span data-i18n="legShells">第一/二/三壳层</span></div>
+      </div>
+      <div class="legend-row" id="legend-mod" hidden>
+        <div class="legend-item"><div class="dot obr"></div><span data-i18n="legObr2">桥氧</span></div>
+        <div class="legend-item"><div class="dot nbo"></div><span data-i18n="legNbo">非桥氧</span></div>
+        <div class="legend-item"><div class="dot na"></div><span data-i18n="legNa">\(\mathrm{Na}^{+}\)（示意标记）</span></div>
+        <div class="legend-item"><div class="dot amor"></div><span data-i18n="legFrag">脱离最大连通团</span></div>
+      </div>
+
+      
+      <div class="readout mp-fold" id="more-sro">
+        <span class="k" data-i18n="kCN">网络近邻数</span><span class="v" id="s-cn">3.00</span>
+        <span class="k" data-i18n="kP1">第一峰</span><span class="v" id="s-p1">\(r_{1}\) = 1.00 a，g = 5.5</span>
+        <span class="k" data-i18n="kP2">第二、三峰</span><span class="v" id="s-p2">可分辨（2 个极大）</span>
+        <span class="k" data-i18n="kTail">远端 g(5–6a)</span><span class="v" id="s-tail">1.00</span>
+        <span class="k" data-i18n="kShell">选中壳层</span><span class="v" id="s-shell">未选中原子</span>
+        <span class="k" data-i18n="kBox">统计样本</span><span class="v" id="s-box">N = 336，20.8 a × 21.0 a</span>
+      </div>
+      <div class="mp-fold" id="more-mod" hidden>
+        <div class="readout">
+          <span class="k" data-i18n="kBreak">断桥比例 x</span><span class="v" id="m-x">0 %</span>
+          <span class="k" data-i18n="kClus">连通团数目</span><span class="v" id="m-clus">1</span>
+          <span class="k" data-i18n="kPc">键渗流阈值</span><span class="v" id="m-pc">\(p_{c}\) \(\approx\) 0.653（\(x_{c}\) \(\approx\) 34.7 %）</span>
+        </div>
+        <div class="status-title" style="margin-top:6px" data-i18n="zTitle">扎卡赖森成玻条件</div>
+        <div class="zlist">
+          <div class="zi ok" id="z1"><span class="zm">✓</span><span data-i18n="z1">每个氧最多与两个阳离子相连</span></div>
+          <div class="zi ok" id="z2"><span class="zm">✓</span><span data-i18n="z2">阳离子配位数较小（3 或 4）</span></div>
+          <div class="zi ok" id="z3"><span class="zm">✓</span><span data-i18n="z3">多面体之间共享顶角，而非共棱共面</span></div>
+          <div class="zi ok" id="z4"><span class="zm">✓</span><span data-i18n="z4">至少有三个氧是桥氧</span></div>
+        </div>
+      </div>
+      <div class="legend-row mp-fold" id="legend-sro-more">
+        <div class="legend-item"><div class="dot cat"></div><span data-i18n="legCat">阳离子</span></div>
+        <div class="legend-item"><div class="dot obr"></div><span data-i18n="legObr">桥氧</span></div>
+      </div>
+      <div class="note" id="s-noteA" data-i18n="noteA">g(r) 只统计 A–A 节点，按二维环面积归一化；a 为晶态最近 A–A 距离。0.045a 是数值高斯展宽。有限样本影响统计与可用距离，远端行为取决于相关长度。</div>
+      <div class="note" id="s-noteB" data-i18n="noteB" hidden>g(r) 仅统计 A–A 节点，氧与 Na⁺ 均未计入。Na⁺ 不参与弛豫；断桥按固定随机顺序选取。</div>
+      
+      <div class="note" id="s-netcap" data-i18n="netCap">二维类比网络：\(A_{2}\)\(O_{3}\) 型共顶角网，CN = 3（扎卡赖森 1932 示意，非 \(SiO_{4}\) 的 CN = 4）</div>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="render-canvas"></canvas>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      
+      <div class="ctrl-section">
+        <div class="chip-row tab-row">
+          <div class="chip active" id="tab-sro" onclick="setMode('sro')"><span data-i18n="tabA">① 短程有序</span></div>
+          <div class="chip" id="tab-mod" onclick="setMode('mod')"><span data-i18n="tabB">② 修饰体 \(\mathrm{Na}_{2}\)O</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-label"><span data-i18n="lDis">键角无序度 \(\sigma\)</span><span class="hint" data-i18n="lDisHint">0 = 晶态蜂窝网</span></div>
+        <div class="slider-item">
+          <span class="lab">\(\sigma\)</span>
+          <input type="range" id="sl-dis" min="0" max="100" step="1" value="0">
+          <span class="val-display" id="v-dis">0 %</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section" id="sec-break" hidden>
+        <div class="ctrl-label"><span data-i18n="lBreak">断桥比例 x</span><span class="hint" data-i18n="lBreakHint">被打断的桥氧份额</span></div>
+        <div class="slider-item">
+          <span class="lab">x</span>
+          <input type="range" id="sl-brk" min="0" max="60" step="1" value="0">
+          <span class="val-display" id="v-brk">0 %</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv" id="sec-size">
+        <div class="ctrl-label"><span data-i18n="lSize">样本大小 N</span><span class="hint" data-i18n="lSizeHint">看 g 毛刺如何被抹平</span></div>
+        <div class="chip-row">
+          <div class="chip" id="sz-0" onclick="setSize(0)">N = 160</div>
+          <div class="chip active" id="sz-1" onclick="setSize(1)">N = 336</div>
+          <div class="chip" id="sz-2" onclick="setSize(2)">N = 640</div>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" data-i18n="lView">显示与选择</div>
+        <div class="chip-row">
+          <div class="chip active" id="ch-ox" onclick="toggleChip('ox')"><span data-i18n="cOx">氧原子</span></div>
+          <div class="chip" id="ch-sq" onclick="toggleChip('sq')"><span data-i18n="cSq">S(Q) 示意</span></div>
+          <div class="chip" id="ch-clr" onclick="clearSel()"><span data-i18n="cClr">清除选中</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    /* ================= 多语言 ================= */
+    var LANG = {
+      zh: {
+        loading: "网络弛豫计算中...",
+        title: "无规网络与径向分布函数",
+        statusTitle: "当前状态",
+        goalLabel: "",
+        goalA: "二维 A₂O₃ 类比网：固定连接拓扑，主要改变键角；网络连线长度亦可展宽。",
+        goalB: "随机断桥降低网络连通性；Na⁺ 仅为示意标记。",
+        kAngle: "键角 ⟨θ⟩", kBond: "A–A 长度 ⟨d⟩", kCN: "网络近邻数", kP1: "第一峰", kP2: "第二、三峰",
+        kTail: "远端 g(5–6a)", kShell: "选中壳层", kBox: "统计样本",
+        kBreak: "断桥比例 x", kBO: "平均桥氧数／阳离子", kNBO: "非桥氧占全部氧",
+        kBig: "最大连通团占比", kClus: "连通团数目", kPc: "键渗流阈值",
+        zTitle: "扎卡赖森成玻条件",
+        z1: "每个氧最多与两个阳离子相连",
+        z2: "阳离子配位数较小（3 或 4）",
+        z3: "多面体之间共享顶角，而非共棱共面",
+        z4: "至少有三个氧是桥氧",
+        noteA: "g(r) 只统计 A–A 节点，按二维环面积归一化；a 为晶态最近 A–A 距离。0.045a 是数值高斯展宽。有限样本影响统计与可用距离，远端行为取决于相关长度。",
+        noteB: "g(r) 仅统计 A–A 节点，氧与 Na⁺ 均未计入。Na⁺ 不参与弛豫；断桥按固定随机顺序选取。",
+        legCryst: "晶态参考 (σ=0)", legAmor: "当前网络 g(r)", legCat: "阳离子", legObr: "桥氧",
+        legShells: "第一/二/三壳层",
+        legObr2: "桥氧", legNbo: "非桥氧", legNa: "Na⁺（示意标记）", legFrag: "脱离最大连通团",
+        tabA: "① 短程有序", tabB: "② 修饰体 Na₂O",
+        lDis: "键角无序度 σ", lDisHint: "0 = 晶态蜂窝网",
+        lBreak: "断桥比例 x", lBreakHint: "被打断的桥氧份额",
+        lSize: "样本大小 N", lSizeHint: "看 g(r) 毛刺如何被抹平",
+        lView: "显示与选择", cOx: "氧原子", cSq: "S(Q) 示意", cClr: "清除选中",
+        stCryst: "晶态（周期网络）", stMid: "畸变网络（过渡）", stAmor: "强畸变网络",
+        netCap: "二维类比网络：A₂O₃ 型共顶角网，CN = 3（扎卡赖森 1932 示意，非 SiO₄ 的 CN = 4）",
+        grTitle: "A–A 径向分布 g(r)",
+        pcTitle: "最大连通团占比 vs 断桥比例",
+        axR: "r / a", axG: "g(r)", axX: "断桥比例 x", axF: "最大团占比",
+        sqTitle: "S(Q)（二维，示意）", axQ: "Q · a",
+        selNone: "未选中原子",
+        resolved: "可分辨", merged: "已合并为一个鼓包",
+        maxima: "个极大", pcLine: "p_c ≈ 0.653",
+        clickHint: "点原子看壳层"
+      },
+      en: {
+        loading: "Relaxing network...",
+        title: "Continuous Random Network & RDF",
+        statusTitle: "Current state",
+        goalLabel: "",
+        goalA: "A 2D A₂O₃ analogue with fixed connectivity: distortion mainly changes angles, while network-link lengths may also broaden.",
+        goalB: "Random bridge removal lowers network connectivity; Na⁺ is only a schematic marker.",
+        kAngle: "Bond angle ⟨θ⟩", kBond: "A–A length ⟨d⟩", kCN: "Network neighbours", kP1: "1st peak", kP2: "2nd / 3rd peaks",
+        kTail: "Tail g(5–6a)", kShell: "Selected shells", kBox: "Sample",
+        kBreak: "Broken fraction x", kBO: "Bridging O per cation", kNBO: "NBO / total O",
+        kBig: "Largest cluster", kClus: "Number of clusters", kPc: "Bond percolation",
+        zTitle: "Zachariasen's rules",
+        z1: "Each oxygen links at most two cations",
+        z2: "Cation coordination number is small (3 or 4)",
+        z3: "Polyhedra share corners, not edges or faces",
+        z4: "At least three oxygens are bridging",
+        noteA: "g(r) counts A–A nodes using 2D annular normalization; a is the reference nearest A–A distance. The 0.045a Gaussian width is numerical smoothing. Finite size limits sampling and accessible distances, not a universal peak width.",
+        noteB: "g(r) includes only A–A nodes, excluding O and Na⁺. Na⁺ does not relax; bridge removal follows a fixed random order.",
+        legCryst: "Crystal ref. (σ=0)", legAmor: "Current g(r)", legCat: "Cation", legObr: "Bridging O",
+        legShells: "1st/2nd/3rd shells",
+        legObr2: "Bridging O", legNbo: "Non-bridging O", legNa: "Na⁺ (schematic)", legFrag: "Off the main cluster",
+        tabA: "① Short-range", tabB: "② Modifier Na₂O",
+        lDis: "Angle disorder σ", lDisHint: "0 = crystalline honeycomb",
+        lBreak: "Broken fraction x", lBreakHint: "share of bridging O cut",
+        lSize: "Sample size N", lSizeHint: "watch the g(r) noise smooth out",
+        lView: "Display & selection", cOx: "Oxygens", cSq: "S(Q) inset", cClr: "Clear selection",
+        stCryst: "Crystalline (periodic net)", stMid: "Distorted network", stAmor: "Strongly distorted network",
+        netCap: "2D analogue network: corner-sharing A₂O₃ net, CN = 3 (Zachariasen 1932 sketch, not the CN = 4 of SiO₄)",
+        grTitle: "A–A radial distribution g(r)",
+        pcTitle: "Largest cluster fraction vs broken fraction",
+        axR: "r / a", axG: "g(r)", axX: "broken fraction x", axF: "largest cluster",
+        sqTitle: "S(Q) (2D, schematic)", axQ: "Q · a",
+        selNone: "no atom selected",
+        resolved: "resolved", merged: "merged into one hump",
+        maxima: " maxima", pcLine: "p_c ≈ 0.653",
+        clickHint: "tap an atom to see shells"
+      }
+    };
+    function T() { return LANG[(window.MSE3D && MSE3D.lang) || "zh"]; }
+
+    /* ================= 常量与状态 ================= */
+    var SQ3 = Math.sqrt(3);
+    var RMAX = 6.0;            // g(r) 统计上限，单位为键长 a
+    var NBIN = 300;            // 直方图分箱
+    var DR = RMAX / NBIN;
+    var SIG_BROAD = 0.045;     // 显示用高斯展宽（a）
+    var PC_HONEY = 1 - 2 * Math.sin(Math.PI / 18);   // 蜂窝网键渗流阈值 ≈ 0.6527
+    var XC = 1 - PC_HONEY;                            // 对应断桥比例 ≈ 0.3473
+    var FONT_MONO = '"SF Mono", "Courier New", monospace';
+    var FONT_SANS = '"Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif';
+
+    var SIZES = [{ nx: 8, ny: 5 }, { nx: 12, ny: 7 }, { nx: 16, ny: 10 }];
+
+    var st = {
+      mode: "sro", sizeIdx: 1, dis: 0, brk: 0,
+      showOx: true, showSq: false, sel: -1
+    };
+
+    /* ================= 伪随机与哈希 ================= */
+    function mulberry32(a) {
+      return function () {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        var t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function hashU(a) {
+      a |= 0; a = (a ^ 61) ^ (a >>> 16); a = (a + (a << 3)) | 0;
+      a = a ^ (a >>> 4); a = Math.imul(a, 0x27d4eb2d); a = a ^ (a >>> 15);
+      return (a >>> 0) / 4294967296;
+    }
+
+    /* ================= 网络构造（周期性蜂窝网） ================= */
+    var net = null;
+    function buildNet(sizeIdx) {
+      var nx = SIZES[sizeIdx].nx, ny = SIZES[sizeIdx].ny;
+      var nc = nx * ny, N = 4 * nc, B = 6 * nc;
+      var Lx = nx * SQ3, Ly = ny * 3;
+      var ix0 = new Float64Array(N), iy0 = new Float64Array(N);
+      var wx = new Float64Array(N), wy = new Float64Array(N);
+      var bi = new Int32Array(B), bj = new Int32Array(B);
+      var bsx = new Float64Array(B), bsy = new Float64Array(B);
+      var bx = [0, 0, SQ3 / 2, SQ3 / 2], by = [0, 1, 1.5, 2.5];
+
+      function cell(ax, ay) {
+        var cx = ((ax % nx) + nx) % nx, cy = ((ay % ny) + ny) % ny;
+        return (cy * nx + cx) * 4;
+      }
+      var k = 0;
+      for (var iy = 0; iy < ny; iy++) {
+        for (var ixc = 0; ixc < nx; ixc++) {
+          var c = (iy * nx + ixc) * 4;
+          for (var b = 0; b < 4; b++) {
+            ix0[c + b] = ixc * SQ3 + bx[b];
+            iy0[c + b] = iy * 3 + by[b];
+            // 冻结白噪声：按 (ixc, iy, b) 哈希，换 N 时同一格点噪声不变
+            var h = (Math.imul(ixc, 73856093) ^ Math.imul(iy, 19349663) ^ Math.imul(b, 83492791)) | 0;
+            var ang = hashU(h) * Math.PI * 2, mag = Math.sqrt(hashU(h + 1013));
+            wx[c + b] = Math.cos(ang) * mag; wy[c + b] = Math.sin(ang) * mag;
+          }
+          // 六条键
+          bi[k] = c + 0; bj[k] = c + 1; bsx[k] = 0; bsy[k] = 0; k++;
+          bi[k] = c + 1; bj[k] = c + 2; bsx[k] = 0; bsy[k] = 0; k++;
+          bi[k] = c + 1; bj[k] = cell(ixc - 1, iy) + 2; bsx[k] = (ixc - 1 < 0) ? -Lx : 0; bsy[k] = 0; k++;
+          bi[k] = c + 2; bj[k] = c + 3; bsx[k] = 0; bsy[k] = 0; k++;
+          bi[k] = c + 3; bj[k] = cell(ixc, iy + 1) + 0; bsx[k] = 0; bsy[k] = (iy + 1 >= ny) ? Ly : 0; k++;
+          bi[k] = c + 3; bj[k] = cell(ixc + 1, iy + 1) + 0;
+          bsx[k] = (ixc + 1 >= nx) ? Lx : 0; bsy[k] = (iy + 1 >= ny) ? Ly : 0; k++;
+        }
+      }
+      // 邻接表（每个原子恰好 3 条键）
+      var deg = new Int32Array(N);
+      var adjN = new Int32Array(3 * N), adjB = new Int32Array(3 * N);
+      var adjSx = new Float64Array(3 * N), adjSy = new Float64Array(3 * N);
+      for (var e = 0; e < B; e++) {
+        var i = bi[e], j = bj[e];
+        var pi = i * 3 + deg[i]++; adjN[pi] = j; adjB[pi] = e; adjSx[pi] = bsx[e]; adjSy[pi] = bsy[e];
+        var pj = j * 3 + deg[j]++; adjN[pj] = i; adjB[pj] = e; adjSx[pj] = -bsx[e]; adjSy[pj] = -bsy[e];
+      }
+      // 断键的固定随机顺序（保证滑块可逆）
+      var order = new Int32Array(B);
+      for (var q = 0; q < B; q++) order[q] = q;
+      var rng = mulberry32(987654321);
+      for (var q2 = B - 1; q2 > 0; q2--) {
+        var r = Math.floor(rng() * (q2 + 1)); var tmp = order[q2]; order[q2] = order[r]; order[r] = tmp;
+      }
+      // 长波畸变模式（波矢与盒子公度，保持周期性）
+      var rm = mulberry32(20240905), modes = [];
+      for (var m = 0; m < 4; m++) {
+        var n1 = Math.floor(rm() * 5) - 2, n2 = Math.floor(rm() * 5) - 2;
+        if (n1 === 0 && n2 === 0) n1 = 1;
+        var a2 = rm() * Math.PI * 2, ph = rm() * Math.PI * 2;
+        modes.push({ kx: 2 * Math.PI * n1 / Lx, ky: 2 * Math.PI * n2 / Ly,
+                     dx: Math.cos(a2), dy: Math.sin(a2), ph: ph, amp: 0.30 / Math.sqrt(m + 1) });
+      }
+      return {
+        nx: nx, ny: ny, N: N, B: B, Lx: Lx, Ly: Ly,
+        ix0: ix0, iy0: iy0, wnx: wx, wny: wy,
+        bi: bi, bj: bj, bsx: bsx, bsy: bsy,
+        adjN: adjN, adjB: adjB, adjSx: adjSx, adjSy: adjSy,
+        order: order, modes: modes,
+        px: new Float64Array(N), py: new Float64Array(N),
+        qx: new Float64Array(N), qy: new Float64Array(N),   // 折回盒内的坐标
+        broken: new Uint8Array(B), comp: new Int32Array(N),
+        pcCurve: null, gCryst: null
+      };
+    }
+
+    /* ============ 施加无序 + 键长弛豫（确定性） ============ */
+    function applyDisorder(d) {
+      var n = net, N = n.N, i, m;
+      for (i = 0; i < N; i++) {
+        var x0 = n.ix0[i], y0 = n.iy0[i], ux = 0, uy = 0;
+        for (m = 0; m < 4; m++) {
+          var mo = n.modes[m];
+          var c = Math.cos(mo.kx * x0 + mo.ky * y0 + mo.ph);
+          ux += mo.amp * mo.dx * c; uy += mo.amp * mo.dy * c;
+        }
+        ux += n.wnx[i] * 0.34; uy += n.wny[i] * 0.34;
+        n.px[i] = x0 + d * ux; n.py[i] = y0 + d * uy;
+      }
+      if (d > 0) relax(N > 400 ? 110 : 170);
+      for (i = 0; i < N; i++) {
+        n.qx[i] = n.px[i] - n.Lx * Math.floor(n.px[i] / n.Lx);
+        n.qy[i] = n.py[i] - n.Ly * Math.floor(n.py[i] / n.Ly);
+      }
+    }
+    function relax(K) {
+      var n = net, B = n.B, px = n.px, py = n.py, bi = n.bi, bj = n.bj, bsx = n.bsx, bsy = n.bsy;
+      var kk = 0.225;   // = 0.45 * 0.5，每端各承担一半
+      for (var it = 0; it < K; it++) {
+        for (var e = 0; e < B; e++) {
+          var i = bi[e], j = bj[e];
+          var dx = px[j] + bsx[e] - px[i], dy = py[j] + bsy[e] - py[i];
+          var L = Math.sqrt(dx * dx + dy * dy);
+          if (L < 1e-9) continue;
+          var c = kk * (L - 1) / L;
+          px[i] += c * dx; py[i] += c * dy;
+          px[j] -= c * dx; py[j] -= c * dy;
+        }
+      }
+    }
+
+    /* ============ 键长／键角统计 ============ */
+    var stats = { bondMean: 1, bondSd: 0, angMean: 120, angSd: 0 };
+    function computeStats() {
+      var n = net, B = n.B, s = 0, s2 = 0, e;
+      for (e = 0; e < B; e++) {
+        var dx = n.px[n.bj[e]] + n.bsx[e] - n.px[n.bi[e]];
+        var dy = n.py[n.bj[e]] + n.bsy[e] - n.py[n.bi[e]];
+        var L = Math.sqrt(dx * dx + dy * dy); s += L; s2 += L * L;
+      }
+      stats.bondMean = s / B;
+      stats.bondSd = Math.sqrt(Math.max(0, s2 / B - stats.bondMean * stats.bondMean));
+      var as = 0, as2 = 0, cnt = 0;
+      for (var i = 0; i < n.N; i++) {
+        var vx = [0, 0, 0], vy = [0, 0, 0];
+        for (var t = 0; t < 3; t++) {
+          var p = i * 3 + t, j = n.adjN[p];
+          vx[t] = n.px[j] + n.adjSx[p] - n.px[i];
+          vy[t] = n.py[j] + n.adjSy[p] - n.py[i];
+        }
+        for (var u = 0; u < 3; u++) {
+          var v = (u + 1) % 3;
+          var dot = vx[u] * vx[v] + vy[u] * vy[v];
+          var l1 = Math.sqrt(vx[u] * vx[u] + vy[u] * vy[u]);
+          var l2 = Math.sqrt(vx[v] * vx[v] + vy[v] * vy[v]);
+          var cs = Math.max(-1, Math.min(1, dot / (l1 * l2 + 1e-12)));
+          var th = Math.acos(cs) * 180 / Math.PI;
+          as += th; as2 += th * th; cnt++;
+        }
+      }
+      stats.angMean = as / cnt;
+      stats.angSd = Math.sqrt(Math.max(0, as2 / cnt - stats.angMean * stats.angMean));
+    }
+
+    /* ============ g(r)：二维、周期最小镜像 ============ */
+    var gArr = new Float64Array(NBIN), rMid = new Float64Array(NBIN);
+    for (var q0 = 0; q0 < NBIN; q0++) rMid[q0] = (q0 + 0.5) * DR;
+    var gInfo = { cn: 3, p1r: 1, p1g: 0, nMax: 0, tail: 1 };
+
+    function computeG(out) {
+      var n = net, N = n.N, Lx = n.Lx, Ly = n.Ly;
+      var raw = new Float64Array(NBIN);
+      var near = 0, i, j;
+      var qx = n.qx, qy = n.qy;
+      for (i = 0; i < N - 1; i++) {
+        var xi = qx[i], yi = qy[i];
+        for (j = i + 1; j < N; j++) {
+          var dx = qx[j] - xi, dy = qy[j] - yi;
+          dx -= Lx * Math.round(dx / Lx);
+          dy -= Ly * Math.round(dy / Ly);
+          var r2 = dx * dx + dy * dy;
+          if (r2 >= RMAX * RMAX) continue;
+          var r = Math.sqrt(r2);
+          raw[(r / DR) | 0] += 2;
+          if (r < 1.35) near += 2;
+        }
+      }
+      var rho0 = N / (Lx * Ly);
+      var g = new Float64Array(NBIN);
+      for (var k = 0; k < NBIN; k++) {
+        var r1 = k * DR, r2b = r1 + DR;
+        var area = Math.PI * (r2b * r2b - r1 * r1);
+        g[k] = raw[k] / (N * rho0 * area);
+      }
+      // 高斯展宽（显示用）
+      var half = Math.ceil(3 * SIG_BROAD / DR), ker = [], sum = 0;
+      for (var t = -half; t <= half; t++) {
+        var w = Math.exp(-0.5 * (t * DR / SIG_BROAD) * (t * DR / SIG_BROAD));
+        ker.push(w); sum += w;
+      }
+      for (var t2 = 0; t2 < ker.length; t2++) ker[t2] /= sum;
+      for (var k2 = 0; k2 < NBIN; k2++) {
+        var acc = 0;
+        for (var t3 = -half; t3 <= half; t3++) {
+          var idx = k2 + t3;
+          if (idx < 0) idx = -idx - 1;                 // r=0 处镜像
+          if (idx >= NBIN) idx = NBIN - 1;
+          acc += ker[t3 + half] * g[idx];
+        }
+        out[k2] = acc;
+      }
+      return { cn: near / N };
+    }
+
+    function analyzeG() {
+      // 第一峰
+      var p1i = 0, p1v = -1, k;
+      for (k = 0; k < NBIN; k++) {
+        if (rMid[k] > 0.5 && rMid[k] < 1.35 && gArr[k] > p1v) { p1v = gArr[k]; p1i = k; }
+      }
+      gInfo.p1r = rMid[p1i]; gInfo.p1g = p1v;
+      // 1.4a–3.0a 区间内的局部极大数（第二、三峰是否可分辨）
+      var nMax = 0;
+      for (k = 3; k < NBIN - 3; k++) {
+        if (rMid[k] < 1.40 || rMid[k] > 3.00) continue;
+        if (gArr[k] > gArr[k - 3] && gArr[k] > gArr[k + 3] && gArr[k] > 1.06) nMax++;
+      }
+      gInfo.nMax = nMax;
+      // 远端平均
+      var s = 0, c = 0;
+      for (k = 0; k < NBIN; k++) if (rMid[k] >= 5.0) { s += gArr[k]; c++; }
+      gInfo.tail = c ? s / c : 1;
+    }
+
+    /* ============ S(Q)：由 g(r) 傅里叶变换（二维，示意） ============ */
+    var NQ = 170, QMAX = 20, sqArr = new Float64Array(NQ);
+    function besselJ0(x) {
+      var ax = Math.abs(x), y, z, xx, p, q;
+      if (ax < 8) {
+        y = x * x;
+        p = 57568490574 + y * (-13362590354 + y * (651619640.7 + y * (-11214424.18 + y * (77392.33017 + y * (-184.9052456)))));
+        q = 57568490411 + y * (1029532985 + y * (9494680.718 + y * (59272.64853 + y * (267.8532712 + y))));
+        return p / q;
+      }
+      z = 8 / ax; y = z * z; xx = ax - 0.785398164;
+      p = 1 + y * (-0.1098628627e-2 + y * (0.2734510407e-4 + y * (-0.2073370639e-5 + y * 0.2093887211e-6)));
+      q = -0.1562499995e-1 + y * (0.1430488765e-3 + y * (-0.6911147651e-5 + y * (0.7621095161e-6 + y * (-0.934935152e-7))));
+      return Math.sqrt(0.636619772 / ax) * (Math.cos(xx) * p - z * Math.sin(xx) * q);
+    }
+    function computeSQ() {
+      var rho0 = net.N / (net.Lx * net.Ly);
+      for (var iq = 0; iq < NQ; iq++) {
+        var Q = 0.4 + (QMAX - 0.4) * iq / (NQ - 1), acc = 0;
+        for (var k = 0; k < NBIN; k++) {
+          var r = rMid[k];
+          var lorch = (r > 0) ? Math.sin(Math.PI * r / RMAX) / (Math.PI * r / RMAX) : 1;
+          acc += (gArr[k] - 1) * besselJ0(Q * r) * lorch * r * DR;
+        }
+        sqArr[iq] = 1 + 2 * Math.PI * rho0 * acc;
+      }
+    }
+
+    /* ============ 断键 + 并查集连通性 ============ */
+    var modInfo = { bigFrac: 1, nClus: 1, bo: 3, nbo: 0 };
+    var uf = null;
+    function ufFind(a) { while (uf[a] !== a) { uf[a] = uf[uf[a]]; a = uf[a]; } return a; }
+    function connectivity(nBroken, fill) {
+      var n = net, N = n.N, B = n.B;
+      if (!uf || uf.length !== N) uf = new Int32Array(N);
+      for (var i = 0; i < N; i++) uf[i] = i;
+      var brokenSet = fill ? n.broken : null;
+      if (fill) n.broken.fill(0);
+      for (var t = 0; t < nBroken; t++) { if (fill) n.broken[n.order[t]] = 1; }
+      var mark = new Uint8Array(B);
+      for (var t2 = 0; t2 < nBroken; t2++) mark[n.order[t2]] = 1;
+      for (var e = 0; e < B; e++) {
+        if (mark[e]) continue;
+        var ra = ufFind(n.bi[e]), rb = ufFind(n.bj[e]);
+        if (ra !== rb) uf[ra] = rb;
+      }
+      var size = {}, big = 0, cnt = 0;
+      for (var v = 0; v < N; v++) {
+        var r = ufFind(v);
+        size[r] = (size[r] || 0) + 1;
+        if (size[r] > big) big = size[r];
+      }
+      for (var kk in size) if (Object.prototype.hasOwnProperty.call(size, kk)) cnt++;
+      if (fill) for (var v2 = 0; v2 < N; v2++) n.comp[v2] = ufFind(v2);
+      return { big: big / N, nClus: cnt, bigRoot: null };
+    }
+    function buildPcCurve() {
+      var pts = [];
+      for (var s = 0; s <= 30; s++) {
+        var x = s * 0.02;
+        var res = connectivity(Math.floor(x * net.B), false);
+        pts.push({ x: x, f: res.big });
+      }
+      net.pcCurve = pts;
+    }
+    function applyBreak() {
+      var n = net, x = st.brk / 100;
+      var nb = Math.floor(x * n.B);
+      var res = connectivity(nb, true);
+      // 最大连通团的根
+      var size = {}, big = -1, bigRoot = -1;
+      for (var v = 0; v < n.N; v++) {
+        var r = n.comp[v]; size[r] = (size[r] || 0) + 1;
+        if (size[r] > big) { big = size[r]; bigRoot = r; }
+      }
+      modInfo.bigRoot = bigRoot;
+      modInfo.bigFrac = res.big; modInfo.nClus = res.nClus;
+      modInfo.bo = 3 * (1 - nb / n.B);
+      modInfo.nbo = (n.B + nb) > 0 ? (2 * nb) / (n.B + nb) : 0;
+      modInfo.x = nb / n.B;
+    }
+
+    /* ============ 壳层 BFS ============ */
+    var shell = { of: null, d: null, rng1: null, rng2: null, rng3: null };
+    function computeShells() {
+      var n = net, N = n.N;
+      if (st.sel < 0) { shell.of = null; return; }
+      var dist = new Int8Array(N); dist.fill(-1);
+      dist[st.sel] = 0;
+      var queue = [st.sel], head = 0;
+      while (head < queue.length) {
+        var v = queue[head++];
+        if (dist[v] >= 3) continue;
+        for (var t = 0; t < 3; t++) {
+          var p = v * 3 + t;
+          if (st.mode === "mod" && n.broken[n.adjB[p]]) continue;
+          var w = n.adjN[p];
+          if (dist[w] === -1) { dist[w] = dist[v] + 1; queue.push(w); }
+        }
+      }
+      shell.of = dist;
+      // 各壳层的几何距离区间
+      var rr = [[9, -9], [9, -9], [9, -9]];
+      var sx = n.qx[st.sel], sy = n.qy[st.sel];
+      for (var i = 0; i < N; i++) {
+        var d = dist[i];
+        if (d < 1 || d > 3) continue;
+        var dx = n.qx[i] - sx, dy = n.qy[i] - sy;
+        dx -= n.Lx * Math.round(dx / n.Lx); dy -= n.Ly * Math.round(dy / n.Ly);
+        var r = Math.sqrt(dx * dx + dy * dy);
+        if (r < rr[d - 1][0]) rr[d - 1][0] = r;
+        if (r > rr[d - 1][1]) rr[d - 1][1] = r;
+      }
+      shell.rr = rr;
+      shell.cnt = [0, 0, 0];
+      for (var i2 = 0; i2 < N; i2++) { var dd = dist[i2]; if (dd >= 1 && dd <= 3) shell.cnt[dd - 1]++; }
+    }
+
+    /* ================= 重算入口 ================= */
+    function recompute(full) {
+      applyDisorder(st.dis / 100);
+      computeStats();
+      if (st.mode === "mod") applyBreak(); else { net.broken.fill(0); }
+      var r = computeG(gArr);
+      gInfo.cn = r.cn;
+      analyzeG();
+      if (st.showSq) computeSQ();
+      computeShells();
+      updatePanel();
+      needsDraw = true;
+    }
+    function rebuild() {
+      net = buildNet(st.sizeIdx);
+      st.sel = -1;
+      // 晶态参考曲线（σ=0），缓存
+      applyDisorder(0);
+      net.gCryst = new Float64Array(NBIN);
+      computeG(net.gCryst);
+      buildPcCurve();
+      recompute(true);
+    }
+
+    /* ================= 画布 ================= */
+    var canvas = document.getElementById("render-canvas");
+    var ctx = canvas.getContext("2d");
+    var netRect = null, plotRect = null, W = 0, H = 0, stacked = false;
+    var needsDraw = true;
+    var COL = {};
+
+    function readColors() {
+      var cs = getComputedStyle(document.body);
+      function g(v, f) { var s = cs.getPropertyValue(v); return (s && s.trim()) || f; }
+      COL.text = g("--text-main", "#e2e8f0");
+      COL.sub = g("--text-sub", "#94a3b8");
+      COL.muted = g("--text-muted", "#64748b");
+      COL.border = g("--panel-border", "#334155");
+      COL.cryst = g("--c-cryst", "#10b981");
+      COL.amor = g("--c-amor", "#ef4444");
+      COL.cat = g("--c-cat", "#38bdf8");
+      COL.obr = g("--c-obr", "#94a3b8");
+      COL.nbo = g("--c-nbo", "#f59e0b");
+      COL.na = g("--c-na", "#a78bfa");
+      COL.s1 = g("--c-s1", "#22d3ee");
+      COL.s2 = g("--c-s2", "#f472b6");
+      COL.s3 = g("--c-s3", "#fbbf24");
+      COL.sq = g("--c-sq", "#a78bfa");
+      COL.light = document.body.classList.contains("light-theme");
+    }
+
+    function handleResize() {
+      var wrap = document.getElementById("graph-wrapper");
+      if (!wrap) return;
+      var w = wrap.clientWidth, h = wrap.clientHeight;
+      if (!w || !h) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.scale(dpr, dpr);
+      W = w; H = h;
+      stacked = w < 640;
+      if (stacked) {
+        var hNet = Math.max(140, h * 0.50);
+        netRect = { x: 8, y: 22, w: w - 16, h: hNet - 30 };
+        plotRect = { x: 44, y: hNet + 26, w: w - 44 - 14, h: Math.max(80, h - hNet - 26 - 34) };
+      } else {
+        var half = Math.round(w * 0.48);
+        netRect = { x: 12, y: 26, w: half - 24, h: h - 46 };
+        plotRect = { x: half + 52, y: 34, w: Math.max(120, w - half - 52 - 20), h: Math.max(100, h - 34 - 44) };
+      }
+      needsDraw = true;
+    }
+
+    /* ---------- 网络绘制 ---------- */
+    var netScale = 1, netOx = 0, netOy = 0;
+    function drawNetwork() {
+      var n = net, R = netRect, t = T();
+      // 手机（上下拼图）：网络按宽度铺满、上下裁掉一截——周期网络取一个窗口看，原子更大、好点；宽屏仍整盒放下
+      var s = (stacked ? Math.max(R.w / n.Lx, R.h / n.Ly) : Math.min(R.w / n.Lx, R.h / n.Ly)) * 0.98;
+      netScale = s;
+      netOx = R.x + (R.w - n.Lx * s) / 2;
+      netOy = R.y + (R.h - n.Ly * s) / 2;
+      function X(v) { return netOx + v * s; }
+      function Y(v) { return netOy + (n.Ly - v) * s; }
+
+      ctx.save();
+      // 点选提示：一行短语放在网络顶上（宽屏贴着网络上缘、让开跨边界的键桩；手机贴着窗口上缘），
+      // 不压网络底边、不挨 g(r) 标题
+      if (st.sel < 0) {
+        ctx.font = "600 11px " + FONT_SANS;
+        ctx.fillStyle = COL.sub; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+        ctx.fillText(t.clickHint, R.x + R.w / 2, Math.max(R.y, netOy - s) - 5);
+      }
+      ctx.beginPath(); ctx.rect(R.x, R.y, R.w, R.h); ctx.clip();
+
+      var bw = Math.max(1.1, s * 0.075);
+      var isMod = (st.mode === "mod");
+
+      // 完整键
+      ctx.lineWidth = bw; ctx.lineCap = "round";
+      ctx.strokeStyle = COL.obr; ctx.globalAlpha = COL.light ? 0.85 : 0.7;
+      ctx.beginPath();
+      for (var e = 0; e < n.B; e++) {
+        if (isMod && n.broken[e]) continue;
+        var i = n.bi[e], j = n.bj[e];
+        var dx = n.px[j] + n.bsx[e] - n.px[i], dy = n.py[j] + n.bsy[e] - n.py[i];
+        var xi = n.qx[i], yi = n.qy[i], xj = n.qx[j], yj = n.qy[j];
+        ctx.moveTo(X(xi), Y(yi)); ctx.lineTo(X(xi + dx), Y(yi + dy));
+        ctx.moveTo(X(xj), Y(yj)); ctx.lineTo(X(xj - dx), Y(yj - dy));
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // 断键：两截短桩 + 非桥氧 + Na 标记
+      if (isMod) {
+        ctx.strokeStyle = COL.nbo; ctx.lineWidth = bw; ctx.globalAlpha = 0.9;
+        ctx.beginPath();
+        for (var e2 = 0; e2 < n.B; e2++) {
+          if (!n.broken[e2]) continue;
+          var i2 = n.bi[e2], j2 = n.bj[e2];
+          var dx2 = n.px[j2] + n.bsx[e2] - n.px[i2], dy2 = n.py[j2] + n.bsy[e2] - n.py[i2];
+          var xi2 = n.qx[i2], yi2 = n.qy[i2], xj2 = n.qx[j2], yj2 = n.qy[j2];
+          ctx.moveTo(X(xi2), Y(yi2)); ctx.lineTo(X(xi2 + dx2 * 0.34), Y(yi2 + dy2 * 0.34));
+          ctx.moveTo(X(xj2), Y(yj2)); ctx.lineTo(X(xj2 - dx2 * 0.34), Y(yj2 - dy2 * 0.34));
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        // 非桥氧
+        var ro = Math.max(1.6, s * 0.10);
+        ctx.fillStyle = COL.nbo; ctx.beginPath();
+        for (var e3 = 0; e3 < n.B; e3++) {
+          if (!n.broken[e3]) continue;
+          var i3 = n.bi[e3], j3 = n.bj[e3];
+          var dx3 = n.px[j3] + n.bsx[e3] - n.px[i3], dy3 = n.py[j3] + n.bsy[e3] - n.py[i3];
+          var ax = n.qx[i3] + dx3 * 0.34, ay = n.qy[i3] + dy3 * 0.34;
+          var bx2 = n.qx[j3] - dx3 * 0.34, by2 = n.qy[j3] - dy3 * 0.34;
+          ctx.moveTo(X(ax) + ro, Y(ay)); ctx.arc(X(ax), Y(ay), ro, 0, 6.2832);
+          ctx.moveTo(X(bx2) + ro, Y(by2)); ctx.arc(X(bx2), Y(by2), ro, 0, 6.2832);
+        }
+        ctx.fill();
+        // Na+ 装饰标记
+        var rn = Math.max(1.2, s * 0.062);
+        ctx.fillStyle = COL.na; ctx.globalAlpha = 0.85; ctx.beginPath();
+        for (var e4 = 0; e4 < n.B; e4++) {
+          if (!n.broken[e4]) continue;
+          var i4 = n.bi[e4], j4 = n.bj[e4];
+          var dx4 = n.px[j4] + n.bsx[e4] - n.px[i4], dy4 = n.py[j4] + n.bsy[e4] - n.py[i4];
+          var px4 = -dy4, py4 = dx4;   // 垂直偏移
+          var ax4 = n.qx[i4] + dx4 * 0.30 + px4 * 0.22, ay4 = n.qy[i4] + dy4 * 0.30 + py4 * 0.22;
+          var bx4 = n.qx[j4] - dx4 * 0.30 - px4 * 0.22, by4 = n.qy[j4] - dy4 * 0.30 - py4 * 0.22;
+          ctx.moveTo(X(ax4) + rn, Y(ay4)); ctx.arc(X(ax4), Y(ay4), rn, 0, 6.2832);
+          ctx.moveTo(X(bx4) + rn, Y(by4)); ctx.arc(X(bx4), Y(by4), rn, 0, 6.2832);
+        }
+        ctx.fill(); ctx.globalAlpha = 1;
+      } else if (st.showOx) {
+        // 桥氧（键中点）
+        var rob = Math.max(1.4, s * 0.085);
+        ctx.fillStyle = COL.obr; ctx.globalAlpha = 0.95; ctx.beginPath();
+        for (var e5 = 0; e5 < n.B; e5++) {
+          var i5 = n.bi[e5], j5 = n.bj[e5];
+          var dx5 = n.px[j5] + n.bsx[e5] - n.px[i5], dy5 = n.py[j5] + n.bsy[e5] - n.py[i5];
+          var mx = n.qx[i5] + dx5 * 0.5, my = n.qy[i5] + dy5 * 0.5;
+          mx -= n.Lx * Math.floor(mx / n.Lx); my -= n.Ly * Math.floor(my / n.Ly);
+          ctx.moveTo(X(mx) + rob, Y(my)); ctx.arc(X(mx), Y(my), rob, 0, 6.2832);
+        }
+        ctx.fill(); ctx.globalAlpha = 1;
+      }
+
+      // 阳离子：按壳层／连通性分组批量绘制
+      var rc = Math.max(1.8, s * 0.135);
+      var groups = [];
+      if (shell.of) {
+        groups = [
+          { col: COL.cat, list: [], a: 0.35 },
+          { col: COL.s1, list: [], a: 1 },
+          { col: COL.s2, list: [], a: 1 },
+          { col: COL.s3, list: [], a: 1 }
+        ];
+        for (var v = 0; v < n.N; v++) {
+          var d = shell.of[v];
+          if (v === st.sel) continue;
+          groups[(d >= 1 && d <= 3) ? d : 0].list.push(v);
+        }
+      } else if (isMod) {
+        groups = [{ col: COL.cat, list: [], a: 1 }, { col: COL.amor, list: [], a: 1 }];
+        for (var v2 = 0; v2 < n.N; v2++) groups[n.comp[v2] === modInfo.bigRoot ? 0 : 1].list.push(v2);
+      } else {
+        groups = [{ col: COL.cat, list: [], a: 1 }];
+        for (var v3 = 0; v3 < n.N; v3++) groups[0].list.push(v3);
+      }
+      for (var gi = 0; gi < groups.length; gi++) {
+        var G = groups[gi];
+        if (!G.list.length) continue;
+        ctx.fillStyle = G.col; ctx.globalAlpha = G.a; ctx.beginPath();
+        for (var m2 = 0; m2 < G.list.length; m2++) {
+          var id = G.list[m2], cx = X(n.qx[id]), cy = Y(n.qy[id]);
+          ctx.moveTo(cx + rc, cy); ctx.arc(cx, cy, rc, 0, 6.2832);
+        }
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // 选中原子
+      if (st.sel >= 0) {
+        var sxp = X(n.qx[st.sel]), syp = Y(n.qy[st.sel]);
+        ctx.strokeStyle = COL.text; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(sxp, syp, rc * 1.9, 0, 6.2832); ctx.stroke();
+        ctx.fillStyle = COL.text;
+        ctx.beginPath(); ctx.arc(sxp, syp, rc * 0.9, 0, 6.2832); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    /* ---------- g(r) 绘制 ---------- */
+    function drawGr() {
+      var R = plotRect, t = T();
+      var GMAX = 7;
+      function X(r) { return R.x + r / RMAX * R.w; }
+      function Y(g) { return R.y + R.h - Math.min(g, GMAX) / GMAX * R.h; }
+
+      ctx.font = "700 12px " + FONT_SANS;
+      ctx.fillStyle = COL.text; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText(t.grTitle, R.x, R.y - 10);
+
+      // 壳层色带
+      if (shell.of && shell.rr) {
+        var cols = [COL.s1, COL.s2, COL.s3];
+        for (var s = 0; s < 3; s++) {
+          var a = shell.rr[s][0], b = shell.rr[s][1];
+          if (b < a) continue;
+          var x1 = X(Math.max(0, a - 0.05)), x2 = X(Math.min(RMAX, b + 0.05));
+          ctx.fillStyle = cols[s]; ctx.globalAlpha = 0.16;
+          ctx.fillRect(x1, R.y, Math.max(2, x2 - x1), R.h);
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      // 网格
+      ctx.strokeStyle = COL.border; ctx.lineWidth = 1; ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      for (var gx = 0; gx <= RMAX; gx++) { ctx.moveTo(X(gx), R.y); ctx.lineTo(X(gx), R.y + R.h); }
+      for (var gy = 0; gy <= GMAX; gy++) { ctx.moveTo(R.x, Y(gy)); ctx.lineTo(R.x + R.w, Y(gy)); }
+      ctx.stroke(); ctx.globalAlpha = 1;
+
+      // g = 1 参考线
+      ctx.strokeStyle = COL.text; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2; ctx.globalAlpha = 0.7;
+      ctx.beginPath(); ctx.moveTo(R.x, Y(1)); ctx.lineTo(R.x + R.w, Y(1)); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+      ctx.font = "600 10px " + FONT_MONO; ctx.fillStyle = COL.sub;
+      ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+      ctx.fillText("g = 1  (ρ = ρ₀)", R.x + R.w - 3, Y(1) - 3);
+
+      // 晶态参考曲线
+      if (net.gCryst && st.dis > 0) {
+        ctx.strokeStyle = COL.cryst; ctx.lineWidth = 1.4; ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        for (var k = 0; k < NBIN; k++) {
+          var xx = X(rMid[k]), yy = Y(net.gCryst[k]);
+          if (k === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+        }
+        ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      // 当前曲线
+      ctx.strokeStyle = (st.dis > 0) ? COL.amor : COL.cryst;
+      ctx.lineWidth = 2.2; ctx.beginPath();
+      for (var k2 = 0; k2 < NBIN; k2++) {
+        var x2 = X(rMid[k2]), y2 = Y(gArr[k2]);
+        if (k2 === 0) ctx.moveTo(x2, y2); else ctx.lineTo(x2, y2);
+      }
+      ctx.stroke();
+
+      // 坐标轴
+      ctx.strokeStyle = COL.sub; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(R.x, R.y); ctx.lineTo(R.x, R.y + R.h); ctx.lineTo(R.x + R.w, R.y + R.h); ctx.stroke();
+      ctx.font = "600 10.5px " + FONT_MONO; ctx.fillStyle = COL.sub;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      for (var tx = 0; tx <= RMAX; tx++) ctx.fillText(String(tx), X(tx), R.y + R.h + 5);
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      for (var ty = 0; ty <= GMAX; ty += 1) if (ty % 1 === 0) ctx.fillText(String(ty), R.x - 5, Y(ty));
+      ctx.font = "700 11px " + FONT_SANS; ctx.fillStyle = COL.text;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(t.axR, R.x + R.w / 2, R.y + R.h + 19);
+      ctx.save();
+      ctx.translate(R.x - 32, R.y + R.h / 2); ctx.rotate(-Math.PI / 2);
+      ctx.textBaseline = "bottom"; ctx.fillText(t.axG, 0, 0);
+      ctx.restore();
+
+      if (st.showSq) drawSQ();
+    }
+
+    function drawSQ() {
+      var R = plotRect, t = T();
+      var w = R.w * 0.44, h = R.h * 0.40;
+      var b = { x: R.x + R.w - w - 8, y: R.y + 8, w: w, h: h };
+      var smax = 1.5;
+      for (var i = 0; i < NQ; i++) if (sqArr[i] > smax) smax = sqArr[i];
+      smax = Math.min(smax * 1.12, 8);
+      ctx.save();
+      ctx.fillStyle = COL.light ? "rgba(255,255,255,0.82)" : "rgba(2,6,23,0.80)";
+      ctx.strokeStyle = COL.border; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.fill(); ctx.stroke();
+      ctx.font = "700 10px " + FONT_SANS; ctx.fillStyle = COL.sq;
+      ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText(t.sqTitle, b.x + 6, b.y + 4);
+      var ip = { x: b.x + 8, y: b.y + 18, w: b.w - 16, h: b.h - 30 };
+      ctx.strokeStyle = COL.sub; ctx.globalAlpha = 0.6; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(ip.x, ip.y); ctx.lineTo(ip.x, ip.y + ip.h);
+      ctx.lineTo(ip.x + ip.w, ip.y + ip.h); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = COL.sq; ctx.lineWidth = 1.8; ctx.beginPath();
+      for (var q = 0; q < NQ; q++) {
+        var Q = 0.4 + (QMAX - 0.4) * q / (NQ - 1);
+        var xx = ip.x + (Q / QMAX) * ip.w;
+        var yy = ip.y + ip.h - Math.max(0, Math.min(sqArr[q], smax)) / smax * ip.h;
+        if (q === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+      }
+      ctx.stroke();
+      ctx.font = "600 10px " + FONT_MONO; ctx.fillStyle = COL.muted;
+      ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+      ctx.fillText(t.axQ, ip.x + ip.w, b.y + b.h - 1);
+      ctx.restore();
+    }
+
+    /* ---------- 渗流曲线绘制 ---------- */
+    function drawPc() {
+      var R = plotRect, t = T();
+      var XMAX = 0.6;
+      function X(x) { return R.x + x / XMAX * R.w; }
+      function Y(f) { return R.y + R.h - f * R.h; }
+
+      ctx.font = "700 12px " + FONT_SANS;
+      ctx.fillStyle = COL.text; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText(t.pcTitle, R.x, R.y - 10);
+
+      ctx.strokeStyle = COL.border; ctx.lineWidth = 1; ctx.globalAlpha = 0.55; ctx.beginPath();
+      for (var i = 0; i <= 6; i++) { ctx.moveTo(X(i * 0.1), R.y); ctx.lineTo(X(i * 0.1), R.y + R.h); }
+      for (var j = 0; j <= 5; j++) { ctx.moveTo(R.x, Y(j * 0.2)); ctx.lineTo(R.x + R.w, Y(j * 0.2)); }
+      ctx.stroke(); ctx.globalAlpha = 1;
+
+      // p_c 竖线
+      ctx.strokeStyle = COL.nbo; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(X(XC), R.y); ctx.lineTo(X(XC), R.y + R.h); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = "700 10px " + FONT_MONO; ctx.fillStyle = COL.nbo;
+      ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText(t.pcLine, X(XC) + 4, R.y + 4);
+
+      // 曲线
+      if (net.pcCurve) {
+        ctx.strokeStyle = COL.cat; ctx.lineWidth = 2.2; ctx.beginPath();
+        for (var k = 0; k < net.pcCurve.length; k++) {
+          var p = net.pcCurve[k];
+          if (p.x > XMAX) break;
+          var xx = X(p.x), yy = Y(p.f);
+          if (k === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+        }
+        ctx.stroke();
+      }
+      // 当前点
+      var cx = X(Math.min(modInfo.x || 0, XMAX)), cy = Y(modInfo.bigFrac);
+      ctx.fillStyle = COL.amor;
+      ctx.beginPath(); ctx.arc(cx, cy, 5.5, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = COL.text; ctx.lineWidth = 1.5; ctx.stroke();
+
+      ctx.strokeStyle = COL.sub; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(R.x, R.y); ctx.lineTo(R.x, R.y + R.h); ctx.lineTo(R.x + R.w, R.y + R.h); ctx.stroke();
+      ctx.font = "600 10.5px " + FONT_MONO; ctx.fillStyle = COL.sub;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      for (var tx = 0; tx <= 6; tx++) ctx.fillText((tx * 10) + "%", X(tx * 0.1), R.y + R.h + 5);
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      for (var ty = 0; ty <= 5; ty++) ctx.fillText((ty * 20) + "%", R.x - 5, Y(ty * 0.2));
+      ctx.font = "700 11px " + FONT_SANS; ctx.fillStyle = COL.text;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(t.axX, R.x + R.w / 2, R.y + R.h + 19);
+      ctx.save();
+      ctx.translate(R.x - 34, R.y + R.h / 2); ctx.rotate(-Math.PI / 2);
+      ctx.textBaseline = "bottom"; ctx.fillText(t.axF, 0, 0);
+      ctx.restore();
+    }
+
+    function drawFrame() {
+      ctx.clearRect(0, 0, W, H);
+      if (!netRect || !plotRect) return;
+      drawNetwork();
+      if (st.mode === "sro") drawGr(); else drawPc();
+    }
+
+    /* ================= 面板更新 ================= */
+    function setTxt(id, s) { var el = document.getElementById(id); if (el) el.textContent = s; }
+    function updatePanel() {
+      var t = T();
+      // 阶段徽标
+      var badge = document.getElementById("s-badge");
+      var sd = stats.angSd, name, cls;
+      if (st.dis === 0) { name = t.stCryst; cls = "cryst"; }
+      else if (sd < 9) { name = t.stMid; cls = "mid"; }
+      else { name = t.stAmor; cls = "amor"; }
+      setTxt("s-stage", name);
+      badge.className = "stage-badge " + cls;
+      // 徽标只写近处没有重复的那一半——
+      // 模式① Δθ 就是紧挨着的「键角 ⟨θ⟩」一行的 ± 值，只写 σ；模式②没有键角行（pane-sro 隐藏），σ 在控件区滑块读数上，只写 Δθ。
+      // 分档判据仍按 Δθ
+      badge.textContent = (st.mode === "sro") ? ("σ = " + st.dis + " %") : ("Δθ = ±" + sd.toFixed(1) + "°");
+
+      if (st.mode === "sro") {
+        setTxt("s-angle", stats.angMean.toFixed(1) + "° ± " + stats.angSd.toFixed(1) + "°");
+        setTxt("s-bond", stats.bondMean.toFixed(3) + " a ± " + stats.bondSd.toFixed(3) + " a");
+        setTxt("s-cn", gInfo.cn.toFixed(2));
+        setTxt("s-p1", "r₁ = " + gInfo.p1r.toFixed(2) + " a，g = " + gInfo.p1g.toFixed(2));
+        setTxt("s-p2", (gInfo.nMax >= 2 ? t.resolved : t.merged) + "（" + gInfo.nMax + (T() === LANG.zh ? " 个极大" : t.maxima) + "）");
+        setTxt("s-tail", gInfo.tail.toFixed(3));
+        setTxt("s-box", "N = " + net.N + "，" + net.Lx.toFixed(1) + " a × " + net.Ly.toFixed(1) + " a");
+        if (shell.of && shell.rr) {
+          setTxt("s-shell",
+            "1: " + shell.cnt[0] + " @ " + shell.rr[0][0].toFixed(2) + "–" + shell.rr[0][1].toFixed(2) + " a｜" +
+            "2: " + shell.cnt[1] + " @ " + shell.rr[1][0].toFixed(2) + "–" + shell.rr[1][1].toFixed(2) + " a｜" +
+            "3: " + shell.cnt[2] + " @ " + shell.rr[2][0].toFixed(2) + "–" + shell.rr[2][1].toFixed(2) + " a");
+        } else setTxt("s-shell", t.selNone);
+      } else {
+        setTxt("m-x", (modInfo.x * 100).toFixed(0) + " %");
+        setTxt("m-bo", modInfo.bo.toFixed(2));
+        setTxt("m-nbo", (modInfo.nbo * 100).toFixed(1) + " %");
+        setTxt("m-big", (modInfo.bigFrac * 100).toFixed(1) + " %");
+        setTxt("m-clus", String(modInfo.nClus));
+        setTxt("m-pc", "p_c ≈ " + PC_HONEY.toFixed(3) + "（x_c ≈ " + (XC * 100).toFixed(1) + " %）");
+        var z4ok = modInfo.bo >= 2.999;
+        // Cutting a bridge creates terminal O contacts; A coordination remains three.
+        var z2ok = true;
+        document.getElementById("z4").className = "zi " + (z4ok ? "ok" : "bad");
+        document.getElementById("z4").firstElementChild.textContent = z4ok ? "✓" : "✗";
+        document.getElementById("z2").className = "zi " + (z2ok ? "ok" : "bad");
+        document.getElementById("z2").firstElementChild.textContent = z2ok ? "✓" : "✗";
+      }
+    }
+
+    /* ================= 交互 ================= */
+    var slDis = document.getElementById("sl-dis");
+    var slBrk = document.getElementById("sl-brk");
+    slDis.addEventListener("input", function () {
+      st.dis = parseInt(slDis.value, 10);
+      document.getElementById("v-dis").textContent = st.dis + " %";
+      recompute();
+    });
+    slBrk.addEventListener("input", function () {
+      st.brk = parseInt(slBrk.value, 10);
+      document.getElementById("v-brk").textContent = st.brk + " %";
+      recompute();
+    });
+
+    window.setMode = function (m) {
+      if (st.mode === m) return;
+      st.mode = m;
+      if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(12);
+      document.getElementById("tab-sro").classList.toggle("active", m === "sro");
+      document.getElementById("tab-mod").classList.toggle("active", m === "mod");
+      document.getElementById("pane-sro").hidden = (m !== "sro");
+      document.getElementById("pane-mod").hidden = (m === "sro");
+      document.getElementById("legend-sro").hidden = (m !== "sro");
+      document.getElementById("legend-mod").hidden = (m === "sro");
+      document.getElementById("sec-break").hidden = (m === "sro");
+      document.getElementById("sec-size").hidden = (m !== "sro");
+      // 抽屉里的次要读数、图例与注记也随模式切换（它们已被搬出 pane-sro / pane-mod）
+      document.getElementById("more-sro").hidden = (m !== "sro");
+      document.getElementById("more-mod").hidden = (m === "sro");
+      document.getElementById("legend-sro-more").hidden = (m !== "sro");
+      document.getElementById("s-noteA").hidden = (m !== "sro");
+      document.getElementById("s-noteB").hidden = (m === "sro");
+      document.getElementById("s-goal").textContent = (m === "sro") ? T().goalA : T().goalB;
+      if (m === "mod" && st.dis === 0) { st.dis = 55; slDis.value = 55; document.getElementById("v-dis").textContent = "55 %"; }
+      recompute();
+    };
+    window.setSize = function (k) {
+      if (st.sizeIdx === k) return;
+      st.sizeIdx = k;
+      if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(12);
+      for (var i = 0; i < 3; i++) document.getElementById("sz-" + i).classList.toggle("active", i === k);
+      rebuild();
+    };
+    window.toggleChip = function (which) {
+      if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(10);
+      if (which === "ox") { st.showOx = !st.showOx; document.getElementById("ch-ox").classList.toggle("active", st.showOx); needsDraw = true; }
+      if (which === "sq") {
+        st.showSq = !st.showSq;
+        document.getElementById("ch-sq").classList.toggle("active", st.showSq);
+        if (st.showSq) computeSQ();
+        needsDraw = true;
+      }
+    };
+    window.clearSel = function () { st.sel = -1; computeShells(); updatePanel(); needsDraw = true; };
+
+    canvas.addEventListener("pointerdown", function (ev) {
+      var rect = canvas.getBoundingClientRect();
+      var mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+      if (!netRect) return;
+      if (mx < netRect.x - 4 || mx > netRect.x + netRect.w + 4 ||
+          my < netRect.y - 4 || my > netRect.y + netRect.h + 4) return;
+      var n = net;
+      var ux = (mx - netOx) / netScale;
+      var uy = n.Ly - (my - netOy) / netScale;
+      var best = -1, bd = 1e9;
+      for (var i = 0; i < n.N; i++) {
+        var dx = n.qx[i] - ux, dy = n.qy[i] - uy;
+        dx -= n.Lx * Math.round(dx / n.Lx); dy -= n.Ly * Math.round(dy / n.Ly);
+        var d2 = dx * dx + dy * dy;
+        if (d2 < bd) { bd = d2; best = i; }
+      }
+      var tolModel = Math.max(0.55, 16 / netScale);
+      if (best >= 0 && bd < tolModel * tolModel) {
+        st.sel = (st.sel === best) ? -1 : best;
+        if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(10);
+        computeShells(); updatePanel(); needsDraw = true;
+      }
+    });
+
+    /* ================= 双语与主题回调 ================= */
+    function updateTranslations() {
+      var t = T();
+      var nodes = document.querySelectorAll("[data-i18n]");
+      for (var i = 0; i < nodes.length; i++) {
+        var key = nodes[i].getAttribute("data-i18n");
+        if (t[key] !== undefined) nodes[i].textContent = t[key];
+      }
+      var ld = document.getElementById("loading");
+      if (ld) ld.textContent = t.loading;
+      document.getElementById("s-goal").textContent = (st.mode === "sro") ? t.goalA : t.goalB;
+      document.title = t.title + (MSE3D.lang === "zh" ? "" : "");
+      updatePanel();
+      needsDraw = true;
+    }
+    if (window.MSE3D) {
+      MSE3D.onLangChange = updateTranslations;
+      MSE3D.onThemeChange = function () { readColors(); updatePanelBorder(); needsDraw = true; };
+    }
+    function updatePanelBorder() {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = "var(--theme-color)"; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = "var(--theme-color)"; panel.style.borderLeftColor = "var(--panel-border)"; }
+    }
+    window.addEventListener("resize", function () { handleResize(); updatePanelBorder(); });
+
+    /* ================= 渲染循环（按需重绘） ================= */
+    var drawErrCount = 0;
+    function loop() {
+      if (needsDraw) {
+        needsDraw = false;
+        try { drawFrame(); }
+        catch (e) {
+          drawErrCount++;
+          if (drawErrCount <= 3) console.error("[amorphous_rdf] 渲染异常:", e);
+          if (drawErrCount === 1) {
+            ctx.clearRect(0, 0, W, H);
+            ctx.fillStyle = "#ff0054"; ctx.font = "13px " + FONT_MONO;
+            ctx.textAlign = "left"; ctx.textBaseline = "top";
+            ctx.fillText("渲染异常: " + (e.message || e), 16, 16);
+          }
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+
+    /* ================= 启动 ================= */
+    try {
+      readColors();
+      handleResize();
+      rebuild();
+      updateTranslations();
+      updatePanelBorder();
+      requestAnimationFrame(loop);
+      setTimeout(function () {
+        var ld = document.getElementById("loading");
+        if (ld) { ld.style.opacity = "0"; setTimeout(function () { if (ld.parentNode) ld.remove(); }, 600); }
+      }, 300);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[amorphous_rdf] 启动失败:", initErr);
+    }
+  })();
+  </script>
+</body>
+</html>

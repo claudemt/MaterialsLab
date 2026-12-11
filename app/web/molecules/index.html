@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN" class="mol-html">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MaterialsLab</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="stylesheet" href="../assets/molecular-symmetry.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "../deps/three/three.module.min.js",
+    "three/addons/": "../deps/three/addons/"
+  }
+}
+</script>
+<link rel="modulepreload" href="../deps/three/three.module.min.js">
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script defer src="../deps/mathjax/tex-svg.js"></script>
+<script defer src="../assets/molecular-geometry.js"></script>
+<script defer src="../assets/molecular-symmetry.js"></script>
+<script type="module" src="../assets/molecular-operation-visual.js"></script>
+<script defer src="../assets/theme.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../assets/molecular-focus.css">
+</head>
+<body class="page mol-page mf-focus">
+<header class="site-bar"><a class="site-bar-back" href="../index.html">返回</a><span class="site-bar-title">分子点群</span><span class="site-bar-spacer"></span><nav class="site-bar-actions"><a class="text-btn" href="../atlas/index.html">晶体点群</a><a class="text-btn" href="../docs/molecular-point-groups.html">理论推导</a><button type="button" class="text-btn" id="ms-theme-toggle" aria-label="切换主题"></button></nav></header>
+<main class="mol-shell">
+  <aside class="mol-index" aria-label="分子实例">
+    <div class="mol-index-head"><h2>分子实例</h2><span id="mol-counter"></span><button type="button" class="mol-minibtn" id="mol-index-toggle" aria-expanded="false" aria-controls="mol-index-body">列表</button></div>
+    <div class="mol-index-body" id="mol-index-body">
+    <label class="sr-only" for="mol-search">搜索分子或点群</label><input type="search" id="mol-search" placeholder="分子、化学式、点群" autocomplete="off">
+    <label class="sr-only" for="mol-category">分子类别</label><select id="mol-category" aria-label="分子类别"><option value="">全部类别</option></select><details class="mol-group-filter" id="mol-group-filter"><summary>按点群筛选</summary><div id="mol-group-grid" class="mol-group-grid" role="group" aria-label="分子点群"></div></details><div id="mol-list" class="mol-list"></div>
+    </div>
+  </aside>
+  <div class="mol-content" id="mol-content" hidden>
+    <div class="mol-heading"><div><h1 id="mol-title"></h1><p id="mol-subtitle"></p></div><div class="mol-pointgroup" id="mol-group-badge"></div></div>
+    <div class="mol-workspace">
+      <section class="mol-stage-section" aria-label="分子三维投影">
+        <div class="mol-stage-head"><div id="mol-structure-label"></div><div class="mol-stage-tools"><button type="button" class="mol-minibtn" id="mol-zoom-out" aria-label="缩小分子">−</button><button type="button" class="mol-minibtn" id="mol-zoom-in" aria-label="放大分子">+</button><button type="button" class="mol-minibtn" id="mol-display-mode" aria-pressed="false" title="切换球棒与空间填充视图">空间填充</button><button type="button" class="mol-minibtn" id="mol-projection" hidden aria-pressed="false">正交投影</button><button type="button" class="mol-minibtn" id="mol-reset-view">重置视角</button></div></div>
+        <div class="mol-three-surface" id="mol-webgl" aria-label="分子三维场景"></div><svg id="mol-stage" class="mol-stage" viewBox="0 0 740 530" role="img" aria-label="拖动旋转分子，滚轮缩放，右键平移" tabindex="0"></svg>
+        <div class="mol-stage-footer"><span id="mol-atom-count"></span><label class="mol-checkbox"><input type="checkbox" id="mol-show-hydrogen" checked> 氢原子</label><label class="mol-checkbox"><input type="checkbox" id="mol-show-labels"> 原子编号</label></div>
+      <div class="mol-geometry-metrics"><label for="mol-bond">键长</label><select id="mol-bond" aria-label="选择测量化学键"></select><output id="mol-bond-value"></output></div><details class="mol-metrics-extra"><summary>键角与二面角</summary><div class="mol-metrics-line"><label for="mol-angle">键角</label><select id="mol-angle" aria-label="选择三原子键角"></select><output id="mol-angle-value"></output></div><div class="mol-metrics-line"><label for="mol-torsion">二面角</label><select id="mol-torsion" aria-label="选择四原子二面角"></select><output id="mol-torsion-value"></output></div></details>
+      </section>
+      <section class="mol-operations" aria-label="分子对称操作">
+        <div class="mol-panel-heading"><h2>对称操作</h2><span id="mol-operation-count"></span><button type="button" id="mol-play-op" class="mol-minibtn" hidden>重播变换</button></div>
+        <div id="mol-operations" class="mol-op-buttons" role="group" aria-label="选择对称操作"></div>
+        <div class="mol-operator-detail"><h3 id="mol-operator-name"></h3><div id="mol-operator-matrix" class="mol-operator-matrix"></div></div>
+        <div class="mol-track-head" hidden><label for="mol-track">追踪原子</label><select id="mol-track"></select></div>
+        <div id="mol-permutation" class="mol-permutation" aria-live="polite"></div>
+        <div id="mol-repr" class="mol-repr" aria-label="振动表示校验"></div>
+      </section>
+    </div>
+    
+  </div>
+  <div id="mol-error" role="status"></div>
+</main>
+<script type="module" src="../assets/molecular-3d.js"></script>
+<script type="module" src="../assets/molecular-focus.js"></script>
+</body>
+</html>

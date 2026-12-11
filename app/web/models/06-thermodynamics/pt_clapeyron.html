@@ -1,0 +1,1229 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+<style>/* ========================================================
+       单组分 p-T 图与相界斜率 · 模型专属样式（纯 Canvas 2D）
+       --------------------------------------------------------
+       物理：
+         克拉珀龙        dp/dT = ΔH/(T ΔV)
+         熔化线（积分）  p = p_ref + (ΔH_m/ΔV_m) ln(T/T_ref)
+         汽化/升华（克-克，理想气体 + 恒 ΔH）
+                         ln p = ln p_ref - (ΔH/R)(1/T - 1/T_ref)
+         相律            f = C - P + 2 （C = 1）
+       语义色：
+         升华线 → --c-sub (红)  熔化线 → --c-melt (蓝)  汽化线 → --c-vap (绿)
+         三相点 → --c-tri (琥珀) 临界点 → --c-crit (紫)
+       ======================================================== */
+
+    :root {
+      --c-sub: #ef4444;
+      --c-melt: #3b82f6;
+      --c-vap: #10b981;
+      --c-tri: #f59e0b;
+      --c-crit: #a855f7;
+      --c-axis: #cbd5e1;
+      --c-grid: rgba(255,255,255,0.07);
+      --c-mark: #ffffff;
+      --c-mol: #e2e8f0;
+      --c-fs: rgba(59,130,246,0.16);
+      --c-fl: rgba(16,185,129,0.14);
+      --c-fg: rgba(148,163,184,0.08);
+      --c-fsc: rgba(168,85,247,0.16);
+      --theme-color: var(--c-melt);
+    }
+body.light-theme {
+      --c-sub: #dc2626;
+      --c-melt: #1d4ed8;
+      --c-vap: #047857;
+      --c-tri: #b45309;
+      --c-crit: #7c3aed;
+      --c-axis: #475569;
+      --c-grid: rgba(0,0,0,0.08);
+      --c-mark: #0f172a;
+      --c-mol: #334155;
+      --c-fs: rgba(29,78,216,0.13);
+      --c-fl: rgba(4,120,87,0.12);
+      --c-fg: rgba(100,116,139,0.09);
+      --c-fsc: rgba(124,58,237,0.13);
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(310px, 1fr);
+      /* 状态面板行留 150px 下限：「更多参数」展开后控件区在自己的滚动条里滚，免得把状态面板挤没 */
+      grid-template-rows: min-content minmax(150px, 1fr) minmax(0, auto);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.goal { font-size: 12px; line-height: 1.55; color: var(--text-main); background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); padding: 8px 10px; }
+.goal b { color: var(--accent); }
+.stage-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 20px; font-weight: 700; color: var(--text-main); }
+.stage-badge { padding: 3px 10px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 800; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.3); color: var(--text-main); }
+.fbar { display: flex; gap: 6px; }
+.fcell { flex: 1; text-align: center; padding: 6px 2px; border-radius: var(--radius-sm); border: 1px solid var(--panel-border); background: rgba(128,128,128,0.08); font-size: 12px; font-weight: 700; color: var(--text-muted); line-height: 1.35; transition: all var(--duration-hover) var(--ease-smooth); }
+.fcell .big { display: block; font-family: var(--font-mono); font-size: 14px; font-weight: 800; }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; font-size: 12.5px; color: var(--text-sub); line-height: 1.5; }
+.readout .k { font-weight: 700; white-space: nowrap; }
+.readout .v { font-family: var(--font-mono); font-weight: 700; color: var(--text-main); word-break: break-word; }
+.readout .path-row { display: none; }
+.readout.path-on .path-row { display: inline; }
+.note { font-size: 12.5px; color: var(--text-muted); line-height: 1.5; border-top: 1px dashed var(--panel-border); padding-top: 8px; }
+.note.warn { color: var(--semantic-c); border-top-color: rgba(245,158,11,0.35); }
+.legend-row { display: flex; flex-wrap: wrap; gap: 9px; padding-top: 8px; border-top: 1px dashed var(--panel-border); }
+/* The CSS viewport owns its size; changing the bitmap must not resize its observer. */
+#canvas-holder { position: absolute; inset: 0; min-width: 0; min-height: 0; }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cursor: crosshair; touch-action: none; }
+.ctrl-section { display: flex; flex-direction: column; gap: 7px; flex-shrink: 0; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.stage-name { font-size: 17px; }
+#more-wrap.folded { display: none; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">相界计算中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">单组分 p-T 图与相界斜率</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+      <div class="goal" id="t-goal"></div>
+
+      <div class="stage-row">
+        <span class="stage-name" id="s-phase">液相</span>
+        <span class="stage-badge" id="s-region">单相区</span>
+      </div>
+
+      <div class="fbar">
+        <div class="fcell" id="fc1"><span id="t-fc1">面</span><span class="big">P=1 · f=2</span></div>
+        <div class="fcell" id="fc2"><span id="t-fc2">线</span><span class="big">P=2 · f=1</span></div>
+        <div class="fcell" id="fc3"><span id="t-fc3">点</span><span class="big">P=3 · f=0</span></div>
+      </div>
+
+      
+      <div class="readout" id="ro-main">
+        <span class="k" id="k-slope">熔化线斜率</span><span class="v" id="s-slope">—</span>
+        <span class="k path-row" id="k-path">路径读数</span><span class="v path-row" id="s-path">—</span>
+      </div>
+      <div class="readout mp-fold">
+        <span class="k" id="k-state">状态点</span><span class="v" id="s-state">—</span>
+        <span class="k" id="k-tt">三相点（解出）</span><span class="v" id="s-tt">—</span>
+        <span class="k" id="k-ttx">三相点（实验）</span><span class="v" id="s-ttx">—</span>
+        <span class="k" id="k-cp">临界点（实验）</span><span class="v" id="s-cp">—</span>
+      </div>
+
+      <div class="note" id="t-dvdef"></div>
+      <div class="note" id="s-anchor">—</div>
+      <div class="note warn" id="s-dev">—</div>
+
+      <div class="legend-row">
+        <div class="legend-item"><div class="dot sub"></div><span id="t-lgSub">升华线</span></div>
+        <div class="legend-item"><div class="dot melt"></div><span id="t-lgMelt">熔化线</span></div>
+        <div class="legend-item"><div class="dot vap"></div><span id="t-lgVap">汽化线</span></div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper">
+      <div id="canvas-holder"><canvas id="render-canvas"></canvas></div>
+    </div>
+
+    
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-dv">摩尔体积变化</div>
+        <div class="slider-item">
+          <span class="lab">\(\Delta V_{m}\)</span>
+          <input type="range" id="sl-dv" min="-6" max="6" step="0.01" value="-1.63">
+          <span class="val-display"><span id="v-dv">−1.63</span><span class="unit">\(cm^{3}\)/mol</span></span>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-more-toggle" style="display:none"></div>
+        <div class="ctrl-label" id="l-preset">物质预设</div>
+        <div class="chip-row">
+          <div class="chip preset active" id="pr-h2o" onclick="applyPreset('h2o')"><span id="p-h2o">\(H_{2}\)O 水</span></div>
+          <div class="chip preset" id="pr-co2" onclick="applyPreset('co2')"><span id="p-co2">\(CO_{2}\) 干冰</span></div>
+          <div class="chip preset" id="pr-cu" onclick="applyPreset('cu')"><span id="p-cu">Cu（示意）</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-path">路径演示</div>
+        <div class="chip-row">
+          <div class="chip path" id="pa-iso" onclick="runPath('iso')"><span id="a-iso">等温加压</span></div>
+          <div class="chip path" id="pa-heat" onclick="runPath('heat')"><span id="a-heat">常压升温</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-dhv">汽化焓</div>
+        <div class="slider-item">
+          <span class="lab">\(\Delta H_{v}\)</span>
+          <input type="range" id="sl-dhv" min="25" max="60" step="0.05" value="40.66">
+          <span class="val-display"><span id="v-dhv">40.66</span><span class="unit">kJ/mol</span></span>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv" id="more-wrap">
+        <div class="ctrl-label" id="l-dhm">熔化焓</div>
+        <div class="slider-item">
+          <span class="lab">\(\Delta H_{m}\)</span>
+          <input type="range" id="sl-dhm" min="1" max="20" step="0.01" value="6.01">
+          <span class="val-display"><span id="v-dhm">6.01</span><span class="unit">kJ/mol</span></span>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-disp">显示</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-log" onclick="toggleOpt('log')"><span id="c-log">纵轴对数</span></div>
+          <div class="chip active" id="chip-sc" onclick="toggleOpt('sc')"><span id="c-sc">超临界着色</span></div>
+        </div>
+      </div>
+
+      
+      <div class="ctrl-section mp-adv" id="tab-bar">
+        <div class="ctrl-label" id="l-view">视图</div>
+        <div class="chip-row">
+          <div class="chip active" id="tab-pt" onclick="setTab('pt')"><span id="t-tabPt">相图</span></div>
+          <div class="chip" id="tab-zoom" onclick="setTab('zoom')"><span id="t-tabZoom">放大镜</span></div>
+          <div class="chip" id="tab-mol" onclick="setTab('mol')"><span id="t-tabMol">分子</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ============================ 多语言字典 ============================ */
+  var LANG = {
+    zh: {
+      loading: "相界计算中...",
+      title: "单组分 p-T 图与相界斜率",status: "当前状态",
+      goal: "<b>这个模型想让你看懂什么：</b>相图上的「面、线、点」就是相律 f = C − P + 2 的三种取值（f = 2 / 1 / 0）——拖动状态点，让 P 与 f 在手指下跳变；再拖 ΔV_m 越过零点，看熔化线扫过竖直、倒向左侧：反常的唯一来源就是 ΔV_m 的符号。",
+      kState: "状态点", kSlope: "熔化线斜率", kTt: "三相点（解出）", kTtx: "三相点（实验）",
+      kCp: "临界点（实验）", kPath: "路径读数",
+      lgSub: "升华线", lgMelt: "熔化线", lgVap: "汽化线",
+      fc1: "面", fc2: "线", fc3: "点",
+      lDv: "摩尔体积变化",
+      dvDef: "熔化线斜率（克拉珀龙）dp/dT = ΔH_m/(T ΔV_m)<br>摩尔体积变化 ΔV_m = V_液 − V_固（cm³/mol）；汽化焓 ΔH_vap、熔化焓 ΔH_m 单位 kJ/mol。",
+      lDhv: "汽化焓",
+      lDhm: "熔化焓",
+      lDisp: "显示", lView: "视图",
+      lPreset: "物质预设", lPath: "路径演示",
+      cLog: "纵轴对数", cSc: "超临界着色",
+      pH2o: "H₂O 水", pCo2: "CO₂ 干冰", pCu: "Cu（示意）",
+      aIso: "等温加压", aHeat: "常压升温",
+      tabPt: "相图", tabZoom: "放大镜", tabMol: "分子",
+      phS: "固相", phL: "液相", phG: "气相", phSC: "超临界流体",
+      rgOne: "单相区", rgTwo: "两相共存线", rgTri: "三相点",
+      bSL: "固 ⇌ 液（熔化线）", bLG: "液 ⇌ 气（汽化线）", bSG: "固 ⇌ 气（升华线）",
+      tPT: "p-T 相图", tZoom: "熔化线放大镜（三相点 ± 50 MPa，纵轴线性）",
+      tMol: "分子排布示意", axT: "温度 T (K)", axP: "压强 p", axPlin: "压强 p (MPa)",
+      lbTri: "三相点", lbCrit: "临界点", lbAtm: "1 atm",
+      lbSub: "升华线", lbMelt: "熔化线", lbVap: "汽化线",
+      lbSolid: "固", lbLiq: "液", lbGas: "气", lbSC: "超临界",
+      hint: "拖动状态点",
+      zeroWarn: "⚠ ΔV_m → 0：dp/dT → ∞，熔化线变成竖直线。这是<b>思想实验</b>——不存在 ΔV_m 恰为零的真实物质。",
+      dvNeg: "ΔV_m < 0（固相密度更小，如冰）→ 熔化线负斜率，加压使熔点降低。",
+      dvPos: "ΔV_m > 0（多数物质）→ 熔化线正斜率，加压使熔点升高。",
+      isoTip: "等温加压：固定 T = T_三相 ",
+      isoNeed: "，把相变温度移动 1 K 需 Δp ≈ ",
+      heatTip: "常压（1 atm）等压升温，跨过 T 轴全程。",
+      noCrit: "—（金属的气液临界点远超实验可及范围，本图不画）",
+      devHead: "模型诚实边界：",
+      anchorAtm: "锚定条件：汽化线过<b>常压沸点</b>（T_b，1 atm），熔化线过<b>常压熔点</b>（T_m，1 atm）；<b>三相点是这两条线的交点（解出来的，不是画上去的）</b>；升华线取 ΔH_sub = ΔH_m + ΔH_vap 并过该三相点。",
+      anchorTri: "锚定条件：CO₂ 常压下无液相，故改锚——升华线过<b>常压升华点</b>（194.7 K，1 atm），汽化线过<b>临界点</b>（304.13 K，72.8 atm）；<b>三相点是这两条线的交点（解出来的）</b>；熔化线再过该三相点。",
+      devCC: "恒 ΔH 的克劳修斯—克拉珀龙式外推越远误差越大：本模型汽化线在 T_c 处比实验 p_c ",
+      devCC2: "；临界点用<b>实验值硬编码</b>并把汽化线在 T_c 处截断，它不是本方程解出的。",
+      devTt: "解出的三相点压强比实验值 ",
+      devTt2: "（恒 ΔH_vap 从锚点外推所致）。",
+      devTip: " 试着把 ΔH_vap 调到约 43.3 kJ/mol（273 K 附近的真实值），解出的 p 便回到 611.66 Pa 附近。"
+    },
+    en: {
+      loading: "Computing phase boundaries...",
+      title: "Single-Component p-T Diagram & Clapeyron Slope",status: "Current State",
+      goal: "<b>What this model is for:</b> the areas, lines and points of a phase diagram <i>are</i> the three values of f = C − P + 2 (f = 2 / 1 / 0). Drag the state point and watch P and f flip under your finger; then drag ΔV_m through zero and watch the melting line sweep through vertical and tip to the left — the sign of ΔV_m is the only source of the anomaly.",
+      kState: "State point", kSlope: "Melting slope", kTt: "Triple point (solved)", kTtx: "Triple point (exp.)",
+      kCp: "Critical point (exp.)", kPath: "Path readout",
+      lgSub: "Sublimation", lgMelt: "Melting", lgVap: "Vaporization",
+      fc1: "Area", fc2: "Line", fc3: "Point",
+      lDv: "Molar vol. change",
+      dvDef: "Melting slope (Clapeyron) dp/dT = ΔH_m/(T ΔV_m)<br>Molar volume change ΔV_m = V_liq − V_sol (cm³/mol); enthalpies ΔH_vap and ΔH_m in kJ/mol.",
+      lDhv: "Vaporization ΔH",
+      lDhm: "Fusion ΔH",
+      lDisp: "Display", lView: "View",
+      lPreset: "Presets", lPath: "Path demos",
+      cLog: "Log p axis", cSc: "Supercritical shade",
+      pH2o: "H₂O water", pCo2: "CO₂ dry ice", pCu: "Cu (schematic)",
+      aIso: "Isothermal", aHeat: "Isobaric heating",
+      tabPt: "Diagram", tabZoom: "Zoom", tabMol: "Molecules",
+      phS: "Solid", phL: "Liquid", phG: "Gas", phSC: "Supercritical fluid",
+      rgOne: "single phase", rgTwo: "two-phase line", rgTri: "triple point",
+      bSL: "S ⇌ L (melting)", bLG: "L ⇌ G (vaporization)", bSG: "S ⇌ G (sublimation)",
+      tPT: "p-T phase diagram", tZoom: "Melting-line zoom (triple point ± 50 MPa, linear p)",
+      tMol: "Molecular arrangement", axT: "Temperature T (K)", axP: "Pressure p", axPlin: "Pressure p (MPa)",
+      lbTri: "Triple", lbCrit: "Critical", lbAtm: "1 atm",
+      lbSub: "sublimation", lbMelt: "melting", lbVap: "vaporization",
+      lbSolid: "S", lbLiq: "L", lbGas: "G", lbSC: "SCF",
+      hint: "Drag the state point",
+      zeroWarn: "⚠ ΔV_m → 0: dp/dT → ∞, the melting line becomes vertical. This is a <b>thought experiment</b> — no real substance has ΔV_m exactly zero.",
+      dvNeg: "ΔV_m < 0 (solid less dense, e.g. ice) → negative melting slope; pressure lowers the melting point.",
+      dvPos: "ΔV_m > 0 (most substances) → positive melting slope; pressure raises the melting point.",
+      isoTip: "Isothermal compression at T = T_triple ",
+      isoNeed: "; shifting the transition by 1 K needs Δp ≈ ",
+      heatTip: "Isobaric heating at 1 atm across the whole T axis.",
+      noCrit: "— (the liquid–gas critical point of metals is far beyond experiment, so it is not drawn)",
+      devHead: "Honest limits of this model: ",
+      anchorAtm: "Anchors: the vaporization line passes the <b>normal boiling point</b> (T_b, 1 atm); the melting line passes the <b>normal melting point</b> (T_m, 1 atm). <b>The triple point is their intersection — solved, not stamped on.</b> The sublimation line takes ΔH_sub = ΔH_m + ΔH_vap through that triple point.",
+      anchorTri: "Anchors: CO₂ has no liquid at 1 atm, so the anchors change — the sublimation line passes the <b>normal sublimation point</b> (194.7 K, 1 atm), the vaporization line passes the <b>critical point</b> (304.13 K, 72.8 atm). <b>The triple point is their intersection (solved).</b> The melting line then passes through it.",
+      devCC: "A constant-ΔH Clausius–Clapeyron extrapolation degrades with distance: at T_c this model's vaporization line differs from the experimental p_c by ",
+      devCC2: ". The critical point is <b>hard-coded from experiment</b> and the vaporization line is truncated there — it is not solved by this equation.",
+      devTt: "The solved triple-point pressure differs from experiment by ",
+      devTt2: " (constant ΔH_vap extrapolated from the anchor).",
+      devTip: " Try setting ΔH_vap ≈ 43.3 kJ/mol (its true value near 273 K) and the solved p returns to about 611.66 Pa."
+    }
+  };
+
+  function L() { return LANG[(window.MSE3D && MSE3D.lang) || "zh"] || LANG.zh; }
+
+  /* ============================ 物理常数与预设 ============================ */
+  var R = 8.314;          // J/(mol·K)
+  var ATM = 101325;       // Pa
+
+  var PRESETS = {
+    h2o: {
+      mode: "atm", Tm: 273.15, Tb: 373.15,
+      dHm: 6.01, dHv: 40.66, dVm: -1.63,
+      Tc: 647, pc: 217.7 * ATM,
+      ttExp: { T: 273.16, p: 611.66 },
+      Trange: [200, 700], pLog: [1, 1e9], pLin: 3.0e7,
+      rDv: [-6, 6, 0.01], rDhv: [25, 60, 0.05], rDhm: [1, 20, 0.01]
+    },
+    co2: {
+      mode: "triple", Tsa: 194.7,
+      dHm: 9.02, dHv: 16.5, dVm: 9.20,
+      Tc: 304.13, pc: 72.8 * ATM,
+      ttExp: { T: 216.58, p: 5.185e5 },
+      Trange: [150, 340], pLog: [10, 1e9], pLin: 1.2e7,
+      rDv: [-15, 15, 0.02], rDhv: [8, 30, 0.02], rDhm: [1, 25, 0.01]
+    },
+    cu: {
+      mode: "atm", Tm: 1358, Tb: 2835,
+      dHm: 13.0, dHv: 300, dVm: 0.30,
+      Tc: null, pc: null, ttExp: null,
+      Trange: [1100, 3400], pLog: [1e-2, 1e9], pLin: 1.5e8,
+      rDv: [-2, 2, 0.005], rDhv: [150, 450, 0.5], rDhm: [2, 40, 0.05]
+    }
+  };
+
+  /* ============================ 可变状态 ============================ */
+  var presetKey = "h2o";
+  var P = PRESETS.h2o;
+  var dHm = P.dHm, dHv = P.dHv, dVm = P.dVm;   // kJ/mol, kJ/mol, cm³/mol
+  var Tt = 273.157, pt = 834;                   // 解出的三相点
+  var Tc = P.Tc, pc = P.pc;
+  var opt = { log: true, sc: true };
+  var tab = "pt";
+  var sp = { T: 300, p: ATM };                  // 状态点
+  var anim = null;                              // 路径动画
+  var needsDraw = true;
+
+  function Kval() {                             // ΔH_m/ΔV_m，单位 Pa
+    var v = dVm;
+    if (Math.abs(v) < 0.005) v = (v < 0 ? -0.005 : 0.005);
+    return (dHm * 1000) / (v * 1e-6);
+  }
+  function dHsub() { return dHm + dHv; }
+
+  /* --------- 相界解析式（全部解析，无数值解微分方程） --------- */
+  var vapA = { T: 373.15, p: ATM };   // 汽化线锚点
+  var subA = { T: 273.157, p: 834 };  // 升华线锚点
+
+  function pVapRaw(T) { return vapA.p * Math.exp(-(dHv * 1000 / R) * (1 / T - 1 / vapA.T)); }
+  function pSubRaw(T) { return subA.p * Math.exp(-(dHsub() * 1000 / R) * (1 / T - 1 / subA.T)); }
+  function pMelt(T) { return pt + Kval() * Math.log(T / Tt); }        // 克拉珀龙线性积分
+  function TmeltAt(p) { return Tt * Math.exp((p - pt) / Kval()); }
+
+  /* --------- 三相点：由两条独立锚定的相界求交（解出，非画上去） --------- */
+  function solveTriple() {
+    if (P.mode === "atm") {
+      vapA = { T: P.Tb, p: ATM };
+      var Kv = Kval(), T = P.Tm;
+      for (var i = 0; i < 60; i++) {
+        var pv = pVapRaw(T);
+        var Tn = P.Tm * Math.exp((pv - ATM) / Kv);
+        if (!isFinite(Tn) || Tn <= 0) { Tn = P.Tm; break; }
+        if (Math.abs(Tn - T) < 1e-10) { T = Tn; break; }
+        T = Tn;
+      }
+      Tt = T; pt = pVapRaw(Tt);
+    } else {
+      // 升华线（锚常压升华点）与汽化线（锚临界点）的闭式交点
+      vapA = { T: P.Tc, p: P.pc };
+      var Hs = dHsub() * 1000 / R, Hv = dHv * 1000 / R;
+      var sa = { T: P.Tsa, p: ATM };
+      var num = Math.log(vapA.p / sa.p) + Hv / vapA.T - Hs / sa.T;
+      var den = (Hv - Hs);
+      var u = (Math.abs(den) < 1e-9) ? (1 / P.Tsa) : num / den;
+      Tt = (u > 0) ? 1 / u : P.Tsa;
+      subA = { T: sa.T, p: sa.p };
+      pt = pSubRaw(Tt);
+    }
+    if (!isFinite(Tt) || Tt <= 0) Tt = P.Tm || P.Tsa;
+    if (!isFinite(pt) || pt <= 0) pt = 1;
+    subA = { T: Tt, p: pt };   // 升华线统一改锚到解出的三相点
+  }
+
+  /* --------- 相判据（与区域填充严格同源） --------- */
+  function meltBranch(T) {
+    var s = dVm < 0 ? -1 : 1;
+    if ((s > 0 && T >= Tt) || (s < 0 && T <= Tt)) {
+      var v = pMelt(T);
+      if (isFinite(v) && v > 0) return v;
+    }
+    return null;
+  }
+  function phaseAt(T, p) {
+    var pM = meltBranch(T);
+    if (T < Tt) {
+      if (p <= pSubRaw(T)) return "g";
+      if (pM !== null && p >= pM) return "l";
+      return "s";
+    }
+    if (Tc !== null && T > Tc) {
+      if (pM !== null && p >= pM) return "s";
+      return (p >= pc) ? "sc" : "g";
+    }
+    if (p <= pVapRaw(T)) return "g";
+    if (pM !== null && p >= pM) return "s";
+    return "l";
+  }
+  function phaseName(k) {
+    var t = L();
+    return k === "s" ? t.phS : k === "l" ? t.phL : k === "sc" ? t.phSC : t.phG;
+  }
+
+  /* ============================ 画布与布局 ============================ */
+  var FUI = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif';
+  var FMONO = '"SF Mono","Courier New",monospace';
+
+  var canvas = document.getElementById("render-canvas");
+  var ctx = canvas.getContext("2d");
+  var holder = document.getElementById("canvas-holder");
+  var W = 800, H = 600, single = false;
+  var rMain = null, rZoom = null, rMol = null;
+  var C = {};   // 主题色
+
+  function readColors() {
+    var cs = getComputedStyle(document.body);
+    function g(n, f) { var v = cs.getPropertyValue(n); return (v && v.trim()) || f; }
+    C = {
+      sub: g("--c-sub", "#ef4444"), melt: g("--c-melt", "#3b82f6"), vap: g("--c-vap", "#10b981"),
+      tri: g("--c-tri", "#f59e0b"), crit: g("--c-crit", "#a855f7"),
+      axis: g("--c-axis", "#cbd5e1"), grid: g("--c-grid", "rgba(255,255,255,0.07)"),
+      mark: g("--c-mark", "#ffffff"), mol: g("--c-mol", "#e2e8f0"),
+      fs: g("--c-fs", "rgba(59,130,246,0.16)"), fl: g("--c-fl", "rgba(16,185,129,0.14)"),
+      fg: g("--c-fg", "rgba(148,163,184,0.08)"), fsc: g("--c-fsc", "rgba(168,85,247,0.16)"),
+      main: g("--text-main", "#f8fafc"), subT: g("--text-sub", "#94a3b8"),
+      muted: g("--text-muted", "#64748b"), panel: g("--panel-border", "rgba(255,255,255,0.1)")
+    };
+  }
+
+  function handleResize() {
+    var w = holder.clientWidth, h = holder.clientHeight;
+    if (!w || !h) return;
+    W = w; H = h;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var pixelWidth = Math.round(w * dpr), pixelHeight = Math.round(h * dpr);
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth; canvas.height = pixelHeight;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    layout();
+    needsDraw = true;
+  }
+
+  function layout() {
+    single = (window.innerWidth <= 768) || (W < 640);
+    var bar = document.getElementById("tab-bar");
+    bar.style.display = single ? "flex" : "none";
+    var ml = 62, mr = 18, mt = 30, mb = 40;
+    if (single) {
+      rMain = rZoom = rMol = null;
+      var r = { x: ml, y: mt, w: Math.max(60, W - ml - mr), h: Math.max(60, H - mt - mb) };
+      if (tab === "pt") rMain = r;
+      else if (tab === "zoom") rZoom = r;
+      else rMol = r;
+    } else {
+      var gap = 26;
+      var rightW = Math.min(300, Math.max(210, Math.floor(W * 0.32)));
+      var mainW = Math.max(160, W - ml - mr - rightW - gap);
+      rMain = { x: ml, y: mt, w: mainW, h: Math.max(60, H - mt - mb) };
+      var rx = ml + mainW + gap, rw = rightW - 4;
+      var totalH = H - mt - mb;
+      var zh = Math.max(110, Math.floor(totalH * 0.56) - 20);
+      rZoom = { x: rx + 44, y: mt, w: Math.max(70, rw - 50), h: zh };
+      rMol = { x: rx, y: mt + zh + 54, w: rw, h: Math.max(70, totalH - zh - 54) };
+    }
+  }
+
+  /* --------- 坐标轴 --------- */
+  function mkAxis(r, tmin, tmax, pmin, pmax, logp) {
+    var lg = Math.log(10);
+    var l0 = logp ? Math.log(Math.max(pmin, 1e-12)) / lg : 0;
+    var l1 = logp ? Math.log(Math.max(pmax, 1e-11)) / lg : 0;
+    return {
+      r: r, tmin: tmin, tmax: tmax, pmin: pmin, pmax: pmax, logp: logp,
+      X: function (T) { return r.x + (T - tmin) / (tmax - tmin) * r.w; },
+      Y: function (p) {
+        var f;
+        if (logp) { var lp = Math.log(Math.max(p, 1e-12)) / lg; f = (lp - l0) / (l1 - l0); }
+        else f = (p - pmin) / (pmax - pmin);
+        return r.y + (1 - f) * r.h;
+      },
+      iX: function (x) { return tmin + (x - r.x) / r.w * (tmax - tmin); },
+      iY: function (y) {
+        var f = 1 - (y - r.y) / r.h;
+        return logp ? Math.pow(10, l0 + f * (l1 - l0)) : pmin + f * (pmax - pmin);
+      }
+    };
+  }
+
+  function niceTicks(a, b, n) {
+    var span = b - a; if (!(span > 0)) return [a];
+    var raw = span / Math.max(2, n);
+    var mag = Math.pow(10, Math.floor(Math.log(raw) / Math.log(10)));
+    var norm = raw / mag, step;
+    if (norm <= 1) step = 1; else if (norm <= 2) step = 2; else if (norm <= 5) step = 5; else step = 10;
+    step *= mag;
+    var out = [], v = Math.ceil(a / step) * step;
+    for (; v <= b + step * 1e-6 && out.length < 40; v += step) out.push(v);
+    return out;
+  }
+
+  function fmtP(p) {
+    var a = Math.abs(p);
+    if (a < 1e-2) return p.toExponential(1) + " Pa";
+    if (a < 1e3) return (a < 10 ? p.toFixed(2) : p.toFixed(0)) + " Pa";
+    if (a < 1e6) return (p / 1e3).toFixed(a < 1e4 ? 2 : 1) + " kPa";
+    if (a < 1e9) return (p / 1e6).toFixed(a < 1e7 ? 2 : 1) + " MPa";
+    return (p / 1e9).toFixed(2) + " GPa";
+  }
+
+  /* ============================ 绘制 ============================ */
+  function clip(r) { ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip(); }
+
+  function drawAxes(ax, titleTxt, xlab, ylab, linMPa) {
+    var r = ax.r, t = L();
+    ctx.save();
+    ctx.strokeStyle = C.grid; ctx.lineWidth = 1;
+    ctx.fillStyle = C.subT; ctx.font = "600 10px " + FUI;
+    var tt = niceTicks(ax.tmin, ax.tmax, r.w > 260 ? 6 : 3);
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    for (var i = 0; i < tt.length; i++) {
+      var x = ax.X(tt[i]);
+      ctx.beginPath(); ctx.moveTo(x, r.y); ctx.lineTo(x, r.y + r.h); ctx.stroke();
+      ctx.fillText(String(Math.round(tt[i] * 100) / 100), x, r.y + r.h + 5);
+    }
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    if (ax.logp) {
+      var d0 = Math.ceil(Math.log(ax.pmin) / Math.log(10)), d1 = Math.floor(Math.log(ax.pmax) / Math.log(10));
+      var stepD = (d1 - d0 > 7 || r.h < 220) ? 2 : 1;
+      for (var d = d0; d <= d1; d += stepD) {
+        var pv = Math.pow(10, d), y = ax.Y(pv);
+        ctx.beginPath(); ctx.moveTo(r.x, y); ctx.lineTo(r.x + r.w, y); ctx.stroke();
+        ctx.fillText(fmtP(pv), r.x - 6, y);
+      }
+    } else {
+      var pts = niceTicks(ax.pmin, ax.pmax, 5);
+      for (var j = 0; j < pts.length; j++) {
+        var yy = ax.Y(pts[j]);
+        ctx.beginPath(); ctx.moveTo(r.x, yy); ctx.lineTo(r.x + r.w, yy); ctx.stroke();
+        ctx.fillText((pts[j] / 1e6).toFixed(0), r.x - 6, yy);
+      }
+    }
+    ctx.strokeStyle = C.axis; ctx.lineWidth = 1.4;
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = C.subT; ctx.font = "700 10.5px " + FUI;
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillText(xlab, r.x + r.w / 2, r.y + r.h + 20);
+    ctx.save();
+    ctx.translate(r.x - 48, r.y + r.h / 2); ctx.rotate(-Math.PI / 2);
+    ctx.textBaseline = "bottom"; ctx.fillText(linMPa ? t.axPlin : ylab, 0, 0);
+    ctx.restore();
+    ctx.fillStyle = C.main; ctx.font = "800 11.5px " + FUI;
+    ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+    // 单图模式（手机）图题右端让出右上角按钮列的位置
+    ctx.fillText(titleTxt, r.x, r.y - 7, single ? Math.max(60, r.w - 24) : r.w);
+    ctx.restore();
+  }
+
+  function fillRegions(ax) {
+    var r = ax.r, step = 3;
+    for (var x = r.x; x < r.x + r.w; x += step) {
+      var T = ax.iX(x + step / 2);
+      var w = Math.min(step + 1, r.x + r.w - x);
+      var bands = columnBands(T, ax.pmin, ax.pmax);
+      for (var i = 0; i < bands.length; i++) {
+        var b = bands[i];
+        var y1 = ax.Y(b.hi), y2 = ax.Y(b.lo);
+        if (y2 - y1 <= 0.2) continue;
+        ctx.fillStyle = b.c;
+        ctx.fillRect(x, y1, w, y2 - y1 + 0.6);
+      }
+    }
+  }
+
+  function columnBands(T, pmin, pmax) {
+    var out = [];
+    function push(lo, hi, c) {
+      lo = Math.max(lo, pmin); hi = Math.min(hi, pmax);
+      if (isFinite(lo) && isFinite(hi) && hi > lo) out.push({ lo: lo, hi: hi, c: c });
+    }
+    var pM = meltBranch(T);
+    if (T < Tt) {
+      var pS = pSubRaw(T);
+      push(pmin, pS, C.fg);
+      push(pS, pM !== null ? pM : pmax, C.fs);
+      if (pM !== null) push(pM, pmax, C.fl);
+    } else if (Tc !== null && T > Tc) {
+      var top = pM !== null ? pM : pmax;
+      push(pmin, Math.min(pc, top), C.fg);
+      push(pc, top, opt.sc ? C.fsc : C.fl);
+      if (pM !== null) push(pM, pmax, C.fs);
+    } else {
+      var pV = pVapRaw(T);
+      push(pmin, pV, C.fg);
+      push(pV, pM !== null ? pM : pmax, C.fl);
+      if (pM !== null) push(pM, pmax, C.fs);
+    }
+    return out;
+  }
+
+  function strokeCurve(ax, pts, color, wpx, dash) {
+    if (pts.length < 2) return;
+    ctx.save();
+    ctx.strokeStyle = color; ctx.lineWidth = wpx; ctx.lineJoin = "round"; ctx.lineCap = "round";
+    if (dash) ctx.setLineDash(dash);
+    ctx.shadowColor = color; ctx.shadowBlur = 6;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function meltPts(ax) {
+    var pts = [], N = 160;
+    var pTop = ax.pmax, pBot = Math.max(pt, ax.pmin);
+    if (pTop <= pBot) return pts;
+    for (var i = 0; i <= N; i++) {
+      var p = pBot + (pTop - pBot) * (i / N);
+      if (ax.logp) p = Math.pow(10, Math.log(pBot) / Math.LN10 + (Math.log(pTop) / Math.LN10 - Math.log(pBot) / Math.LN10) * (i / N));
+      var T = TmeltAt(p);
+      if (!isFinite(T) || T <= 0) continue;
+      pts.push([ax.X(T), ax.Y(p)]);
+    }
+    return pts;
+  }
+  function vapPts(ax) {
+    var pts = [], hi = (Tc !== null) ? Math.min(Tc, ax.tmax) : ax.tmax;
+    if (hi <= Tt) return pts;
+    for (var i = 0; i <= 200; i++) {
+      var T = Tt + (hi - Tt) * (i / 200);
+      pts.push([ax.X(T), ax.Y(pVapRaw(T))]);
+    }
+    return pts;
+  }
+  function subPts(ax) {
+    var pts = [], lo = ax.tmin;
+    if (Tt <= lo) return pts;
+    for (var i = 0; i <= 200; i++) {
+      var T = lo + (Tt - lo) * (i / 200);
+      var p = pSubRaw(T);
+      if (p < ax.pmin * 0.2) continue;
+      pts.push([ax.X(T), ax.Y(p)]);
+    }
+    return pts;
+  }
+
+  function marker(ax, T, p, color, label, up) {
+    var x = ax.X(T), y = ax.Y(p), r = ax.r;
+    if (x < r.x - 4 || x > r.x + r.w + 4 || y < r.y - 4 || y > r.y + r.h + 4) return;
+    ctx.save();
+    ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.arc(x, y, 5, 0, 6.2832); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 1.2; ctx.stroke();
+    if (label) {
+      ctx.fillStyle = color; ctx.font = "800 10.5px " + FUI;
+      ctx.textAlign = (x > r.x + r.w * 0.72) ? "right" : "left";
+      ctx.textBaseline = up ? "bottom" : "top";
+      ctx.fillText(label, x + (ctx.textAlign === "right" ? -8 : 8), y + (up ? -7 : 7));
+    }
+    ctx.restore();
+  }
+
+  function drawStatePoint(ax) {
+    var x = ax.X(sp.T), y = ax.Y(sp.p), r = ax.r;
+    if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) return;
+    ctx.save();
+    ctx.strokeStyle = C.mark; ctx.globalAlpha = 0.35; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+    ctx.beginPath(); ctx.moveTo(r.x, y); ctx.lineTo(x, y); ctx.moveTo(x, r.y + r.h); ctx.lineTo(x, y); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    ctx.fillStyle = C.mark; ctx.shadowColor = C.mark; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(x, y, 6.5, 0, 6.2832); ctx.fill();
+    ctx.shadowBlur = 0; ctx.strokeStyle = "rgba(0,0,0,0.55)"; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawRegionLabels(ax) {
+    var t = L(), r = ax.r;
+    var spots = [];
+    // 在若干候选点上取相名，选出四类各自的一个代表位置
+    var seen = {};
+    // 只影响相名摆放位置（不影响相判据）：相名之间互不重叠（手机窄画布上容易挤成一串），
+    // 手机端也避开右上角返回 / EN / 主题按钮列（画布坐标约 x > W−50、y < 66）
+    ctx.save(); ctx.font = "800 13px " + FUI;
+    var mobBtn = window.innerWidth <= 768;
+    for (var fy = 0.12; fy <= 0.9; fy += 0.13) {
+      for (var fx = 0.08; fx <= 0.95; fx += 0.09) {
+        var T = ax.tmin + (ax.tmax - ax.tmin) * fx;
+        var p = ax.iY(r.y + r.h * fy);
+        var k = phaseAt(T, p);
+        if (seen[k]) continue;
+        // 要求周围也同相，避免贴边
+        var ok = true, dx = (ax.tmax - ax.tmin) * 0.035;
+        if (phaseAt(T - dx, p) !== k || phaseAt(T + dx, p) !== k) ok = false;
+        if (phaseAt(T, ax.iY(r.y + r.h * (fy + 0.06))) !== k) ok = false;
+        if (phaseAt(T, ax.iY(r.y + r.h * Math.max(0.02, fy - 0.06))) !== k) ok = false;
+        if (!ok) continue;
+        var sx = ax.X(T), sy = r.y + r.h * fy, sw = ctx.measureText(phaseName(k)).width;
+        if (mobBtn && sx + sw / 2 > W - 50 && sy - 8 < 66) {
+          sy = 76;   // 下移到按钮列以下，仍须落在同一相区里
+          if (phaseAt(T, ax.iY(sy)) !== k || phaseAt(T, ax.iY(sy + r.h * 0.06)) !== k) continue;
+        }
+        var clash = false;
+        for (var q = 0; q < spots.length; q++) {
+          if (Math.abs(spots[q].x - sx) < (spots[q].w + sw) / 2 + 8 && Math.abs(spots[q].y - sy) < 18) { clash = true; break; }
+        }
+        if (clash) continue;
+        seen[k] = 1;
+        spots.push({ x: sx, y: sy, k: k, w: sw });
+      }
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.font = "800 13px " + FUI; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (var i = 0; i < spots.length; i++) {
+      var s = spots[i];
+      ctx.fillStyle = s.k === "s" ? C.melt : s.k === "l" ? C.vap : s.k === "sc" ? C.crit : C.muted;
+      ctx.globalAlpha = 0.9;
+      ctx.fillText(phaseName(s.k), s.x, s.y);
+    }
+    ctx.restore();
+  }
+
+  function drawMain() {
+    if (!rMain) return;
+    var t = L();
+    var pr = opt.log ? P.pLog : [0, P.pLin];
+    var ax = mkAxis(rMain, P.Trange[0], P.Trange[1], opt.log ? pr[0] : 0, opt.log ? pr[1] : P.pLin, opt.log);
+    clip(rMain); fillRegions(ax); ctx.restore();
+    drawAxes(ax, t.tPT, t.axT, t.axP + " (Pa)", false);
+    clip(rMain);
+    // 1 atm 参考线
+    var ya = ax.Y(ATM);
+    if (ya > rMain.y && ya < rMain.y + rMain.h) {
+      ctx.save(); ctx.strokeStyle = C.muted; ctx.globalAlpha = 0.6; ctx.lineWidth = 1; ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.moveTo(rMain.x, ya); ctx.lineTo(rMain.x + rMain.w, ya); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+      ctx.fillStyle = C.muted; ctx.font = "700 10px " + FUI; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+      ctx.fillText(t.lbAtm, rMain.x + rMain.w - 4, ya - 2);
+      ctx.restore();
+    }
+    drawRegionLabels(ax);
+    strokeCurve(ax, subPts(ax), C.sub, 2.4);
+    strokeCurve(ax, vapPts(ax), C.vap, 2.4);
+    strokeCurve(ax, meltPts(ax), C.melt, 2.6);
+    marker(ax, Tt, pt, C.tri, t.lbTri, true);
+    if (Tc !== null) marker(ax, Tc, pc, C.crit, t.lbCrit, true);
+    if (P.ttExp) {
+      // 实验三相点（空心小圈，与解出的三相点对照）
+      var ex = ax.X(P.ttExp.T), ey = ax.Y(P.ttExp.p);
+      if (ex > rMain.x && ex < rMain.x + rMain.w && ey > rMain.y && ey < rMain.y + rMain.h) {
+        ctx.save(); ctx.strokeStyle = C.tri; ctx.lineWidth = 1.6; ctx.setLineDash([2, 2]);
+        ctx.beginPath(); ctx.arc(ex, ey, 6, 0, 6.2832); ctx.stroke(); ctx.restore();
+      }
+    }
+    drawStatePoint(ax);
+    ctx.restore();
+    // 提示：紧跟图题右侧、左对齐（右对齐会被手机端右上角的返回 / EN / 主题按钮压住）
+    ctx.save();
+    ctx.font = "800 11.5px " + FUI;
+    var hx = rMain.x + Math.min(ctx.measureText(t.tPT).width, rMain.w * 0.5) + 12;
+    ctx.fillStyle = C.muted; ctx.font = "600 10px " + FUI; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+    ctx.fillText(t.hint, hx, rMain.y - 7);
+    ctx.restore();
+    return ax;
+  }
+
+  function drawZoom() {
+    if (!rZoom) return null;
+    var t = L();
+    var half = 50e6;
+    var pLo = Math.max(0, pt - half), pHi = pt + half;
+    var Ta = TmeltAt(pLo), Tb2 = TmeltAt(pHi);
+    if (!isFinite(Ta)) Ta = Tt; if (!isFinite(Tb2)) Tb2 = Tt;
+    var lo = Math.min(Ta, Tb2, Tt), hi = Math.max(Ta, Tb2, Tt);
+    var pad = Math.max(0.15, (hi - lo) * 0.22);
+    var ax = mkAxis(rZoom, lo - pad, hi + pad, pLo, pHi, false);
+    clip(rZoom); fillRegions(ax); ctx.restore();
+    drawAxes(ax, t.tZoom, t.axT, "", true);
+    clip(rZoom);
+    // 三相点温度竖参考线
+    ctx.save(); ctx.strokeStyle = C.muted; ctx.globalAlpha = 0.55; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+    var xr = ax.X(Tt);
+    ctx.beginPath(); ctx.moveTo(xr, rZoom.y); ctx.lineTo(xr, rZoom.y + rZoom.h); ctx.stroke();
+    ctx.restore();
+    var pts = [];
+    for (var i = 0; i <= 120; i++) {
+      var p = pLo + (pHi - pLo) * (i / 120);
+      var T = TmeltAt(p);
+      if (isFinite(T)) pts.push([ax.X(T), ax.Y(p)]);
+    }
+    strokeCurve(ax, pts, C.melt, 2.8);
+    marker(ax, Tt, pt, C.tri, "", true);
+    drawStatePoint(ax);
+    ctx.restore();
+    // 侧标：固 / 液
+    ctx.save();
+    ctx.font = "800 12px " + FUI; ctx.textBaseline = "middle";
+    var yMid = rZoom.y + rZoom.h * 0.3;
+    var Tm2 = TmeltAt(ax.iY(yMid));
+    ctx.fillStyle = C.melt; ctx.textAlign = "right";
+    ctx.fillText(L().phS, ax.X(Tm2) - 10, yMid);
+    ctx.fillStyle = C.vap; ctx.textAlign = "left";
+    ctx.fillText(L().phL, ax.X(Tm2) + 10, yMid);
+    ctx.restore();
+    return ax;
+  }
+
+  /* --------- 分子排布示意 --------- */
+  var RND = [];
+  (function () { var s = 987654321; for (var i = 0; i < 260; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; RND.push(s / 0x7fffffff); } })();
+
+  function drawMol() {
+    if (!rMol) return;
+    var t = L(), r = rMol;
+    var k = phaseAt(sp.T, sp.p);
+    ctx.save();
+    ctx.strokeStyle = C.panel; ctx.lineWidth = 1;
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = C.main; ctx.font = "800 11.5px " + FUI; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+    ctx.fillText(t.tMol, r.x, r.y - 7);
+    var box = { x: r.x + 10, y: r.y + 10, w: r.w - 20, h: r.h - 44 };
+    var col = k === "s" ? C.melt : k === "l" ? C.vap : k === "sc" ? C.crit : C.mol;
+    var rad = Math.max(2.6, Math.min(6, box.w / 34));
+    ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 5;
+    var n, i, x, y;
+    if (k === "s") {
+      var nx = 7, ny = Math.max(3, Math.round(nx * box.h / box.w));
+      for (var a = 0; a < nx; a++) for (var b = 0; b < ny; b++) {
+        var idx = (a * ny + b) * 2;
+        x = box.x + box.w * (a + 0.5) / nx + (RND[idx % 260] - 0.5) * box.w / nx * 0.16;
+        y = box.y + box.h * (b + 0.5) / ny + (RND[(idx + 1) % 260] - 0.5) * box.h / ny * 0.16;
+        ctx.beginPath(); ctx.arc(x, y, rad, 0, 6.2832); ctx.fill();
+      }
+    } else {
+      n = (k === "l") ? 30 : (k === "sc") ? 18 : 10;
+      var fillH = (k === "l") ? 0.72 : 1.0;
+      for (i = 0; i < n; i++) {
+        x = box.x + 0.05 * box.w + RND[(i * 3) % 260] * box.w * 0.9;
+        y = box.y + box.h * (1 - fillH) + RND[(i * 3 + 1) % 260] * box.h * fillH * 0.95;
+        ctx.beginPath(); ctx.arc(x, y, rad, 0, 6.2832); ctx.fill();
+      }
+    }
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = C.main; ctx.font = "800 13px " + FUI; ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillText(phaseName(k), r.x + r.w / 2, r.y + r.h - 30);
+    var hit = boundaryHit();
+    var Pn = hit === "triple" ? 3 : hit ? 2 : 1;
+    ctx.fillStyle = C.subT; ctx.font = "700 11px " + FMONO;
+    ctx.fillText("P = " + Pn + "   f = C − P + 2 = " + (3 - Pn), r.x + r.w / 2, r.y + r.h - 14);
+    ctx.restore();
+  }
+
+  /* --------- 边界命中（像素判据，供 P / f 计数） --------- */
+  var lastAxMain = null;
+  function boundaryHit() {
+    var ax = lastAxMain;
+    if (!ax) return null;
+    var x = ax.X(sp.T), y = ax.Y(sp.p);
+    var dTri = Math.hypot(x - ax.X(Tt), y - ax.Y(pt));
+    if (dTri < 10) return "triple";
+    var TOL = 6.5;
+    // 熔化线：按 p 反解 T
+    if (sp.p >= pt) {
+      var Tm2 = TmeltAt(sp.p);
+      if (isFinite(Tm2) && meltBranch(Tm2) !== null && Math.abs(x - ax.X(Tm2)) < TOL) return "sl";
+    }
+    // 汽化线
+    if (sp.T >= Tt && (Tc === null || sp.T <= Tc)) {
+      if (Math.abs(y - ax.Y(pVapRaw(sp.T))) < TOL) return "lg";
+      var uv = 1 / vapA.T - R * Math.log(sp.p / vapA.p) / (dHv * 1000);
+      if (uv > 0) { var Tv = 1 / uv; if (Tv >= Tt && (Tc === null || Tv <= Tc) && Math.abs(x - ax.X(Tv)) < TOL) return "lg"; }
+    }
+    // 升华线
+    if (sp.T <= Tt) {
+      if (Math.abs(y - ax.Y(pSubRaw(sp.T))) < TOL) return "sg";
+      var us = 1 / subA.T - R * Math.log(sp.p / subA.p) / (dHsub() * 1000);
+      if (us > 0) { var Ts = 1 / us; if (Ts <= Tt && Math.abs(x - ax.X(Ts)) < TOL) return "sg"; }
+    }
+    return null;
+  }
+
+  function draw() {
+    readColorsIfNeeded();
+    ctx.clearRect(0, 0, W, H);
+    var axm = drawMain();
+    if (axm) lastAxMain = axm;
+    drawZoom();
+    drawMol();
+  }
+  var colorsDirty = true;
+  function readColorsIfNeeded() { if (colorsDirty) { readColors(); colorsDirty = false; } }
+
+  /* ============================ 状态面板 ============================ */
+  function pct(a, b) {
+    var d = (a / b - 1) * 100;
+    return (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(0) + "%";
+  }
+
+  function updateStatus() {
+    var t = L();
+    var k = phaseAt(sp.T, sp.p);
+    var hit = boundaryHit();
+    var Pn = hit === "triple" ? 3 : hit ? 2 : 1;
+    var f = 3 - Pn;
+
+    document.getElementById("s-phase").textContent =
+      hit === "triple" ? (t.phS + " + " + t.phL + " + " + t.phG)
+      : hit === "sl" ? (t.phS + " + " + t.phL)
+      : hit === "lg" ? (t.phL + " + " + t.phG)
+      : hit === "sg" ? (t.phS + " + " + t.phG)
+      : phaseName(k);
+    document.getElementById("s-region").textContent =
+      Pn === 3 ? t.rgTri : Pn === 2 ? (hit === "sl" ? t.bSL : hit === "lg" ? t.bLG : t.bSG) : t.rgOne;
+
+    for (var i = 1; i <= 3; i++) {
+      document.getElementById("fc" + i).classList.toggle("on", Pn === i);
+    }
+
+    document.getElementById("s-state").textContent =
+      "T = " + sp.T.toFixed(2) + " K,  p = " + fmtP(sp.p) + " (" + (sp.p / ATM).toPrecision(3) + " atm)";
+
+    var slope = (dHm * 1000) / (Tt * (Math.abs(dVm) < 0.005 ? (dVm < 0 ? -0.005 : 0.005) : dVm) * 1e-6);
+    // 公式 dp/dT = ΔH_m/(T ΔV_m) 在「说明与公式」（t-dvdef）里，这里只留数值
+    document.getElementById("s-slope").textContent =
+      "dp/dT = " + (slope / 1e6).toFixed(2) + " MPa/K";
+
+    document.getElementById("s-tt").textContent = Tt.toFixed(2) + " K,  " + fmtP(pt);
+    document.getElementById("s-ttx").textContent = P.ttExp
+      ? (P.ttExp.T.toFixed(2) + " K,  " + fmtP(P.ttExp.p))
+      : "—";
+    document.getElementById("s-cp").textContent = (Tc !== null)
+      ? (Tc.toFixed(2) + " K,  " + fmtP(pc) + " (" + (pc / ATM).toFixed(1) + " atm)")
+      : t.noCrit;
+
+    document.getElementById("s-anchor").innerHTML =
+      P.mode === "atm" ? t.anchorAtm : t.anchorTri;
+
+    var dev = t.devHead;
+    if (P.ttExp) dev += t.devTt + pct(pt, P.ttExp.p) + t.devTt2;
+    if (Tc !== null) dev += " " + t.devCC + pct(pVapRaw(Tc), pc) + t.devCC2;
+    if (Math.abs(dVm) < 0.02) dev += "<br>" + t.zeroWarn;
+    else dev += "<br>" + (dVm < 0 ? t.dvNeg : t.dvPos);
+    dev += "<br>" + t.devTip;
+    document.getElementById("s-dev").innerHTML = dev;
+  }
+
+  /* ============================ 控件 ============================ */
+  var slDv = document.getElementById("sl-dv"), vDv = document.getElementById("v-dv");
+  var slDhv = document.getElementById("sl-dhv"), vDhv = document.getElementById("v-dhv");
+  var slDhm = document.getElementById("sl-dhm"), vDhm = document.getElementById("v-dhm");
+
+  function fmtSigned(x, n) { return (x < 0 ? "−" : "") + Math.abs(x).toFixed(n); }
+
+  // 路径读数：空闲时（"—"）整行隐藏，路径演示运行时才出现
+  function setPath(s) {
+    document.getElementById("s-path").textContent = s;
+    document.getElementById("ro-main").classList.toggle("path-on", s !== "—");
+  }
+
+  function refreshValues() {
+    vDv.textContent = fmtSigned(dVm, 2);
+    vDhv.textContent = dHv.toFixed(2);
+    vDhm.textContent = dHm.toFixed(2);
+  }
+
+  function recompute() {
+    solveTriple();
+    refreshValues();
+    updateStatus();
+    needsDraw = true;
+  }
+
+  slDv.addEventListener("input", function () { dVm = parseFloat(slDv.value); anim = null; recompute(); });
+  slDhv.addEventListener("input", function () { dHv = parseFloat(slDhv.value); anim = null; recompute(); });
+  slDhm.addEventListener("input", function () { dHm = parseFloat(slDhm.value); anim = null; recompute(); });
+
+  window.toggleOpt = function (key) {
+    opt[key] = !opt[key];
+    document.getElementById("chip-" + key).classList.toggle("active", opt[key]);
+    if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(10);
+    needsDraw = true; updateStatus();
+  };
+
+  window.setTab = function (k) {
+    tab = k;
+    ["pt", "zoom", "mol"].forEach(function (n) {
+      document.getElementById("tab-" + n).classList.toggle("active", n === k);
+    });
+    layout(); needsDraw = true;
+  };
+
+  window.applyPreset = function (key) {
+    if (!PRESETS[key]) return;
+    presetKey = key; P = PRESETS[key];
+    dHm = P.dHm; dHv = P.dHv; dVm = P.dVm;
+    Tc = P.Tc; pc = P.pc;
+    slDv.min = P.rDv[0]; slDv.max = P.rDv[1]; slDv.step = P.rDv[2]; slDv.value = dVm;
+    slDhv.min = P.rDhv[0]; slDhv.max = P.rDhv[1]; slDhv.step = P.rDhv[2]; slDhv.value = dHv;
+    slDhm.min = P.rDhm[0]; slDhm.max = P.rDhm[1]; slDhm.step = P.rDhm[2]; slDhm.value = dHm;
+    ["h2o", "co2", "cu"].forEach(function (n) {
+      document.getElementById("pr-" + n).classList.toggle("active", n === key);
+    });
+    ["iso", "heat"].forEach(function (n) { document.getElementById("pa-" + n).classList.remove("active"); });
+    anim = null;
+    solveTriple();
+    sp = { T: Tt + (P.Trange[1] - P.Trange[0]) * 0.14, p: ATM };
+    setPath("—");
+    if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(12);
+    recompute();
+  };
+
+  /* --------- 路径演示 --------- */
+  window.runPath = function (kind) {
+    var t = L();
+    ["iso", "heat"].forEach(function (n) {
+      document.getElementById("pa-" + n).classList.toggle("active", n === kind && (!anim || anim.kind !== kind));
+    });
+    if (anim && anim.kind === kind) { anim = null; setPath("—"); needsDraw = true; return; }
+    var sgn = dVm < 0 ? -1 : 1;
+    if (kind === "iso") {
+      var Tf = Tt + sgn * 1.0;
+      var pEnd = pMelt(Tf);
+      if (!isFinite(pEnd) || pEnd <= 0) pEnd = pt * 10;
+      var pStart = Math.max(P.pLog[0], Math.min(ATM, pEnd * 0.02));
+      anim = { kind: "iso", T: Tf, p0: pStart, p1: pEnd * 1.25, u: 0, dur: 4.2 };
+      var need = Math.abs((dHm * 1000) / (Tt * (Math.abs(dVm) < 0.005 ? 0.005 : Math.abs(dVm)) * 1e-6));
+      setPath(
+        t.isoTip + (sgn > 0 ? "+" : "−") + "1 K = " + anim.T.toFixed(2) + " K" + t.isoNeed + (need / 1e6).toFixed(2) + " MPa");
+    } else {
+      anim = { kind: "heat", p: ATM, T0: P.Trange[0] + (P.Trange[1] - P.Trange[0]) * 0.02, T1: P.Trange[1] * 0.99, u: 0, dur: 6.5 };
+      setPath(t.heatTip);
+    }
+    if (window.MSE3D && MSE3D.vibrate) MSE3D.vibrate(14);
+    if (opt.log === false && kind === "iso") { /* 线性轴下也可用 */ }
+    if (single) setTab("pt");
+    needsDraw = true;
+  };
+
+  /* --------- 指针交互：在图上拖状态点 --------- */
+  function pickFrom(ev) {
+    var b = canvas.getBoundingClientRect();
+    var x = ev.clientX - b.left, y = ev.clientY - b.top;
+    var ax = null;
+    if (rMain && x >= rMain.x - 6 && x <= rMain.x + rMain.w + 6 && y >= rMain.y - 6 && y <= rMain.y + rMain.h + 6) {
+      ax = mkAxis(rMain, P.Trange[0], P.Trange[1], opt.log ? P.pLog[0] : 0, opt.log ? P.pLog[1] : P.pLin, opt.log);
+    } else if (rZoom && x >= rZoom.x - 6 && x <= rZoom.x + rZoom.w + 6 && y >= rZoom.y - 6 && y <= rZoom.y + rZoom.h + 6) {
+      var half = 50e6, pLo = Math.max(0, pt - half), pHi = pt + half;
+      var Ta = TmeltAt(pLo), Tb2 = TmeltAt(pHi);
+      if (!isFinite(Ta)) Ta = Tt; if (!isFinite(Tb2)) Tb2 = Tt;
+      var lo = Math.min(Ta, Tb2, Tt), hi = Math.max(Ta, Tb2, Tt);
+      var pad = Math.max(0.15, (hi - lo) * 0.22);
+      ax = mkAxis(rZoom, lo - pad, hi + pad, pLo, pHi, false);
+    }
+    if (!ax) return false;
+    var T = ax.iX(Math.max(ax.r.x, Math.min(ax.r.x + ax.r.w, x)));
+    var p = ax.iY(Math.max(ax.r.y, Math.min(ax.r.y + ax.r.h, y)));
+    sp.T = Math.max(1, T); sp.p = Math.max(1e-6, p);
+    anim = null;
+    ["iso", "heat"].forEach(function (n) { document.getElementById("pa-" + n).classList.remove("active"); });
+    return true;
+  }
+  var dragging = false;
+  canvas.addEventListener("pointerdown", function (ev) {
+    if (pickFrom(ev)) {
+      dragging = true;
+      try { canvas.setPointerCapture(ev.pointerId); } catch (e) {}
+      ev.preventDefault(); updateStatus(); needsDraw = true;
+    }
+  });
+  canvas.addEventListener("pointermove", function (ev) {
+    if (!dragging) return;
+    pickFrom(ev); ev.preventDefault(); updateStatus(); needsDraw = true;
+  });
+  function endDrag(ev) {
+    if (!dragging) return;
+    dragging = false;
+    try { canvas.releasePointerCapture(ev.pointerId); } catch (e) {}
+  }
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+
+  /* ============================ 翻译刷新 ============================ */
+  function setTxt(id, v) { var e = document.getElementById(id); if (e) e.textContent = v; }
+  function setHtml(id, v) { var e = document.getElementById(id); if (e) e.innerHTML = v; }
+
+  function updateTranslations() {
+    var t = L();
+    setTxt("loading", t.loading);
+    setTxt("t-title", t.title);
+    setHtml("t-sub", t.sub);
+    setTxt("t-status", t.status);
+    setHtml("t-goal", t.goal);
+    setTxt("k-state", t.kState); setTxt("k-slope", t.kSlope); setTxt("k-tt", t.kTt);
+    setTxt("k-ttx", t.kTtx); setTxt("k-cp", t.kCp); setTxt("k-path", t.kPath);
+    setTxt("t-lgSub", t.lgSub); setTxt("t-lgMelt", t.lgMelt); setTxt("t-lgVap", t.lgVap);
+    setTxt("t-fc1", t.fc1); setTxt("t-fc2", t.fc2); setTxt("t-fc3", t.fc3);
+    setTxt("l-dv", t.lDv); setTxt("l-dhv", t.lDhv); setTxt("l-dhm", t.lDhm);
+    setTxt("l-disp", t.lDisp); setTxt("l-view", t.lView); setHtml("t-dvdef", t.dvDef);
+    setTxt("l-preset", t.lPreset); setTxt("l-path", t.lPath);
+    setTxt("c-log", t.cLog); setTxt("c-sc", t.cSc);
+    setTxt("p-h2o", t.pH2o); setTxt("p-co2", t.pCo2); setTxt("p-cu", t.pCu);
+    setTxt("a-iso", t.aIso); setTxt("a-heat", t.aHeat);
+    setTxt("t-tabPt", t.tabPt); setTxt("t-tabZoom", t.tabZoom); setTxt("t-tabMol", t.tabMol);
+    updateStatus();
+    needsDraw = true;
+  }
+
+  /* ============================ 主循环 ============================ */
+  var last = 0, panelEl = document.getElementById("status-panel");
+  function loop(ts) {
+    var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016;
+    last = ts;
+    if (anim) {
+      anim.u += dt / anim.dur;
+      if (anim.u > 1) anim.u = 0;
+      if (anim.kind === "iso") {
+        sp.T = anim.T;
+        var l0 = Math.log(Math.max(anim.p0, 1e-6)), l1 = Math.log(Math.max(anim.p1, anim.p0 * 1.01));
+        sp.p = Math.exp(l0 + (l1 - l0) * anim.u);
+      } else {
+        sp.p = anim.p;
+        sp.T = anim.T0 + (anim.T1 - anim.T0) * anim.u;
+      }
+      updateStatus();
+      needsDraw = true;
+    }
+    if (needsDraw) {
+      needsDraw = false;
+      try { draw(); }
+      catch (e) {
+        console.error("[pt_clapeyron] 渲染异常:", e);
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = "#ff0054"; ctx.font = "13px " + FMONO;
+        ctx.textAlign = "left"; ctx.textBaseline = "top";
+        ctx.fillText("渲染异常: " + (e.message || e), 16, 16);
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+
+  function updatePanelBorder() {
+    var mob = window.innerWidth <= 768;
+    if (mob) { panelEl.style.borderTopColor = "var(--panel-border)"; panelEl.style.borderLeftColor = "var(--theme-color)"; }
+    else { panelEl.style.borderTopColor = "var(--theme-color)"; panelEl.style.borderLeftColor = "var(--panel-border)"; }
+  }
+
+  /* ============================ 启动 ============================ */
+  try {
+    if (!window.MSE3D) window.MSE3D = { lang: "zh" };
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function () { colorsDirty = true; updatePanelBorder(); needsDraw = true; };
+
+    new ResizeObserver(handleResize).observe(holder);
+    window.addEventListener("resize", function () { layout(); updatePanelBorder(); needsDraw = true; });
+
+    applyPreset("h2o");
+    updateTranslations();
+    handleResize();
+    updatePanelBorder();
+    requestAnimationFrame(loop);
+
+    setTimeout(function () {
+      var el = document.getElementById("loading");
+      if (el) { el.style.opacity = "0"; setTimeout(function () { if (el.parentNode) el.remove(); }, 600); }
+    }, 300);
+  } catch (initErr) {
+    var loadingEl = document.getElementById("loading");
+    if (loadingEl) {
+      loadingEl.innerHTML =
+        '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;' +
+        'background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+        '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+        '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+        (initErr.stack || "无堆栈") + '</pre></div>';
+    }
+    console.error("[pt_clapeyron] 启动失败:", initErr);
+  }
+})();
+</script>
+</body>
+</html>

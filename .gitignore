@@ -1,0 +1,17 @@
+/runtime/
+/content/
+/output/
+/.runtime/
+/app/.runtime/
+/app/dist/
+/app/web/deps/
+/app/web/.deps-*
+/app/web/deps.backup-*/
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+*.log
+.DS_Store

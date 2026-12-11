@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  
+  
+
+  <style>:root { --color-pos:#ff0054; --color-neg:#00f5d4; --color-nucleus:#fca311; --color-axes:#64748b; --theme-color:var(--color-pos); }
+.light-theme { --color-pos:#be185d; --color-neg:#0d9488; --color-nucleus:#b45309; --color-axes:#94a3b8; }
+#app-layout { display:grid; grid-template-columns:minmax(0,3fr) minmax(280px,1fr); grid-template-rows:min-content minmax(0,1fr) minmax(0,auto); gap:15px; height:100%; box-sizing:border-box; padding:max(15px,env(safe-area-inset-top)) max(15px,env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(15px,env(safe-area-inset-left)); position:relative; z-index:10; }
+button#btn-sp.active span.sub, button#btn-sp2.active span.sub, button#btn-sp3.active span.sub { color:var(--color-pos); }
+button#btn-ortho.active span.sub { color:#3a86ff; }
+@media (max-width:768px){#app-layout { display:flex; flex-direction:column; gap:8px; padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<div id="lang-toggle" class="hidden" aria-hidden="true"></div>
+
+
+  <div id="loading">计算空间几何构型中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">轨道杂化模型</h1>
+    </div>
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前空间构型</div>
+      <div class="status-value" id="current-hybrid-name">\(\mathrm{sp}^3\) 杂化</div>
+      <div class="status-desc" id="current-hybrid-desc">键角: \(109^\circ 47'\) | 正四面体</div>
+      <div class="legend-container">
+        <div class="legend-item"><div class="dot positive"></div><span id="t-leg-main">杂化主瓣 (成键)</span></div>
+        <div class="legend-item"><div class="dot negative"></div><span id="t-leg-tail">杂化尾瓣 (反键/非键)</span></div>
+        <div class="legend-item"><div class="dot nucleus"></div><span id="t-leg-nuc">中心原子核</span></div>
+      </div>
+    </div>
+    <div id="graph-wrapper"></div>
+    <div id="controls-bottom" class="glass-panel">
+      <div class="btn-group-container">
+        <button class="toggle-btn" id="btn-sp"><span id="t-btn-sp">\(\mathrm{sp}\) 杂化</span><span class="sub" id="t-btn-sp-sub">直线型</span></button>
+        <button class="toggle-btn" id="btn-sp2"><span id="t-btn-sp2">\(\mathrm{sp}^2\) 杂化</span><span class="sub" id="t-btn-sp2-sub">平面三角</span></button>
+        <button class="toggle-btn active" id="btn-sp3"><span id="t-btn-sp3">\(\mathrm{sp}^3\) 杂化</span><span class="sub" id="t-btn-sp3-sub">正四面体</span></button>
+        <button class="toggle-btn" id="btn-ortho"><span id="t-btn-view">视图</span><span class="sub" id="ortho-label">开启正交</span></button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var HYBRID_INFO = {
+      sp: { zh: { name: "\\(\\mathrm{sp}\\) 杂化", desc: "键角: \\(180^\\circ\\) | 直线型" }, en: { name: "\\(\\mathrm{sp}\\) Hybrid", desc: "Angle: \\(180^\\circ\\) | Linear" } },
+      sp2: { zh: { name: "\\(\\mathrm{sp}^2\\) 杂化", desc: "键角: \\(120^\\circ\\) | 平面正三角形" }, en: { name: "\\(\\mathrm{sp}^2\\) Hybrid", desc: "Angle: \\(120^\\circ\\) | Trigonal Planar" } },
+      sp3: { zh: { name: "\\(\\mathrm{sp}^3\\) 杂化", desc: "键角: \\(109^\\circ 47'\\) | 正四面体" }, en: { name: "\\(\\mathrm{sp}^3\\) Hybrid", desc: "Angle: \\(109.5^\\circ\\) | Tetrahedral" } }
+    };
+
+    var LANG_DICT = {
+      zh: { loading:"计算空间几何构型中...", title:"轨道杂化模型",status:"当前空间构型", legMain:"杂化主瓣 (成键)", legTail:"杂化尾瓣 (反键/非键)", legNuc:"中心原子核", btnSp:"\\(\\mathrm{sp}\\) 杂化", btnSpSub:"直线型", btnSp2:"\\(\\mathrm{sp}^2\\) 杂化", btnSp2Sub:"平面三角", btnSp3:"\\(\\mathrm{sp}^3\\) 杂化", btnSp3Sub:"正四面体", btnView:"视图", btnViewOrtho:"开启正交", btnViewPersp:"开启透视" },
+      en: { loading:"Calculating spatial geometry...", title:"Orbital Hybridization",status:"Spatial Geometry", legMain:"Main Lobe (Bonding)", legTail:"Tail Lobe (Anti/Non-bond)", legNuc:"Atomic Nucleus", btnSp:"\\(\\mathrm{sp}\\) Hybrid", btnSpSub:"Linear", btnSp2:"\\(\\mathrm{sp}^2\\) Hybrid", btnSp2Sub:"Trigonal", btnSp3:"\\(\\mathrm{sp}^3\\) Hybrid", btnSp3Sub:"Tetrahedral", btnView:"Camera", btnViewOrtho:"Ortho. View", btnViewPersp:"Persp. View" }
+    };
+
+    window.isOrthoView = false;
+    var currentActiveHybrid = "sp3";
+
+    function refreshMathJax() { if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise().catch(function(e) { console.log(e); }); }
+
+    function updateTranslations() {
+      var e = LANG_DICT[MSE3D.lang];
+      var loading = document.getElementById("loading");
+      if (loading) loading.innerHTML = e.loading;
+      document.getElementById("t-title").innerHTML = e.title;
+      
+      document.getElementById("t-status").innerHTML = e.status;
+      document.getElementById("t-leg-main").innerHTML = e.legMain;
+      document.getElementById("t-leg-tail").innerHTML = e.legTail;
+      document.getElementById("t-leg-nuc").innerHTML = e.legNuc;
+      document.getElementById("t-btn-sp").innerHTML = e.btnSp;
+      document.getElementById("t-btn-sp-sub").innerHTML = e.btnSpSub;
+      document.getElementById("t-btn-sp2").innerHTML = e.btnSp2;
+      document.getElementById("t-btn-sp2-sub").innerHTML = e.btnSp2Sub;
+      document.getElementById("t-btn-sp3").innerHTML = e.btnSp3;
+      document.getElementById("t-btn-sp3-sub").innerHTML = e.btnSp3Sub;
+      document.getElementById("t-btn-view").innerHTML = e.btnView;
+      document.getElementById("ortho-label").innerHTML = window.isOrthoView ? e.btnViewPersp : e.btnViewOrtho;
+      var info = HYBRID_INFO[currentActiveHybrid][MSE3D.lang];
+      document.getElementById("current-hybrid-name").innerHTML = info.name;
+      document.getElementById("current-hybrid-desc").innerHTML = info.desc;
+      refreshMathJax();
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      var tc = document.documentElement.style.getPropertyValue("--theme-color") || "var(--color-pos)";
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = tc; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = tc; panel.style.borderLeftColor = "var(--panel-border)"; }
+      var langBtn = document.getElementById("lang-toggle");
+      if (langBtn) { langBtn.style.borderColor = tc; langBtn.style.color = tc; }
+    };
+
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function (theme) { if (typeof window.applyThreeTheme === "function") window.applyThreeTheme(); };
+  </script>
+
+  <script type="importmap">
+  { "imports": { "three": "../../deps/three/three.module.min.js", "three/addons/": "../../deps/three/addons/" } }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<link rel="modulepreload" href="../../deps/three/addons/environments/RoomEnvironment.js">
+
+
+  <script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    var CONFIG = { colorPos: 0xff0054, colorNeg: 0x00f5d4, colorNucleus: 0xfca311, colorAxes: 0x64748b, transmission: 1, opacity: 1, roughness: 0.1, ior: 1.45, thickness: 2.5, clearcoat: 1, clearcoatRoughness: 0.1 };
+
+    var scene = new THREE.Scene();
+    var wrapper = document.getElementById("graph-wrapper");
+    var width = wrapper.clientWidth, height = wrapper.clientHeight, aspect = width / height;
+    var camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 100);
+    var orthoCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+    var frustumSize = 4.5, cameraInitialized = false;
+
+    var renderer = new ScientificRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+    renderer.setSize(width, height);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    wrapper.appendChild(renderer.domElement);
+
+    var controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.autoRotate = false;
+    window.__mse3dSpin = controls;
+    controls.autoRotateSpeed = 1.2;
+
+    var pmremGenerator = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    var ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+    scene.add(ambientLight);
+    var dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    dirLight.position.set(5, 10, 5);
+    scene.add(dirLight);
+    var backLight = new THREE.DirectionalLight(CONFIG.colorNeg, 0.4);
+    backLight.position.set(-10, -5, -10);
+    scene.add(backLight);
+
+    function applyThreeTheme() {
+      var isLight = document.body.classList.contains("light-theme");
+      scene.background = new THREE.Color(isLight ? 0xf1f5f9 : 0x0b0c10);
+      ambientLight.intensity = isLight ? 0.7 : 0.5;
+      dirLight.intensity = isLight ? 1.7 : 1.5;
+      backLight.intensity = isLight ? 0.2 : 0.4;
+    }
+    window.applyThreeTheme = applyThreeTheme;
+    applyThreeTheme();
+
+    var commonMatProps = { transmission: CONFIG.transmission, opacity: CONFIG.opacity, roughness: CONFIG.roughness, ior: CONFIG.ior, thickness: CONFIG.thickness, clearcoat: CONFIG.clearcoat, clearcoatRoughness: CONFIG.clearcoatRoughness, side: THREE.DoubleSide };
+    var matPositive = new THREE.MeshPhysicalMaterial({ color: 0xffffff, attenuationColor: new THREE.Color(CONFIG.colorPos), attenuationDistance: 1.5, ...commonMatProps });
+    var matNegative = new THREE.MeshPhysicalMaterial({ color: 0xffffff, attenuationColor: new THREE.Color(CONFIG.colorNeg), attenuationDistance: 1.5, ...commonMatProps });
+    var matNucleus = new THREE.MeshPhysicalMaterial({ color: CONFIG.colorNucleus, roughness: 0.2, metalness: 0.8, clearcoat: 1 });
+
+    function createAccurateOrbitalGeometry() {
+      var points = [];
+      for (var i = 0; i <= 64; i++) {
+        var t = i / 64, r = 2.6 * t;
+        var radius = 2.8 * t * Math.sqrt(1 - t);
+        points.push(new THREE.Vector2(radius, r));
+      }
+      return new THREE.LatheGeometry(points, 64);
+    }
+
+    var lobeGeometry = createAccurateOrbitalGeometry();
+    var nucleusGeometry = new THREE.SphereGeometry(0.35, 32, 32);
+
+    function createSingleHybridOrbital() {
+      var group = new THREE.Group();
+      var main = new THREE.Mesh(lobeGeometry, matPositive);
+      main.scale.set(1.1, 1.1, 1.1);
+      var tail = new THREE.Mesh(lobeGeometry, matNegative);
+      tail.rotation.x = Math.PI;
+      tail.scale.set(0.35, 0.35, 0.35);
+      group.add(main, tail);
+      return group;
+    }
+
+    var currentHybridGroup = new THREE.Group();
+    scene.add(currentHybridGroup);
+    var targetScale = 1;
+
+    function buildHybridization(type) {
+      while (currentHybridGroup.children.length > 0) currentHybridGroup.remove(currentHybridGroup.children[0]);
+      currentHybridGroup.scale.set(0.01, 0.01, 0.01);
+      targetScale = 1;
+      currentHybridGroup.add(new THREE.Mesh(nucleusGeometry, matNucleus));
+      var up = new THREE.Vector3(0, 1, 0);
+
+      if (type === "sp") {
+        var o1 = createSingleHybridOrbital(), o2 = createSingleHybridOrbital();
+        o2.rotation.z = Math.PI;
+        currentHybridGroup.add(o1, o2);
+        currentHybridGroup.rotation.z = Math.PI / 4;
+      } else if (type === "sp2") {
+        for (var i = 0; i < 3; i++) {
+          var o = createSingleHybridOrbital();
+          o.rotation.z = i * (2 * Math.PI / 3);
+          currentHybridGroup.add(o);
+        }
+        currentHybridGroup.rotation.x = -Math.PI / 3;
+      } else if (type === "sp3") {
+        var dirs = [new THREE.Vector3(1,1,1).normalize(), new THREE.Vector3(-1,-1,1).normalize(), new THREE.Vector3(1,-1,-1).normalize(), new THREE.Vector3(-1,1,-1).normalize()];
+        for (var j = 0; j < 4; j++) {
+          var orb = createSingleHybridOrbital();
+          var quat = new THREE.Quaternion().setFromUnitVectors(up, dirs[j]);
+          orb.applyQuaternion(quat);
+          currentHybridGroup.add(orb);
+        }
+      }
+    }
+
+    function createElegantAxes() {
+      var group = new THREE.Group();
+      var mat = new THREE.LineDashedMaterial({ color: CONFIG.colorAxes, transparent: true, opacity: 0.5, dashSize: 0.2, gapSize: 0.1 });
+      function addLine(a, b) { var geo = new THREE.BufferGeometry().setFromPoints([a, b]); var line = new THREE.Line(geo, mat); line.computeLineDistances(); group.add(line); }
+      addLine(new THREE.Vector3(-5,0,0), new THREE.Vector3(5,0,0));
+      addLine(new THREE.Vector3(0,-5,0), new THREE.Vector3(0,5,0));
+      addLine(new THREE.Vector3(0,0,-5), new THREE.Vector3(0,0,5));
+      scene.add(group);
+    }
+
+    function updateUIState(type) {
+      currentActiveHybrid = type;
+      var info = HYBRID_INFO[type][MSE3D.lang];
+      document.getElementById("current-hybrid-name").innerHTML = info.name;
+      document.getElementById("current-hybrid-desc").innerHTML = info.desc;
+      document.querySelectorAll(".toggle-btn:not(#btn-ortho)").forEach(function (btn) { btn.classList.remove("active"); });
+      document.getElementById("btn-" + type).classList.add("active");
+      refreshMathJax();
+    }
+
+    function switchHybridization(type) {
+      MSE3D.vibrate(10);
+      currentHybridGroup.rotation.set(0, 0, 0);
+      buildHybridization(type);
+      updateUIState(type);
+    }
+
+    createElegantAxes();
+    document.getElementById("btn-sp").addEventListener("click", function () { switchHybridization("sp"); });
+    document.getElementById("btn-sp2").addEventListener("click", function () { switchHybridization("sp2"); });
+    document.getElementById("btn-sp3").addEventListener("click", function () { switchHybridization("sp3"); });
+
+    var orthoBtn = document.getElementById("btn-ortho");
+    function adjustCameras() {
+      camera.aspect = aspect; camera.updateProjectionMatrix();
+      var mobile = window.innerWidth <= 768;
+      frustumSize = mobile ? 6 : 4.5;
+      orthoCamera.left = -frustumSize * aspect; orthoCamera.right = frustumSize * aspect;
+      orthoCamera.top = frustumSize; orthoCamera.bottom = -frustumSize;
+      orthoCamera.updateProjectionMatrix();
+      if (!cameraInitialized) {
+        var dist = (mobile ? 14 : 10.5) / 1.414;
+        camera.position.set(0.8 * dist, 0.6 * dist, 1 * dist);
+        orthoCamera.position.copy(camera.position);
+        controls.target.set(0, 0, 0);
+        cameraInitialized = true;
+      }
+      controls.update();
+    }
+
+    orthoBtn.addEventListener("click", function () {
+      MSE3D.vibrate(10);
+      window.isOrthoView = !window.isOrthoView;
+      orthoBtn.classList.toggle("active", window.isOrthoView);
+      document.getElementById("ortho-label").innerHTML = window.isOrthoView ? LANG_DICT[MSE3D.lang].btnViewPersp : LANG_DICT[MSE3D.lang].btnViewOrtho;
+      if (window.isOrthoView) {
+        orthoCamera.position.copy(camera.position);
+        orthoCamera.quaternion.copy(camera.quaternion); orthoCamera.up.copy(camera.up);
+        var dist = camera.position.distanceTo(controls.target);
+        orthoCamera.zoom = frustumSize / (dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+        orthoCamera.updateProjectionMatrix();
+        controls.object = orthoCamera;
+      } else {
+        camera.position.copy(orthoCamera.position);
+        camera.quaternion.copy(orthoCamera.quaternion); camera.up.copy(orthoCamera.up);
+        var d = frustumSize / orthoCamera.zoom / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        camera.position.copy(controls.target).add(new THREE.Vector3().subVectors(orthoCamera.position, controls.target).normalize().multiplyScalar(d));
+        camera.updateProjectionMatrix();
+        controls.object = camera;
+      }
+    });
+
+    var resizeObserver = new ResizeObserver(function () {
+      if (!wrapper || !wrapper.clientWidth) return;
+      width = wrapper.clientWidth; height = wrapper.clientHeight;
+      if (width === 0 || height === 0) return;
+      aspect = width / height;
+      renderer.setSize(width, height);
+      adjustCameras();
+    });
+
+    function animate() {
+      if (currentHybridGroup.scale.x < targetScale) {
+        var s = THREE.MathUtils.lerp(currentHybridGroup.scale.x, targetScale, 0.12);
+        currentHybridGroup.scale.set(s, s, s);
+      }
+      var cameraChanged = controls.update();
+      renderer.render(scene, window.isOrthoView ? orthoCamera : camera);
+      return cameraChanged || currentHybridGroup.scale.x < targetScale - 1e-3;
+    }
+
+    try {
+      resizeObserver.observe(wrapper);
+      adjustCameras();
+      buildHybridization("sp3");
+      setTimeout(function () {
+        var loading = document.getElementById("loading");
+        if (loading) { loading.style.opacity = "0"; setTimeout(function () { loading.remove(); }, 600); }
+      }, 600);
+      window.__mlRenderLoop = window.MLRenderLoop.start(({controls:controls,step:animate,active:function(){return currentHybridGroup.scale.x < targetScale - 1e-3;}}));
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML = '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;"><b>💥 启动失败:</b> ' + (initErr.message || initErr) + '</div>';
+      }
+      console.error("[orbital_hybrid] 启动失败:", initErr);
+    }
+  </script>
+
+</body>
+</html>

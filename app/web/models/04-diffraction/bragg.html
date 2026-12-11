@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       布拉格衍射模型 · 模型专属样式
+       --------------------------------------------------------
+       语义色映射：
+         波长 λ (wave)  → --color-wave (Sky Blue)
+         光程差 (path)  → --color-path (Red)
+         共振 resonance → --semantic-a (Emerald)
+       ======================================================== */
+
+    :root {
+      --color-wave: #0ea5e9;
+      --color-path: #ef4444;
+    }
+.light-theme { --color-wave: #0284c7; }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.math-eq {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      color: var(--text-main);
+      margin-bottom: 4px;
+      white-space: nowrap;
+    }
+.math-eq.sub { font-size: 16px; color: var(--text-sub); margin-bottom: 0; }
+.var-red { color: var(--color-path); font-weight: 700; }
+.var-blue { color: var(--color-wave); font-weight: 700; }
+.var-green {
+      color: var(--semantic-a); font-weight: 700;
+      text-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
+      transition: color var(--duration-hover) var(--ease-smooth);
+    }
+.math-alert-box { margin-top: 8px; width: 100%; }
+.math-alert {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      background: color-mix(in srgb, var(--color-path) 10%, transparent);
+      border: 1px solid color-mix(in srgb, var(--color-path) 55%, transparent);
+      color: var(--text-main);
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      text-align: center;
+      width: 100%;
+      box-sizing: border-box;
+      transition: all var(--duration-theme) var(--ease-smooth);
+    }
+.math-alert.on {
+      background: rgba(16, 185, 129, 0.12);
+      border-color: var(--semantic-a);
+      color: var(--semantic-a);
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.35);
+      text-shadow: 0 0 12px rgba(16, 185, 129, 0.6);
+    }
+.scene-label {
+      position: absolute;
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 16px;
+      font-family: var(--font-serif);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      text-shadow: 0 2px 4px #000;
+      z-index: 10;
+    }
+.light-theme .scene-label { color: rgba(30, 30, 50, 0.9); text-shadow: 0 1px 3px rgba(255, 255, 255, 0.6); }
+#lbl-signal {
+      font-family: var(--font-ui);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      white-space: nowrap;
+      color: var(--text-sub);
+      transition: all 0.1s;
+    }
+.light-theme #lbl-signal { background: rgba(255, 255, 255, 0.8); border: 1px solid rgba(0, 0, 0, 0.2); color: var(--text-sub); }
+@media (max-width: 768px){#app-layout {
+        display: flex; flex-direction: column; gap: 8px;
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          calc(max(8px, env(safe-area-inset-bottom)) + 12px)
+          max(8px, env(safe-area-inset-left));
+        overflow: hidden;
+      }
+.math-eq { font-size: 16px; }
+.math-eq.sub { font-size: 13px; }
+.math-alert-box { margin-top: 6px; }
+.math-alert { font-size: 13px; padding: 5px 10px; justify-content: flex-start; text-align: left; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+<link rel="stylesheet" href="rail-polish.css" data-rail-polish="1">
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">计算多层晶格张量...</div>
+
+  
+
+  <div id="app-layout">
+    <div class="top-row">
+      <div id="header" class="glass-panel">
+        <h1 id="t-title">布拉格衍射模型</h1>
+      </div>
+
+      <div id="status-panel" class="glass-panel">
+        <div class="status-title" id="t-info-title">双晶面干涉（相干等振幅近似）</div>
+        <div class="math-eq">\(\Delta =\) <span class="var-red">2d sin\(\theta\)</span> = <span id="eq-delta">2.35</span></div>
+        <div class="math-eq sub">\(n = \Delta /\) <span class="var-blue">\(\lambda\)</span> = <span id="eq-n">2.76</span></div>
+        <div class="math-alert-box">
+          <div class="math-alert" id="math-bragg"><span id="t-bragg-status">衍射相消</span> · n = <span id="v-bragg-n">2.76</span></div>
+        </div>
+        <div class="rp-block">
+          <div class="rp-grid">
+            <span>相位差 \(\varphi/2\pi\)</span><b id="rd-phase">2.76</b>
+            <span>相干强度 \(I/I_0\)</span><b id="rd-i">55%</b>
+            <span>主极大判据</span><b>\(\Delta = m\lambda\)</b>
+          </div>
+        </div>
+        <div class="rp-block">
+          <div class="rp-title" id="t-legend">图例</div>
+          <div class="rp-legend">
+            <span><em style="background:#10b981"></em>入射波</span>
+            <span><em style="background:#0ea5e9"></em>反射波</span>
+            <span><em style="background:#ef4444"></em>光程差 \(\Delta\)</span>
+            <span><em style="background:#64748b"></em>晶面 / 原子</span>
+          </div>
+          <p class="rp-note" id="t-note">两束等幅反射波相干叠加：\(I/I_0=\cos^{2}(\pi\Delta/\lambda)\)。拖动任一滑块靠近 \(\Delta\) = m\(\lambda\) 时会自动吸附到主极大。</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper">
+      <div id="lbl-theta" class="scene-label"><i>\(\theta\)</i></div>
+      <div id="lbl-d" class="scene-label"><i>d</i></div>
+      <div id="lbl-signal" class="scene-label">⚡ 信号: 0%</div>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-row">
+        <div class="ctrl-label" id="t-control">物理场域：</div>
+        <div class="slider-group-container">
+          <div class="slider-item">
+            <span class="math-label">\(\theta\)</span>
+            <input type="range" id="ang-slider" min="15" max="55" step="0.2" value="28">
+            <span class="val-display" id="ang-val">28.0°</span>
+          </div>
+          <div class="slider-item">
+            <span class="math-label">d</span>
+            <input type="range" id="d-slider" min="1.5" max="3.5" step="0.05" value="2.5">
+            <span class="val-display" id="d-val">2.50</span>
+          </div>
+          <div class="slider-item">
+            <span class="math-label var-blue">\(\lambda\)</span>
+            <input type="range" id="lam-slider" min="0.5" max="1.5" step="0.02" value="0.85">
+            <span class="val-display" id="lam-val">0.85</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var LANG_DICT = {
+      zh: {
+        title: "布拉格衍射模型",infoTitle: "双晶面相干干涉",
+        control: "物理参量：",
+        signalPrefix: "⚡ 信号: ",
+        braggOff: "非布拉格主极大",
+        braggOn: "布拉格条件满足 · m = ",
+        legend: "图例",
+        note: "两束等幅反射波相干叠加：\\(I/I_0=\\cos^{2}(\\pi\\Delta/\\lambda)\\)。拖动任一滑块靠近 Δ = mλ 时会自动吸附到主极大。"
+      },
+      en: {
+        title: "Bragg Diffraction Model",infoTitle: "Two-plane interference",
+        control: "Parameters:",
+        signalPrefix: "⚡ Signal: ",
+        braggOff: "Off Bragg maximum",
+        braggOn: "Bragg Peak · m = ",
+        legend: "Legend",
+        note: "Two equal-amplitude reflections add coherently: \\(I/I_0=\\cos^{2}(\\pi\\Delta/\\lambda)\\). Dragging a slider near Δ = mλ snaps to the main maximum."
+      }
+    };
+
+    function updateTranslations() {
+      var lang = MSE3D.lang;
+      var t = LANG_DICT[lang];
+      document.getElementById("t-title").innerHTML = t.title;
+      
+      document.getElementById("t-info-title").innerHTML = t.infoTitle;
+      document.getElementById("t-control").innerHTML = t.control;
+      var legEl = document.getElementById("t-legend"), noteEl = document.getElementById("t-note");
+      if (legEl) legEl.innerHTML = t.legend;
+      if (noteEl) {
+        noteEl.innerHTML = t.note;
+        if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([noteEl]).catch(function () {});
+      }
+      if (window.forceUpdateSignalLabel) window.forceUpdateSignalLabel();
+    }
+
+    MSE3D.onLangChange = updateTranslations;
+  </script>
+
+  <script type="importmap">
+  { "imports": { "three": "../../deps/three/three.module.min.js" } }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+
+
+  <script type="module">
+    import * as THREE from "three";
+
+    var VIEW_CONFIG = { desktopZoom: 7.5, mobileZoomFactor: 0.65, cameraPos: [0, 0, 10] };
+    var state = {
+      ang: 28 * Math.PI / 180, d: 2.5, lam: 0.85, amp: 0.35, v: 4, rayLen: 8,
+      intensity: 0, pulseScale: 1, detX: 0, detY: 0, detScaleY: 1
+    };
+
+    var scene = new THREE.Scene();
+    var wrapper = document.getElementById("graph-wrapper");
+
+    var width = wrapper.clientWidth || window.innerWidth;
+    var height = wrapper.clientHeight || window.innerHeight;
+    var aspect = width / height;
+    var viewSize = VIEW_CONFIG.desktopZoom;
+    if (aspect < 1) viewSize = VIEW_CONFIG.desktopZoom / (aspect * VIEW_CONFIG.mobileZoomFactor);
+
+    var camera = new THREE.OrthographicCamera(-viewSize * aspect, viewSize * aspect, viewSize, -viewSize, 0.1, 100);
+    camera.position.set(VIEW_CONFIG.cameraPos[0], VIEW_CONFIG.cameraPos[1], VIEW_CONFIG.cameraPos[2]);
+
+    var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+    wrapper.appendChild(renderer.domElement);
+
+    var DARK_MAT_COLORS = { atom: 0x94a0a8, plane: 0x64748b, waveIn: 0x10b981, waveOut: 0x0ea5e9, path: 0xef4444, dashed: 0x6b7280, detCore: 0x333333, detGlow: 0x10b981 };
+    var LIGHT_MAT_COLORS = { atom: 0x6493ab, plane: 0x475569, waveIn: 0x059669, waveOut: 0x0284c7, path: 0xdc2626, dashed: 0x94a3b8, detCore: 0x1e293b, detGlow: 0x059669 };
+
+    function glowTexture() {
+      var c = document.createElement('canvas');
+      c.width = c.height = 128;
+      var ctx = c.getContext('2d');
+      var g = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.35, 'rgba(255,255,255,.55)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+      var t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    }
+
+    var materials = {
+      atom: new THREE.MeshBasicMaterial({ color: DARK_MAT_COLORS.atom }),
+      plane: new THREE.LineBasicMaterial({ color: DARK_MAT_COLORS.plane, transparent: true, opacity: 0.55 }),
+      waveIn: new THREE.LineBasicMaterial({ color: DARK_MAT_COLORS.waveIn, linewidth: 2, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending }),
+      waveOut: new THREE.LineBasicMaterial({ color: DARK_MAT_COLORS.waveOut, linewidth: 2, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending }),
+      path: new THREE.LineBasicMaterial({ color: DARK_MAT_COLORS.path }),
+      dashed: new THREE.LineDashedMaterial({ color: DARK_MAT_COLORS.dashed, dashSize: 0.2, gapSize: 0.1, transparent: true, opacity: 0.5 }),
+      guide: new THREE.LineDashedMaterial({ color: DARK_MAT_COLORS.waveOut, dashSize: 0.16, gapSize: 0.14, transparent: true, opacity: 0.28 }),
+      arrowIn: new THREE.MeshBasicMaterial({ color: DARK_MAT_COLORS.waveIn, transparent: true, opacity: 0.9 }),
+      arrowOut: new THREE.MeshBasicMaterial({ color: DARK_MAT_COLORS.waveOut, transparent: true, opacity: 0.3 }),
+      detCore: new THREE.MeshBasicMaterial({ color: DARK_MAT_COLORS.detCore, transparent: true, opacity: 0.9 }),
+      detGlow: new THREE.MeshBasicMaterial({ map: glowTexture(), color: DARK_MAT_COLORS.detGlow, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
+    };
+
+    /* —— 主题切换回调 —— */
+    window.update3DColors = function (themeName) {
+      var cs = themeName === "light" ? LIGHT_MAT_COLORS : DARK_MAT_COLORS;
+      materials.atom.color.setHex(cs.atom);
+      materials.plane.color.setHex(cs.plane);
+      materials.waveIn.color.setHex(cs.waveIn);
+      materials.waveOut.color.setHex(cs.waveOut);
+      materials.path.color.setHex(cs.path);
+      materials.dashed.color.setHex(cs.dashed);
+      materials.guide.color.setHex(cs.waveOut);
+      materials.arrowIn.color.setHex(cs.waveIn);
+      materials.arrowOut.color.setHex(cs.waveOut);
+      materials.detCore.color.setHex(cs.detCore);
+      materials.detGlow.color.setHex(cs.detGlow);
+    };
+    MSE3D.onThemeChange = function (theme) { window.update3DColors(theme); };
+
+    var groups = {
+      atoms: new THREE.Group(), planes: new THREE.Group(),
+      waves: new THREE.Group(), geom: new THREE.Group(), detector: new THREE.Group()
+    };
+    Object.values(groups).forEach(function (g) { scene.add(g); });
+
+    var detCore = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 3.9), materials.detCore);
+    var detGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 4.6), materials.detGlow);
+    detCore.renderOrder = 2;
+    detGlow.renderOrder = 1;
+    groups.detector.add(detGlow, detCore);
+
+    var waveBuffers = [];
+    var WAVE_SEGMENTS = 400;
+
+    function buildLattice() {
+      groups.atoms.clear();
+      groups.planes.clear();
+      var geo = new THREE.SphereGeometry(0.2, 32, 32);
+      groups.planes.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-16, state.d / 2, 0), new THREE.Vector3(16, state.d / 2, 0)]), materials.plane));
+      groups.planes.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-16, -state.d / 2, 0), new THREE.Vector3(16, -state.d / 2, 0)]), materials.plane));
+      for (var x = -14; x <= 14; x += 2) {
+        var a1 = new THREE.Mesh(geo, materials.atom);
+        a1.position.set(x, state.d / 2, 0);
+        var a2 = new THREE.Mesh(geo, materials.atom);
+        a2.position.set(x, -state.d / 2, 0);
+        groups.atoms.add(a1, a2);
+      }
+    }
+
+    var geomLines = { pathDiff: null, waveTop: null, waveBot: null, guideTop: null, guideBot: null, arrows: [] };
+
+    function clearGeometry() {
+      ['pathDiff', 'waveTop', 'waveBot', 'guideTop', 'guideBot'].forEach(function (k) {
+        if (geomLines[k]) { groups.geom.remove(geomLines[k]); geomLines[k] = null; }
+      });
+      geomLines.arrows.forEach(function (a) { groups.geom.remove(a); });
+      geomLines.arrows = [];
+    }
+
+    var arrowGeom = new THREE.ConeGeometry(0.11, 0.34, 10);
+    function addArrow(x, y, ang, material) {
+      var m = new THREE.Mesh(arrowGeom, material);
+      m.position.set(x, y, 0.02);
+      m.rotation.z = ang - Math.PI / 2;
+      groups.geom.add(m);
+      geomLines.arrows.push(m);
+    }
+
+    function updateGeometry() {
+      var ang = state.ang, d = state.d, rayLen = state.rayLen;
+      var top = d / 2, bot = -d / 2;
+      var x1 = d / Math.tan(ang);
+      var x2 = x1 - d * Math.sin(ang) * Math.cos(ang);
+      var y2 = bot + d * Math.sin(ang) * Math.sin(ang);
+      var x3 = x1 + d * Math.sin(ang) * Math.cos(ang);
+      var y3 = y2;
+      var cosA = Math.cos(ang), sinA = Math.sin(ang);
+
+      clearGeometry();
+      geomLines.pathDiff = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x2, y2, 0), new THREE.Vector3(x1, bot, 0), new THREE.Vector3(x3, y3, 0)]), new THREE.LineBasicMaterial({ color: 0xef4444 }));
+      groups.geom.add(geomLines.pathDiff);
+
+      geomLines.waveTop = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, top, 0), new THREE.Vector3(x2, y2, 0)]), materials.dashed);
+      geomLines.waveTop.computeLineDistances();
+      geomLines.waveBot = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, top, 0), new THREE.Vector3(x3, y3, 0)]), materials.dashed);
+      geomLines.waveBot.computeLineDistances();
+      groups.geom.add(geomLines.waveTop, geomLines.waveBot);
+
+      /* Outgoing beam axes stay visible even at zero interference, so the
+         reflected channel is never confused with the incident wave. */
+      var maxReach = 7.2;
+      var halfH = (2 * d + 1.1) / 2;
+      var yLimit = 7.0 - (halfH * Math.abs(cosA) + 0.3);
+      var detDist = Math.min(rayLen,
+        (maxReach - x1 / 2) / Math.max(cosA, 0.15),
+        yLimit / Math.max(sinA, 0.15));
+      var topLen = detDist + x1 / (2 * cosA);
+      var botLen = Math.max(0, detDist - x1 / (2 * cosA));
+      geomLines.guideTop = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, top, 0), new THREE.Vector3(topLen * cosA, top + topLen * sinA, 0)]), materials.guide);
+      geomLines.guideTop.computeLineDistances();
+      groups.geom.add(geomLines.guideTop);
+      if (botLen > 0.15) {
+        geomLines.guideBot = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(x1, bot, 0), new THREE.Vector3(x1 + botLen * cosA, bot + botLen * sinA, 0)]), materials.guide);
+        geomLines.guideBot.computeLineDistances();
+        groups.geom.add(geomLines.guideBot);
+      }
+
+      /* Direction arrows: incident travels down-right, both reflected beams up-right. */
+      var incAng = -ang;
+      addArrow(-6.2 * cosA, top + 6.2 * sinA, incAng, materials.arrowIn);
+      addArrow(-2.4 * cosA, top + 2.4 * sinA, incAng, materials.arrowIn);
+      addArrow(2.6 * cosA, top + 2.6 * sinA, ang, materials.arrowOut);
+      addArrow(x1 + 2.6 * cosA, bot + 2.6 * sinA, ang, materials.arrowOut);
+
+      state.detX = x1 / 2 + detDist * cosA;
+      state.detY = detDist * sinA;
+      state.detScaleY = (2 * d + 1.1) / 3.9;
+      groups.detector.position.set(state.detX, state.detY, 0);
+      groups.detector.rotation.z = ang;
+      groups.detector.scale.set(1, state.detScaleY, 1);
+
+      updateLabels();
+      updatePhysicsLogic();
+    }
+
+    function initWaveBuffers() {
+      groups.waves.clear();
+      waveBuffers = [];
+      /* 3 条波线：[0]入射（贯穿两层） [1]顶层反射 [2]底层反射 */
+      var matList = [materials.waveIn, materials.waveOut, materials.waveOut];
+      for (var i = 0; i < 3; i++) {
+        var buf = new Float32Array(1200);
+        groups.waves.add(new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(buf, 3)), matList[i]));
+        waveBuffers.push(buf);
+      }
+    }
+
+    var globalTime = 0;
+    var prevIntensity = 0;
+
+    function animateWaves(dt) {
+      var ang = state.ang, d = state.d, lam = state.lam, amp = state.amp, v = state.v, rayLen = state.rayLen, intensity = state.intensity;
+      // Wave frequency is determined by v/lambda, not by detector brightness;
+      // constructive interference must not artificially freeze wave propagation.
+      globalTime += dt;
+
+      var omega = 2 * Math.PI * (v / lam);
+      var k = 2 * Math.PI / lam;
+      var top = d / 2, bot = -d / 2;
+      var x1 = d / Math.tan(ang);
+      var cosA = Math.cos(ang), sinA = Math.sin(ang);
+      // The two scattered waves add coherently. Their common outgoing
+      // amplitude is |cos(pi*Delta/lambda)|, so the outgoing train collapses
+      // when the path difference is a half-integer wavelength while the
+      // incident train keeps propagating unchanged.
+      var outAmp = amp * Math.sqrt(Math.max(0, intensity) * 0.5);
+
+      /* —— 入射波（buffer[0]）：一束从左上射入，贯穿顶层入射点(0,top) 与底层入射点(x1,bot)，相位连续 —— */
+      /* 入射传播方向（向右下穿透）= (cosA, -sinA)；画线方向取反（从远处指向波源方向无关，只要相位连续）。
+         以顶层入射点为相位原点，沿传播方向 s 累积。起点 s=-rayLen（远处），经过 s=0(顶层)、s=层间距投影(底层)，到 s=rayLen。*/
+      (function () {
+        var buf = waveBuffers[0];
+        var ox = 0, oy = top;                  /* 相位原点 = 顶层入射点 */
+        var txd = cosA, tyd = -sinA;           /* 传播方向（向右下） */
+        var nx = -tyd, ny = txd;               /* 垂直法向量 */
+        for (var w = 0; w < 400; w++) {
+          var s = -rayLen + (2 * rayLen) * (w / 399);   /* s 从 -rayLen → +rayLen，贯穿两层 */
+          var cx = ox + s * txd;
+          var cy = oy + s * tyd;
+          var phase = k * s - omega * globalTime;
+          var off = amp * Math.sin(phase);
+          buf[3 * w] = cx + nx * off;
+          buf[3 * w + 1] = cy + ny * off;
+          buf[3 * w + 2] = 0;
+        }
+      })();
+
+      /* —— 反射波填充：从指定入射点向右上离开 —— */
+      function fillReflect(buf, startX, baseY, incidentPhase) {
+        var txd = cosA, tyd = sinA;            /* 反射传播方向（向右上） */
+        var nx = -tyd, ny = txd;               /* 垂直法向量 */
+        for (var w = 0; w < 400; w++) {
+          var s = rayLen * (w / 399);          /* 从入射点沿反射方向 0→rayLen */
+          var cx = startX + s * txd;
+          var cy = baseY + s * tyd;
+          var phase = k * s + incidentPhase - omega * globalTime;
+          var off = outAmp * Math.sin(phase);
+          buf[3 * w] = cx + nx * off;
+          buf[3 * w + 1] = cy + ny * off;
+          buf[3 * w + 2] = 0;
+        }
+      }
+      fillReflect(waveBuffers[1], 0, top, 0);  /* 顶层入射相位取零 */
+      // Incident path from the upper to lower plane is d/sin(theta).
+      // At a common outgoing wavefront the phase difference becomes
+      // 2*k*d*sin(theta) = 2*pi*(2*d*sin(theta)/lambda).
+      fillReflect(waveBuffers[2], x1, bot, k * d / sinA);
+
+      groups.waves.children.forEach(function (ln) { ln.geometry.attributes.position.needsUpdate = true; });
+
+      if (intensity > 0.99 && prevIntensity <= 0.99) state.pulseScale = 1.16;
+      state.pulseScale += 0.12 * (1 - state.pulseScale);
+      groups.detector.scale.set(state.pulseScale, state.detScaleY * state.pulseScale, 1);
+
+      materials.detCore.color.copy(new THREE.Color(0x64748b).lerp(new THREE.Color(0xffffff), Math.pow(intensity, 2.5)));
+      materials.detCore.opacity = 0.5 + 0.45 * intensity;
+      materials.detGlow.opacity = 0.9 * Math.pow(intensity, 2.2);
+      materials.arrowOut.opacity = 0.2 + 0.7 * intensity;
+      materials.guide.opacity = 0.16 + 0.2 * intensity;
+      prevIntensity = intensity;
+    }
+
+    // Coherent scattering from exactly two equal-amplitude planes:
+    // I/I_max = |1+exp(i phi)|²/4 = cos²(phi/2), phi=4*pi*d*sin(theta)/lambda.
+    // Finite crystals have a different interference envelope and peak width.
+    function braggPhase(d,theta,lambda){return 4*Math.PI*d*Math.sin(theta)/lambda;}
+    function braggTwoPlaneIntensity(d,theta,lambda){
+      return 0.5*(1+Math.cos(braggPhase(d,theta,lambda)));
+    }
+    function updatePhysicsLogic() {
+      var delta = 2 * state.d * Math.sin(state.ang);
+      var n = delta / state.lam;
+      state.intensity = braggTwoPlaneIntensity(state.d,state.ang,state.lam);
+
+      document.getElementById("eq-delta").innerText = delta.toFixed(2);
+      document.getElementById("eq-n").innerText = n.toFixed(2);
+      var rdPhase = document.getElementById("rd-phase"), rdI = document.getElementById("rd-i");
+      if (rdPhase) rdPhase.innerText = n.toFixed(2);
+      if (rdI) rdI.innerText = Math.round(100 * state.intensity) + "%";
+
+      var panel = document.getElementById("status-panel");
+      var sig = document.getElementById("lbl-signal");
+      var eqN = document.getElementById("eq-n");
+      window.forceUpdateSignalLabel();
+
+      var dict = LANG_DICT[MSE3D.lang];
+      var alertEl = document.getElementById("math-bragg");
+      if (state.intensity > 0.9) {
+        panel.classList.add("resonance");
+        sig.classList.add("max");
+        eqN.classList.add("var-green");
+        if (alertEl) {
+          alertEl.classList.add("on");
+          document.getElementById("t-bragg-status").innerText = dict.braggOn + Math.round(n);
+          document.getElementById("v-bragg-n").innerText = n.toFixed(0);
+        }
+      } else {
+        panel.classList.remove("resonance");
+        sig.classList.remove("max");
+        eqN.classList.remove("var-green");
+        if (alertEl) {
+          alertEl.classList.remove("on");
+          document.getElementById("t-bragg-status").innerText = dict.braggOff;
+          document.getElementById("v-bragg-n").innerText = n.toFixed(2);
+        }
+      }
+      materials.waveOut.opacity = 0.2 + 0.8 * Math.pow(state.intensity, 0.7);
+    }
+
+    function updateLabels() {
+      var w = width, h = height;
+      function project(el, x, y) {
+        var v = new THREE.Vector3(x, y, 0).project(camera);
+        var halfW = (el.offsetWidth || 60) / 2, halfH = (el.offsetHeight || 20) / 2;
+        var px = Math.min(Math.max((0.5 * v.x + 0.5) * w, halfW + 6), w - halfW - 6);
+        var py = Math.min(Math.max((-0.5 * v.y + 0.5) * h, halfH + 6), h - halfH - 6);
+        el.style.left = px + "px";
+        el.style.top = py + "px";
+      }
+      project(document.getElementById("lbl-theta"), -1.5, state.d / 2 + 0.5);
+      project(document.getElementById("lbl-d"), 4.2, 0);
+      var asp = w / h;
+      if (asp < 1) {
+        /* Portrait stage: park the signal chip in the top-right corner instead of
+           dropping it on top of the reflected wave train. */
+        var sigEl = document.getElementById("lbl-signal");
+        sigEl.style.left = (w - 62) + "px";
+        sigEl.style.top = "22px";
+      } else {
+        project(document.getElementById("lbl-signal"), state.detX - 3.1, state.detY + 2.2);
+      }
+    }
+
+    window.forceUpdateSignalLabel = function () {
+      var el = document.getElementById("lbl-signal");
+      if (el) {
+        var pct = state.intensity > 0 ? Math.round(100 * state.intensity) : 0;
+        el.innerText = LANG_DICT[MSE3D.lang].signalPrefix + pct + "%";
+      }
+    };
+
+    var resizeObserver = new ResizeObserver(function () {
+      if (!wrapper || !wrapper.clientWidth) return;
+      width = wrapper.clientWidth;
+      height = wrapper.clientHeight;
+      if (width === 0 || height === 0) return;
+      aspect = width / height;
+      var vs = VIEW_CONFIG.desktopZoom;
+      if (aspect < 1) vs = VIEW_CONFIG.desktopZoom / (aspect * VIEW_CONFIG.mobileZoomFactor);
+      camera.left = -vs * aspect;
+      camera.right = vs * aspect;
+      camera.top = vs;
+      camera.bottom = -vs;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+      updateLabels();
+    });
+
+    var isMagnetActive = false;
+    function bindSlider(id, key, isDeg) {
+      var slider = document.getElementById(id + "-slider");
+      var valEl = document.getElementById(id + "-val");
+      slider.addEventListener("input", function (e) {
+        var val = parseFloat(e.target.value);
+        var snapped = false;
+        var ang = isDeg ? val * Math.PI / 180 : state.ang;
+        var d = key === "d" ? val : state.d;
+        var lam = key === "lam" ? val : state.lam;
+        var nn = 2 * d * Math.sin(ang) / lam;
+        var m = Math.round(nn);
+        if (m > 0) {
+          if (key === "ang") {
+            var t = m * lam / (2 * d);
+            if (t <= 1 && t >= -1) {
+              var deg = 180 * Math.asin(t) / Math.PI;
+              if (Math.abs(val - deg) <= 1.2) { val = deg; snapped = true; }
+            }
+          } else if (key === "d") {
+            var t2 = m * lam / (2 * Math.sin(ang));
+            if (Math.abs(val - t2) <= 0.08) { val = t2; snapped = true; }
+          } else if (key === "lam") {
+            var t3 = 2 * d * Math.sin(ang) / m;
+            if (Math.abs(val - t3) <= 0.05) { val = t3; snapped = true; }
+          }
+        }
+        if (snapped) {
+          slider.value = val;
+          valEl.classList.add("snapped");
+          slider.style.setProperty("--thumb-border", "var(--semantic-a)");
+          slider.style.setProperty("--thumb-shadow", "var(--semantic-a)");
+          if (!isMagnetActive) MSE3D.vibrate(15);
+          isMagnetActive = true;
+        } else {
+          valEl.classList.remove("snapped");
+          slider.style.removeProperty("--thumb-border");
+          slider.style.removeProperty("--thumb-shadow");
+          isMagnetActive = false;
+        }
+        state[key] = isDeg ? val * Math.PI / 180 : val;
+        valEl.innerText = isDeg ? val.toFixed(1) + "°" : val.toFixed(2);
+        if (key === "d") buildLattice();
+        updateGeometry();
+      });
+    }
+
+    bindSlider("ang", "ang", true);
+    bindSlider("d", "d", false);
+    bindSlider("lam", "lam", false);
+
+    var clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      animateWaves(clock.getDelta());
+      renderer.render(scene, camera);
+    }
+
+    try {
+      resizeObserver.observe(wrapper);
+      buildLattice();
+      initWaveBuffers();
+      updateGeometry();
+      animate();
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[bragg] 启动失败:", initErr);
+    }
+
+    setTimeout(function () {
+      var loading = document.getElementById("loading");
+      if (loading) {
+        loading.style.opacity = "0";
+        setTimeout(function () { loading.remove(); }, 600);
+      }
+    }, 300);
+  </script>
+</body>
+</html>

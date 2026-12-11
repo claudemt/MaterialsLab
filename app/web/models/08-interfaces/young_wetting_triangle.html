@@ -1,0 +1,1529 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       三张力平衡：接触角一族 · 模型专属样式（纯 Canvas 2D）
+       --------------------------------------------------------
+       教材依据（第 9 章 界面与界面能）：
+         § 9.1.5 界面张力平衡与润湿
+             杨氏方程   γ_SV = γ_SL + γ_LV cosθ
+             γ_SV > γ_SL + γ_LV 时无解，液体完全铺展（θ = 0）
+         § 拓展阅读「界面能怎么测？——从零蠕变到热蚀沟」
+             热蚀沟     γ_gb = 2 γ_s cos(ψ/2)；多数金属 γ_gb/γ_s ≈ 1/3
+             零蠕变法   铜近熔点 γ_s ≈ 1.4 J/m²
+         § 液相烧结
+             二面角     γ_ss = 2 γ_sl cos(ψ/2)；ψ→0（γ_ss ≥ 2γ_sl）液相完全渗入
+         § 第 10 章 非均匀形核（本页只作附带读数，不重画）
+             f(θ) = (2+cosθ)(1−cosθ)²/4；f(90°)=0.5，f(35°)≈0.023，f(30°)≈0.013
+       语义色映射：
+         γ_SV  → --c-sv    (Amber)
+         γ_SL  → --c-sl    (Violet)
+         γ_LV  → --c-lv    (Sky)
+         γ_gb / γ_ss → --c-gb   (Rose，"被角度调制的那一侧的对手")
+         γ_s  / γ_sl → --c-surf (Emerald)
+         角度余弦（三式共同骨架）→ --c-angle (Cyan)
+         无解 / 缺口 → --c-bad  (Red)
+       ======================================================== */
+
+    :root {
+      --c-sv: #f59e0b;
+      --c-sl: #a78bfa;
+      --c-lv: #38bdf8;
+      --c-gb: #fb7185;
+      --c-surf: #34d399;
+      --c-angle: #22d3ee;
+      --c-bad: #ef4444;
+      --c-solid: #64748b;
+      --c-liq: #38bdf8;
+      --theme-color: var(--c-angle);
+    }
+body.light-theme {
+      --c-sv: #b45309;
+      --c-sl: #7c3aed;
+      --c-lv: #0284c7;
+      --c-gb: #be123c;
+      --c-surf: #047857;
+      --c-angle: #0e7490;
+      --c-bad: #b91c1c;
+      --c-solid: #94a3b8;
+      --c-liq: #0284c7;
+    }
+[hidden] { display: none !important; }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      grid-template-rows: min-content minmax(0, 1fr) min-content;
+      gap: 14px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(14px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+#left-col { grid-column: 1 / 2; grid-row: 1 / 4; display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
+/* ---------- 三张标签 ---------- */
+    #tab-row { display: flex; gap: 8px; padding: 8px; flex-shrink: 0; }
+.tab { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 7px;
+           padding: 6px 8px; border-radius: var(--radius-sm); background: rgba(128,128,128,0.10);
+           border: 1px solid var(--panel-border); color: var(--text-sub); font-size: 13px; font-weight: 700;
+           cursor: pointer; user-select: none; text-align: center; line-height: 1.25;
+           transition: all var(--duration-hover) var(--ease-smooth); }
+.tab .tab-num { font-family: var(--font-serif); font-size: 16px; opacity: 0.85; }
+.tab:active { transform: scale(0.97); }
+/* ---------- 公式条（三式同构）：放在状态面板里，由打磨层折进「说明与公式」抽屉 ---------- */
+    .formula-strip { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.f-main { font-family: var(--font-serif); font-size: 17px; font-weight: 700; color: var(--text-main); letter-spacing: 0.5px; line-height: 1.5; }
+.f-main sub { font-size: 0.62em; font-style: normal; }
+.f-main .g-sv { color: var(--c-sv); }
+.f-main .g-sl { color: var(--c-sl); }
+.f-main .g-lv { color: var(--c-lv); }
+.f-main .g-gb { color: var(--c-gb); }
+.f-main .g-surf { color: var(--c-surf); }
+.skel { color: var(--c-angle); background: rgba(34,211,238,0.13); border: 1px dashed var(--c-angle);
+            border-radius: var(--radius-sm); padding: 1px 6px; margin: 0 2px; white-space: nowrap; }
+body.light-theme .skel { background: rgba(14,116,144,0.10); }
+.f-sub { font-family: var(--font-serif); font-size: 13px; color: var(--text-sub); }
+.f-note { font-size: 12.5px; color: var(--text-muted); line-height: 1.45; margin-top: 2px; }
+.f-note b { color: var(--c-angle); }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; touch-action: pan-y; }
+#banner.calm { background: var(--accent-soft); border-color: var(--accent); color: var(--text-main); }
+.goal { font-size: 12.5px; line-height: 1.55; color: var(--text-main); background: var(--accent-soft);
+            border: 1px solid var(--panel-border); border-left: 3px solid var(--c-angle);
+            border-radius: var(--radius-sm); padding: 8px 10px; }
+.goal .gh { display: block; font-size: 12px; font-weight: 800; letter-spacing: 1px; color: var(--c-angle); margin-bottom: 3px; }
+.stage-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--text-main); }
+.badge { padding: 3px 9px; border-radius: var(--radius-sm); font-size: 12.5px; font-weight: 800; white-space: nowrap;
+             background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.35); color: var(--text-main); }
+.badge.wet { background: rgba(52,211,153,0.15); border-color: rgba(52,211,153,0.5); color: var(--c-surf); }
+.badge.dry { background: rgba(167,139,250,0.15); border-color: rgba(167,139,250,0.5); color: var(--c-sl); }
+.badge.bad { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.5); color: var(--c-bad); }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; font-size: 12.5px; color: var(--text-sub); line-height: 1.5; }
+.readout .k { font-weight: 700; white-space: nowrap; }
+.readout .v { font-family: var(--font-serif); font-weight: 700; color: var(--text-main); }
+.readout .v sub { font-size: 0.66em; }
+.readout .v.bad { color: var(--c-bad); }
+.tag { font-family: var(--font-ui); font-size: 12px; font-weight: 800; padding: 1px 5px; border-radius: 4px;
+           margin-left: 5px; white-space: nowrap; vertical-align: 1px; }
+.tag.book { background: rgba(52,211,153,0.16); border: 1px solid rgba(52,211,153,0.45); color: var(--c-surf); }
+.tag.demo { background: rgba(245,158,11,0.16); border: 1px solid rgba(245,158,11,0.45); color: var(--c-sv); }
+/* ---------- 力平衡可达区间 ---------- */
+    .balance { border-top: 1px dashed var(--panel-border); padding-top: 8px; display: flex; flex-direction: column; gap: 5px; }
+.bal-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12.5px; font-weight: 700; color: var(--text-sub); }
+.bal-head .bh-note { font-weight: 700; font-size: 12px; color: var(--c-angle); }
+.bal-head .bh-note.bad { color: var(--c-bad); }
+.bal-track { position: relative; height: 20px; border-radius: 5px; background: rgba(128,128,128,0.16); overflow: hidden; }
+.bal-band { position: absolute; top: 0; bottom: 0; background: rgba(34,211,238,0.20); border-left: 1px solid var(--c-angle); border-right: 1px solid var(--c-angle); }
+body.light-theme .bal-band { background: rgba(14,116,144,0.16); }
+.bal-mark { position: absolute; top: -2px; bottom: -2px; width: 3px; margin-left: -1.5px; background: var(--c-sv); border-radius: 2px; box-shadow: 0 0 8px var(--c-sv); }
+.bal-mark.bad { background: var(--c-bad); box-shadow: 0 0 8px var(--c-bad); }
+.bal-ax { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); }
+.legend-row { display: flex; flex-wrap: wrap; gap: 9px; padding-top: 8px; border-top: 1px dashed var(--panel-border); }
+.swatch { width: 11px; height: 11px; border-radius: 3px; flex-shrink: 0; }
+.ctrl-group { display: flex; flex-direction: column; gap: 10px; }
+.ctrl-section { display: flex; flex-direction: column; gap: 6px; }
+/* 换算单位与主值之间留出空隙（.u2 在各页都没有默认边距） */
+#controls-bottom .u2 { margin-left: 5px; font-size: 12px; opacity: 0.72; }
+/* 桌面：标题行只占自身高度，左栏画布吃满剩余高度。
+   否则 visual-focus 的 52/48 两行会把画布压成 2:1 固有比例、右栏控件也被截断。 */
+@media (min-width: 769px){
+      body:has(#graph-wrapper).ms-minimal-layout #app-layout { grid-template-rows: max-content minmax(0, 1fr) !important; }
+      body.ms-minimal-layout #app-layout > #left-col { height: 100%; min-height: 0; }
+      #left-col > #graph-wrapper { flex: 1 1 auto; min-height: 0; height: auto; }
+      body.ms-minimal-layout #app-layout > #controls-bottom { max-height: 100% !important; }
+      /* 常态读数并入右栏（状态面板在统一布局里被隐藏，数值必须留在可见处） */
+      #controls-bottom .stage-row { padding-top: 1px; }
+      #controls-bottom .stage-name { font-size: 17px; }
+      #controls-bottom .readout { row-gap: 2px; }
+      #controls-bottom .balance { margin-top: 3px; }
+      /* 每条滑块压成两行：标签与数值同行、滑轨独占一行（r19 的三行排法在窄栏里过松） */
+      body:has(#graph-wrapper) #controls-bottom .slider-item { padding: 2px 0 !important; row-gap: 2px !important; }
+      body:has(#graph-wrapper) #controls-bottom .slider-item > :is(.lab, .math-label) { flex: 0 0 auto !important; }
+      body:has(#graph-wrapper) #controls-bottom .slider-item > .val-display { order: 2; margin-left: auto; }
+      body:has(#graph-wrapper) #controls-bottom .slider-item > input[type=range] { order: 3; margin: 0 !important; min-height: 24px !important; }
+}
+@media (max-width: 768px){
+      /* 手机：左栏曾被 flex 压缩到 10px，画布与控件叠在一起 */
+      #app-layout > #left-col { flex: 0 0 auto; height: auto; }
+      body:has(#graph-wrapper) #app-layout #left-col > #graph-wrapper { flex: 0 0 auto; height: min(46svh, 420px) !important; min-height: 280px; }
+}
+@media (max-width: 900px) and (min-width: 769px){#app-layout { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
+}
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px;
+        padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+#left-col { gap: 8px; }
+#tab-row { padding: 5px 46px 5px 5px; gap: 5px; }
+/* 右侧 46px 让给语言/主题按钮列 */
+      .tab { font-size: 12px; padding: 4px 3px; min-height: 40px; flex-direction: column; gap: 1px; }
+.tab .tab-num { font-size: 13px; }
+.f-main { font-size: 15px; }
+.f-sub { font-size: 12px; }
+#banner { font-size: 12px; padding: 6px 9px; }
+.stage-name { font-size: 16px; }
+.readout { font-size: 12.5px; }
+/* 与「≥ 2 时完全渗入」同宽，③ 两条滑轨右端对齐 */
+      /* ②③ 手机端面板在控件之后：ψ 与比值两行和正上方两条滑块的数值是同一个数（同精度），只在桌面显示；
+         ② 留 γ_gb；③ 的 γ_sl、γ_ss 在抽屉里 */
+      #ro-1 > #k1-psi, #ro-1 > #v1-psi, #ro-1 > #k1-ratio, #ro-1 > #v1-ratio { display: none; }
+/* 力平衡区间：手机端只留色带与标记；刻度两端是显示范围、中间的 γ 值与滑块读数重复，只在桌面显示 */
+      .bal-ax { display: none; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<script defer src="../../assets/canvas-resize-bridge.js" data-ms-canvas-resize="1"></script>
+
+  
+  
+  
+  
+
+  
+  
+  
+  
+
+  <link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">三张力平衡求解中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">三张力平衡：接触角一族</h1>
+    </div>
+
+    <div id="left-col">
+      <div id="tab-row" class="glass-panel">
+        <div class="tab active" id="tab-0" onclick="setTab(0)"><span class="tab-num">①</span><span id="t-tab0">杨氏方程</span></div>
+        <div class="tab" id="tab-1" onclick="setTab(1)"><span class="tab-num">②</span><span id="t-tab1">热蚀沟</span></div>
+        <div class="tab" id="tab-2" onclick="setTab(2)"><span class="tab-num">③</span><span id="t-tab2">二面角</span></div>
+      </div>
+
+      <div id="graph-wrapper">
+        <div id="banner" hidden><span id="banner-txt"></span></div>
+        <canvas id="render-canvas"></canvas>
+      </div>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+      <div class="goal"><span class="gh" id="t-goalhead">这个模型想让你看懂什么</span><span id="s-goal"></span></div>
+
+      
+      <div class="formula-strip">
+        <div class="f-main" id="f-0">
+          <span class="g-sv">\(\gamma\)<sub>SV</sub></span> = <span class="g-sl">\(\gamma\)<sub>SL</sub></span> +
+          <span class="g-lv">\(\gamma\)<sub>LV</sub></span><span class="skel">· cos \(\theta\)</span>
+        </div>
+        <div class="f-main" id="f-1" hidden>
+          <span class="g-gb">\(\gamma\)<sub>gb</sub></span> = 2<span class="g-surf">\(\gamma\)<sub>s</sub></span><span class="skel">· cos(\(\psi\)/2)</span>
+        </div>
+        <div class="f-main" id="f-2" hidden>
+          <span class="g-gb">\(\gamma\)<sub>ss</sub></span> = 2<span class="g-surf">\(\gamma\)<sub>sl</sub></span><span class="skel">· cos(\(\psi\)/2)</span>
+        </div>
+        <div class="f-sub" id="f-sub-0">\(cos \theta = (\)<span class="g-sv">\(\gamma\)<sub>SV</sub></span> − <span class="g-sl">\(\gamma\)<sub>SL</sub></span>) / <span class="g-lv">\(\gamma\)<sub>LV</sub></span></div>
+        <div class="f-sub" id="f-sub-1" hidden>\(cos(\psi/2) =\) <span class="g-gb">\(\gamma\)<sub>gb</sub></span> / 2<span class="g-surf">\(\gamma\)<sub>s</sub></span></div>
+        <div class="f-sub" id="f-sub-2" hidden>\(cos(\psi/2) =\) <span class="g-gb">\(\gamma\)<sub>ss</sub></span> / 2<span class="g-surf">\(\gamma\)<sub>sl</sub></span></div>
+        <div class="f-note status-desc"><span id="t-fnote1"></span><b id="t-fnote2"></b><span id="t-fnote3"></span></div>
+      </div>
+
+      <div class="stage-row">
+        <span class="stage-name" id="s-stage">润湿</span>
+        <span class="badge" id="s-badge">\(\theta\) &lt; 90°</span>
+      </div>
+
+      
+      
+      <div class="readout" id="ro-0">
+        <span class="k" id="k0-th">接触角</span><span class="v" id="v0-th">\(\theta\) = 60.0°</span>
+        <span class="k" id="k0-cos">余弦读数</span><span class="v" id="v0-cos">\(cos \theta = 0.500\)</span>
+      </div>
+
+      
+      <div class="readout" id="ro-1" hidden>
+        <span class="k" id="k1-psi">沟槽二面角</span><span class="v" id="v1-psi">\(\psi\) = 160.8°</span>
+        <span class="k" id="k1-ratio">能量比</span><span class="v" id="v1-ratio">\(\gamma\)<sub>gb</sub>/\(\gamma\)<sub>s</sub> = 0.333</span>
+        <span class="k" id="k1-ggb">晶界能</span><span class="v" id="v1-ggb">\(\gamma\)<sub>gb</sub> \(= 0.467 J/m^{2}\)</span>
+      </div>
+
+      
+      <div class="readout" id="ro-2" hidden>
+        <span class="k" id="k2-psi">二面角</span><span class="v" id="v2-psi">\(\psi\) = 120.0°</span>
+        <span class="k" id="k2-ratio">能量比</span><span class="v" id="v2-ratio">\(\gamma\)<sub>ss</sub>/\(\gamma\)<sub>sl</sub> = 1.000</span>
+      </div>
+
+      <div class="balance">
+        <div class="bal-head"><span id="t-bal">力平衡区间</span><span class="bh-note" id="s-bal-note">有解</span></div>
+        <div class="bal-track"><div class="bal-band" id="bal-band"></div><div class="bal-mark" id="bal-mark"></div></div>
+        <div class="bal-ax"><span id="bal-lo">0.10</span><span id="bal-mid">—</span><span id="bal-hi">0.70</span></div>
+      </div>
+
+      
+      <div class="readout mp-fold" id="ro-0x">
+        <span class="k" id="k0-spread">\(\gamma\)<sub>SV</sub> − \(\gamma\)<sub>SL</sub> − \(\gamma\)<sub>LV</sub></span><span class="v" id="v0-spread">−0.150 \(J/m^{2}\)</span>
+        <span class="k" id="k0-app">表观接触角</span><span class="v" id="v0-app">—</span>
+        <span class="k" id="k0-shape">液滴高/底宽</span><span class="v" id="v0-shape">0.29</span>
+        <span class="k" id="k0-f" hidden>形核因子</span><span class="v" id="v0-f" hidden>\(f(\theta) = 0.156\)</span>
+      </div>
+      <div class="readout mp-fold" id="ro-1x" hidden>
+        <span class="k" id="k1-gs">表面能</span><span class="v" id="v1-gs">\(\gamma\)<sub>s</sub> \(= 1.40 J/m^{2}\)</span>
+        <span class="k" id="k1-shape">沟深/半宽</span><span class="v" id="v1-shape">0.17</span>
+      </div>
+      <div class="readout mp-fold" id="ro-2x" hidden>
+        <span class="k" id="k2-gsl">固液界面能</span><span class="v" id="v2-gsl">\(\gamma\)<sub>sl</sub> \(= 0.60 J/m^{2}\)</span>
+        <span class="k" id="k2-gss">晶界能</span><span class="v" id="v2-gss">\(\gamma\)<sub>ss</sub> \(= 0.600 J/m^{2}\)</span>
+        <span class="k" id="k2-pen">液相形态</span><span class="v" id="v2-pen">三叉点孤立液池</span>
+      </div>
+
+      <div class="status-desc callout" id="s-desc"></div>
+      <div class="status-desc src" id="s-src"></div>
+
+      
+      <div class="legend-row mp-fold" id="legend-0">
+        <div class="legend-item"><div class="swatch" style="background:var(--c-solid)"></div><span id="t-lg0a">固相</span></div>
+        <div class="legend-item"><div class="swatch" style="background:var(--c-liq)"></div><span id="t-lg0b">液相</span></div>
+        <div class="legend-item"><div class="swatch" style="background:var(--c-sv)"></div><span id="t-lg0c">\(\gamma_{SV}\)</span></div>
+        <div class="legend-item"><div class="swatch" style="background:var(--c-sl)"></div><span id="t-lg0d">\(\gamma_{SL}\)</span></div>
+        <div class="legend-item"><div class="swatch" style="background:var(--c-lv)"></div><span id="t-lg0e">\(\gamma_{LV}\)</span></div>
+      </div>
+      <div class="legend-row mp-fold" id="legend-1" hidden>
+        <div class="legend-item"><div class="swatch" style="background:var(--c-solid)"></div><span id="t-lg1a">两个晶粒</span></div>
+        <div class="legend-item"><div class="swatch" style="background:var(--c-surf)"></div><span id="t-lg1b">\(\gamma_{s}\) 表面</span></div>
+        <div class="legend-item"><div class="swatch" style="background:var(--c-gb)"></div><span id="t-lg1c">\(\gamma_{gb}\) 晶界</span></div>
+      </div>
+      <div class="legend-row mp-fold" id="legend-2" hidden>
+        <div class="legend-item"><div class="swatch" style="background:var(--c-solid)"></div><span id="t-lg2a">两个颗粒</span></div>
+        <div class="legend-item"><div class="swatch" style="background:var(--c-liq)"></div><span id="t-lg2b">液相</span></div>
+        <div class="legend-item"><div class="swatch" style="background:var(--c-surf)"></div><span id="t-lg2c">\(\gamma_{sl}\) 固液</span></div>
+        <div class="legend-item"><div class="swatch" style="background:var(--c-gb)"></div><span id="t-lg2d">\(\gamma_{ss}\) 晶界</span></div>
+      </div>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+
+      
+      
+      <div class="ctrl-group" id="g-0">
+        <div class="ctrl-section">
+          <div class="ctrl-label yw-mhide"><span id="l0-gam">三条界面能</span><span class="hint" id="l0-gamHint">推过头就会「无解」</span></div>
+          <div class="slider-item">
+            <span class="lab sv">\(\gamma\)<sub>SV</sub></span>
+            <input type="range" id="sl-sv" min="0" max="2" step="0.005" value="0.55">
+            <span class="val-display"><span id="val-sv">0.550</span> \(J/m^{2}\)<span class="u2" id="val-sv2">550 mN/m</span></span>
+          </div>
+          <div class="slider-item">
+            <span class="lab sl">\(\gamma\)<sub>SL</sub></span>
+            <input type="range" id="sl-sl" min="0" max="2" step="0.005" value="0.40">
+            <span class="val-display"><span id="val-sl">0.400</span> \(J/m^{2}\)<span class="u2" id="val-sl2">400 mN/m</span></span>
+          </div>
+          <div class="slider-item">
+            <span class="lab lv">\(\gamma\)<sub>LV</sub></span>
+            <input type="range" id="sl-lv" min="0.02" max="0.5" step="0.002" value="0.30">
+            <span class="val-display"><span id="val-lv">0.300</span> \(J/m^{2}\)<span class="u2" id="val-lv2">300 mN/m</span></span>
+          </div>
+        </div>
+
+        <div class="ctrl-section">
+          <div class="ctrl-label yw-mhide"><span id="l0-preset">预置情景</span><span class="hint" id="l0-presetHint">回答章首之问</span></div>
+          <div class="chip-row">
+            <div class="chip preset" id="ps-glass" onclick="applyPreset('glass')"><span id="t-psGlass">玻璃上的水</span></div>
+            <div class="chip preset" id="ps-wax" onclick="applyPreset('wax')"><span id="t-psWax">蜡面上的水</span></div>
+            <div class="chip preset" id="ps-lotus" onclick="applyPreset('lotus')"><span id="t-psLotus">荷叶</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="ctrl-group mp-adv" id="g-0a">
+        <div class="ctrl-section">
+          <div class="ctrl-label"><span id="l0-rough">表面粗糙化</span><span class="hint" id="l0-roughHint">示意：只作定性表述</span></div>
+          <div class="chip-row">
+            <div class="chip active" id="rc-smooth" onclick="setRough('smooth')"><span id="t-rSmooth">光滑</span></div>
+            <div class="chip" id="rc-wenzel" onclick="setRough('wenzel')"><span id="t-rWenzel">Wenzel</span></div>
+            <div class="chip" id="rc-cassie" onclick="setRough('cassie')"><span id="t-rCassie">Cassie</span></div>
+          </div>
+          <div class="slider-item" id="row-r" hidden>
+            <span class="lab">r</span>
+            <input type="range" id="sl-r" min="1" max="4" step="0.02" value="1.8">
+            <span class="val-display"><span id="val-r">1.80</span><span class="u2" id="val-r2">真实/投影面积</span></span>
+          </div>
+          <div class="slider-item" id="row-fs" hidden>
+            <span class="lab">f<sub>s</sub></span>
+            <input type="range" id="sl-fs" min="0.02" max="1" step="0.005" value="0.30">
+            <span class="val-display"><span id="val-fs">0.300</span><span class="u2" id="val-fs2">固相接触分数</span></span>
+          </div>
+        </div>
+
+        <div class="ctrl-section">
+          <div class="ctrl-label"><span id="l0-presetMore">更多情景</span></div>
+          <div class="chip-row">
+            <div class="chip preset" id="ps-solder" onclick="applyPreset('solder')"><span id="t-psSolder">钎料在钢上</span></div>
+          </div>
+        </div>
+
+        <div class="ctrl-section">
+          <div class="ctrl-label"><span id="l0-view">显示要素</span></div>
+          <div class="chip-row">
+            <div class="chip active" id="vc-inset" onclick="toggleView('inset')"><span id="t-vInset">接触线放大窗</span></div>
+            <div class="chip" id="vc-f" onclick="toggleView('f')"><span id="t-vF">形核因子</span></div>
+          </div>
+        </div>
+      </div>
+
+      
+      <div class="ctrl-group" id="g-1" hidden>
+        <div class="ctrl-section">
+          <div class="ctrl-label"><span id="l1-ratio">拖比值 → 读沟角</span><span class="hint" id="l1-ratioHint">\(\gamma_{gb}\)/\(\gamma_{s}\) ∈ [0, 2]</span></div>
+          <div class="slider-item">
+            <span class="lab gb">\(\gamma\)<sub>gb</sub>/\(\gamma\)<sub>s</sub></span>
+            <input type="range" id="sl-ratio1" min="0" max="2" step="0.005" value="0.3333">
+            <span class="val-display"><span id="val-ratio1">0.333</span><span class="u2" id="val-ratio1b">\(\approx 1/3\)</span></span>
+          </div>
+        </div>
+        <div class="ctrl-section">
+          <div class="ctrl-label"><span id="l1-psi">拖沟角 → 读比值</span><span class="hint" id="l1-psiHint">这就是热蚀沟法的测量</span></div>
+          <div class="slider-item">
+            <span class="lab ang">\(\psi\)</span>
+            <input type="range" id="sl-psi1" min="0" max="180" step="0.2" value="160.8">
+            <span class="val-display"><span id="val-psi1">160.8</span> °<span class="u2" id="val-psi1b">二面角</span></span>
+          </div>
+        </div>
+        <div class="ctrl-section">
+          <div class="ctrl-label yw-mhide"><span id="l1-preset">预置情景</span></div>
+          <div class="chip-row">
+            <div class="chip preset" id="ps-metal" onclick="applyPreset('metal')"><span id="t-psMetal">多数金属</span></div>
+            <div class="chip preset" id="ps-cu" onclick="applyPreset('cu')"><span id="t-psCu">铜·零蠕变</span></div>
+            <div class="chip preset" id="ps-wetgb" onclick="applyPreset('wetgb')"><span id="t-psWetgb">沟角归零</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="ctrl-group mp-adv" id="g-1a" hidden>
+        <div class="ctrl-section">
+          <div class="ctrl-label"><span id="l1-gs">表面能标尺</span><span class="hint" id="l1-gsHint">只影响绝对值，不影响沟角</span></div>
+          <div class="slider-item">
+            <span class="lab surf">\(\gamma\)<sub>s</sub></span>
+            <input type="range" id="sl-gs" min="0.3" max="2" step="0.01" value="1.4">
+            <span class="val-display"><span id="val-gs">1.40</span> \(J/m^{2}\)<span class="u2" id="val-gs2">1400 mN/m</span></span>
+          </div>
+        </div>
+      </div>
+
+      
+      <div class="ctrl-group" id="g-2" hidden>
+        <div class="ctrl-section">
+          <div class="ctrl-label"><span id="l2-ratio">拖比值 → 读二面角</span><span class="hint" id="l2-ratioHint">\(\gamma_{ss}\)/\(\gamma_{sl}\) ∈ [0, 2]</span></div>
+          <div class="slider-item">
+            <span class="lab gb">\(\gamma\)<sub>ss</sub>/\(\gamma\)<sub>sl</sub></span>
+            <input type="range" id="sl-ratio2" min="0" max="2" step="0.005" value="1.0">
+            <span class="val-display"><span id="val-ratio2">1.000</span><span class="u2" id="val-ratio2b">\(\ge\) 2 时完全渗入</span></span>
+          </div>
+        </div>
+        <div class="ctrl-section">
+          <div class="ctrl-label"><span id="l2-psi">拖二面角 → 读比值</span><span class="hint" id="l2-psiHint">同一条式子，反着读</span></div>
+          <div class="slider-item">
+            <span class="lab ang">\(\psi\)</span>
+            <input type="range" id="sl-psi2" min="0" max="180" step="0.2" value="120">
+            <span class="val-display"><span id="val-psi2">120.0</span> °<span class="u2" id="val-psi2b">二面角</span></span>
+          </div>
+        </div>
+        <div class="ctrl-section">
+          <div class="ctrl-label yw-mhide"><span id="l2-preset">预置情景</span></div>
+          <div class="chip-row">
+            <div class="chip preset" id="ps-wcco" onclick="applyPreset('wcco')"><span id="t-psWcco">WC–Co</span></div>
+            <div class="chip preset" id="ps-pocket" onclick="applyPreset('pocket')"><span id="t-psPocket">\(\psi\) = 120°</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="ctrl-group mp-adv" id="g-2a" hidden>
+        <div class="ctrl-section">
+          <div class="ctrl-label"><span id="l2-gsl">固液界面能标尺</span><span class="hint" id="l2-gslHint">只影响绝对值</span></div>
+          <div class="slider-item">
+            <span class="lab surf">\(\gamma\)<sub>sl</sub></span>
+            <input type="range" id="sl-gsl" min="0.1" max="2" step="0.01" value="0.6">
+            <span class="val-display"><span id="val-gsl">0.60</span> \(J/m^{2}\)<span class="u2" id="val-gsl2">600 mN/m</span></span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+  <script>
+    "use strict";
+
+    /* ==========================================================
+       三张力平衡：接触角一族
+       教材依据：第 9 章
+         ① 杨氏方程   γ_SV = γ_SL + γ_LV cosθ            （§9.1.5）
+         ② 热蚀沟     γ_gb = 2 γ_s  cos(ψ/2)             （拓展阅读：界面能怎么测？）
+         ③ 二面角     γ_ss = 2 γ_sl cos(ψ/2)             （液相烧结）
+       三式同构：一条界面能的账 = 界面能 × 角度余弦。
+       ========================================================== */
+
+    var LANG = {
+      zh: {
+        loading: "三张力平衡求解中...",
+        title: "三张力平衡：接触角一族",status: "当前状态",
+        goalhead: "这个模型想让你看懂什么",
+        goal: "接触角是三条界面张力能否拉平的读数；换三张标签，就是杨氏方程、热蚀沟角与二面角。",
+        fnote1: "共同骨架：", fnote2: "一条界面能的账 = 界面能 × 角度余弦",
+        fnote3: "——三张标签只换名字，不换式子。",
+        tab0: "杨氏方程", tab1: "热蚀沟", tab2: "二面角",
+        bal: "力平衡区间", balOk: "有解", balOver: "越界：完全铺展", balUnder: "越界：完全不润湿", balEdge: "已到边界 ψ = 0",
+        /* ① 读数 */
+        k0th: "接触角", k0cos: "余弦读数", k0spread: "铺展判据", k0app: "表观接触角", k0shape: "液滴高/底宽", k0f: "形核因子",
+        /* ② 读数 */
+        k1psi: "沟槽二面角", k1ratio: "能量比", k1gs: "表面能", k1ggb: "晶界能", k1shape: "沟深/半宽",
+        /* ③ 读数 */
+        k2psi: "二面角", k2ratio: "能量比", k2gsl: "固液界面能", k2gss: "晶界能", k2pen: "液相形态",
+        /* 状态词 */
+        stWet: "润湿", stNonwet: "不润湿", stSpread: "完全铺展", stBead: "完全不润湿（成球）",
+        bdWet: "θ < 90°", bdNonwet: "θ > 90°", bdSpread: "方程无解", bdBead: "方程无解",
+        stGroove: "V 形热蚀沟", stGrooveFlat: "浅沟（晶界能低）", stGrooveDeep: "深沟（晶界能高）", stGrooveOpen: "晶界被自发润湿",
+        stPocket: "孤立液池", stWedge: "沿晶界楔入", stWrap: "完全渗入，包裹颗粒",
+        bdShallow: "ψ 接近 180°", bdDeep: "ψ 偏小", bdZero: "ψ = 0",
+        /* 横幅 */
+        bnSpread: "γ_SV > γ_SL + γ_LV：杨氏方程无解，液体完全铺展成膜（θ = 0）。",
+        bnBead: "γ_SL > γ_SV + γ_LV：杨氏方程无解，液滴收缩成球（θ → 180°）。",
+        bnGb: "γ_gb = 2γ_s：ψ = 0，沟槽张到极限；比值再大 arccos 无定义，晶界被自发润湿。",
+        bnSs: "γ_ss ≥ 2γ_sl：ψ → 0，液相渗入每一道晶界、把颗粒逐个包裹（液相烧结判据）。",
+        /* 说明 */
+        d0: "先只动三条 γ：接触角随比值走，液滴体积不变、形状在变。把 γ_SV 推大（或把 γ_SL 推大），迟早撞上「方程无解」——那不是算错了，是三条界面能已经拉不平，液体只能铺成膜或缩成球。",
+        d0r: "再开粗糙化：Wenzel 是液体灌满沟槽（把原本的倾向放大——亲水更亲水，疏水更疏水）；Cassie 是乳突托住液滴、沟里留着气垫（把固液实际接触压到百分之几，才有荷叶）。两者不是同一件事，别只记「变粗糙就更疏水」。",
+        d1: "晶界与自由表面的交线上，同样是三条界面张力平衡：两条表面张力向上外拉，晶界张力向下拉，于是表面在晶界露头处刻出一道 V 形沟。量出沟角 ψ，就量出了 γ_gb/γ_s —— 界面能不可见，却可测。",
+        d2: "把「晶界—两个自由表面」换成「晶界—两个固液界面」，同一条式子就成了液相烧结的二面角。ψ 越小液相沿晶界楔得越深；ψ → 0 时液相渗遍每一道晶界、把颗粒逐个包裹（WC–Co 即此）。",
+        d0v: "放大窗里三力不闭合：杨氏方程只管水平分量，竖直分量 γ_LV sinθ 由固体弹性承担。",
+        d2s: "画面为二维截面示意，真实液相形状由常平均曲率决定。",
+        /* 取值说明 */
+        srcDefault: "当前为示意取值。典型量级：金属表面能 1–2 J/m²，大角晶界能 0.5–1.0 J/m²，共格与孪晶界最低。",
+        srcGlass: "预置「玻璃上的水」：玻璃是高能表面，水铺展开来替它「封口」。γ 为示意值，关键只在 γ_SV > γ_SL + γ_LV。",
+        srcWax: "预置「蜡面上的水」：γ_LV = 0.072 J/m² 为水在室温下的常用值；γ_SV、γ_SL 为反推的示意值，取到 θ ≈ 105°。",
+        srcLotus: "预置「荷叶」：覆盖低能蜡质、又布满微米级乳突，把固—液实际接触面积压到百分之几，于是 θ 逼近 180°。此处 f_s = 0.03 为示意参数。",
+        srcSolder: "预置「钎料在钢上」：同一方程也支配着钎焊料在母材上的铺展；此处三条 γ 均为示意值。",
+        srcMetal: "预置「多数金属」：对多数金属 γ_gb/γ_s ≈ 1/3，代入即得 ψ ≈ 161°。",
+        srcCu: "预置「铜」：零蠕变法测得铜在近熔点处 γ_s ≈ 1.4 J/m²，正处在「金属表面能 1–2 J/m²」这一量级。",
+        srcWetgb: "边界情形：γ_gb = 2γ_s 时 cos(ψ/2) = 1、ψ = 0。比值再大 arccos 无定义 —— 与①页「方程无解」是同一条逻辑。",
+        srcWcco: "预置「WC–Co」：液相烧结中 ψ → 0（即 γ_ss ≥ 2γ_sl）时液相完全渗入、把每个颗粒包裹起来；WC–Co 硬质合金是最成熟的工业范例。具体 γ 数值未给出，显示为示意标尺。",
+        srcPocket: "由 γ_ss = 2γ_sl cos(ψ/2) 直接换算：比值 1.000 对应 ψ = 120°，液相缩回三叉点成孤立液池。",
+        /* 画布文字 */
+        cvSolid: "固相 S", cvLiquid: "液相 L", cvVapor: "气相 V",
+        cvContact: "三相接触线", cvFilm: "铺展成膜 θ = 0", cvBead: "缩成球，一碰就滚",
+        cvAir: "气垫", cvPillar: "微米乳突（示意）",
+        cvGrainA: "晶粒 A", cvGrainB: "晶粒 B", cvGroove: "热蚀沟", cvSurf: "自由表面", cvGb: "晶界",
+        cvP1: "颗粒 1", cvP2: "颗粒 2", cvLiq: "液相", cvTip: "楔入尖端", cvWrap: "液相包裹每个颗粒",
+        cvInsetT0: "接触线放大 · 三力不闭合", cvInsetT1: "沟根放大 · 诺伊曼三角形（闭合）", cvInsetT2: "楔尖放大 · 诺伊曼三角形（闭合）",
+        cvHoriz: "水平分量（杨氏方程只管这一项）",
+        cvGap: "缺口：拉不平",
+        cvNoSol: "无解",
+        /* 控件 */
+        l0gam: "三条界面能", l0gamHint: "推过头就会「无解」",
+        l0rough: "表面粗糙化", l0roughHint: "示意：只作定性表述",
+        l0preset: "预置情景", l0presetHint: "回答章首之问", l0presetMore: "更多情景", l0view: "显示要素",
+        rSmooth: "光滑", rWenzel: "Wenzel", rCassie: "Cassie",
+        roughRule: "何时走哪条，看沟里留不留得住气：本征角 θ 越大、乳突越细越疏（f_s 越小），气垫越稳，走 Cassie（荷叶）；气被挤走、液体灌满沟，就走 Wenzel。Wenzel 只放大原来的倾向：θ < 90° 的亲水面变粗糙反而更亲水。两式此处为示意。",
+        vInset: "接触线放大窗", vF: "形核因子",
+        psGlass: "玻璃上的水", psWax: "蜡面上的水", psLotus: "荷叶", psSolder: "钎料在钢上",
+        l1ratio: "拖比值 → 读沟角", l1ratioHint: "γ_gb/γ_s ∈ [0, 2]",
+        l1psi: "拖沟角 → 读比值", l1psiHint: "这就是热蚀沟法的测量",
+        l1gs: "表面能标尺", l1gsHint: "只影响绝对值，不影响沟角", l1preset: "预置情景",
+        psMetal: "多数金属", psCu: "铜·零蠕变", psWetgb: "沟角归零",
+        l2ratio: "拖比值 → 读二面角", l2ratioHint: "γ_ss/γ_sl ∈ [0, 2]",
+        l2psi: "拖二面角 → 读比值", l2psiHint: "同一条式子，反着读",
+        l2gsl: "固液界面能标尺", l2gslHint: "只影响绝对值", l2preset: "预置情景",
+        psWcco: "WC–Co", psPocket: "ψ = 120°",
+        /* 滑块数值下的小字 */
+        u2Psi: "二面角", u2Ratio2: "≥ 2 时完全渗入", u2R: "真实/投影面积", u2Fs: "固相接触分数",
+        /* 图例 */
+        lg0a: "固相", lg0b: "液相", lg0c: "γ_SV", lg0d: "γ_SL", lg0e: "γ_LV",
+        lg1a: "两个晶粒", lg1b: "γ_s 表面", lg1c: "γ_gb 晶界",
+        lg2a: "两个颗粒", lg2b: "液相", lg2c: "γ_sl 固液", lg2d: "γ_ss 晶界",
+        /* 杂项 */
+        uNone: "—", tagBook: "典型", tagDemo: "示意",
+        fnote10: "θ 越小球冠越扁，形核能垒降得越狠。典型值：f(90°) = 0.5，f(35°) ≈ 0.023，f(30°) ≈ 0.013。完整推导见非均匀形核模型，此处只作附带读数。",
+        appNone: "光滑面，无表观角", appClampS: "已达上限，表观完全铺展", appClampB: "已达下限，表观完全不润湿",
+        ratioNote1: "沟角由比值唯一决定，与 γ_s 绝对值无关 —— 这正是热蚀沟只能测比值的原因。",
+        rangeNote: "大角晶界能 0.5–1.0 J/m²（因材料而异）。"
+      },
+      en: {
+        loading: "Solving the three-tension balance...",
+        title: "Three-Tension Balance: the Contact-Angle Family",status: "CURRENT STATE",
+        goalhead: "WHAT THIS MODEL IS FOR",
+        goal: "A contact angle is the readout of whether three interfacial tensions can be pulled level; relabel it and you get Young's equation, the thermal-groove angle and the dihedral angle.",
+        fnote1: "Shared skeleton: ", fnote2: "one interfacial-energy account = interfacial energy \u00d7 cosine of an angle",
+        fnote3: " \u2014 the three tabs only change the names.",
+        tab0: "Young's eq.", tab1: "Groove", tab2: "Dihedral",
+        bal: "Balance range", balOk: "solution exists", balOver: "out of range: complete spreading", balUnder: "out of range: complete non-wetting", balEdge: "at the boundary ψ = 0",
+        k0th: "Contact angle", k0cos: "Cosine readout", k0spread: "Spreading criterion", k0app: "Apparent angle", k0shape: "Height / width", k0f: "Nucleation factor",
+        k1psi: "Groove dihedral angle", k1ratio: "Energy ratio", k1gs: "Surface energy", k1ggb: "Grain-boundary energy", k1shape: "Depth / half-width",
+        k2psi: "Dihedral angle", k2ratio: "Energy ratio", k2gsl: "Solid-liquid energy", k2gss: "Grain-boundary energy", k2pen: "Liquid morphology",
+        stWet: "Wetting", stNonwet: "Non-wetting", stSpread: "Complete spreading", stBead: "Complete non-wetting (bead)",
+        bdWet: "θ < 90°", bdNonwet: "θ > 90°", bdSpread: "no solution", bdBead: "no solution",
+        stGroove: "V-shaped thermal groove", stGrooveFlat: "Shallow groove (low γ_gb)", stGrooveDeep: "Deep groove (high γ_gb)", stGrooveOpen: "Boundary spontaneously wetted",
+        stPocket: "Isolated pocket", stWedge: "Wedging along the boundary", stWrap: "Full penetration, grains wrapped",
+        bdShallow: "ψ near 180°", bdDeep: "ψ small", bdZero: "ψ = 0",
+        bnSpread: "γ_SV > γ_SL + γ_LV: Young's equation has no solution; the liquid spreads into a film (θ = 0).",
+        bnBead: "γ_SL > γ_SV + γ_LV: Young's equation has no solution; the drop beads up (θ → 180°).",
+        bnGb: "γ_gb = 2γ_s: ψ = 0, the groove is fully open; beyond this arccos is undefined and the boundary is spontaneously wetted.",
+        bnSs: "γ_ss ≥ 2γ_sl: ψ → 0, the liquid penetrates every boundary and wraps each particle (liquid-phase sintering criterion).",
+        d0: "Move the three γ first: the angle follows the ratio, the volume stays fixed and only the shape changes. Push γ_SV (or γ_SL) far enough and you hit 'no solution' — nothing is broken; the three tensions simply cannot be balanced, so the liquid can only spread into a film or bead up.",
+        d0r: "Then switch on roughness. Wenzel means the liquid fills the grooves and the original tendency is amplified — hydrophilic gets more hydrophilic, hydrophobic more hydrophobic. Cassie means the papillae hold the drop up on trapped air, cutting the real solid-liquid contact to a few percent — that is the lotus leaf. They are not the same thing.",
+        d1: "Where a grain boundary meets the free surface, three tensions balance again: two surface tensions pull up and out, the boundary tension pulls down, and a V-shaped groove is etched at the boundary. Measure ψ and you have measured γ_gb/γ_s — interfacial energy is invisible, yet measurable.",
+        d2: "Replace 'boundary + two free surfaces' by 'boundary + two solid-liquid interfaces' and the same equation becomes the dihedral angle of liquid-phase sintering. The smaller ψ, the deeper the liquid wedges in; at ψ → 0 it penetrates every boundary and wraps each particle (WC-Co).",
+        d0v: "In the zoom the three forces do not close: Young's equation covers only the horizontal components; the vertical γ_LV sinθ is carried by the elastic solid.",
+        d2s: "The scene is a schematic 2-D section; the real liquid shape is set by constant mean curvature.",
+        srcDefault: "Illustrative values. Typical magnitudes: metal surface energy 1-2 J/m², general high-angle grain boundary 0.5-1.0 J/m², coherent and twin boundaries lowest.",
+        srcGlass: "Preset 'water on glass': glass is a high-energy surface, and the water spreads to cap it. The individual γ values are illustrative. All that matters is γ_SV > γ_SL + γ_LV.",
+        srcWax: "Preset 'water on wax': γ_LV = 0.072 J/m² is the common room-temperature value for water; γ_SV and γ_SL are illustrative values back-fitted to θ ≈ 105°.",
+        srcLotus: "Preset 'lotus leaf': a low-energy wax coating plus micron-scale papillae cut the real solid-liquid contact area to a few percent, so θ approaches 180°. Here f_s = 0.03 is an illustrative parameter.",
+        srcSolder: "Preset 'solder on steel': the same equation governs the spreading of braze/solder on the base metal, with no fixed numbers. All three γ here are illustrative.",
+        srcMetal: "Preset 'most metals': for most metals γ_gb/γ_s ≈ 1/3, which gives ψ ≈ 161°.",
+        srcCu: "Preset 'copper': the zero-creep method gives γ_s ≈ 1.4 J/m² for copper near its melting point, within the typical '1-2 J/m²' range.",
+        srcWetgb: "Boundary case: at γ_gb = 2γ_s, cos(ψ/2) = 1 and ψ = 0. A larger ratio leaves arccos undefined — the same logic as 'no solution' on tab ①.",
+        srcWcco: "Preset 'WC-Co': in liquid-phase sintering, at ψ → 0 (i.e. γ_ss ≥ 2γ_sl) the liquid penetrates completely and wraps every particle; WC-Co cemented carbide is the mature industrial example. No fixed γ values are used, so the scale here is illustrative.",
+        srcPocket: "Direct conversion of γ_ss = 2γ_sl cos(ψ/2): a ratio of 1.000 gives ψ = 120°, and the liquid retreats to isolated pockets at triple junctions.",
+        cvSolid: "Solid S", cvLiquid: "Liquid L", cvVapor: "Vapour V",
+        cvContact: "triple line", cvFilm: "spread into a film, θ = 0", cvBead: "beads up and rolls off",
+        cvAir: "trapped air", cvPillar: "micron papillae (schematic)",
+        cvGrainA: "grain A", cvGrainB: "grain B", cvGroove: "thermal groove", cvSurf: "free surface", cvGb: "grain boundary",
+        cvP1: "particle 1", cvP2: "particle 2", cvLiq: "liquid", cvTip: "wedge tip", cvWrap: "liquid wraps every particle",
+        cvInsetT0: "zoom: the three forces do NOT close", cvInsetT1: "zoom: Neumann triangle (closed)", cvInsetT2: "zoom: Neumann triangle (closed)",
+        cvHoriz: "horizontal components (all Young's equation covers)",
+        cvGap: "gap: cannot be balanced",
+        cvNoSol: "no solution",
+        l0gam: "The three interfacial energies", l0gamHint: "push too far and it breaks",
+        l0rough: "Surface roughness", l0roughHint: "schematic; qualitative only",
+        l0preset: "Presets", l0presetHint: "the chapter-opening question", l0presetMore: "More presets", l0view: "Display",
+        rSmooth: "Smooth", rWenzel: "Wenzel", rCassie: "Cassie",
+        roughRule: "Which one applies depends on whether air survives in the grooves: the larger the intrinsic θ and the finer and sparser the papillae (smaller f_s), the more stable the cushion and the more Cassie-like (lotus); once the air is pushed out and the liquid floods the grooves, it is Wenzel. Wenzel only amplifies the existing tendency: a hydrophilic surface (θ < 90°) gets more hydrophilic when roughened. Both relations are schematic here.",
+        vInset: "Triple-line zoom", vF: "Nucleation factor",
+        psGlass: "Water on glass", psWax: "Water on wax", psLotus: "Lotus leaf", psSolder: "Solder on steel",
+        l1ratio: "Ratio → angle", l1ratioHint: "γ_gb/γ_s in [0, 2]",
+        l1psi: "Angle → ratio", l1psiHint: "the thermal-groove measurement",
+        l1gs: "Surface-energy scale", l1gsHint: "absolute value only, not the angle", l1preset: "Presets",
+        psMetal: "Most metals", psCu: "Copper (zero creep)", psWetgb: "Angle to zero",
+        l2ratio: "Ratio → angle", l2ratioHint: "γ_ss/γ_sl in [0, 2]",
+        l2psi: "Angle → ratio", l2psiHint: "same equation, read backwards",
+        l2gsl: "Solid-liquid energy scale", l2gslHint: "absolute value only", l2preset: "Presets",
+        psWcco: "WC-Co", psPocket: "ψ = 120°",
+        u2Psi: "dihedral", u2Ratio2: "≥ 2: full penetration", u2R: "true/projected area", u2Fs: "solid contact fraction",
+        lg0a: "solid", lg0b: "liquid", lg0c: "γ_SV", lg0d: "γ_SL", lg0e: "γ_LV",
+        lg1a: "two grains", lg1b: "γ_s surface", lg1c: "γ_gb boundary",
+        lg2a: "two particles", lg2b: "liquid", lg2c: "γ_sl solid-liquid", lg2d: "γ_ss boundary",
+        uNone: "—", tagBook: "typical", tagDemo: "schematic",
+        fnote10: "The flatter the cap, the lower the nucleation barrier. Typical values: f(90°) = 0.5, f(35°) ≈ 0.023, f(30°) ≈ 0.013. The full derivation is in the heterogeneous-nucleation model; this is only a side readout.",
+        appNone: "smooth surface, no apparent angle", appClampS: "clamped: apparent complete spreading", appClampB: "clamped: apparent complete non-wetting",
+        ratioNote1: "The angle depends on the ratio alone, not on the absolute γ_s — which is exactly why the thermal groove can only measure a ratio.",
+        rangeNote: "High-angle grain-boundary energy 0.5-1.0 J/m² (material dependent)."
+      }
+    };
+    function T() { return LANG[MSE3D.lang] || LANG.zh; }
+
+    /* ================= 主题配色（画布内取色） ================= */
+    var SCHEME_DARK = {
+      text: "#f8fafc",muted: "#64748b",
+      solid: "#475569", solidEdge: "#94a3b8", solidB: "#3b4757",
+      liq: "rgba(56,189,248,0.42)", liqEdge: "#38bdf8", air: "rgba(148,163,184,0.16)",
+      sv: "#f59e0b", sl: "#a78bfa", lv: "#38bdf8", gb: "#fb7185", surf: "#34d399",
+      angle: "#22d3ee", bad: "#ef4444", dash: "rgba(255,255,255,0.28)",
+      panel: "rgba(10,14,26,0.82)", panelEdge: "rgba(255,255,255,0.14)"
+    };
+    var SCHEME_LIGHT = {
+      text: "#1a1a2e",muted: "#6b7280",
+      solid: "#cbd5e1", solidEdge: "#64748b", solidB: "#dbe2ea",
+      liq: "rgba(2,132,199,0.30)", liqEdge: "#0284c7", air: "rgba(100,116,139,0.14)",
+      sv: "#b45309", sl: "#7c3aed", lv: "#0284c7", gb: "#be123c", surf: "#047857",
+      angle: "#0e7490", bad: "#b91c1c", dash: "rgba(0,0,0,0.30)",
+      panel: "rgba(255,255,255,0.90)", panelEdge: "rgba(0,0,0,0.14)"
+    };
+    var C = SCHEME_DARK;
+    var FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", Arial, sans-serif';
+
+    /* ================= 状态 ================= */
+    var TAB = 0;
+    var S = {
+      gSV: 0.55, gSL: 0.40, gLV: 0.30,
+      rough: "smooth", wenzelR: 1.8, cassieF: 0.30,
+      showInset: true, showF: false,
+      ratio1: 1 / 3, gS: 1.40,
+      ratio2: 1.00, gSL3: 0.60,
+      preset: null, rollX: 0, clock: 0
+    };
+    var DEG = 180 / Math.PI;
+    function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+    function fmt(v, n) { return (Math.abs(v) < 5e-13 ? 0 : v).toFixed(n); }
+
+    /* ================= 统一的三张力引擎 =================
+       一条界面能的账 = 界面能 × 角度余弦
+         ① cosθ      = (γ_SV − γ_SL)/γ_LV
+         ② cos(ψ/2)  = γ_gb /(2γ_s)
+         ③ cos(ψ/2)  = γ_ss /(2γ_sl)
+       state: "ok" | "over"（余弦 > 1）| "under"（余弦 < −1）
+       ==================================================== */
+    function solveAngle(cosVal) {
+      var st = "ok";
+      if (cosVal > 1) st = "over"; else if (cosVal < -1) st = "under";
+      var c = clamp(cosVal, -1, 1);
+      return { cos: cosVal, cosClamped: c, ang: Math.acos(c), state: st };
+    }
+    /* ① 杨氏方程 */
+    function young() { return solveAngle((S.gSV - S.gSL) / Math.max(S.gLV, 1e-6)); }
+    /* ②③ 半角式：cos(ψ/2) = ratio/2，ψ = 2 arccos(ratio/2) */
+    function halfAngleSolve(ratio) {
+      var r = solveAngle(ratio / 2);
+      return { cos: r.cos, state: r.state, psi: 2 * r.ang };
+    }
+    /* 粗糙化（示意；教材正文只作定性表述，两式均未出现在书中） */
+    function wenzelCos(c, r) { return r * c; }
+    function cassieCos(c, fs) { return fs * (c + 1) - 1; }
+    /* 第 10 章形核因子（本页只作附带读数） */
+    function fTheta(th) { var c = Math.cos(th); return (2 + c) * (1 - c) * (1 - c) / 4; }
+
+    /* 当前 ① 页的完整解 */
+    function state0() {
+      var y = young();
+      var th = y.ang, mode = "ok", app = null, appClamp = 0;
+      if (y.state === "over") { th = 0; mode = "spread"; }
+      else if (y.state === "under") { th = Math.PI; mode = "bead"; }
+      var thDraw = th;
+      if (mode === "ok" && S.rough !== "smooth") {
+        var raw = (S.rough === "wenzel") ? wenzelCos(y.cosClamped, S.wenzelR) : cassieCos(y.cosClamped, S.cassieF);
+        if (raw > 1) appClamp = 1; else if (raw < -1) appClamp = -1;
+        app = Math.acos(clamp(raw, -1, 1));
+        thDraw = app;
+      }
+      return { y: y, theta: th, thetaApp: app, thetaDraw: thDraw, mode: mode, appClamp: appClamp };
+    }
+
+    /* ================= 画布 ================= */
+    var canvas = document.getElementById("render-canvas");
+    var ctx = canvas.getContext("2d");
+    var CW = 0, CH = 0;
+
+    function handleResize() {
+      var wrap = document.getElementById("graph-wrapper");
+      if (!wrap) return;
+      var w = wrap.clientWidth, h = wrap.clientHeight;
+      if (w === 0 || h === 0) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.scale(dpr, dpr);
+      CW = w; CH = h;
+    }
+    window.addEventListener("resize", handleResize);
+
+    /* ---------- 绘图小工具 ---------- */
+    function line(x0, y0, x1, y1, col, w, dash) {
+      ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = w || 1.5;
+      if (dash) ctx.setLineDash(dash);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.restore();
+    }
+    function arrow(x0, y0, x1, y1, col, w) {
+      var dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy);
+      if (L < 0.5) return;
+      var ux = dx / L, uy = dy / L, hs = Math.min(9, L * 0.42);
+      ctx.save();
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w || 2.4; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 - ux * hs * 0.75, y1 - uy * hs * 0.75); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 - ux * hs - uy * hs * 0.42, y1 - uy * hs + ux * hs * 0.42);
+      ctx.lineTo(x1 - ux * hs + uy * hs * 0.42, y1 - uy * hs - ux * hs * 0.42);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    function txt(s, x, y, col, size, align, base, weight) {
+      ctx.save();
+      ctx.fillStyle = col; ctx.font = (weight || 700) + " " + (size || 12) + "px " + FONT;
+      ctx.textAlign = align || "left"; ctx.textBaseline = base || "middle";
+      ctx.fillText(s, x, y); ctx.restore();
+    }
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+    }
+    /* 角度圆弧标注 */
+    function angleMark(cx, cy, r, a0, a1, col, label) {
+      ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.arc(cx, cy, r, a0, a1, false); ctx.stroke(); ctx.restore();
+      if (label) {
+        var am = (a0 + a1) / 2;
+        txt(label, cx + Math.cos(am) * (r + 13), cy + Math.sin(am) * (r + 13), col, 12.5, "center", "middle");
+      }
+    }
+
+    /* ================= ① 液滴场景 ================= */
+    function drawTab0(R) {
+      var t = T(), s0 = state0();
+      var th = s0.thetaDraw, mode = s0.mode;
+      var baseY = R.y + R.h * 0.80;
+      var pillarH = 0;
+
+      /* --- 微米乳突（示意）：几何与 r、f_s 自洽 --- */
+      var pill = null;
+      if (mode !== "spread" && S.rough === "wenzel" && S.wenzelR > 1.02) {
+        var p = 18, hgt = Math.min(30, (S.wenzelR - 1) * p / 2);
+        pill = { p: p, w: p * 0.5, h: hgt, mode: "wenzel" };
+      } else if (mode !== "spread" && S.rough === "cassie" && S.cassieF < 0.9) {
+        var wpx = 3.5, per = clamp(wpx / S.cassieF, 10, 140);
+        pill = { p: per, w: wpx, h: 17, mode: "cassie" };
+        pillarH = 17;
+      }
+
+      /* --- 固相基底 --- */
+      var solidTop = baseY;
+      ctx.save();
+      ctx.fillStyle = C.solid;
+      ctx.fillRect(R.x, solidTop, R.w, R.y + R.h - solidTop);
+      ctx.restore();
+      line(R.x, solidTop, R.x + R.w, solidTop, C.solidEdge, 2);
+
+      /* 乳突 */
+      if (pill) {
+        ctx.save(); ctx.fillStyle = C.solid; ctx.strokeStyle = C.solidEdge; ctx.lineWidth = 1;
+        for (var px = R.x + 6; px < R.x + R.w - 2; px += pill.p) {
+          ctx.fillRect(px, solidTop - pill.h, pill.w, pill.h);
+          ctx.strokeRect(px, solidTop - pill.h, pill.w, pill.h);
+        }
+        ctx.restore();
+        txt(t.cvPillar + (pill.mode === "cassie" ? "  f_s = " + fmt(S.cassieF, 3) : "  r = " + fmt(S.wenzelR, 2)),
+            R.x + 8, solidTop + 16, C.muted, 11, "left", "middle", 600);
+      }
+
+      var drawBase = solidTop - (pill && pill.mode === "cassie" ? pill.h : 0);
+
+      /* --- 完全铺展：液膜 --- */
+      if (mode === "spread") {
+        var fw = R.w * 0.72, fx = R.x + (R.w - fw) / 2, fh = 9;
+        ctx.save(); ctx.fillStyle = C.liq; ctx.strokeStyle = C.liqEdge; ctx.lineWidth = 2;
+        roundRect(fx, drawBase - fh, fw, fh, fh / 2); ctx.fill(); ctx.stroke(); ctx.restore();
+        txt(t.cvFilm, R.x + R.w / 2, drawBase - fh - 16, C.liqEdge, 13, "center", "middle");
+        txt(t.cvSolid, R.x + 10, solidTop + 30, C.sub, 12, "left", "middle", 600);
+        return { contact: { x: fx, y: drawBase }, theta: 0, mode: mode };
+      }
+
+      /* --- 球冠几何（定体积 V = 1） --- */
+      var c = Math.cos(th);
+      var K = Math.max(2 - 3 * c + c * c * c, 1e-9);
+      var Rw = Math.pow(3 / (Math.PI * K), 1 / 3);
+      var aw = Rw * Math.sin(th), hw = Rw * (1 - c);
+      var bw = (th > Math.PI / 2) ? 2 * Rw : 2 * aw;
+      var maxW = R.w * 0.80, maxH = (drawBase - R.y) * 0.74;
+      var sc = Math.min(maxW / Math.max(bw, 1e-6), maxH / Math.max(hw, 1e-6));
+
+      /* 滚落：θ 很大时液滴自行滚动 */
+      var cx0 = R.x + R.w * 0.50;
+      if (th > 150 / DEG) {
+        S.rollX += 0.28;
+        var span = R.w * 0.32;
+        if (S.rollX > span) S.rollX = -span;
+        cx0 = R.x + R.w * 0.50 + S.rollX;
+      } else { S.rollX = 0; }
+
+      var rp = Rw * sc, ap = aw * sc, hp = hw * sc;
+      var ccy = drawBase + rp * c;   /* 画布坐标：圆心 y */
+
+      /* Cassie 气垫 */
+      if (pill && pill.mode === "cassie") {
+        ctx.save(); ctx.fillStyle = C.air;
+        ctx.fillRect(cx0 - ap - 6, drawBase, 2 * ap + 12, pill.h);
+        ctx.restore();
+        txt(t.cvAir, cx0, drawBase + pill.h / 2, C.sub, 10.5, "center", "middle", 600);
+      }
+      /* Wenzel 灌满沟槽 */
+      if (pill && pill.mode === "wenzel") {
+        ctx.save(); ctx.fillStyle = C.liq;
+        ctx.fillRect(cx0 - ap, solidTop - pill.h, 2 * ap, pill.h);
+        ctx.restore();
+      }
+
+      /* 液滴本体 */
+      ctx.save();
+      ctx.fillStyle = C.liq; ctx.strokeStyle = C.liqEdge; ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      if (th > 179 / DEG) {
+        ctx.arc(cx0, ccy, rp, 0, Math.PI * 2);
+      } else {
+        var a0 = Math.atan2(-rp * c, ap);
+        ctx.arc(cx0, ccy, rp, a0, Math.PI - a0, true);
+        ctx.closePath();
+      }
+      ctx.fill(); ctx.stroke(); ctx.restore();
+
+      /* 标注 */
+      txt(t.cvLiquid, cx0, drawBase - hp * 0.45, C.liqEdge, 12.5, "center", "middle");
+      txt(t.cvVapor, R.x + R.w * 0.06, R.y + 16, C.sub, 12, "left", "middle", 600);
+      txt(t.cvSolid, R.x + 10, solidTop + (pill ? 36 : 18), C.sub, 12, "left", "middle", 600);
+      if (mode === "bead") txt(t.cvBead, cx0, ccy - rp - 16, C.bad, 12.5, "center", "middle");
+
+      /* 接触点标记 + 引线 */
+      var lx = cx0 - ap, ly = drawBase;
+      ctx.save(); ctx.fillStyle = C.angle; ctx.beginPath(); ctx.arc(lx, ly, 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = C.angle; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.arc(lx, ly, 11, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+
+      /* 接触角圆弧 */
+      if (mode === "ok" && th > 3 / DEG && th < 177 / DEG) {
+        var ar = Math.min(34, Math.max(18, ap * 0.5));
+        angleMark(lx, ly, ar, -th, 0, C.angle, (S.rough === "smooth" ? "θ" : "θ*") + " = " + fmt(th * DEG, 1) + "°");
+      }
+      return { contact: { x: lx, y: ly }, theta: th, mode: mode };
+    }
+
+    /* ============ ②③ 共用：三张力结点（诺伊曼三角形，闭合） ============
+       psi     二面角（弧度）
+       gUp     两条向上外拉的界面能（γ_s 或 γ_sl）
+       gDown   向下拉的那条（γ_gb 或 γ_ss）
+       ================================================================ */
+    function drawJunction(ox, oy, psi, gUp, gDown, colUp, colDown, labUp, labDown, unit) {
+      var h = psi / 2;
+      var ux = Math.sin(h), uy = -Math.cos(h);       /* 右上方向（画布 y 向下） */
+      var Lu = gUp * unit, Ld = gDown * unit;
+      arrow(ox, oy, ox + ux * Lu, oy + uy * Lu, colUp, 2.6);
+      arrow(ox, oy, ox - ux * Lu, oy + uy * Lu, colUp, 2.6);
+      arrow(ox, oy, ox, oy + Ld, colDown, 2.6);
+      txt(labUp, ox + ux * Lu + 8 * ux, oy + uy * Lu - 9, colUp, 12, ux > 0.2 ? "left" : "center", "middle");
+      txt(labUp, ox - ux * Lu - 8 * ux, oy + uy * Lu - 9, colUp, 12, ux > 0.2 ? "right" : "center", "middle");
+      txt(labDown, ox + 8, oy + Ld + 4, colDown, 12, "left", "middle");
+    }
+
+    /* ================= ② 热蚀沟场景 ================= */
+    function drawTab1(R) {
+      var t = T(), r = halfAngleSolve(S.ratio1);
+      var psi = r.psi, h = psi / 2;
+      var cx = R.x + R.w * 0.50, sy = R.y + R.h * 0.34;
+      var L = Math.min(R.w * 0.34, R.h * 0.42);
+      var wx = L * Math.sin(h), dy = L * Math.cos(h);   /* 沟半宽、沟深 */
+
+      /* 固相（两个晶粒） */
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(R.x, sy); ctx.lineTo(cx - wx, sy); ctx.lineTo(cx, sy + dy); ctx.lineTo(cx + wx, sy);
+      ctx.lineTo(R.x + R.w, sy); ctx.lineTo(R.x + R.w, R.y + R.h); ctx.lineTo(R.x, R.y + R.h); ctx.closePath();
+      ctx.clip();
+      ctx.fillStyle = C.solid; ctx.fillRect(R.x, sy - 2, cx - R.x, R.h);
+      ctx.fillStyle = C.solidB; ctx.fillRect(cx, sy - 2, R.x + R.w - cx, R.h);
+      ctx.restore();
+
+      /* 自由表面轮廓 + 沟壁 */
+      ctx.save(); ctx.strokeStyle = C.surf; ctx.lineWidth = 2.6; ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(R.x, sy); ctx.lineTo(cx - wx, sy); ctx.lineTo(cx, sy + dy); ctx.lineTo(cx + wx, sy); ctx.lineTo(R.x + R.w, sy);
+      ctx.stroke(); ctx.restore();
+
+      /* 晶界（从沟根向下） */
+      line(cx, sy + dy, cx, R.y + R.h, C.gb, 2.6, [7, 4]);
+
+      /* 标注 */
+      txt(t.cvVapor, R.x + 10, R.y + 16, C.sub, 12, "left", "middle", 600);
+      txt(t.cvSurf, R.x + 12, sy - 12, C.surf, 12, "left", "middle", 600);
+      txt(t.cvGrainA, R.x + R.w * 0.16, sy + R.h * 0.30, C.sub, 12.5, "center", "middle", 600);
+      txt(t.cvGrainB, R.x + R.w * 0.80, sy + R.h * 0.30, C.sub, 12.5, "center", "middle", 600);
+      txt(t.cvGb, cx + 10, R.y + R.h - 18, C.gb, 12, "left", "middle", 600);
+      txt(t.cvGroove, cx - wx - 8, sy - 30, C.text, 12.5, "right", "middle");
+
+      /* 二面角圆弧：两条沟壁之间 */
+      if (psi > 4 / DEG) {
+        var a0 = Math.atan2(-Math.cos(h), Math.sin(h));
+        var a1 = Math.atan2(-Math.cos(h), -Math.sin(h));
+        angleMark(cx, sy + dy, Math.min(46, L * 0.42), a1, a0, C.angle, "");
+        txt("ψ = " + fmt(psi * DEG, 1) + "°", cx, sy + dy - Math.min(46, L * 0.42) - 12, C.angle, 13, "center", "middle");
+      }
+
+      /* 结点三力 */
+      var unit = Math.min(58, L * 0.55) / Math.max(S.gS, 0.3);
+      drawJunction(cx, sy + dy, psi, S.gS, S.ratio1 * S.gS, C.surf, C.gb, "γ_s", "γ_gb", unit);
+      return { junction: { x: cx, y: sy + dy }, psi: psi };
+    }
+
+    /* ================= ③ 二面角 / 液相烧结场景 ================= */
+    function drawTab2(R) {
+      var t = T(), r = halfAngleSolve(S.ratio2);
+      var psi = r.psi, h = psi / 2;
+      var cx = R.x + R.w * 0.50, cy = R.y + R.h * 0.50;
+      var Rp = Math.min(R.w * 0.23, R.h * 0.30);
+      var D = 0.93 * Rp, cc = Math.sqrt(Math.max(Rp * Rp - D * D, 1e-6));  /* 颈半宽 */
+      /* 楔入深度：定液量的二维示意，楔形面积 ≈ L² tan(ψ/2) = const */
+      var A0 = 0.0875 * cc * cc;
+      var L = Math.min((h < 0.5 / DEG) ? cc : Math.sqrt(A0 / Math.tan(Math.max(h, 1e-4))), cc * 0.92);
+      var full = (S.ratio2 >= 1.99);
+
+      if (full) {
+        /* 完全渗入：液膜把每个颗粒包裹起来 */
+        var shell = Math.max(4, Rp * 0.10), gap = shell;
+        ctx.save(); ctx.fillStyle = C.liq;
+        ctx.beginPath(); ctx.arc(cx - D - gap, cy, Rp + shell, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx + D + gap, cy, Rp + shell, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        ctx.save(); ctx.strokeStyle = C.liqEdge; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(cx - D - gap, cy, Rp + shell, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx + D + gap, cy, Rp + shell, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        ctx.save(); ctx.fillStyle = C.solid; ctx.strokeStyle = C.solidEdge; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(cx - D - gap, cy, Rp, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = C.solidB;
+        ctx.beginPath(); ctx.arc(cx + D + gap, cy, Rp, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.restore();
+        txt(t.cvWrap, cx, cy - Rp - shell - 18, C.liqEdge, 13, "center", "middle");
+        txt(t.cvP1, cx - D - gap, cy, C.text, 12, "center", "middle", 600);
+        txt(t.cvP2, cx + D + gap, cy, C.text, 12, "center", "middle", 600);
+        /* 「二维截面 · 示意」一句只在抽屉说明里（d2s），画布上不画 */
+        return { junction: null, psi: psi };
+      }
+
+      /* 楔入半宽由二面角本身定：tan(ψ/2) = 半宽 / 楔深；封顶时按角度回算楔深，保证尖角准确 */
+      var wHalf = L * Math.tan(Math.max(h, 1e-4));
+      if (wHalf > Rp * 0.55) { wHalf = Rp * 0.55; L = wHalf / Math.max(Math.tan(Math.max(h, 1e-4)), 1e-4); }
+
+      /* 液桥：先画，随后被颗粒盖住，只在两颗粒的缝隙里露出来；外缘取凹液面 */
+      var Wl = Rp * 0.82, bH = Rp * 0.52, sag = Rp * 0.30;
+      ctx.save(); ctx.fillStyle = C.liq; ctx.strokeStyle = C.liqEdge; ctx.lineWidth = 2;
+      for (var sg = -1; sg <= 1; sg += 2) {
+        var yCorner = cy - sg * cc, yTop = yCorner - sg * bH;
+        ctx.beginPath();
+        ctx.moveTo(cx - Wl, cy);
+        ctx.lineTo(cx - Wl, yTop);
+        ctx.quadraticCurveTo(cx, yTop + sg * sag, cx + Wl, yTop);
+        ctx.lineTo(cx + Wl, cy);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+
+      /* 两颗粒 + 晶界 */
+      ctx.save(); ctx.fillStyle = C.solid; ctx.strokeStyle = C.solidEdge; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx - D, cy, Rp, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = C.solidB;
+      ctx.beginPath(); ctx.arc(cx + D, cy, Rp, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+
+      /* 液相沿晶界楔入（画在颗粒之上：把固—固接触「顶开」） */
+      ctx.save(); ctx.fillStyle = C.liq; ctx.strokeStyle = C.liqEdge; ctx.lineWidth = 2;
+      for (var sg2 = -1; sg2 <= 1; sg2 += 2) {
+        var ty = cy - sg2 * (cc - L), yc2 = cy - sg2 * cc;
+        ctx.beginPath();
+        ctx.moveTo(cx, ty); ctx.lineTo(cx + wHalf, yc2); ctx.lineTo(cx - wHalf, yc2);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+
+      /* 残余固—固接触（晶界） */
+      var tipTop = cy - (cc - L), tipBot = cy + (cc - L);
+      line(cx, tipTop, cx, tipBot, C.gb, 3);
+
+      /* 标注 */
+      txt(t.cvP1, cx - D, cy, C.text, 12.5, "center", "middle", 600);
+      txt(t.cvP2, cx + D, cy, C.text, 12.5, "center", "middle", 600);
+      /* 英文「grain boundary」较长，会压住「particle 2」：相撞时下移一行 */
+      ctx.save(); ctx.font = "600 11.5px " + FONT; var gbW = ctx.measureText(t.cvGb).width;
+      ctx.font = "600 12.5px " + FONT; var p2W = ctx.measureText(t.cvP2).width; ctx.restore();
+      txt(t.cvGb, cx + 12, (cx + 12 + gbW + 4 > cx + D - p2W / 2) ? cy + 16 : cy, C.gb, 11.5, "left", "middle", 600);
+      txt(t.cvLiq, cx, cy - cc - Rp * 0.62, C.liqEdge, 12, "center", "middle");
+
+      /* 二面角圆弧（上楔尖） */
+      if (psi > 4 / DEG) {
+        var rr = Math.min(40, Rp * 0.5);
+        var b0 = Math.atan2(-Math.cos(h), Math.sin(h));
+        var b1 = Math.atan2(-Math.cos(h), -Math.sin(h));
+        angleMark(cx, tipTop, rr, b1, b0, C.angle, "");
+        txt("ψ = " + fmt(psi * DEG, 1) + "°", cx + rr + 26, tipTop - rr * 0.5, C.angle, 13, "center", "middle");
+      }
+      /* 结点三力（上楔尖） */
+      var unit = Math.min(52, Rp * 0.6) / Math.max(S.gSL3, 0.1);
+      drawJunction(cx, tipTop, psi, S.gSL3, S.ratio2 * S.gSL3, C.surf, C.gb, "γ_sl", "γ_ss", unit);
+      return { junction: { x: cx, y: tipTop }, psi: psi };
+    }
+
+    /* ================= 接触线放大窗（inset） =================
+       ① 页：三力**不闭合** —— 杨氏方程只是水平分量的平衡，
+             γ_LV 的竖直分量由固体弹性承担。
+       ②③ 页：三力首尾相接**闭合** —— 诺伊曼三角形。
+       这个差别本身就是本模型最关键的一处教学点。
+       ======================================================== */
+    function insetBox(R) {
+      if (R.w >= 560) {
+        var w = clamp(R.w * 0.36, 190, 260), h = clamp(R.h * 0.46, 130, 190);
+        return { x: R.x + R.w - w - 6, y: R.y + R.h - h - 6, w: w, h: h, wide: true };
+      }
+      var hh = clamp(R.h * 0.34, 92, 120);
+      return { x: R.x + 4, y: R.y + R.h - hh - 4, w: R.w - 8, h: hh, wide: false };
+    }
+    /* 场景可用区：把放大窗让出来 */
+    function sceneRect(R) {
+      if (!S.showInset) return R;
+      var b = insetBox(R);
+      if (b.wide) return { x: R.x, y: R.y, w: Math.max(160, b.x - R.x - 12), h: R.h };
+      return { x: R.x, y: R.y, w: R.w, h: Math.max(120, b.y - R.y - 8) };
+    }
+    function drawInset(R) {
+      var t = T(), B = insetBox(R);
+      var w = B.w, h = B.h, bx = B.x, by = B.y;
+      ctx.save();
+      ctx.fillStyle = C.panel; ctx.strokeStyle = C.panelEdge; ctx.lineWidth = 1;
+      roundRect(bx, by, w, h, 8); ctx.fill(); ctx.stroke(); ctx.restore();
+
+      var title = TAB === 0 ? t.cvInsetT0 : (TAB === 1 ? t.cvInsetT1 : t.cvInsetT2);
+      ctx.save(); ctx.beginPath(); roundRect(bx + 1, by + 1, w - 2, h - 2, 7); ctx.clip();
+      txt(title, bx + 8, by + 12, C.sub, 10.5, "left", "middle", 700);
+
+      if (TAB === 0) {
+        var s0 = state0(), th = (s0.mode === "spread") ? 0 : (s0.mode === "bead" ? Math.PI : s0.theta);
+        var ox = bx + (B.wide ? w * 0.46 : w * 0.34), oy = by + h * (B.wide ? 0.62 : 0.54);
+        var mx = Math.max(S.gSV, S.gSL, S.gLV, 1e-3);
+        var u = Math.min(w * 0.30, h * 0.34) / mx;
+        /* 固体表面与液面 */
+        line(bx + 8, oy, bx + w - 8, oy, C.solidEdge, 2);
+        var Lv = S.gLV * u;
+        line(ox, oy, ox + Math.cos(th) * (Lv + 16), oy - Math.sin(th) * (Lv + 16), C.liqEdge, 1.6, [4, 3]);
+        /* 三力 */
+        arrow(ox, oy, ox - S.gSV * u, oy, C.sv, 2.6);
+        arrow(ox, oy, ox + S.gSL * u, oy, C.sl, 2.6);
+        arrow(ox, oy, ox + Math.cos(th) * Lv, oy - Math.sin(th) * Lv, C.lv, 2.6);
+        txt("γ_SV", ox - S.gSV * u - 4, oy - 11, C.sv, 11, "right", "middle");
+        txt("γ_SL", ox + S.gSL * u + 4, oy + 12, C.sl, 11, "left", "middle");
+        txt("γ_LV", ox + Math.cos(th) * Lv + 5, oy - Math.sin(th) * Lv - 8, C.lv, 11, "left", "middle");
+        /* 水平分量与竖直分量 */
+        var hxc = ox + Math.cos(th) * Lv, hyc = oy - Math.sin(th) * Lv;
+        line(hxc, hyc, hxc, oy, C.dash, 1.3, [3, 3]);
+        if (h > 132) {
+          line(ox, oy - 24, hxc, oy - 24, C.angle, 1.6, [5, 3]);
+          /* 标注默认在虚线段中点上方；与箭头尖端的「γ_LV」相撞时（如默认 θ = 60°）改放到虚线段左端外侧 */
+          ctx.save(); ctx.font = "700 10.5px " + FONT; var cwid = ctx.measureText("γ_LV cos θ").width;
+          ctx.font = "700 11px " + FONT; var twid = ctx.measureText("γ_LV").width; ctx.restore();
+          var cxm = (ox + hxc) / 2, tipX = hxc + 5, tipY = hyc - 8;
+          if (cxm + cwid / 2 > tipX && cxm - cwid / 2 < tipX + twid && Math.abs((oy - 33) - tipY) < 12)
+            txt("γ_LV cos θ", Math.min(ox, hxc) - 5, oy - 24, C.angle, 10.5, "right", "middle", 700);
+          else txt("γ_LV cos θ", cxm, oy - 33, C.angle, 10.5, "center", "middle", 700);
+        }
+        if (Math.sin(th) > 0.03) {
+          arrow(ox, oy + 6, ox, oy + 6 + Math.sin(th) * Lv * 0.55, C.bad, 1.8);
+          txt("γ_LV sin θ", ox - 6, oy + 12 + Math.sin(th) * Lv * 0.3, C.bad, 10, "right", "middle", 700);
+        }
+        /* 「竖直分量由固体弹性承担」一句只在抽屉说明里（d0v），画布上不画 */
+        if (s0.mode !== "ok") txt(t.cvNoSol, bx + w - 10, by + 12, C.bad, 11, "right", "middle");
+      } else {
+        var rr = (TAB === 1) ? halfAngleSolve(S.ratio1) : halfAngleSolve(S.ratio2);
+        var psi = rr.psi, hh = psi / 2;
+        var gUp = (TAB === 1) ? S.gS : S.gSL3;
+        var ratio = (TAB === 1) ? S.ratio1 : S.ratio2;
+        var gDn = ratio * gUp;
+        var ux = Math.sin(hh), uy = -Math.cos(hh);
+        /* 闭合三角形外框：宽 ux·γ_up、高 γ_down（第三顶点正好在半高处）。按放大窗标题以下的剩余空间等比缩放并居中，
+           三条边的比例与夹角不变；ψ 接近 180° 时扁三角形也不会被压成一小片、三个标注叠在一起 */
+        var boxL = bx + 40, boxW = w - 80, boxTop = by + 28, boxH = h - 44;
+        var uu = Math.min(boxW / Math.max(ux * gUp, 1e-3), boxH / Math.max(gDn, 1e-3));
+        var Lu = gUp * uu, Ld = gDn * uu;
+        var p0x = boxL + (boxW - ux * Lu) / 2, p0y = boxTop + (boxH - Ld) / 2;
+        var p1x = p0x, p1y = p0y + Ld;
+        var p2x = p1x + ux * Lu, p2y = p1y + uy * Lu;
+        arrow(p0x, p0y, p1x, p1y, C.gb, 2.6);
+        arrow(p1x, p1y, p2x, p2y, C.surf, 2.6);
+        arrow(p2x, p2y, p2x - ux * Lu, p2y + uy * Lu, C.surf, 2.6);
+        /* 标注放在各边中点、沿外法线挪到线外（按字宽让位），不压在箭头上 */
+        var gcx = (p0x + p1x + p2x) / 3, gcy = (p0y + p1y + p2y) / 3;
+        ctx.save(); ctx.font = "700 11px " + FONT;
+        var edgeLab = function (ax, ay, ex, ey, s, col) {
+          var dx = ex - ax, dy = ey - ay, L2 = Math.hypot(dx, dy);
+          var mx2 = (ax + ex) / 2, my2 = (ay + ey) / 2;
+          if (L2 < 1) return;   /* 这条边长度为 0（如比值 = 0 时的 γ_gb）：不画箭头也不画标注，数值见读数区 */
+          var nx = -dy / L2, ny = dx / L2;
+          if ((mx2 - gcx) * nx + (my2 - gcy) * ny < 0) { nx = -nx; ny = -ny; }
+          var off = 6 + Math.abs(nx) * ctx.measureText(s).width / 2 + Math.abs(ny) * 7;
+          txt(s, mx2 + nx * off, my2 + ny * off, col, 11, "center", "middle");
+        };
+        edgeLab(p0x, p0y, p1x, p1y, (TAB === 1 ? "γ_gb" : "γ_ss"), C.gb);
+        edgeLab(p1x, p1y, p2x, p2y, (TAB === 1 ? "γ_s" : "γ_sl"), C.surf);
+        edgeLab(p2x, p2y, p0x, p0y, (TAB === 1 ? "γ_s" : "γ_sl"), C.surf);
+        ctx.restore();
+        ctx.save(); ctx.strokeStyle = C.angle; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(p0x, p0y); ctx.lineTo(p1x, p1y); ctx.lineTo(p2x, p2y); ctx.closePath(); ctx.stroke(); ctx.restore();
+        /* 「闭合」已写在放大窗标题里（cvInsetT1/T2），窗底不再重复一句 */
+      }
+      ctx.restore();
+    }
+    /* ================= 主绘制 ================= */
+    /* 当前标签的式子常驻画布右上角（公式条本体在面板抽屉里） */
+    var FORMULA = ["γ_SV = γ_SL + γ_LV cos θ", "γ_gb = 2γ_s cos(ψ/2)", "γ_ss = 2γ_sl cos(ψ/2)"];
+    function drawFrame() {
+      ctx.clearRect(0, 0, CW, CH);
+      if (CW < 10 || CH < 10) return;
+      var pad = 12;
+      var R = { x: pad, y: pad, w: CW - 2 * pad, h: CH - 2 * pad };
+      var SR = sceneRect(R);
+      if (TAB === 0) drawTab0(SR);
+      else if (TAB === 1) drawTab1(SR);
+      else drawTab2(SR);
+      var bn = document.getElementById("banner");
+      if (!bn || bn.hidden) txt(FORMULA[TAB], R.x + R.w - 2, R.y + 8, C.text, 12, "right", "middle", 700);
+      if (S.showInset) drawInset(R);
+    }
+
+    /* ================= 读数与状态面板 ================= */
+    function setTxt(id, s) { var e = document.getElementById(id); if (e) e.textContent = s; }
+    function show(id, on) { var e = document.getElementById(id); if (e) e.hidden = !on; }
+
+    function updateBalance() {
+      var t = T(), lo, hi, mark, ok = true, note = t.balOk, badMark = false;
+      if (TAB === 0) {
+        lo = S.gSL - S.gLV; hi = S.gSL + S.gLV; mark = S.gSV;
+        var y = young();
+        if (y.state === "over") { ok = false; note = t.balOver; badMark = true; }
+        else if (y.state === "under") { ok = false; note = t.balUnder; badMark = true; }
+      } else {
+        var gU = (TAB === 1) ? S.gS : S.gSL3;
+        var rt = (TAB === 1) ? S.ratio1 : S.ratio2;
+        lo = 0; hi = 2 * gU; mark = rt * gU;
+        if (rt >= 1.999) { ok = false; note = t.balEdge; badMark = true; }
+      }
+      var dlo = Math.min(lo, mark), dhi = Math.max(hi, mark);
+      var pad = Math.max((dhi - dlo) * 0.18, 1e-3);
+      var a = dlo - pad, b = dhi + pad, span = b - a;
+      var band = document.getElementById("bal-band"), mk = document.getElementById("bal-mark");
+      band.style.left = (100 * (lo - a) / span) + "%";
+      band.style.width = (100 * (hi - lo) / span) + "%";
+      mk.style.left = (100 * (mark - a) / span) + "%";
+      mk.className = "bal-mark" + (badMark ? " bad" : "");
+      var nEl = document.getElementById("s-bal-note");
+      nEl.textContent = note; nEl.className = "bh-note" + (ok ? "" : " bad");
+      setTxt("bal-lo", fmt(a, 2)); setTxt("bal-hi", fmt(b, 2));
+      setTxt("bal-mid", (TAB === 0 ? "γ_SV" : (TAB === 1 ? "γ_gb" : "γ_ss")) + " = " + fmt(mark, 3));
+    }
+
+    function setBanner(kind, text) {
+      var b = document.getElementById("banner");
+      if (!kind) { b.hidden = true; return; }
+      b.hidden = false;
+      b.className = (kind === "calm") ? "calm" : "";
+      setTxt("banner-txt", text);
+    }
+
+    function updateStatus() {
+      var t = T();
+      if (TAB === 0) {
+        var s0 = state0(), y = s0.y;
+        var thDeg = s0.theta * DEG;
+        setTxt("v0-cos", "cos θ = " + (Math.abs(y.cos) > 9.9 ? y.cos.toExponential(2) : fmt(y.cos, 3)));
+        var Sspread = S.gSV - S.gSL - S.gLV;
+        setTxt("v0-spread", (Sspread >= 0 ? "+" : "") + fmt(Sspread, 3) + " J/m²");
+        document.getElementById("v0-spread").className = "v" + (Sspread > 0 ? " bad" : "");
+        var stage, badge, cls, desc = t.d0;
+        if (s0.mode === "spread") {
+          setTxt("v0-th", "θ = 0°"); stage = t.stSpread; badge = t.bdSpread; cls = "bad";
+          setBanner("bad", t.bnSpread);
+        } else if (s0.mode === "bead") {
+          setTxt("v0-th", "θ = 180°"); stage = t.stBead; badge = t.bdBead; cls = "bad";
+          setBanner("bad", t.bnBead);
+        } else {
+          setTxt("v0-th", "θ = " + fmt(thDeg, 1) + "°");
+          stage = (thDeg < 90) ? t.stWet : t.stNonwet;
+          badge = (thDeg < 90) ? t.bdWet : t.bdNonwet;
+          cls = (thDeg < 90) ? "wet" : "dry";
+          setBanner(null);
+        }
+        /* 表观接触角（粗糙化，示意） */
+        if (s0.thetaApp === null) setTxt("v0-app", t.appNone);
+        else {
+          var ap = s0.thetaApp * DEG;
+          setTxt("v0-app", "θ* = " + fmt(ap, 1) + "°  " +
+            (s0.appClamp === 1 ? "(" + t.appClampS + ")" : (s0.appClamp === -1 ? "(" + t.appClampB + ")" : "")));
+        }
+        /* 液滴形状比 */
+        var thd = s0.thetaDraw, cc = Math.cos(thd);
+        if (thd > 1e-3 && thd < Math.PI - 1e-3) {
+          var K = 2 - 3 * cc + cc * cc * cc, Rw = Math.pow(3 / (Math.PI * K), 1 / 3);
+          setTxt("v0-shape", fmt(Rw * (1 - cc) / (2 * Rw * Math.sin(thd)), 3));
+        } else setTxt("v0-shape", t.uNone);
+        setTxt("v0-f", "f(θ) = " + fmt(fTheta(s0.mode === "ok" ? s0.theta : (s0.mode === "spread" ? 0 : Math.PI)), 4));
+        setTxt("s-stage", stage);
+        var bE = document.getElementById("s-badge"); bE.textContent = badge; bE.className = "badge " + cls;
+        /* 说明全部进抽屉：主说明 + 放大窗那句；开了粗糙化再接 Wenzel/Cassie 与「何时走哪条」 */
+        desc = t.d0 + (S.showInset ? " " + t.d0v : "");   /* 放大窗关着时不提「放大窗里」 */
+        if (S.rough !== "smooth") desc = desc + " " + t.d0r + " " + t.roughRule;
+        if (S.showF) desc = desc + " " + t.fnote10;
+        setTxt("s-desc", desc);
+      } else if (TAB === 1) {
+        var r1 = halfAngleSolve(S.ratio1), psi1 = r1.psi * DEG;
+        var ggb = S.ratio1 * S.gS;
+        setTxt("v1-psi", "ψ = " + fmt(psi1, 1) + "°");
+        setTxt("v1-ratio", "γ_gb/γ_s = " + fmt(S.ratio1, 3));
+        setTxt("v1-gs", "γ_s = " + fmt(S.gS, 2) + " J/m²");
+        setTxt("v1-ggb", "γ_gb = " + fmt(ggb, 3) + " J/m²");
+        var hh = r1.psi / 2;
+        setTxt("v1-shape", psi1 > 0.5 ? fmt(Math.cos(hh) / Math.max(Math.sin(hh), 1e-6), 3) : "∞");
+        var st1, bd1, cl1;
+        if (S.ratio1 >= 1.999) { st1 = t.stGrooveOpen; bd1 = t.bdZero; cl1 = "bad"; setBanner("bad", t.bnGb); }
+        else if (psi1 > 140) { st1 = t.stGrooveFlat; bd1 = t.bdShallow; cl1 = "wet"; setBanner(null); }
+        else if (psi1 < 90) { st1 = t.stGrooveDeep; bd1 = t.bdDeep; cl1 = "dry"; setBanner(null); }
+        else { st1 = t.stGroove; bd1 = "ψ = " + fmt(psi1, 0) + "°"; cl1 = ""; setBanner(null); }
+        setTxt("s-stage", st1);
+        var b1 = document.getElementById("s-badge"); b1.textContent = bd1; b1.className = "badge " + cl1;
+        setTxt("s-desc", t.d1 + " " + t.ratioNote1 + " " + t.rangeNote);
+      } else {
+        var r2 = halfAngleSolve(S.ratio2), psi2 = r2.psi * DEG;
+        var gss = S.ratio2 * S.gSL3;
+        setTxt("v2-psi", "ψ = " + fmt(psi2, 1) + "°");
+        setTxt("v2-ratio", "γ_ss/γ_sl = " + fmt(S.ratio2, 3));
+        setTxt("v2-gsl", "γ_sl = " + fmt(S.gSL3, 2) + " J/m²");
+        setTxt("v2-gss", "γ_ss = " + fmt(gss, 3) + " J/m²");
+        var st2, bd2, cl2;
+        if (S.ratio2 >= 1.99) { st2 = t.stWrap; bd2 = t.bdZero; cl2 = "bad"; setBanner("bad", t.bnSs); setTxt("v2-pen", t.stWrap); }
+        else if (psi2 < 100) { st2 = t.stWedge; bd2 = "ψ = " + fmt(psi2, 0) + "°"; cl2 = "wet"; setBanner(null); setTxt("v2-pen", t.stWedge); }
+        else { st2 = t.stPocket; bd2 = "ψ = " + fmt(psi2, 0) + "°"; cl2 = "dry"; setBanner(null); setTxt("v2-pen", t.stPocket); }
+        setTxt("s-stage", st2);
+        var b2 = document.getElementById("s-badge"); b2.textContent = bd2; b2.className = "badge " + cl2;
+        setTxt("s-desc", t.d2 + " " + t.d2s);
+      }
+      updateBalance();
+      updateSrc();
+    }
+
+    function updateSrc() {
+      var t = T(), key = "srcDefault";
+      if (S.preset && t["src" + S.preset.charAt(0).toUpperCase() + S.preset.slice(1)]) {
+        key = "src" + S.preset.charAt(0).toUpperCase() + S.preset.slice(1);
+      }
+      setTxt("s-src", t[key]);
+    }
+
+    /* ================= 控件 ================= */
+    function el(id) { return document.getElementById(id); }
+    function bindSlider(id, valId, val2Id, fn, dec, mNm) {
+      var s = el(id);
+      s.addEventListener("input", function () {
+        var v = parseFloat(s.value);
+        fn(v);
+        setTxt(valId, fmt(v, dec));
+        if (val2Id && mNm) setTxt(val2Id, Math.round(v * 1000) + " mN/m");
+        S.preset = null; syncPresetChips();
+        updateStatus();
+      });
+    }
+    bindSlider("sl-sv", "val-sv", "val-sv2", function (v) { S.gSV = v; }, 3, true);
+    bindSlider("sl-sl", "val-sl", "val-sl2", function (v) { S.gSL = v; }, 3, true);
+    bindSlider("sl-lv", "val-lv", "val-lv2", function (v) { S.gLV = v; }, 3, true);
+    bindSlider("sl-r", "val-r", null, function (v) { S.wenzelR = v; }, 2, false);
+    bindSlider("sl-fs", "val-fs", null, function (v) { S.cassieF = v; }, 3, false);
+    bindSlider("sl-gs", "val-gs", "val-gs2", function (v) { S.gS = v; }, 2, true);
+    bindSlider("sl-gsl", "val-gsl", "val-gsl2", function (v) { S.gSL3 = v; }, 2, true);
+
+    /* 比值 ↔ 角度：同一条式子，正读反读 */
+    function syncPair(tab) {
+      if (tab === 1) {
+        var psi = halfAngleSolve(S.ratio1).psi * DEG;
+        el("sl-ratio1").value = S.ratio1; el("sl-psi1").value = psi;
+        setTxt("val-ratio1", fmt(S.ratio1, 3)); setTxt("val-psi1", fmt(psi, 1));
+        setTxt("val-ratio1b", Math.abs(S.ratio1 - 1 / 3) < 0.005 ? "≈ 1/3" : T().k1ratio);   /* 「≈ 1/3」只在真是 1/3 时亮 */
+      } else {
+        var p2 = halfAngleSolve(S.ratio2).psi * DEG;
+        el("sl-ratio2").value = S.ratio2; el("sl-psi2").value = p2;
+        setTxt("val-ratio2", fmt(S.ratio2, 3)); setTxt("val-psi2", fmt(p2, 1));
+      }
+    }
+    el("sl-ratio1").addEventListener("input", function () {
+      S.ratio1 = parseFloat(this.value); S.preset = null; syncPresetChips(); syncPair(1); updateStatus();
+    });
+    el("sl-psi1").addEventListener("input", function () {
+      S.ratio1 = 2 * Math.cos(clamp(parseFloat(this.value), 0, 180) / 2 / DEG);
+      S.preset = null; syncPresetChips(); syncPair(1); updateStatus();
+    });
+    el("sl-ratio2").addEventListener("input", function () {
+      S.ratio2 = parseFloat(this.value); S.preset = null; syncPresetChips(); syncPair(2); updateStatus();
+    });
+    el("sl-psi2").addEventListener("input", function () {
+      S.ratio2 = 2 * Math.cos(clamp(parseFloat(this.value), 0, 180) / 2 / DEG);
+      S.preset = null; syncPresetChips(); syncPair(2); updateStatus();
+    });
+
+    function setTab(i) {
+      TAB = i; MSE3D.vibrate(8);
+      for (var k = 0; k < 3; k++) {
+        el("tab-" + k).className = "tab" + (k === i ? " active" : "");
+        show("f-" + k, k === i); show("f-sub-" + k, k === i);
+        show("ro-" + k, k === i); show("g-" + k, k === i); show("legend-" + k, k === i);
+        show("ro-" + k + "x", k === i); show("g-" + k + "a", k === i);   /* 抽屉里的读数行、「更多参数」里的控件组同步显隐 */
+      }
+      if (i === 0) { show("k0-f", S.showF); show("v0-f", S.showF); }
+      updateStatus();
+    }
+    function setRough(m) {
+      S.rough = m; MSE3D.vibrate(8);
+      el("rc-smooth").className = "chip" + (m === "smooth" ? " active" : "");
+      el("rc-wenzel").className = "chip" + (m === "wenzel" ? " active" : "");
+      el("rc-cassie").className = "chip" + (m === "cassie" ? " active" : "");
+      show("row-r", m === "wenzel"); show("row-fs", m === "cassie");
+      if (S.preset !== "lotus") { S.preset = null; syncPresetChips(); }
+      updateStatus();
+    }
+    function toggleView(k) {
+      MSE3D.vibrate(8);
+      if (k === "inset") { S.showInset = !S.showInset; el("vc-inset").className = "chip" + (S.showInset ? " active" : ""); }
+      else { S.showF = !S.showF; el("vc-f").className = "chip" + (S.showF ? " active" : ""); show("k0-f", S.showF); show("v0-f", S.showF); }
+      updateStatus();
+    }
+
+    /* ---------- 预置情景 ----------
+       标注口径：教材给出数值的，读数区标「教材」；教材未给数值的一律标「示意」。 */
+    var PRESETS = {
+      glass:  { tab: 0, gSV: 0.300, gSL: 0.150, gLV: 0.072, rough: "smooth" },
+      wax:    { tab: 0, gSV: 0.025, gSL: 0.0436, gLV: 0.072, rough: "smooth" },
+      lotus:  { tab: 0, gSV: 0.025, gSL: 0.0436, gLV: 0.072, rough: "cassie", cassieF: 0.03 },
+      solder: { tab: 0, gSV: 1.200, gSL: 0.830, gLV: 0.400, rough: "smooth" },
+      metal:  { tab: 1, ratio1: 1 / 3, gS: 1.40 },
+      cu:     { tab: 1, gS: 1.40 },
+      wetgb:  { tab: 1, ratio1: 2.0 },
+      wcco:   { tab: 2, ratio2: 2.0 },
+      pocket: { tab: 2, ratio2: 1.0 }
+    };
+    function applyPreset(name) {
+      var p = PRESETS[name]; if (!p) return;
+      MSE3D.vibrate(12);
+      if (p.tab !== TAB) setTab(p.tab);
+      if (p.gSV !== undefined) { S.gSV = p.gSV; el("sl-sv").value = p.gSV; setTxt("val-sv", fmt(p.gSV, 3)); setTxt("val-sv2", Math.round(p.gSV * 1000) + " mN/m"); }
+      if (p.gSL !== undefined) { S.gSL = p.gSL; el("sl-sl").value = p.gSL; setTxt("val-sl", fmt(p.gSL, 3)); setTxt("val-sl2", Math.round(p.gSL * 1000) + " mN/m"); }
+      if (p.gLV !== undefined) { S.gLV = p.gLV; el("sl-lv").value = p.gLV; setTxt("val-lv", fmt(p.gLV, 3)); setTxt("val-lv2", Math.round(p.gLV * 1000) + " mN/m"); }
+      if (p.cassieF !== undefined) { S.cassieF = p.cassieF; el("sl-fs").value = p.cassieF; setTxt("val-fs", fmt(p.cassieF, 3)); }
+      if (p.rough !== undefined) setRough(p.rough);
+      if (p.ratio1 !== undefined) { S.ratio1 = p.ratio1; }
+      if (p.gS !== undefined) { S.gS = p.gS; el("sl-gs").value = p.gS; setTxt("val-gs", fmt(p.gS, 2)); setTxt("val-gs2", Math.round(p.gS * 1000) + " mN/m"); }
+      if (p.ratio2 !== undefined) { S.ratio2 = p.ratio2; }
+      syncPair(1); syncPair(2);
+      S.preset = name; syncPresetChips();
+      updateStatus();
+    }
+    var PRESET_CHIPS = { glass: "ps-glass", wax: "ps-wax", lotus: "ps-lotus", solder: "ps-solder",
+                         metal: "ps-metal", cu: "ps-cu", wetgb: "ps-wetgb", wcco: "ps-wcco", pocket: "ps-pocket" };
+    function syncPresetChips() {
+      for (var k in PRESET_CHIPS) {
+        if (!Object.prototype.hasOwnProperty.call(PRESET_CHIPS, k)) continue;
+        var e = el(PRESET_CHIPS[k]); if (e) e.className = "chip preset" + (S.preset === k ? " active" : "");
+      }
+    }
+
+    /* ================= 双语 ================= */
+    var TMAP = {
+      "loading": "loading", "t-title": "title", "t-sub": "sub", "t-status": "status",
+      "t-goalhead": "goalhead", "s-goal": "goal",
+      "t-fnote1": "fnote1", "t-fnote2": "fnote2", "t-fnote3": "fnote3",
+      "t-tab0": "tab0", "t-tab1": "tab1", "t-tab2": "tab2", "t-bal": "bal",
+      "k0-th": "k0th", "k0-cos": "k0cos", "k0-app": "k0app", "k0-shape": "k0shape", "k0-f": "k0f",
+      "k1-psi": "k1psi", "k1-ratio": "k1ratio", "k1-gs": "k1gs", "k1-ggb": "k1ggb", "k1-shape": "k1shape",
+      "k2-psi": "k2psi", "k2-ratio": "k2ratio", "k2-gsl": "k2gsl", "k2-gss": "k2gss", "k2-pen": "k2pen",
+      "l0-gam": "l0gam", "l0-gamHint": "l0gamHint", "l0-rough": "l0rough", "l0-roughHint": "l0roughHint",
+      "l0-preset": "l0preset", "l0-presetHint": "l0presetHint", "l0-presetMore": "l0presetMore", "l0-view": "l0view",
+      "t-rSmooth": "rSmooth", "t-rWenzel": "rWenzel", "t-rCassie": "rCassie",
+      "t-vInset": "vInset", "t-vF": "vF",
+      "t-psGlass": "psGlass", "t-psWax": "psWax", "t-psLotus": "psLotus", "t-psSolder": "psSolder",
+      "l1-ratio": "l1ratio", "l1-ratioHint": "l1ratioHint", "l1-psi": "l1psi", "l1-psiHint": "l1psiHint",
+      "l1-gs": "l1gs", "l1-gsHint": "l1gsHint", "l1-preset": "l1preset",
+      "t-psMetal": "psMetal", "t-psCu": "psCu", "t-psWetgb": "psWetgb",
+      "l2-ratio": "l2ratio", "l2-ratioHint": "l2ratioHint", "l2-psi": "l2psi", "l2-psiHint": "l2psiHint",
+      "l2-gsl": "l2gsl", "l2-gslHint": "l2gslHint", "l2-preset": "l2preset",
+      "t-psWcco": "psWcco", "t-psPocket": "psPocket",
+      "val-psi1b": "u2Psi", "val-psi2b": "u2Psi", "val-ratio2b": "u2Ratio2", "val-r2": "u2R", "val-fs2": "u2Fs",
+      "t-lg0a": "lg0a", "t-lg0b": "lg0b", "t-lg0c": "lg0c", "t-lg0d": "lg0d", "t-lg0e": "lg0e",
+      "t-lg1a": "lg1a", "t-lg1b": "lg1b", "t-lg1c": "lg1c",
+      "t-lg2a": "lg2a", "t-lg2b": "lg2b", "t-lg2c": "lg2c", "t-lg2d": "lg2d"
+    };
+    function updateTranslations() {
+      var t = T();
+      for (var id in TMAP) {
+        if (!Object.prototype.hasOwnProperty.call(TMAP, id)) continue;
+        var e = document.getElementById(id);
+        if (e && t[TMAP[id]] !== undefined) e.textContent = t[TMAP[id]];
+      }
+      /* 带下标的读数标签用 HTML 保留符号，只在此处切语言 */
+      var k0s = document.getElementById("k0-spread");
+      if (k0s) k0s.textContent = t.k0spread;
+      syncPair(1);   /* val-ratio1b 的回退文案（k1ratio）随语言切换 */
+      updateStatus();
+    }
+
+    /* ================= 回调 ================= */
+    MSE3D.onLangChange = function () { try { updateTranslations(); } catch (e) { console.error(e); } };
+    MSE3D.onThemeChange = function (theme) {
+      C = (theme === "light") ? SCHEME_LIGHT : SCHEME_DARK;
+      var p = document.getElementById("status-panel");
+      if (p) {
+        if (window.innerWidth <= 768) { p.style.borderLeftColor = "var(--theme-color)"; p.style.borderTopColor = "var(--panel-border)"; }
+        else { p.style.borderTopColor = "var(--theme-color)"; p.style.borderLeftColor = "var(--panel-border)"; }
+      }
+    };
+    window.addEventListener("resize", function () {
+      if (typeof MSE3D.onThemeChange === "function") MSE3D.onThemeChange(MSE3D.theme);
+    });
+
+    /* ================= 渲染循环 ================= */
+    var drawErrCount = 0;
+    function renderLoop() {
+      try { drawFrame(); }
+      catch (e) {
+        drawErrCount++;
+        if (drawErrCount <= 3) console.error("[young_wetting_triangle] 渲染异常:", e);
+        if (drawErrCount === 1) {
+          ctx.clearRect(0, 0, CW, CH);
+          txt("渲染异常: " + (e.message || e), 16, 20, "#ff0054", 13, "left", "top", 700);
+        }
+      }
+      requestAnimationFrame(renderLoop);
+    }
+
+    /* ================= 启动 ================= */
+    try {
+      handleResize();
+      setRough("smooth");
+      syncPair(1); syncPair(2);
+      setTab(0);
+      updateTranslations();
+      requestAnimationFrame(renderLoop);
+      setTimeout(function () {
+        var ld = document.getElementById("loading");
+        if (ld) { ld.style.opacity = "0"; setTimeout(function () { if (ld.parentNode) ld.remove(); }, 600); }
+      }, 300);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;' +
+          'background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[young_wetting_triangle] 启动失败:", initErr);
+    }
+
+    var gw = document.getElementById("graph-wrapper");
+if (gw && window.ResizeObserver) new ResizeObserver(function () { handleResize(); }).observe(gw);
+  </script>
+</body>
+</html>

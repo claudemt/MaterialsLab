@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       离子键与脆性断裂 · 模型专属样式
+       --------------------------------------------------------
+       继承 theme.css 的设计令牌与骨架。本文件仅声明：
+         · 布局（grid 划分 + 顶部行 + 控件区）
+         · 状态面板（标题 / 当前模式 / 描述 / 图例）
+         · 模式按钮组（含各模式激活色）
+         · 断裂预警遮罩层
+         · 移动端断点细化
+       语义色映射：
+         Na⁺ → --semantic-b (Violet)
+         Cl⁻ → --semantic-a (Emerald)
+         键   → --semantic-c (Amber)
+         断裂 → --semantic-danger (Red)
+       ======================================================== */
+
+    /* —— 页面布局：左大画布 + 右侧信息列 —— */
+    #app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+/* —— 断裂预警遮罩层（本页特有） —— */
+    #warning-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle, transparent 40%, rgba(255, 0, 84, 0.3) 100%);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+      z-index: 5;
+    }
+button#btn-structure.active span.sub { color: var(--semantic-a); }
+button#btn-coordination.active span.sub { color: var(--semantic-c); }
+button#btn-fracture.active span.sub { color: var(--semantic-danger); }
+/* —— 移动端 —— */
+    @media (max-width: 768px) {
+      #app-layout {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          calc(max(8px, env(safe-area-inset-bottom)) + 12px)
+          max(8px, env(safe-area-inset-left));
+        overflow: hidden;
+      }
+
+      .top-row { flex-direction: column; }
+
+      #header {
+        padding: 10px 55px 10px 12px;
+        border-radius: var(--radius-md);
+        flex-shrink: 0;
+      }
+
+      h1 { font-size: 17px; }
+      p.subtitle { font-size: 12px; }
+
+      #status-panel {
+        padding: 10px 16px;
+        border-radius: var(--radius-md);
+        border-top-width: 1px !important;
+        border-left-width: 4px !important;
+        align-items: flex-start;
+        text-align: left;
+        flex-shrink: 0;
+      }
+
+      .status-value { font-size: 18px; margin-top: 2px; }
+      .status-desc { font-size: 12px; margin-top: 4px; line-height: 1.4; }
+
+      .legend-container {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 8px;
+        padding-top: 8px;
+        width: 100%;
+      }
+      .legend-item { font-size: 12px; gap: 4px; }
+
+      #graph-wrapper {
+        flex: 1 1 0;
+        height: auto;
+        min-height: 180px;
+      }
+
+      #controls-bottom {
+        padding: 12px;
+        gap: 10px;
+        border-radius: var(--radius-md);
+        flex-shrink: 0;
+        overflow-x: hidden;
+        overflow-y: auto;
+        max-height: 45vh;
+      }
+
+      .btn-group-container {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+      button.toggle-btn {
+        padding: 8px 2px;
+        border-radius: var(--radius-sm);
+        font-size: 12px;
+        max-width: none;
+        min-width: 0;
+      }
+      button.toggle-btn span.sub {
+        font-size: 9px;
+        margin-top: 4px;
+        letter-spacing: -0.5px;
+      }
+    }
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<div id="lang-toggle" class="hidden" aria-hidden="true"></div>
+<div id="theme-toggle" class="hidden" aria-hidden="true"></div>
+
+
+  <div id="warning-overlay"></div>
+  <div id="loading">离子晶格生成中...</div>
+
+  
+
+  <div id="app-layout">
+    <div class="top-row">
+      <div id="header" class="glass-panel">
+        <h1 id="t-title">离子键与脆性断裂</h1>
+      </div>
+
+      <div id="status-panel" class="glass-panel">
+        <div class="status-title" id="t-status">当前物理状态</div>
+        <div class="status-value" id="current-mode-name">稳定晶格</div>
+        <div class="status-desc" id="current-mode-desc">阴阳离子通过无方向性的库仑静电引力，<b style="color:var(--semantic-a)">交替紧密排列</b>，形成稳定的三维晶格结构。</div>
+        <div class="legend-container">
+          <div class="legend-item"><div class="dot na"></div><span id="t-leg-na">钠离子 (\(\mathrm{Na}^{+}\))</span></div>
+          <div class="legend-item"><div class="dot cl"></div><span id="t-leg-cl">氯离子 (\(\mathrm{Cl}^{-}\))</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper"></div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="btn-group-container">
+        <button class="toggle-btn active" id="btn-structure" onclick='setMode("structure")'>
+          <span id="t-btn-structure">稳定晶格</span><span class="sub" id="t-btn-structure-sub">交替排布</span>
+        </button>
+        <button class="toggle-btn" id="btn-coordination" onclick='setMode("coordination")'>
+          <span id="t-btn-coord">六配位引力</span><span class="sub" id="t-btn-coord-sub">无方向性引力</span>
+        </button>
+        <button class="toggle-btn" id="btn-fracture" onclick='setMode("fracture")'>
+          <span id="t-btn-fracture">滑移与断裂</span><span class="sub" id="t-btn-fracture-sub">同性相斥(解理)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /** 安全设置元素 innerHTML（元素不存在时静默跳过） */
+    function safeSetHTML(id, html) {
+      var el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    }
+
+    /** 三种模式的中英文说明 */
+    var MODE_INFO = {
+      structure: {
+        zh: {
+          name: "稳定晶格",
+          desc: "阴阳离子通过无方向性的库仑静电引力，<b style='color:var(--semantic-a)'>交替紧密排列</b>，形成稳定的三维晶格结构。"
+        },
+        en: {
+          name: "Stable Lattice",
+          desc: "Ions arrange <b style='color:var(--semantic-a)'>alternately and closely</b> via non-directional Coulombic attraction, forming a stable 3D lattice."
+        }
+      },
+      coordination: {
+        zh: {
+          name: "六配位引力",
+          desc: "静电引力<b style='color:var(--semantic-c)'>没有方向性和饱和性</b>。每一个正离子都会同时吸引周围上下左右前后的 6 个负离子，形成八面体配位。"
+        },
+        en: {
+          name: "6-Fold Coordination",
+          desc: "Electrostatic attraction is <b style='color:var(--semantic-c)'>non-directional and unsaturated</b>. Each cation attracts 6 surrounding anions, forming an octahedral coordination."
+        }
+      },
+      fracture: {
+        zh: {
+          name: "滑移与断裂",
+          desc: "受外力发生滑移时，原本异性相吸的离子错位。一旦同种电荷对齐，<b style='color:var(--semantic-danger)'>巨大的同性相斥力会将晶面瞬间解理！</b>"
+        },
+        en: {
+          name: "Slip & Fracture",
+          desc: "When slipped by external force, aligning identical charges creates <b style='color:var(--semantic-danger)'>massive repulsion, causing instant cleavage fracture!</b>"
+        }
+      }
+    };
+
+    /** UI 文案字典 */
+    var LANG_DICT = {
+      zh: {
+        loading: "离子晶格生成中...",
+        title: "离子键与脆性断裂",infoTitle: "当前物理状态",
+        legNa: "钠离子 (Na⁺)",
+        legCl: "氯离子 (Cl⁻)",
+        btnStructure: "稳定晶格", btnStructureSub: "交替排布",
+        btnCoord: "六配位引力", btnCoordSub: "无方向性引力",
+        btnFracture: "滑移与断裂", btnFractureSub: "同性相斥(解理)"
+      },
+      en: {
+        loading: "Generating ionic lattice...",
+        title: "Ionic Bond & Cleavage",infoTitle: "Physical State",
+        legNa: "Sodium (Na⁺)",
+        legCl: "Chloride (Cl⁻)",
+        btnStructure: "Stable Lattice", btnStructureSub: "Alternating",
+        btnCoord: "6-Fold Coord.", btnCoordSub: "Non-directional",
+        btnFracture: "Slip & Fracture", btnFractureSub: "Cleavage Repulsion"
+      }
+    };
+
+    var currentMode = "structure";
+
+    /** 应用当前语言的全部 UI 文案 */
+    function updateTranslations() {
+      var lang = MSE3D.lang;
+      var t = LANG_DICT[lang];
+
+      var loading = document.getElementById("loading");
+      if (loading) loading.innerHTML = t.loading;
+
+      safeSetHTML("t-title", t.title);safeSetHTML("t-status", t.infoTitle);
+      safeSetHTML("t-leg-na", t.legNa);
+      safeSetHTML("t-leg-cl", t.legCl);
+      safeSetHTML("t-btn-structure", t.btnStructure);
+      safeSetHTML("t-btn-structure-sub", t.btnStructureSub);
+      safeSetHTML("t-btn-coord", t.btnCoord);
+      safeSetHTML("t-btn-coord-sub", t.btnCoordSub);
+      safeSetHTML("t-btn-fracture", t.btnFracture);
+      safeSetHTML("t-btn-fracture-sub", t.btnFractureSub);
+
+      var info = MODE_INFO[currentMode][lang];
+      safeSetHTML("current-mode-name", info.name);
+      safeSetHTML("current-mode-desc", info.desc);
+    }
+
+    /** 根据当前模式更新状态面板的主题色边框与按钮配色 */
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+
+      // 模式 → 语义色映射
+      var themeColor = "var(--semantic-a)";               // structure: Cl (Emerald)
+      if (currentMode === "coordination") themeColor = "var(--semantic-c)";   // 键 (Amber)
+      if (currentMode === "fracture") themeColor = "var(--semantic-danger)";  // 断裂 (Red)
+
+      document.documentElement.style.setProperty("--theme-color", themeColor);
+
+      // 桌面：顶边强调；移动：左边强调
+      var isMobile = window.innerWidth <= 768;
+      if (isMobile) {
+        panel.style.borderLeftColor = themeColor;
+        panel.style.borderTopColor = "var(--panel-border)";
+      } else {
+        panel.style.borderTopColor = themeColor;
+        panel.style.borderLeftColor = "var(--panel-border)";
+      }
+
+      // 同步右上角按钮配色
+      var langBtn = document.getElementById("lang-toggle");
+      if (langBtn) { langBtn.style.borderColor = themeColor; langBtn.style.color = themeColor; }
+      var themeBtn = document.getElementById("theme-toggle");
+      if (themeBtn) { themeBtn.style.borderColor = themeColor; themeBtn.style.color = themeColor; }
+    };
+
+    // 注册语言切换回调（由 theme.js 的 MSE3D.toggleLang 触发，注册即执行初始翻译）
+    MSE3D.onLangChange = updateTranslations;
+
+    // 窗口尺寸变化时重算面板边框方向
+    window.addEventListener("resize", window.updatePanelBorder);
+  </script>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../../deps/three/three.module.min.js",
+      "three/addons/": "../../deps/three/addons/"
+    }
+  }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<link rel="modulepreload" href="../../deps/three/addons/environments/RoomEnvironment.js">
+
+
+  <script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    /* —— 场景 / 相机 / 渲染器 —— */
+    var scene = new THREE.Scene();
+    var wrapper = document.getElementById("graph-wrapper");
+
+    var width = wrapper.clientWidth;
+    var height = wrapper.clientHeight;
+    var aspect = width / height;
+
+    var camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 100);
+    var renderer = new ScientificRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+    renderer.setSize(width, height);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    wrapper.appendChild(renderer.domElement);
+
+    /* —— 主题切换回调：刷新渲染器底色 —— */
+    window.updateRendererBg = function () {
+      var isLight = document.body.classList.contains("light-theme");
+      renderer.setClearColor(isLight ? 0xf1f5f9 : 0x0b0c10, 1);
+    };
+    window.updateRendererBg();
+
+    MSE3D.onThemeChange = function (theme) {
+      window.updateRendererBg();
+    };
+
+    /* —— 环境光照 —— */
+    var pmremGenerator = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    var ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+
+    var dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    dirLight.position.set(10, 15, 10);
+    scene.add(dirLight);
+
+    var repulsionLight = new THREE.PointLight(0xff0054, 0, 20);
+    scene.add(repulsionLight);
+
+    /* —— 轨道控制器 —— */
+    var controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.autoRotate = false;
+    window.__mse3dSpin = controls;
+    controls.autoRotateSpeed = 1;
+
+    /* —— 晶体几何参数 —— */
+    var crystalGroup = new THREE.Group();
+    var topHalf = new THREE.Group();
+    var bottomHalf = new THREE.Group();
+    var allIons = [];
+    var coordBonds = [];
+    var centerNa, neighborCls = [];
+
+    var GRID_SIZE = 4;
+    var SPACING = 1.3;
+    var R_NA = 0.4;
+    var R_CL = 0.65;
+
+    var animPhase = 0;
+    var animProgress = 0;
+
+    /* —— 材质 —— */
+    var solidProps = { roughness: 0.25, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.1 };
+
+    var matNa = new THREE.MeshPhysicalMaterial({ color: 0x9d4edd, ...solidProps });
+    var matCl = new THREE.MeshPhysicalMaterial({ color: 0x00f5d4, ...solidProps });
+    var matDimmed = new THREE.MeshPhysicalMaterial({
+      color: 0x82b4c9, transparent: true, opacity: 0.35, roughness: 0.3, metalness: 0.1
+    });
+    var matCoord = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff, emissive: 0xfca311, emissiveIntensity: 2,
+      transmission: 0.9, opacity: 1, roughness: 0.1
+    });
+
+    var geoNa = new THREE.SphereGeometry(R_NA, 32, 32);
+    var geoCl = new THREE.SphereGeometry(R_CL, 32, 32);
+    var geoBond = new THREE.CylinderGeometry(0.08, 0.08, 1.3, 16);
+
+    /* —— 构建晶体：4×4×4 立方，奇偶性决定 Na/Cl —— */
+    function buildCrystal() {
+      for (var x = 0; x < GRID_SIZE; x++) {
+        for (var y = 0; y < GRID_SIZE; y++) {
+          for (var z = 0; z < GRID_SIZE; z++) {
+            var isNa = ((x + y + z) % 2 === 0);
+            var ion = new THREE.Mesh(isNa ? geoNa : geoCl, isNa ? matNa : matCl);
+            ion.position.set(SPACING * x, SPACING * y, SPACING * z);
+            ion.userData = { x: x, y: y, z: z, isNa: isNa, type: "ion" };
+            if (y >= 2) topHalf.add(ion); else bottomHalf.add(ion);
+            allIons.push(ion);
+            if (x === 1 && y === 1 && z === 2) centerNa = ion;
+          }
+        }
+      }
+
+      // 中心 Na⁺ 的 6 个最近邻 Cl⁻，以及对应的配位键
+      allIons.forEach(function (ion) {
+        if (ion === centerNa) return;
+        var md =
+          Math.abs(ion.userData.x - centerNa.userData.x) +
+          Math.abs(ion.userData.y - centerNa.userData.y) +
+          Math.abs(ion.userData.z - centerNa.userData.z);
+        if (md === 1) {
+          neighborCls.push(ion);
+          var bond = new THREE.Mesh(geoBond, matCoord);
+          var p1 = new THREE.Vector3(centerNa.userData.x, centerNa.userData.y, centerNa.userData.z).multiplyScalar(SPACING);
+          var p2 = new THREE.Vector3(ion.userData.x, ion.userData.y, ion.userData.z).multiplyScalar(SPACING);
+          bond.position.copy(p1).lerp(p2, 0.5);
+          bond.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p2.clone().sub(p1).normalize());
+          bond.visible = false;
+          crystalGroup.add(bond);
+          coordBonds.push(bond);
+        }
+      });
+    }
+
+    buildCrystal();
+    crystalGroup.add(topHalf);
+    crystalGroup.add(bottomHalf);
+    scene.add(crystalGroup);
+
+    var offset = 3 * SPACING / 2;
+    crystalGroup.position.set(-offset, -offset, -offset);
+    repulsionLight.position.set(0, 0, 0);
+
+    /* —— 切换模式（按钮 onclick=setMode(...)） —— */
+    window.setMode = function (mode) {
+      MSE3D.vibrate(10);
+      currentMode = mode;
+
+      var overlay = document.getElementById("warning-overlay");
+      if (overlay) overlay.style.opacity = "0";
+      repulsionLight.intensity = 0;
+      animPhase = 0;
+      animProgress = 0;
+      topHalf.position.set(0, 0, 0);
+      topHalf.rotation.set(0, 0, 0);
+
+      if (mode === "structure") {
+        allIons.forEach(function (ion) { ion.material = ion.userData.isNa ? matNa : matCl; });
+        coordBonds.forEach(function (bond) { bond.visible = false; });
+        controls.autoRotate = false;
+      } else if (mode === "coordination") {
+        allIons.forEach(function (ion) {
+          ion.material = (ion === centerNa || neighborCls.indexOf(ion) !== -1)
+            ? (ion.userData.isNa ? matNa : matCl)
+            : matDimmed;
+        });
+        coordBonds.forEach(function (bond) { bond.visible = true; });
+        controls.autoRotate = false;
+      } else if (mode === "fracture") {
+        allIons.forEach(function (ion) { ion.material = ion.userData.isNa ? matNa : matCl; });
+        coordBonds.forEach(function (bond) { bond.visible = false; });
+        controls.autoRotate = false;
+        animPhase = 1;
+      }
+
+      var info = MODE_INFO[mode][MSE3D.lang];
+      safeSetHTML("current-mode-name", info.name);
+      safeSetHTML("current-mode-desc", info.desc);
+
+      document.querySelectorAll(".toggle-btn").forEach(function (btn) { btn.classList.remove("active"); });
+      var activeBtn = document.getElementById("btn-" + mode);
+      if (activeBtn) activeBtn.classList.add("active");
+
+      window.updatePanelBorder();
+    };
+
+    /* —— 画布尺寸自适应 —— */
+    var resizeObserver = new ResizeObserver(function () {
+      if (!wrapper || !wrapper.clientWidth) return;
+      width = wrapper.clientWidth;
+      height = wrapper.clientHeight;
+      if (width === 0 || height === 0) return;
+
+      aspect = width / height;
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+
+      if (window.innerWidth <= 768) {
+        camera.position.set(7, 5.5, 9.5);
+      } else {
+        camera.position.set(6.5, 5, 10.5);
+      }
+      controls.target.set(0, 0, 0);
+      window.updatePanelBorder();
+    });
+
+    /* —— 主渲染循环（含断裂动画） —— */
+    function animate() {
+      if (currentMode === "fracture") {
+        if (animPhase === 1) {
+          animProgress += 0.008;
+          var x1 = THREE.MathUtils.lerp(0, SPACING, animProgress);
+          topHalf.position.x = x1;
+          if (animProgress >= 1) {
+            animPhase = 2;
+            animProgress = 0;
+            MSE3D.vibrate([30, 50, 30]);
+            var ov = document.getElementById("warning-overlay");
+            if (ov) ov.style.opacity = "1";
+            repulsionLight.intensity = 80;
+          }
+        } else if (animPhase === 2) {
+          animProgress += 0.02;
+          var y2 = THREE.MathUtils.lerp(0, SPACING * 1.5, animProgress);
+          var x2 = THREE.MathUtils.lerp(SPACING, 2 * SPACING, animProgress);
+          var rz = THREE.MathUtils.lerp(0, -Math.PI / 12, animProgress);
+          topHalf.position.y = y2;
+          topHalf.position.x = x2;
+          topHalf.rotation.z = rz;
+          if (animProgress >= 1) {
+            animPhase = 3;
+            setTimeout(function () {
+              var ov = document.getElementById("warning-overlay");
+              if (ov) ov.style.opacity = "0";
+            }, 500);
+            setTimeout(function () { repulsionLight.intensity = 0; window.__mlRenderLoop?.invalidate(); }, 1000);
+          }
+        }
+      }
+      var cameraChanged = controls.update();
+      renderer.render(scene, camera);
+      return currentMode === "fracture" && (animPhase === 1 || animPhase === 2) && animProgress < 1 || cameraChanged;
+}
+
+    /* —— 启动（包一层 try-catch，确保任何错误都能显示而非卡 loading） —— */
+    try {
+      resizeObserver.observe(wrapper);
+      window.setMode("structure");
+      window.__mlRenderLoop = window.MLRenderLoop.start({controls:controls,step:animate,active:function(){return currentMode==="fracture" && (animPhase===1 || animPhase===2) && animProgress<1;}});
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[ionic_bond] 启动失败:", initErr);
+    }
+
+    // 淡出 loading 层
+    setTimeout(function () {
+      var loading = document.getElementById("loading");
+      if (loading) {
+        loading.style.opacity = "0";
+        setTimeout(function () { loading.remove(); }, 600);
+      }
+    }, 600);
+  </script>
+
+</body>
+</html>

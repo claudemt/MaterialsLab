@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  
+  
+
+  <style>/* ========================================================
+       石墨烯复式格子解构 · 模型专属样式
+       --------------------------------------------------------
+       语义色映射：
+         原子 A/B  → --semantic-a (Emerald/Cyan)
+         平移错误  → --semantic-danger (Red)
+         基元 Motif → --color-motif (Pink)
+         点阵      → --semantic-c (Amber)
+       ======================================================== */
+
+    :root { --color-motif: #f15bb5; }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.legend {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+      align-items: flex-start;
+    }
+button#btn-structure.active span.sub { color: var(--semantic-a); }
+button#btn-error.active span.sub { color: var(--semantic-danger); }
+button#btn-motif.active span.sub { color: var(--color-motif); }
+button#btn-lattice.active span.sub { color: var(--semantic-c); }
+/* CSS2D 标签样式 */
+    .latex { font-family: "Times New Roman", Times, serif; font-style: italic; }
+.latex b { font-style: italic; font-weight: 900; }
+.latex sub, .latex sup { font-style: normal; font-weight: 400; font-size: 0.7em; }
+.tag-a { color: var(--semantic-a); font-size: 18px; text-shadow: 0 2px 5px #000; pointer-events: none; font-weight: 700; }
+.tag-b { color: var(--color-motif); font-size: 18px; text-shadow: 0 2px 5px #000; pointer-events: none; font-weight: 700; }
+.tag-vec {
+      color: var(--semantic-c); font-size: 15px; text-shadow: 0 2px 5px #000; pointer-events: none;
+      background: rgba(0, 0, 0, 0.6); padding: 4px 8px; border-radius: var(--radius-sm);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+@media (max-width: 768px){#app-layout {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          calc(max(8px, env(safe-area-inset-bottom)) + 12px)
+          max(8px, env(safe-area-inset-left));
+        overflow: hidden;
+      }
+.legend { margin-top: 8px; flex-direction: row; gap: 12px; flex-wrap: wrap; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<div id="lang-toggle" class="hidden" aria-hidden="true"></div>
+<div id="theme-toggle" class="hidden" aria-hidden="true"></div>
+
+
+  <div id="loading">石墨烯晶体推演中...</div>
+
+  
+
+  <div id="app-layout">
+    <div class="top-row">
+      <div id="header" class="glass-panel">
+        <h1 id="t-title">复式格子解构：石墨烯</h1>
+      </div>
+
+      <div id="status-panel" class="glass-panel">
+        <div class="status-title" id="t-status">当前推演步骤</div>
+        <div class="status-value" id="current-mode-name">1. 真实结构</div>
+        <div class="status-desc" id="current-mode-desc">步骤 1：观察真实结构。自然界真实的石墨烯碳原子网络呈现六边形蜂窝状，原子分为 \(A\) 和 \(B\) 两套子晶格。</div>
+        <div class="legend">
+          <div class="legend-item"><div class="dot atom"></div><span id="t-leg-atom">原子 \(A, B\)</span></div>
+          <div class="legend-item"><div class="dot motif"></div><span id="t-leg-motif">基元</span></div>
+          <div class="legend-item"><div class="dot point"></div><span id="t-leg-lattice">数学点阵</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="gl-canvas"></canvas>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="btn-group-container">
+        <button class="toggle-btn active" id="btn-structure" onclick='setMode("structure")'>
+          <span id="t-btn-struct">1. 真实结构</span><span class="sub" id="t-sub-struct">蜂窝六边形</span>
+        </button>
+        <button class="toggle-btn" id="btn-error" onclick='setMode("error")'>
+          <span id="t-btn-error">2. 平移验证</span><span class="sub" id="t-sub-error">发现环境错位</span>
+        </button>
+        <button class="toggle-btn" id="btn-motif" onclick='setMode("motif")'>
+          <span id="t-btn-motif">3. 圈定基元</span><span class="sub" id="t-sub-motif">打包双原子</span>
+        </button>
+        <button class="toggle-btn" id="btn-lattice" onclick='setMode("lattice")'>
+          <span id="t-btn-lattice">4. 提取点阵</span><span class="sub" id="t-sub-lattice">坍缩为数学点</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function safeSetHTML(id, html) {
+      var el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    }
+
+    var MODE_INFO = {
+      structure: {
+        zh: { name: "1. 真实结构", desc: "<b style='color:var(--semantic-a)'>步骤 1：观察真实结构</b>。自然界真实的石墨烯碳原子网络呈现六边形蜂窝状，原子分为 \\(A\\) 和 \\(B\\) 两套子晶格。" },
+        en: { name: "1. True Structure", desc: "<b style='color:var(--semantic-a)'>Step 1: Observe</b>. Graphene exhibits a hexagonal honeycomb network, divided into sublattices \\(A\\) and \\(B\\)." }
+      },
+      error: {
+        zh: { name: "2. 平移验证", desc: "<b style='color:var(--semantic-danger)'>步骤 2：平移验证</b>。沿化学键平移，发现不具备平移对称性。说明单独的碳原子不能作为布拉维点阵的格点。" },
+        en: { name: "2. Translation Test", desc: "<b style='color:var(--semantic-danger)'>Step 2: Test</b>. Shifting along a bond reveals a \\(180^\\circ\\) rotation. Lack of equivalence proves individual atoms aren't Bravais lattice points." }
+      },
+      motif: {
+        zh: { name: "3. 圈定基元", desc: "<b style='color:var(--color-motif)'>步骤 3：圈定基元</b>。把相邻且环境不同的两个原子 \\((A + B)\\) 打包成一个整体，定义为基元 (Motif)。" },
+        en: { name: "3. Define Motif", desc: "<b style='color:var(--color-motif)'>Step 3: Motif</b>. Group two adjacent atoms \\((A + B)\\) with different environments into an indivisible unit (Motif)." }
+      },
+      lattice: {
+        zh: { name: "4. 提取点阵", desc: "<b style='color:var(--semantic-c)'>步骤 4：提取数学点阵</b>。将基元整体坍缩为一个纯数学点，最终得到等价的<b>二维六方布拉维点阵</b>)。" },
+        en: { name: "4. Extract Lattice", desc: "<b style='color:var(--semantic-c)'>Step 4: Collapse</b>. Shrinking the motif into a point restores translational symmetry, yielding a <b>2D Hexagonal Bravais Lattice</b> spanned by \\(\\mathbf{a}_1, \\mathbf{a}_2\\)." }
+      }
+    };
+
+    var LANG_DICT = {
+      zh: {
+        loading: "石墨烯晶体推演中...",
+        title: "复式格子解构：石墨烯",status: "当前推演步骤",
+        legAtom: "原子 \\(A, B\\)",
+        legMotif: "基元 (Motif)",
+        legLattice: "数学点阵",
+        btnStruct: "1. 真实结构", subStruct: "蜂窝六边形",
+        btnError: "2. 平移验证", subError: "发现环境错位",
+        btnMotif: "3. 圈定基元", subMotif: "打包双原子",
+        btnLattice: "4. 提取点阵", subLattice: "坍缩为数学点"
+      },
+      en: {
+        loading: "Simulating Graphene...",
+        title: "Complex Lattice: Graphene",status: "Current Step",
+        legAtom: "Atom \\(A, B\\)",
+        legMotif: "Motif Unit",
+        legLattice: "Lattice Point",
+        btnStruct: "1. Structure", subStruct: "Honeycomb",
+        btnError: "2. Test Shift", subError: "Env. Mismatch",
+        btnMotif: "3. Motif", subMotif: "Pack 2 Atoms",
+        btnLattice: "4. Lattice", subLattice: "Math Points"
+      }
+    };
+
+    var currentMode = "structure";
+
+    function updateTranslations() {
+      var lang = MSE3D.lang;
+      var t = LANG_DICT[lang];
+
+      var loading = document.getElementById("loading");
+      if (loading && loading.innerHTML.indexOf("Error") === -1) loading.innerHTML = t.loading;
+
+      safeSetHTML("t-title", t.title);safeSetHTML("t-status", t.status);
+      safeSetHTML("t-leg-atom", t.legAtom);
+      safeSetHTML("t-leg-motif", t.legMotif);
+      safeSetHTML("t-leg-lattice", t.legLattice);
+      safeSetHTML("t-btn-struct", t.btnStruct);
+      safeSetHTML("t-sub-struct", t.subStruct);
+      safeSetHTML("t-btn-error", t.btnError);
+      safeSetHTML("t-sub-error", t.subError);
+      safeSetHTML("t-btn-motif", t.btnMotif);
+      safeSetHTML("t-sub-motif", t.subMotif);
+      safeSetHTML("t-btn-lattice", t.btnLattice);
+      safeSetHTML("t-sub-lattice", t.subLattice);
+
+      var info = MODE_INFO[currentMode][lang];
+      safeSetHTML("current-mode-name", info.name);
+      safeSetHTML("current-mode-desc", info.desc);
+
+      if (window.MathJax && typeof MathJax.typesetPromise === "function") {
+        var els = [
+          document.getElementById("current-mode-desc"),
+          document.getElementById("t-leg-atom"),
+          document.getElementById("t-leg-lattice")
+        ].filter(function (e) { return e !== null; });
+        if (els.length > 0) MathJax.typesetPromise(els).catch(function () {});
+      }
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      var themeColor = "var(--semantic-a)";
+      if (currentMode === "error") themeColor = "var(--semantic-danger)";
+      if (currentMode === "motif") themeColor = "var(--color-motif)";
+      if (currentMode === "lattice") themeColor = "var(--semantic-c)";
+      document.documentElement.style.setProperty("--theme-color", themeColor);
+
+      var isMobile = window.innerWidth <= 768;
+      if (isMobile) {
+        panel.style.borderLeftColor = themeColor;
+        panel.style.borderTopColor = "var(--panel-border)";
+      } else {
+        panel.style.borderTopColor = themeColor;
+        panel.style.borderLeftColor = "var(--panel-border)";
+      }
+      var langBtn = document.getElementById("lang-toggle");
+      if (langBtn) { langBtn.style.borderColor = themeColor; langBtn.style.color = themeColor; }
+      var themeBtn = document.getElementById("theme-toggle");
+      if (themeBtn) { themeBtn.style.borderColor = themeColor; themeBtn.style.color = themeColor; }
+      var modeName = document.getElementById("current-mode-name");
+      if (modeName) {
+        modeName.style.color = themeColor;
+        modeName.style.textShadow = "0 0 15px " + themeColor + "80";
+      }
+    };
+
+    MSE3D.onLangChange = updateTranslations;
+    window.addEventListener("resize", window.updatePanelBorder);
+  </script>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../../deps/three/three.module.min.js",
+      "three/addons/": "../../deps/three/addons/"
+    }
+  }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<link rel="modulepreload" href="../../deps/three/addons/environments/RoomEnvironment.js">
+<link rel="modulepreload" href="../../deps/three/addons/renderers/CSS2DRenderer.js">
+
+
+  <script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+    import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+
+    var VIEW_CONFIG = { desktop: { cameraZ: 18 }, mobile: { cameraZ: 25 } };
+    var wrapper = document.getElementById("graph-wrapper");
+
+    var width = wrapper.clientWidth;
+    var height = wrapper.clientHeight;
+    var aspect = width / height;
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 100);
+    var renderer = new ScientificRenderer({ antialias:true, canvas: document.getElementById("gl-canvas"), antialias: true, alpha: true });
+    renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+    renderer.setSize(width, height);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+    window.updateRendererBg = function () {
+      var isLight = document.body.classList.contains("light-theme");
+      renderer.setClearColor(isLight ? 0xf1f5f9 : 0x0b0c10, 1);
+    };
+    window.updateRendererBg();
+
+    var labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(width, height);
+    labelRenderer.domElement.style.position = "absolute";
+    labelRenderer.domElement.style.top = "0px";
+    labelRenderer.domElement.style.pointerEvents = "none";
+    wrapper.appendChild(labelRenderer.domElement);
+
+    MSE3D.onThemeChange = function (theme) { window.updateRendererBg(); };
+
+    var pmremGenerator = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    var ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+    var dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    dirLight.position.set(5, 10, 5);
+    scene.add(dirLight);
+
+    var controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.maxPolarAngle = Math.PI / 2 - 0.1;
+
+    var cells = [], bonds = [];
+    var mainGroup = new THREE.Group();
+    var atomGroup = new THREE.Group();
+    var motifGroup = new THREE.Group();
+    var bondGroup = new THREE.Group();
+    var latticeGroup = new THREE.Group();
+    var vectorGroup = new THREE.Group();
+    var ghostGroup = new THREE.Group();
+
+    var D = 1.2;
+    var A1 = new THREE.Vector3(Math.sqrt(3) * D, 0, 0);
+    var A2 = new THREE.Vector3(Math.sqrt(3) * D / 2, 1.5 * D, 0);
+    var ATOM_RADIUS = 0.28;
+
+    var CONFIG = {
+      colorAtom: 0x00f5d4, colorError: 0xff0054, colorMotif: 0xf15bb5,
+      colorLattice: 0xfca311, colorBond: 0x808080,
+      metalness: 0.15, roughness: 0.25, clearcoat: 1
+    };
+
+    var solidProps = { roughness: CONFIG.roughness, metalness: CONFIG.metalness, clearcoat: CONFIG.clearcoat, clearcoatRoughness: 0.1 };
+    var matAtom = new THREE.MeshPhysicalMaterial({ color: CONFIG.colorAtom, ...solidProps });
+    var matPoint = new THREE.MeshPhysicalMaterial({ color: CONFIG.colorLattice, ...solidProps });
+    var matBond = new THREE.MeshPhysicalMaterial({ color: CONFIG.colorBond, roughness: 0.4, transparent: true, opacity: 0.6, clearcoat: 0.5 });
+    var holoProps = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false };
+    var matMotif = new THREE.MeshBasicMaterial({ color: CONFIG.colorMotif, opacity: 0, ...holoProps });
+    var matGhostAtom = new THREE.MeshBasicMaterial({ color: CONFIG.colorError, opacity: 0.8, ...holoProps });
+    var matGhostBond = new THREE.MeshBasicMaterial({ color: CONFIG.colorError, opacity: 0.6, ...holoProps });
+    var matGridLine = new THREE.LineBasicMaterial({ color: CONFIG.colorLattice, transparent: true, opacity: 0 });
+
+    var geoAtom = new THREE.SphereGeometry(0.28, 32, 32);
+    var geoPoint = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+    var geoMotifCapsule = new THREE.CapsuleGeometry(0.5, D, 32, 32);
+
+    var targetAtomScale = 1, targetPointScale = 0, targetBondOpacity = 0.6;
+    var targetMotifOpacity = 0, targetMotifScale = 1, ghostProgress = 0;
+
+    function createBond(p1, p2, radius, mat) {
+      var len = p1.distanceTo(p2);
+      var geo = new THREE.CylinderGeometry(radius, radius, len, 16);
+      geo.rotateX(Math.PI / 2);
+      var mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(p1).lerp(p2, 0.5);
+      var dir = new THREE.Vector3().subVectors(p2, p1).normalize();
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+      return mesh;
+    }
+
+    function createUI(className, html, parent, pos) {
+      var div = document.createElement("div");
+      div.className = className;
+      div.innerHTML = html;
+      var obj = new CSS2DObject(div);
+      if (pos) obj.position.copy(pos);
+      if (parent) parent.add(obj);
+      return obj;
+    }
+
+    var labelGroup = new THREE.Group();
+    mainGroup.add(labelGroup);
+    var l_A = createUI("tag-a latex", "<i>A</i>", labelGroup, new THREE.Vector3(0, 1, 0));
+    var l_B = createUI("tag-b latex", "<i>B</i>", labelGroup, new THREE.Vector3(0, -1, 0));
+    var l_a1 = createUI("tag-vec latex", "<b>a</b><sub>1</sub>", labelGroup, A1.clone().multiplyScalar(0.5).add(new THREE.Vector3(0, -0.35, 0)));
+    var l_a2 = createUI("tag-vec latex", "<b>a</b><sub>2</sub>", labelGroup, A2.clone().multiplyScalar(0.5).add(new THREE.Vector3(-0.35, 0.35, 0)));
+
+    function createThickArrow(dir, origin, length, color) {
+      var group = new THREE.Group();
+      var mat = new THREE.MeshBasicMaterial({ color: color });
+      var cylGeo = new THREE.CylinderGeometry(0.04, 0.04, length - 0.3, 8);
+      cylGeo.translate(0, (length - 0.3) / 2, 0);
+      var cyl = new THREE.Mesh(cylGeo, mat);
+      var coneGeo = new THREE.ConeGeometry(0.12, 0.3, 8);
+      coneGeo.translate(0, length - 0.15, 0);
+      var cone = new THREE.Mesh(coneGeo, mat);
+      group.add(cyl, cone);
+      group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      group.position.copy(origin);
+      return group;
+    }
+
+    function buildGraphene() {
+      for (var i = -3; i <= 3; i++) {
+        for (var j = -3; j <= 3; j++) {
+          var latticePos = new THREE.Vector3(i * A1.x + j * A2.x, i * A1.y + j * A2.y, 0);
+          if (latticePos.length() > 6.5) continue;
+
+          var aPos = latticePos.clone().add(new THREE.Vector3(0, 0.6, 0));
+          var bPos = latticePos.clone().add(new THREE.Vector3(0, -0.6, 0));
+          var meshA = new THREE.Mesh(geoAtom, matAtom);
+          meshA.position.copy(aPos);
+          var meshB = new THREE.Mesh(geoAtom, matAtom);
+          meshB.position.copy(bPos);
+          atomGroup.add(meshA, meshB);
+
+          var motif = new THREE.Mesh(geoMotifCapsule, matMotif);
+          motif.position.copy(latticePos);
+          motifGroup.add(motif);
+
+          var point = new THREE.Mesh(geoPoint, matPoint);
+          point.position.copy(latticePos);
+          point.rotation.z = Math.PI / 4;
+          point.scale.set(0, 0, 0);
+          latticeGroup.add(point);
+
+          cells.push({
+            latticePos: latticePos, atomAPos: aPos, atomBPos: bPos,
+            meshA: meshA, meshB: meshB, meshMotif: motif, meshPoint: point
+          });
+        }
+      }
+
+      // 邻近原子之间的化学键
+      var allPositions = [];
+      cells.forEach(function (c) { allPositions.push(c.atomAPos, c.atomBPos); });
+      for (var p = 0; p < allPositions.length; p++) {
+        for (var q = p + 1; q < allPositions.length; q++) {
+          if (allPositions[p].distanceTo(allPositions[q]) < 1.32) {
+            var bond = createBond(allPositions[p], allPositions[q], 0.08, matBond);
+            bondGroup.add(bond);
+            bonds.push(bond);
+          }
+        }
+      }
+
+      // 点阵连线（隐藏，lattice 模式显示）
+      cells.forEach(function (c1) {
+        cells.forEach(function (c2) {
+          if (c1.latticePos.distanceTo(c2.latticePos) > 0.1) {
+            var d = c1.latticePos.distanceTo(c2.latticePos);
+            if (Math.abs(d - A1.length()) < 0.1) {
+              var geo = new THREE.BufferGeometry().setFromPoints([c1.latticePos, c2.latticePos]);
+              var line = new THREE.Line(geo, matGridLine);
+              latticeGroup.add(line);
+            }
+          }
+        });
+      });
+
+      prepareGhostGroup();
+    }
+
+    function prepareGhostGroup() {
+      var centerCell = cells.reduce(function (a, b) {
+        return a.latticePos.length() < b.latticePos.length() ? a : b;
+      });
+      var ghostAtom = new THREE.Mesh(geoAtom, matGhostAtom);
+      ghostAtom.scale.setScalar(1.2);
+      ghostGroup.add(ghostAtom);
+      [new THREE.Vector3(0, -D, 0), new THREE.Vector3(Math.sqrt(3) * D / 2, 0.6, 0), new THREE.Vector3(-Math.sqrt(3) * D / 2, 0.6, 0)].forEach(function (end) {
+        var bond = createBond(new THREE.Vector3(0, 0, 0), end.clone(), 0.1, matGhostBond);
+        ghostGroup.add(bond);
+      });
+      ghostGroup.visible = false;
+      ghostGroup.userData = {
+        startPos: centerCell.atomAPos.clone().add(new THREE.Vector3(0, 0, 0.5)),
+        targetPos: centerCell.atomBPos.clone().add(new THREE.Vector3(0, 0, 0.5))
+      };
+    }
+
+    vectorGroup.add(createThickArrow(A1, new THREE.Vector3(0, 0, 0), A1.length(), CONFIG.colorLattice));
+    vectorGroup.add(createThickArrow(A2, new THREE.Vector3(0, 0, 0), A2.length(), CONFIG.colorLattice));
+    latticeGroup.add(vectorGroup);
+
+    window.setMode = function (mode, force) {
+      if (mode === currentMode && !force) return;
+      if (!force) MSE3D.vibrate(10);
+      currentMode = mode;
+      updateTranslations();
+      document.querySelectorAll("button.toggle-btn").forEach(function (btn) { btn.classList.remove("active"); });
+      var activeBtn = document.getElementById("btn-" + mode);
+      if (activeBtn) activeBtn.classList.add("active");
+      window.updatePanelBorder();
+      ghostGroup.visible = false;
+      ghostProgress = 0;
+
+      if (mode === "structure") {
+        targetAtomScale = 1; targetPointScale = 0; targetBondOpacity = 0.6; targetMotifOpacity = 0; targetMotifScale = 1;
+      } else if (mode === "error") {
+        targetAtomScale = 1; targetPointScale = 0; targetBondOpacity = 0.15; targetMotifOpacity = 0; targetMotifScale = 1;
+        ghostGroup.visible = true;
+        ghostGroup.position.copy(ghostGroup.userData.startPos);
+      } else if (mode === "motif") {
+        targetAtomScale = 1; targetPointScale = 0; targetBondOpacity = 0.1; targetMotifOpacity = 0.35; targetMotifScale = 1;
+      } else if (mode === "lattice") {
+        targetAtomScale = 0; targetPointScale = 1; targetBondOpacity = 0; targetMotifOpacity = 0; targetMotifScale = 0;
+      }
+    };
+
+    var resizeObserver = new ResizeObserver(function () {
+      if (!wrapper || !wrapper.clientWidth) return;
+      width = wrapper.clientWidth;
+      height = wrapper.clientHeight;
+      if (width === 0 || height === 0) return;
+      aspect = width / height;
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+      labelRenderer.setSize(width, height);
+      var z = window.innerWidth <= 768 ? VIEW_CONFIG.mobile.cameraZ : VIEW_CONFIG.desktop.cameraZ;
+      camera.position.set(0, 0, z);
+      controls.target.set(0, 0, 0);
+      window.updatePanelBorder();
+    });
+
+
+    function needsModelFrame(){
+      return cells.some(function(c){
+        var aTarget=targetAtomScale===0?c.latticePos:c.atomAPos;
+        var bTarget=targetAtomScale===0?c.latticePos:c.atomBPos;
+        return c.meshA.position.distanceToSquared(aTarget)>1e-4 || c.meshB.position.distanceToSquared(bTarget)>1e-4 ||
+          Math.abs(c.meshA.scale.x-targetAtomScale)>1e-3 || Math.abs(c.meshMotif.scale.x-targetMotifScale)>1e-3 ||
+          Math.abs(c.meshPoint.scale.x-targetPointScale)>1e-3;
+      }) || Math.abs(matBond.opacity-targetBondOpacity)>1e-3 ||
+        Math.abs(matGridLine.opacity-0.4*targetPointScale)>1e-3 ||
+        Math.abs(matMotif.opacity-targetMotifOpacity)>1e-3 ||
+        Math.abs(vectorGroup.scale.x-targetPointScale)>1e-3 ||
+        (currentMode==="error" && ghostGroup.visible && ghostProgress<1);
+    }
+    function animate() {
+      
+
+      cells.forEach(function (c) {
+        var aTarget = targetAtomScale === 0 ? c.latticePos : c.atomAPos;
+        var bTarget = targetAtomScale === 0 ? c.latticePos : c.atomBPos;
+        c.meshA.position.lerp(aTarget, 0.08);
+        c.meshB.position.lerp(bTarget, 0.08);
+        var s = THREE.MathUtils.lerp(c.meshA.scale.x, targetAtomScale, 0.1);
+        c.meshA.scale.set(s, s, s);
+        c.meshB.scale.set(s, s, s);
+        var ms = THREE.MathUtils.lerp(c.meshMotif.scale.x, targetMotifScale, 0.1);
+        c.meshMotif.scale.set(ms, ms, ms);
+        var ps = THREE.MathUtils.lerp(c.meshPoint.scale.x, targetPointScale, 0.1);
+        c.meshPoint.scale.set(ps, ps, ps);
+      });
+
+      matBond.opacity = THREE.MathUtils.lerp(matBond.opacity, targetBondOpacity, 0.1);
+      matGridLine.opacity = THREE.MathUtils.lerp(matGridLine.opacity, 0.4 * targetPointScale, 0.1);
+      matMotif.opacity = THREE.MathUtils.lerp(matMotif.opacity, targetMotifOpacity, 0.1);
+
+      l_A.element.style.opacity = targetAtomScale;
+      l_B.element.style.opacity = targetAtomScale;
+      l_a1.element.style.opacity = targetPointScale;
+      l_a2.element.style.opacity = targetPointScale;
+
+      var vs = THREE.MathUtils.lerp(vectorGroup.scale.x, targetPointScale, 0.1);
+      if (vs < 0.01) {
+        vectorGroup.visible = false;
+      } else {
+        vectorGroup.visible = true;
+        vectorGroup.scale.set(vs, vs, vs);
+      }
+
+      if (currentMode === "error" && ghostGroup.visible) {
+        ghostProgress = Math.min(1, ghostProgress + 0.018);
+        var t = ghostProgress * ghostProgress * (3 - 2 * ghostProgress);
+        var pos = new THREE.Vector3().lerpVectors(ghostGroup.userData.startPos, ghostGroup.userData.targetPos, t);
+        ghostGroup.position.copy(pos);
+      }
+
+      var cameraChanged = controls.update();
+      renderer.render(scene, camera);
+      labelRenderer.render(scene, camera);
+      return needsModelFrame() || cameraChanged;
+    }
+
+    buildGraphene();
+    mainGroup.add(motifGroup);
+    mainGroup.add(atomGroup);
+    mainGroup.add(bondGroup);
+    mainGroup.add(latticeGroup);
+    scene.add(mainGroup);
+    scene.add(ghostGroup);
+
+    try {
+      resizeObserver.observe(wrapper);
+      window.setMode("structure", true);
+      window.__mlRenderLoop = window.MLRenderLoop.start({controls:controls,step:animate,active:needsModelFrame});
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[graphene] 启动失败:", initErr);
+    }
+
+    setTimeout(function () {
+      var loading = document.getElementById("loading");
+      if (loading && loading.innerHTML.indexOf("Error") === -1) {
+        loading.style.opacity = "0";
+        setTimeout(function () { loading.remove(); }, 600);
+      }
+    }, 300);
+  </script>
+
+</body>
+</html>

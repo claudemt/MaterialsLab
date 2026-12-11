@@ -1,0 +1,1221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ==========================================================
+       择优取向与竞争生长选晶 · 模型专属样式（纯 Canvas 2D）
+       ----------------------------------------------------------
+       主面板：二维元胞自动机（96×176 格）竞争生长
+         · 生长规则（沃尔顿—查尔默斯）：各晶粒 ⟨100⟩ 尖端速率相同，
+           沿热流轴的推进速率 = v₀·cosθ，θ 为最近 ⟨100⟩ 与热流轴夹角
+         · 晶粒包络 = 由 v(θ) 作动理学 Wulff 内包络得到的形状
+       副面板：v(θ)=v₀[1+δcos nθ] 极图 + 内包络生长外形（教材 10.4.6 式）
+       ========================================================== */
+
+    :root { --theme-color: var(--accent); }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      grid-template-rows: min-content minmax(0, 1fr) minmax(0, auto);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.stage-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--text-main); }
+.stage-badge { padding: 3px 10px; border-radius: var(--radius-sm); font-size: 12.5px; font-family: var(--font-ui); font-weight: 800; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.3); color: var(--text-main); }
+.stage-badge.run { background: var(--accent-soft); border-color: var(--accent); color: var(--text-main); }
+.stage-badge.done { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.45); color: #34d399; }
+.light-theme .stage-badge.done { color: #047857; }
+.stage-badge.warn { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.45); color: #fbbf24; }
+.light-theme .stage-badge.warn { color: #b45309; }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; font-size: 12.5px; color: var(--text-sub); line-height: 1.5; }
+.readout .k { font-weight: 700; color: var(--text-sub); white-space: nowrap; }
+.readout .v { font-family: var(--font-serif); font-weight: 700; color: var(--text-main); }
+.goal { margin-top: 4px; padding: 9px 11px; border-radius: var(--radius-sm); background: var(--accent-soft); border-left: 3px solid var(--accent); font-size: 12.5px; line-height: 1.55; color: var(--text-main); }
+.goal b { color: var(--accent); }
+.formula-strip { font-family: var(--font-serif); font-size: 12px; line-height: 1.6; color: var(--text-main); padding: 6px 9px; border-radius: var(--radius-sm); background: rgba(128,128,128,0.10); border: 1px solid var(--panel-border); overflow-x: auto; white-space: nowrap; }
+.note { font-size: 12px; color: var(--text-muted); line-height: 1.45; border-top: 1px dashed var(--panel-border); padding-top: 8px; margin-top: 2px; }
+.badge { display: inline-block; vertical-align: 1px; margin-left: 4px; padding: 1px 6px; border-radius: var(--radius-sm); font-family: var(--font-ui); font-size: 12px; font-weight: 800; line-height: 1.4; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.3); color: var(--text-sub); }
+.badge.yes { background: var(--accent-soft); border-color: var(--accent); color: var(--text-main); }
+.legend-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 2px; padding-top: 9px; border-top: 1px dashed var(--panel-border); justify-content: flex-start; }
+.swatch { width: 26px; height: 10px; border-radius: 2px; }
+.sw-good { background: hsl(195,80%,56%); }
+.light-theme .sw-good { background: hsl(195,68%,44%); }
+.sw-bad { background: linear-gradient(90deg, hsl(80,48%,38%), hsl(310,48%,38%)); }
+.light-theme .sw-bad { background: linear-gradient(90deg, hsl(80,38%,70%), hsl(310,38%,70%)); }
+.sw-wall { background: rgba(128,138,155,0.85); }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; touch-action: pan-y; }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 7px; flex-shrink: 0; }
+/* 「更多参数」里的「取向分布」开关只在手机单图模式有意义；桌面左栏常驻直方图，隐藏 */
+    .m-only { display: none; }
+.mobile-tabs { display: none; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.stage-name { font-size: 16px; }
+.readout { font-size: 12.5px; }
+.goal { font-size: 12.5px; }
+.ctrl-section.m-only { display: flex; }
+.mobile-tabs { display: flex; gap: 6px; width: 100%; }
+.mtab { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); text-align: center; font-size: 12px; font-weight: 700; background: rgba(128,128,128,0.12); border: 1px solid var(--panel-border); color: var(--text-sub); cursor: pointer; line-height: 1.2; transition: all var(--duration-hover) var(--ease-smooth); user-select: none; }
+.mtab:active { transform: scale(0.95); }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">柱状晶生长计算中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">择优取向与竞争生长选晶</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+      <div class="stage-row">
+        <span class="stage-name" id="s-stage">竞争淘汰中</span>
+        <span class="stage-badge run" id="s-badge">柱状区</span>
+      </div>
+      
+      <div class="readout">
+        <span class="k" id="k-live">存活晶粒</span><span class="v"><span id="s-live">— / —</span></span>
+        <span class="k" id="k-mean">平均 |\(\theta\)|</span><span class="v"><span id="s-mean">—</span></span>
+        <span class="k" id="k-sharp">|\(\theta\)| \(\le\) 5°</span><span class="v"><span id="s-sharp">—</span></span>
+      </div>
+      <div class="legend-row">
+        <div class="legend-item"><div class="swatch sw-good"></div><span id="t-legGood">\(\theta\)\(\approx 0\) 占优</span></div>
+        <div class="legend-item"><div class="swatch sw-bad"></div><span id="t-legBad">|\(\theta\)| 大 被吞并</span></div>
+        <div class="legend-item"><div class="swatch sw-wall"></div><span id="t-legWall">型壁 / 选晶器</span></div>
+      </div>
+      
+      <div class="readout mp-fold">
+        <span class="k" id="k-prog">凝固进度</span><span class="v"><span id="s-prog">0</span> %</span>
+        <span class="k" id="k-delta">各向异性 \(\delta\)</span><span class="v"><span id="s-delta">0.180</span></span>
+        <span class="k" id="k-dc">角点判据 \(\delta\)&#8203;<sub>c</sub></span><span class="v"><span id="s-dc">—</span><span class="badge" id="s-dcb"></span></span>
+        <span class="k" id="k-sel">选晶器</span><span class="v"><span id="s-sel">—</span></span>
+        <span class="k" id="k-seed">种子</span><span class="v"><span id="s-seed">#1</span></span>
+      </div>
+      <div class="goal" id="t-goal"></div>
+      <div class="status-desc" id="t-frame"></div>
+      <div class="formula-strip" id="t-formula"></div>
+      
+      <div class="note" id="t-cvNote"></div>
+      <div class="note" id="t-note"></div>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="render-canvas"></canvas>
+    </div>
+
+    
+    <div id="controls-bottom" class="glass-panel">
+      <div class="mobile-tabs" id="mobile-tabs">
+        <div class="mtab active" id="mtab-grow" onclick="setMobileTab('grow')"><span id="t-tabGrow">竞争生长</span></div>
+        <div class="mtab" id="mtab-shape" onclick="setMobileTab('shape')"><span id="t-tabShape">择优由来</span></div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-psi">\(\psi\) 热流—建造夹角</div>
+        <div class="slider-item">
+          <span class="lab">\(\psi\)</span>
+          <input type="range" id="slider-psi" min="-35" max="35" step="1" value="0">
+          <span class="val-display" id="val-psi">0°</span>
+          <div class="play-btn on" id="btn-play" onclick="togglePlay()" title="播放/暂停"><span id="t-play">❚❚</span></div>
+        </div>
+      </div>
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-ng">初始晶粒数 N</div>
+        <div class="slider-item">
+          <span class="lab">N</span>
+          <input type="range" id="slider-ng" min="4" max="40" step="1" value="18">
+          <span class="val-display" id="val-ng">18</span>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-delta">各向异性 \(\delta\)</div>
+        <div class="slider-item">
+          <span class="lab">\(\delta\)</span>
+          <input type="range" id="slider-delta" min="0" max="0.30" step="0.005" value="0.18">
+          <span class="val-display" id="val-delta">0.180</span>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-sel">选晶器 · 种子</div>
+        <div class="chip-row">
+          <div class="chip act" id="chip-sel" onclick="toggleSelector()"><span id="c-sel">二维通道</span></div>
+          <div class="chip act" id="chip-reseed" onclick="reseed()"><span id="c-reseed">换种子重来</span></div>
+        </div>
+      </div>
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-opt">对称性</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-n4" onclick="setSym(4)"><span id="c-n4">四重 ⟨100⟩（fcc/bcc）</span></div>
+          <div class="chip" id="chip-n6" onclick="setSym(6)"><span id="c-n6">六重（hcp、冰 Ih）</span></div>
+        </div>
+      </div>
+      
+      <div class="ctrl-section mp-adv m-only">
+        <div class="ctrl-label" id="l-view">视图</div>
+        <div class="chip-row">
+          <div class="chip" id="chip-hist" onclick="toggleHist()"><span id="c-hist">取向分布</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    /* ============================================================
+       多语言字典
+       ============================================================ */
+    var LANG = {
+      zh: {
+        loading: "柱状晶生长计算中...",
+        title: "择优取向与竞争生长选晶",status: "当前状态",
+        kProg: "凝固进度", kLive: "存活晶粒", kMean: "平均 |θ|",
+        kSharp: "|θ| ≤ 5°", kDelta: "各向异性 δ", kDc: "角点判据 δ<sub>c</sub>",
+        kSel: "选晶器", kSeed: "种子",
+        goal: "晶粒不是因为长得慢被淘汰，而是<b>落后后被邻居侧向吞并</b>。",
+        frame: "二维取向竞争示意：预设各晶粒的相对尖端速度相同，沿热流轴取 v₀cosθ 投影；各向异性与空间遮蔽改变存活晶粒。竖直为热流轴 ĥ，虚线为建造轴 z；ψ 改变两者夹角。",
+        formula: "v(θ) = v₀[1 + δ cos(nθ)]　·　v<sub>∥</sub> = v₀cosθ　·　δ<sub>c</sub> = 1/(n²−1)",
+        note: "二维元胞自动机（96×176 格）；长度、v₀ 与时间均为相对模型单位。速度极图和投影关系是模型输入，不是各材料通用的实测速率。通道只表示二维空间遮蔽，不能预测三维螺旋选晶器的通过率、良率或真实组织。实际铸造、焊接和增材织构还依赖热场、形核、溶质输运及三维几何。",
+        stageRun: "竞争淘汰中", stageDone: "凝固完成", stageIso: "各向同性生长",
+        badgeCol: "柱状区", badgeDone: "已贯通", badgeIso: "δ = 0，无择优",
+        legGood: "θ≈0 占优", legBad: "|θ| 大 被吞并", legWall: "型壁 / 选晶器",
+        lPsi: "ψ 热流—建造夹角", lNg: "初始晶粒数 N",
+        lDelta: "各向异性 δ", lOpt: "对称性", lSel: "选晶器 · 种子", lView: "视图",
+        cN4: "四重 ⟨100⟩（fcc/bcc）", cN6: "六重（hcp、冰 Ih）",
+        cSel: "二维通道", cReseed: "换种子重来", cHist: "取向分布",
+        tabGrow: "竞争生长", tabShape: "择优由来",
+        selOff: "关闭", selNone: "尚未穿出",
+        selOut: function (m, th) { return "穿出 " + m + " 个，θ = " + th + "°"; },
+        selOne: function (th) { return "只穿出 1 个，θ = " + th + "°"; },
+        dcYes: "有角点", dcNo: "光滑",
+        pTitleGrow: "① 竞争生长 · 竖直方向 = 热流轴 ĥ（二维元胞自动机 · 示意）",
+        pTitleHist: "② 前沿取向分布：θ = 偏离最近择优方向的角度",
+        pTitlePolar: "③ 生长速率极图 v(θ) 与动理学 Wulff 构造",
+        pTitleShape: "④ 由内包络得到的二维生长外形",
+        pTitleGrowS: "① 竞争生长 · 竖直 = 热流轴 ĥ",
+        pTitleHistS: "② 前沿取向分布 θ",
+        pTitlePolarS: "③ 速率极图 v(θ) · Wulff 构造",
+        pTitleShapeS: "④ 内包络生长外形",
+        cvIso: "液相线等温面",
+        cvHeat: "↑ ĥ 热流轴　┆ z 建造方向", cvDrag: "（拖动虚线改 ψ）",
+        cvChill: "激冷区：随机取向", cvSel: "二维通道",
+        cvFast: "快方向 → 顶点（枝晶主臂）", cvSlow: "慢方向 → 直边（密排面）",
+        cvVcurve: "v(θ) 极图", cvEnv: "内包络（生长外形）", cvLines: "垂线族",
+        cvSmooth: "δ ≤ δc：内包络光滑，无角点，趋于球状晶",
+        cvArms: "δ > δc：顶点伸出主臂，" ,
+        cvArms4: "四重对称 → 十字形主臂", cvArms6: "六重对称 → 六角（雪花）",
+        cvInit: "初始（均匀随机）", cvNow: "当前前沿", cvBand5: "±5°",
+        cvNoteWulff: "注意：外形不是极图半径，是对每个方向作 v(θ)t 垂线后取内包络。",
+        cvBook: "四重速度模型：v(θ)/v₀ = 1 + δcos4θ",
+        cvBlade: "单晶叶片工程要求：偏离 ⟨100⟩ ≤ 5°"
+      },
+      en: {
+        loading: "Computing columnar growth...",
+        title: "Preferred Orientation & Competitive Growth",status: "Current State",
+        kProg: "Solidified", kLive: "Grains alive", kMean: "Mean |θ|",
+        kSharp: "|θ| ≤ 5°", kDelta: "Anisotropy δ", kDc: "Corner criterion δ<sub>c</sub>",
+        kSel: "Selector", kSeed: "Seed",
+        goal: "A grain is not eliminated for growing slowly — it is <b>overgrown sideways by its neighbours once it falls behind</b>.",
+        frame: "A two-dimensional orientation-competition model: equal relative tip speeds are prescribed, with v₀cosθ projected along heat flow. Anisotropy and spatial blocking alter which grains survive. Vertical is the heat-flow axis ĥ; the dashed line is the build axis z, at angle ψ.",
+        formula: "v(θ) = v₀[1 + δ cos(nθ)]　·　v<sub>∥</sub> = v₀cosθ　·　δ<sub>c</sub> = 1/(n²−1)",
+        note: "A 96×176 two-dimensional cellular automaton, with relative length, velocity v₀ and time units. The velocity polar function and projection are prescribed model inputs, not universal measured material rates. The channel illustrates two-dimensional spatial blocking; it does not predict passage or yield of a three-dimensional helical selector. Casting, welding and additive-manufacturing textures also depend on thermal fields, nucleation, solute transport and three-dimensional geometry.",
+        stageRun: "Competitive elimination", stageDone: "Solidification complete", stageIso: "Isotropic growth",
+        badgeCol: "columnar zone", badgeDone: "through-grown", badgeIso: "δ = 0, no preference",
+        legGood: "θ≈0 wins", legBad: "large |θ| lost", legWall: "wall / selector",
+        lPsi: "ψ heat flow vs build", lNg: "Initial grains N",
+        lDelta: "Anisotropy δ", lOpt: "Symmetry", lSel: "Selector · seed", lView: "View",
+        cN4: "4-fold ⟨100⟩ (fcc/bcc)", cN6: "6-fold (hcp, ice Ih)",
+        cSel: "2-D channel", cReseed: "New seed", cHist: "θ histogram",
+        tabGrow: "Competitive growth", tabShape: "Why preferred",
+        selOff: "off", selNone: "none through yet",
+        selOut: function (m, th) { return m + " through, θ = " + th + "°"; },
+        selOne: function (th) { return "1 through, θ = " + th + "°"; },
+        dcYes: "corners", dcNo: "smooth",
+        pTitleGrow: "① Competitive growth · vertical = heat-flow axis ĥ (2-D CA)",
+        pTitleHist: "② Orientation spread at the front: θ from nearest easy axis",
+        pTitlePolar: "③ Growth-rate polar plot v(θ) and kinetic Wulff construction",
+        pTitleShape: "④ Growth shape from the inner envelope",
+        pTitleGrowS: "① Competitive growth · vertical = ĥ",
+        pTitleHistS: "② Orientation spread θ at front",
+        pTitlePolarS: "③ v(θ) polar plot · Wulff construction",
+        pTitleShapeS: "④ Growth shape from inner envelope",
+        cvIso: "liquidus isotherm",
+        cvHeat: "↑ ĥ heat-flow axis　┆ z build direction", cvDrag: "(drag the dashed axis)",
+        cvChill: "chill zone: random orientations", cvSel: "2-D channel",
+        cvFast: "fast direction → corner (dendrite trunk)", cvSlow: "slow direction → flat face (close-packed)",
+        cvVcurve: "v(θ) polar plot", cvEnv: "inner envelope (growth shape)", cvLines: "perpendicular lines",
+        cvSmooth: "δ ≤ δc: envelope smooth, no corners → spherical grain",
+        cvArms: "δ > δc: trunks emerge from the corners, ",
+        cvArms4: "4-fold → cross-shaped trunks", cvArms6: "6-fold → hexagonal (snowflake)",
+        cvInit: "initial (uniform random)", cvNow: "current front", cvBand5: "±5°",
+        cvNoteWulff: "Note: the shape is NOT the polar radius — draw a line ⊥ to each direction at v(θ)t and take the inner envelope.",
+        cvBook: "Fourfold velocity model: v(θ)/v₀ = 1 + δcos4θ",
+        cvBlade: "Single-crystal blade spec: within 5° of ⟨100⟩"
+      }
+    };
+    function T() { return LANG[MSE3D.lang] || LANG.zh; }
+
+    /* ============================================================
+       主题配色：全部从 theme.css 变量读取
+       ============================================================ */
+    var scheme = null;
+    function readScheme() {
+      var cs = getComputedStyle(document.body);
+      function V(k, fb) { var v = cs.getPropertyValue(k); return (v && v.trim()) ? v.trim() : fb; }
+      var isLight = document.body.classList.contains("light-theme");
+      scheme = {
+        light: isLight,
+        textMain: V("--text-main", "#f8fafc"),
+        textSub: V("--text-sub", "#94a3b8"),
+        muted: V("--text-muted", "#64748b"),
+        accent: V("--accent", "#06b6d4"),
+        semA: V("--semantic-a", "#10b981"),
+        semB: V("--semantic-b", "#8b5cf6"),
+        semC: V("--semantic-c", "#f59e0b"),
+        danger: V("--semantic-danger", "#ef4444"),
+        border: V("--panel-border", "rgba(255,255,255,0.08)"),
+        grid: isLight ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.07)",
+        faint: isLight ? "rgba(0,0,0,0.035)" : "rgba(255,255,255,0.035)",
+        meltRGB: isLight ? [222, 230, 240] : [13, 20, 33],
+        wallRGB: isLight ? [148, 158, 172] : [72, 80, 95]
+      };
+    }
+
+    /* ============================================================
+       物理：v(θ) = v₀[1 + δ cos(nθ)]（教材 10.4.6 式，n=4 立方）
+       动理学 Wulff 内包络： r(α) = min_β  v(β) / cos(α−β)
+       角点判据： v + v'' < 0  ⇔  δ > 1/(n²−1)
+       ============================================================ */
+    var symN = 4;          // 对称重数
+    var delta = 0.18;      // 各向异性强度
+    var NSH = 360;         // 形状查表分辨率（1°）
+    var shapeRaw = new Float32Array(NSH);   // 未归一 r(α)
+    var shapeW = new Float32Array(NSH);     // 归一 r(α)/rmax，用作 CA 生长权重
+    var shapeMax = 1, shapeMin = 1;
+
+    function deltaCrit() { return 1 / (symN * symN - 1); }
+
+    function buildShape() {
+      var i, j, vv = new Float32Array(NSH), TWO = Math.PI * 2;
+      for (i = 0; i < NSH; i++) vv[i] = 1 + delta * Math.cos(symN * (i * TWO / NSH));
+      var mx = 0, mn = 1e9;
+      for (i = 0; i < NSH; i++) {
+        var a = i * TWO / NSH, best = Infinity;
+        for (j = 0; j < NSH; j++) {
+          var c = Math.cos(a - j * TWO / NSH);
+          if (c <= 0.02) continue;
+          var val = vv[j] / c;
+          if (val < best) best = val;
+        }
+        shapeRaw[i] = best;
+        if (best > mx) mx = best;
+        if (best < mn) mn = best;
+      }
+      shapeMax = mx; shapeMin = mn;
+      for (i = 0; i < NSH; i++) shapeW[i] = shapeRaw[i] / mx;
+    }
+    function shapeAt(angRad) {
+      var k = Math.round(angRad / (Math.PI * 2) * NSH) % NSH;
+      if (k < 0) k += NSH;
+      return shapeW[k];
+    }
+    function vPolar(angRad) { return 1 + delta * Math.cos(symN * angRad); }
+
+    /* 最近择优方向的失配角（有符号），|θ| ≤ 180/n */
+    function misor(phi, psi) {
+      var per = Math.PI * 2 / symN;
+      var d = phi - psi;
+      d = d - Math.round(d / per) * per;
+      return d;
+    }
+    function thetaMaxDeg() { return 180 / symN; }
+
+    /* ============================================================
+       元胞自动机
+       ============================================================ */
+    var NX = 96, NY = 176, ASPECT = NX / NY;
+    var state = new Int16Array(NX * NY);    // 0 液相, -1 壁, >0 晶粒 id
+    var snap = new Int16Array(NX * NY);     // 同步更新用快照
+    var acc = new Float32Array(NX * NY);
+    var grains = [];                        // {phi, theta, rgb}
+    var gw = null;                          // 生长权重表 [gid*8+k]
+    var DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+    var dirAng = [], dirLen = [];
+    (function () {
+      for (var k = 0; k < 8; k++) {
+        dirAng.push(Math.atan2(DIRS[k][1], DIRS[k][0]));
+        dirLen.push(Math.hypot(DIRS[k][0], DIRS[k][1]));
+      }
+    })();
+
+    var V_ISO = 15.0;       // 等温面推进速率（格/秒，示意）
+    var V_TIP = 27.0;       // 饱和尖端速率（格/秒，示意，= 1.8 V_ISO）
+    var LAM = 16.0;         // 过冷软化长度（格，示意）
+    var psiDeg = 0;
+    var sIso = -0.5, simT = 0, maxSolid = 1, stallT = 0;
+    var running = true, finished = false;
+    var nGrains0 = 18, selectorOn = false, seedNo = 1;
+    var selY0 = -1, selY1 = -1;
+
+    /* 小型可复现随机数 */
+    var rngState = 1;
+    function srand(s) { rngState = (s >>> 0) || 1; }
+    function rnd() { rngState = (rngState * 1664525 + 1013904223) >>> 0; return rngState / 4294967296; }
+
+    function setPsi(deg) { psiDeg = deg; }
+
+    function hsl2rgb(h, s, l) {
+      h = ((h % 360) + 360) % 360; s /= 100; l /= 100;
+      var c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+      var r = 0, g = 0, b = 0;
+      if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; }
+      else if (h < 180) { g = c; b = x; } else if (h < 240) { g = x; b = c; }
+      else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+      return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+    }
+    function grainRGB(theta) {
+      var tm = Math.PI / symN;
+      var t = Math.max(-1, Math.min(1, theta / tm)), a = Math.abs(t);
+      var hue = 195 + 115 * t;
+      if (scheme && scheme.light) return hsl2rgb(hue, 68 - 30 * a, 44 + 26 * a);
+      return hsl2rgb(hue, 80 - 32 * a, 56 - 18 * a);
+    }
+    function refreshGrainColors() {
+      var psi = psiDeg * Math.PI / 180;
+      for (var i = 1; i < grains.length; i++) {
+        grains[i].theta = misor(grains[i].phi, psi);
+        grains[i].rgb = grainRGB(grains[i].theta);
+      }
+    }
+    /* 网格系 = 热流轴系：网格「向上」即 ĥ。晶粒臂在网格系中的角度 = φ_g − ψ，
+       故对某方向 α 的生长权重 W = shape(α − 90° − (φ_g − ψ))。 */
+    function rebuildGW() {
+      var psi = psiDeg * Math.PI / 180, H = Math.PI / 2;
+      gw = new Float32Array(grains.length * 8);
+      for (var g = 1; g < grains.length; g++) {
+        for (var k = 0; k < 8; k++) {
+          gw[g * 8 + k] = shapeAt(dirAng[k] - H - (grains[g].phi - psi)) / dirLen[k];
+        }
+      }
+    }
+
+    function buildWalls() {
+      var i;
+      for (i = 0; i < state.length; i++) if (state[i] === -1) state[i] = 0;
+      if (!selectorOn) { selY0 = selY1 = -1; return; }
+      selY0 = Math.round(0.16 * NY); selY1 = Math.round(0.46 * NY);
+      var AMP = 6.0, PER = 36, HW = 3.5;
+      for (var y = selY0; y <= selY1; y++) {
+        var cx = NX / 2 + AMP * Math.sin(2 * Math.PI * (y - selY0) / PER);
+        for (var x = 0; x < NX; x++) {
+          if (x + 0.5 < cx - HW || x + 0.5 > cx + HW) state[y * NX + x] = -1;
+        }
+      }
+    }
+
+    function resetSim(newSeed) {
+      if (newSeed) seedNo++;
+      srand(1000 + seedNo * 7919);
+      state.fill(0); acc.fill(0);
+      buildWalls();
+      grains = [null];
+      var psi = psiDeg * Math.PI / 180, per = Math.PI * 2 / symN;
+      // 激冷区：底部两行分成 N 段（等宽 ±30% 抖动），每段一个随机取向晶粒。
+      // 取等宽而非完全随机的切点，是要让淘汰由取向决定，而不是由「一开始就特别窄」决定。
+      var cuts = [0], i, seg = NX / nGrains0;
+      for (i = 1; i < nGrains0; i++) {
+        cuts.push(Math.max(1, Math.min(NX - 1, Math.round(seg * (i + 0.6 * (rnd() - 0.5))))));
+      }
+      cuts.push(NX); cuts.sort(function (a, b) { return a - b; });
+      var prev = 0;
+      for (i = 1; i < cuts.length; i++) {
+        var x1 = cuts[i];
+        if (x1 <= prev) continue;
+        var phi = rnd() * per;
+        var th = misor(phi, psi);
+        grains.push({ phi: phi, theta: th, rgb: grainRGB(th) });
+        var gid = grains.length - 1;
+        for (var x = prev; x < x1; x++) {
+          state[0 * NX + x] = gid;
+          state[1 * NX + x] = gid;
+        }
+        prev = x1;
+      }
+      rebuildGW();
+      sIso = -0.5; simT = 0; maxSolid = 1; stallT = 0; finished = false;
+      histNow = null; histInit = null; selExit = null;
+      scanFront();
+      histInit = histNow ? histNow.slice() : null;
+    }
+
+    /* 一步演化。等温面沿 ĥ（网格向上）推进，但不允许超前固相前沿 LAM 以上，
+       否则选晶器里生长跟不上时整片液相都会失去方向约束。 */
+    function step(dt) {
+      if (finished) return;
+      var lead = maxSolid + LAM;
+      sIso = Math.min(sIso + V_ISO * dt, lead);
+      simT += dt;
+      snap.set(state);
+      var newMax = maxSolid;
+      var yTop = Math.min(NY - 1, Math.floor(sIso));
+      for (var y = 0; y <= yTop; y++) {
+        var u = (sIso - (y + 0.5)) / LAM;
+        if (u <= 0) continue;
+        if (u > 1) u = 1;
+        var rate = V_TIP * u * dt;
+        var row = y * NX;
+        for (var x = 0; x < NX; x++) {
+          var i = row + x;
+          if (state[i] !== 0) continue;
+          var best = 0, bestG = 0;
+          for (var k = 0; k < 8; k++) {
+            var nx = x - DIRS[k][0], ny = y - DIRS[k][1];
+            if (nx < 0 || nx >= NX || ny < 0 || ny >= NY) continue;
+            var g = snap[ny * NX + nx];
+            if (g <= 0) continue;
+            var w = gw[g * 8 + k];
+            if (w > best) { best = w; bestG = g; }
+          }
+          if (bestG) {
+            acc[i] += rate * best;
+            if (acc[i] >= 1) { state[i] = bestG; acc[i] = 0; if (y > newMax) newMax = y; }
+          }
+        }
+      }
+      if (newMax > maxSolid) { maxSolid = newMax; stallT = 0; } else { stallT += dt; }
+      if (maxSolid >= NY - 2 || stallT > 8 || simT > 90) finished = true;
+    }
+
+    /* ---------- 前沿扫描：存活晶粒、取向直方图、选晶器出口 ---------- */
+    var NB = 20;
+    var histNow = null, histInit = null;
+    var liveCount = 0, meanAbs = 0, frac5 = 0, progress = 0, selExit = null;
+
+    function binOf(thDeg) {
+      var tm = thetaMaxDeg();
+      var b = Math.floor((thDeg + tm) / (2 * tm) * NB);
+      return Math.max(0, Math.min(NB - 1, b));
+    }
+    function scanFront() {
+      var bins = new Array(NB), i;
+      for (i = 0; i < NB; i++) bins[i] = 0;
+      var seen = {}, live = 0, sumAbs = 0, cnt = 0, ok5 = 0;
+      var yMin = Math.max(0, maxSolid - 3 * LAM);
+      for (var x = 0; x < NX; x++) {
+        for (var y = maxSolid; y >= 0; y--) {
+          var g = state[y * NX + x];
+          if (g > 0) {
+            if (y >= yMin) {
+              var th = grains[g].theta * 180 / Math.PI;
+              bins[binOf(th)]++;
+              sumAbs += Math.abs(th); cnt++;
+              if (Math.abs(th) <= 5) ok5++;
+              if (!seen[g]) { seen[g] = 1; live++; }
+            }
+            break;
+          }
+        }
+      }
+      histNow = bins;
+      liveCount = live;
+      meanAbs = cnt ? sumAbs / cnt : 0;
+      frac5 = cnt ? ok5 / cnt : 0;
+      progress = maxSolid / (NY - 1);
+      // 选晶器出口
+      selExit = null;
+      if (selectorOn && selY1 > 0) {
+        var ey = Math.min(NY - 1, selY1 + 3), tally = {}, best = 0, bestG = 0, m = 0;
+        for (var xx = 0; xx < NX; xx++) {
+          var gg = state[ey * NX + xx];
+          if (gg > 0) {
+            tally[gg] = (tally[gg] || 0) + 1;
+            if (tally[gg] > best) { best = tally[gg]; bestG = gg; }
+          }
+        }
+        for (var kk in tally) if (Object.prototype.hasOwnProperty.call(tally, kk)) m++;
+        if (m > 0) selExit = { n: m, theta: grains[bestG].theta * 180 / Math.PI };
+      }
+    }
+
+    /* ============================================================
+       画布与布局
+       ============================================================ */
+    var canvas = document.getElementById("render-canvas");
+    var ctx = canvas.getContext("2d");
+    var off = document.createElement("canvas");
+    off.width = NX; off.height = NY;
+    var offCtx = off.getContext("2d");
+    var img = offCtx.createImageData(NX, NY);
+    var mobileTab = "grow";
+    var histM = false;     // 手机端「竞争生长」视图是否同时画②直方图（「更多参数 › 取向分布」开关）
+    var R_chan = null, R_hist = null, R_polar = null, R_shape = null;
+    var CW = 0, CH = 0;
+
+    function handleResize() {
+      var wrap = document.getElementById("graph-wrapper");
+      if (!wrap) return;
+      var w = wrap.clientWidth, h = wrap.clientHeight;
+      if (w === 0 || h === 0) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+      CW = w; CH = h;
+      layoutRects(w, h);
+    }
+    function layoutRects(W, H) {
+      var pad = 13, tH = 24, gap = 14;
+      var narrow = W < 700;
+      R_chan = R_hist = R_polar = R_shape = null;
+      if (narrow) {
+        if (mobileTab === "grow") {
+          // 手机端默认只画主图①，通道因此高出约 100px、宽出约一半；
+          // 769–960px 的窄画布没有「更多参数」开关（m-only 只在手机端显示），仍同时画②
+          var histOn = histM || window.innerWidth > 768;
+          var histH = histOn ? 74 : 0;
+          var top = pad + tH;
+          var availH = Math.max(80, H - top - pad - (histOn ? histH + 26 : 0));
+          var chW = Math.min(W - 2 * pad, availH * ASPECT);
+          R_chan = { x: (W - chW) / 2, y: top, w: chW, h: availH };
+          if (histOn) R_hist = { x: pad, y: top + availH + 24, w: W - 2 * pad, h: histH };
+        } else {
+          // 两格铺满画布宽度（右侧让出 30px，避开右上角按钮列），图注不压在极图与外形上
+          var hh = Math.max(70, (H - 2 * pad - 2 * tH - gap) / 2);
+          var s = Math.max(80, W - 2 * pad - 30);
+          R_polar = { x: pad, y: pad + tH, w: s, h: hh };
+          R_shape = { x: pad, y: pad + 2 * tH + hh + gap, w: s, h: hh };
+        }
+      } else {
+        var leftW = Math.max(230, Math.min(W * 0.44, 460));
+        var hH = 80, tp = pad + tH;
+        var aH = Math.max(90, H - tp - pad - hH - 26);
+        var cW = Math.min(leftW - 2 * pad, aH * ASPECT);
+        R_chan = { x: pad + (leftW - 2 * pad - cW) / 2, y: tp, w: cW, h: aH };
+        R_hist = { x: pad, y: tp + aH + 24, w: leftW - 2 * pad, h: hH };
+        var rx = leftW + gap, rw = Math.max(140, W - rx - pad);
+        var rh = Math.max(80, (H - 2 * pad - 2 * tH - gap) / 2);
+        R_polar = { x: rx, y: pad + tH, w: rw, h: rh };
+        R_shape = { x: rx, y: pad + 2 * tH + rh + gap, w: rw, h: rh };
+      }
+    }
+
+    /* ---------- 通用绘图小工具 ---------- */
+    function fnt(sz, wt) { return (wt || 600) + " " + sz + "px " + "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif"; }
+    function isNarrow() { return CW < 700; }
+    /* 窄屏：标题横跨整幅画布、用短标题；字号下限 10px */
+    function panelTitle(rect, text, color, shortText) {
+      if (!rect) return;
+      ctx.save();
+      ctx.font = fnt(12.5, 700);
+      ctx.fillStyle = scheme.textMain; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      var x = rect.x, maxw = rect.w;
+      if (isNarrow()) { x = 13; maxw = CW - 26; if (shortText) text = shortText; }
+      // 桌面：长标题放不下（①通道只有约 320px 宽）就用短标题，免得被 maxWidth 横向压扁
+      else if (shortText && ctx.measureText(text).width > maxw) text = shortText;
+      ctx.fillText(text, x, rect.y - 8, maxw);
+      ctx.fillStyle = color;
+      ctx.fillRect(x, rect.y - 6, Math.min(ctx.measureText(text).width, maxw), 2);
+      ctx.restore();
+    }
+    function label(x, y, text, color, size, align, base, maxw) {
+      ctx.save();
+      size = size || 11;
+      if (isNarrow() && size < 10) size = 10;
+      ctx.font = fnt(size, 600);
+      ctx.fillStyle = color; ctx.textAlign = align || "left"; ctx.textBaseline = base || "top";
+      if (maxw) ctx.fillText(text, x, y, maxw); else ctx.fillText(text, x, y);
+      ctx.restore();
+    }
+    /* 放不下就在「，」「, 」处折成两行，不压扁字形 */
+    function label2(x, y, text, color, size, align, base, maxw, lineH) {
+      ctx.save();
+      ctx.font = fnt(Math.max(size || 11, isNarrow() ? 10 : 0), 600);
+      var fits = ctx.measureText(text).width <= maxw;
+      ctx.restore();
+      if (fits) { label(x, y, text, color, size, align, base, maxw); return 1; }
+      var cut = Math.max(text.lastIndexOf("，"), text.lastIndexOf(", "));
+      if (cut <= 0) { label(x, y, text, color, size, align, base, maxw); return 1; }
+      var a = text.slice(0, cut + 1), b = text.slice(cut + 1).replace(/^\s+/, "");
+      label(x, y - (lineH || 12), a, color, size, align, base, maxw);
+      label(x, y, b, color, size, align, base, maxw);
+      return 2;
+    }
+
+    /* ---------- ① 竞争生长通道 ---------- */
+    function drawChannel() {
+      var R = R_chan; if (!R) return;
+      var d = img.data, melt = scheme.meltRGB, wall = scheme.wallRGB;
+      for (var y = 0; y < NY; y++) {
+        var sy = (NY - 1 - y) * NX;   // 画布 y 向下翻转
+        var gy = y * NX;
+        for (var x = 0; x < NX; x++) {
+          var s = state[gy + x], p = (sy + x) * 4, c;
+          if (s > 0) c = grains[s].rgb;
+          else if (s === -1) c = wall;
+          else c = melt;
+          d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
+        }
+      }
+      offCtx.putImageData(img, 0, 0);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(R.x, R.y, R.w, R.h);
+      ctx.clip();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(off, R.x, R.y, R.w, R.h);
+      ctx.restore();
+
+      // 型壁
+      ctx.save();
+      ctx.strokeStyle = scheme.textSub; ctx.lineWidth = 2; ctx.globalAlpha = 0.55;
+      ctx.strokeRect(R.x, R.y, R.w, R.h);
+      ctx.globalAlpha = 1;
+      ctx.restore();
+
+      var t = T();
+      var sc = R.h / NY;   // 每格像素
+
+      // 液相线等温面（网格系中是一条水平线）
+      if (!finished && sIso > 0 && sIso < NY) {
+        var iy = R.y + (NY - sIso) * sc;
+        if (iy > R.y + 2 && iy < R.y + R.h - 2) {
+          ctx.save();
+          ctx.strokeStyle = scheme.semC; ctx.lineWidth = 1.6; ctx.setLineDash([7, 5]); ctx.globalAlpha = 0.9;
+          ctx.beginPath(); ctx.moveTo(R.x, iy); ctx.lineTo(R.x + R.w, iy); ctx.stroke();
+          ctx.setLineDash([]); ctx.restore();
+          // 窄屏通道只有约 175px 宽：等温面扫过顶部 ĥ / z 指示器那一段时，标签会叠在指示器的两行字上，先不画（虚线照画）
+          var hubBot = R.y + 40 + Math.min(32, R.w * 0.24) + 36;
+          if (!isNarrow() || iy - 13 > hubBot) label(R.x + R.w - 4, iy - 3, t.cvIso, scheme.semC, 10, "right", "bottom");
+        }
+      }
+
+      // 激冷区标注
+      label(R.x + 4, R.y + R.h - 4, t.cvChill, scheme.muted, 10, "left", "bottom");
+      if (selectorOn && selY1 > 0) {
+        var yb = R.y + (NY - selY1) * sc;
+        label(R.x + 4, yb - 3, t.cvSel, scheme.semB, 10, "left", "bottom");
+      }
+
+      drawAxisHub(R);
+    }
+
+    /* 画面竖直方向 = 热流轴 ĥ（等温面法线），柱状晶永远追它；
+       虚线 = 通道轴 / 建造方向 z，与 ĥ 夹角 ψ。桌面端可拖动虚线改 ψ。 */
+    var arrowHub = null;
+    function drawAxisHub(R) {
+      var cx = R.x + R.w / 2, cy = R.y + 40, rad = Math.min(32, R.w * 0.24);
+      arrowHub = { x: cx, y: cy, r: rad + 14 };
+      var t = T(), pr = -psiDeg * Math.PI / 180;   // 建造方向在屏幕上的角度
+      ctx.save();
+      ctx.globalAlpha = 0.86;
+      ctx.beginPath(); ctx.arc(cx, cy, rad + 9, 0, Math.PI * 2);
+      ctx.fillStyle = scheme.light ? "rgba(255,255,255,0.78)" : "rgba(10,14,26,0.78)";
+      ctx.fill();
+      ctx.strokeStyle = scheme.border; ctx.lineWidth = 1; ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // ĥ：竖直实心箭头
+      ctx.strokeStyle = scheme.accent; ctx.lineWidth = 3; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(cx, cy + rad * 0.7); ctx.lineTo(cx, cy - rad * 0.82); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - rad); ctx.lineTo(cx - 6, cy - rad + 11); ctx.lineTo(cx + 6, cy - rad + 11);
+      ctx.closePath(); ctx.fillStyle = scheme.accent; ctx.fill();
+
+      // z：可拖动的虚线轴
+      var ux = Math.sin(pr), uy = -Math.cos(pr);
+      ctx.strokeStyle = scheme.semC; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(cx - ux * rad * 0.7, cy - uy * rad * 0.7);
+      ctx.lineTo(cx + ux * rad, cy + uy * rad); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(cx + ux * rad, cy + uy * rad, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = scheme.semC; ctx.fill();
+
+      // 夹角 ψ 的弧
+      if (Math.abs(psiDeg) > 1) {
+        ctx.strokeStyle = scheme.textSub; ctx.lineWidth = 1.2;
+        var a0 = -Math.PI / 2, a1 = -Math.PI / 2 + pr;
+        ctx.beginPath(); ctx.arc(cx, cy, rad * 0.48, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke();
+      }
+      ctx.restore();
+      label(cx, cy + rad + 11, "ĥ  |  z  ψ = " + (psiDeg > 0 ? "+" : "") + psiDeg + "°", scheme.textMain, 10.5, "center", "top");
+      // 窄屏只在放得下时画（手机端通道约 175px：中文 130px 放得下，英文 190px 放不下就不画）
+      ctx.save(); ctx.font = fnt(10, 600); var heatW = ctx.measureText(t.cvHeat).width; ctx.restore();
+      if (!isNarrow() || heatW <= R.w - 6) label(cx, cy + rad + 24, t.cvHeat, scheme.accent, 10, "center", "top");
+      if (!isNarrow()) label(cx, cy + rad + 36, t.cvDrag, scheme.muted, 10, "center", "top");
+    }
+
+    /* ---------- ② 取向直方图 ---------- */
+    function drawHist() {
+      var R = R_hist; if (!R || !histNow) return;
+      var t = T(), tm = thetaMaxDeg();
+      // 叶片工程要求一句在「说明与公式」里，底部不画，空间留给柱高
+      var x0 = R.x + 26, y0 = R.y + 2, w = R.w - 34, h = R.h - 20;
+      ctx.save();
+      ctx.strokeStyle = scheme.grid; ctx.lineWidth = 1;
+      ctx.strokeRect(x0, y0, w, h);
+      // ±5° 工程带
+      var f5 = 5 / tm;
+      var b0 = x0 + w / 2 - f5 * w / 2, b1 = x0 + w / 2 + f5 * w / 2;
+      ctx.fillStyle = scheme.light ? "rgba(4,120,87,0.10)" : "rgba(16,185,129,0.13)";
+      ctx.fillRect(b0, y0, b1 - b0, h);
+      ctx.strokeStyle = scheme.semA; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(b0, y0); ctx.lineTo(b0, y0 + h); ctx.moveTo(b1, y0); ctx.lineTo(b1, y0 + h); ctx.stroke();
+      ctx.setLineDash([]);
+      label((b0 + b1) / 2, y0 + 2, t.cvBand5, scheme.semA, 10, "center", "top");
+
+      var mx = 1, i;
+      for (i = 0; i < NB; i++) { if (histNow[i] > mx) mx = histNow[i]; if (histInit && histInit[i] > mx) mx = histInit[i]; }
+      var bw = w / NB;
+      // 初始分布（虚线轮廓）
+      if (histInit) {
+        ctx.strokeStyle = scheme.muted; ctx.lineWidth = 1.2; ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        for (i = 0; i < NB; i++) {
+          var hy2 = y0 + h - (histInit[i] / mx) * h;
+          var xa = x0 + i * bw, xb = xa + bw;
+          if (i === 0) ctx.moveTo(xa, hy2); else ctx.lineTo(xa, hy2);
+          ctx.lineTo(xb, hy2);
+        }
+        ctx.stroke(); ctx.setLineDash([]);
+      }
+      // 当前前沿分布
+      for (i = 0; i < NB; i++) {
+        var v = histNow[i] / mx;
+        if (v <= 0) continue;
+        var bh = v * h;
+        var thc = -tm + (i + 0.5) / NB * 2 * tm;
+        var c = grainRGB(thc * Math.PI / 180);
+        ctx.fillStyle = "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
+        ctx.fillRect(x0 + i * bw + 0.7, y0 + h - bh, bw - 1.4, bh);
+      }
+      // 轴
+      ctx.strokeStyle = scheme.textSub; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x0, y0 + h); ctx.lineTo(x0 + w, y0 + h); ctx.stroke();
+      label(x0, y0 + h + 3, "−" + tm + "°", scheme.textSub, 10, "left");
+      label(x0 + w / 2, y0 + h + 3, "0°", scheme.semA, 10, "center");
+      label(x0 + w, y0 + h + 3, "+" + tm + "°", scheme.textSub, 10, "right");
+      ctx.save();
+      ctx.translate(R.x + 9, y0 + h / 2); ctx.rotate(-Math.PI / 2);
+      ctx.font = fnt(10, 700); ctx.fillStyle = scheme.textSub; ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(t.cvNow, 0, 0);
+      ctx.restore();
+      label(x0 + w - 2, y0 + 2, t.cvInit, scheme.muted, 10, "right", "top");
+      ctx.restore();
+    }
+
+    /* ---------- ③ v(θ) 极图 + Wulff 构造 ---------- */
+    function drawPolar() {
+      var R = R_polar; if (!R) return;
+      var t = T();
+      var cx = R.x + R.w * 0.42, cy = R.y + R.h / 2;
+      var Rpx = Math.min(R.w * 0.40, R.h * 0.42);
+      var sc = Rpx / 1.45;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(R.x, R.y, R.w, R.h); ctx.clip();
+      // 网格圆
+      ctx.strokeStyle = scheme.grid; ctx.lineWidth = 1;
+      [0.5, 1.0].forEach(function (r) {
+        ctx.beginPath(); ctx.arc(cx, cy, r * sc, 0, Math.PI * 2); ctx.stroke();
+      });
+      ctx.beginPath(); ctx.moveTo(cx - Rpx, cy); ctx.lineTo(cx + Rpx, cy);
+      ctx.moveTo(cx, cy - Rpx); ctx.lineTo(cx, cy + Rpx); ctx.stroke();
+
+      // 垂线族（Wulff 构造线）
+      var NL = symN * 8;
+      ctx.strokeStyle = scheme.semC; ctx.globalAlpha = 0.30; ctx.lineWidth = 1;
+      for (var j = 0; j < NL; j++) {
+        var b = j * Math.PI * 2 / NL, v = vPolar(b);
+        var px = cx + v * sc * Math.cos(b), py = cy - v * sc * Math.sin(b);
+        var ex = -Math.sin(b), ey = -Math.cos(b), L = 1.5 * sc;
+        ctx.beginPath();
+        ctx.moveTo(px - ex * L, py - ey * L);
+        ctx.lineTo(px + ex * L, py + ey * L);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      // v(θ) 极图
+      ctx.strokeStyle = scheme.accent; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (var i = 0; i <= 360; i++) {
+        var a = i * Math.PI / 180, v2 = vPolar(a);
+        var X = cx + v2 * sc * Math.cos(a), Y = cy - v2 * sc * Math.sin(a);
+        if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+      }
+      ctx.closePath(); ctx.stroke();
+
+      // 内包络
+      ctx.strokeStyle = scheme.semC; ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (i = 0; i <= NSH; i++) {
+        var k = i % NSH, a2 = k * Math.PI * 2 / NSH, r2 = shapeRaw[k];
+        var X2 = cx + r2 * sc * Math.cos(a2), Y2 = cy - r2 * sc * Math.sin(a2);
+        if (i === 0) ctx.moveTo(X2, Y2); else ctx.lineTo(X2, Y2);
+      }
+      ctx.closePath(); ctx.stroke();
+      ctx.restore();
+
+      // 图注
+      var lx = R.x + R.w - 6, ly = R.y + 4;
+      label(lx, ly, "— " + t.cvVcurve, scheme.accent, 10.5, "right", "top");
+      label(lx, ly + 15, "— " + t.cvEnv, scheme.semC, 10.5, "right", "top");
+      label(lx, ly + 30, "| " + t.cvLines, scheme.muted, 10, "right", "top");
+    }
+
+    /* ---------- ④ 生长外形 + 主臂 ---------- */
+    function drawShapePanel() {
+      var R = R_shape; if (!R) return;
+      var t = T();
+      var cx = R.x + R.w * 0.34, cy = R.y + R.h / 2;
+      var Rpx = Math.min(R.w * 0.30, R.h * 0.40);
+      var sc = Rpx / shapeMax;
+      var faceted = delta > deltaCrit() + 1e-9;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(R.x, R.y, R.w, R.h); ctx.clip();
+
+      // 主臂（仅在出现角点时）
+      if (faceted) {
+        ctx.save();
+        ctx.strokeStyle = scheme.accent; ctx.lineCap = "round"; ctx.globalAlpha = 0.9;
+        for (var m = 0; m < symN; m++) {
+          var a = m * Math.PI * 2 / symN;
+          var r0 = shapeRaw[Math.round(a / (Math.PI * 2) * NSH) % NSH] * sc;
+          var L = r0 * 2.05;
+          var ux = Math.cos(a), uy = -Math.sin(a);
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(cx + ux * r0 * 0.6, cy + uy * r0 * 0.6);
+          ctx.lineTo(cx + ux * L, cy + uy * L); ctx.stroke();
+          // 二次臂：垂直于主臂
+          ctx.lineWidth = 1.8; ctx.globalAlpha = 0.65;
+          var px = -uy, py = ux;
+          for (var q = 1; q <= 3; q++) {
+            var f = r0 + (L - r0) * q / 4;
+            var sb = (L - f) * 0.55;
+            ctx.beginPath();
+            ctx.moveTo(cx + ux * f - px * sb, cy + uy * f - py * sb);
+            ctx.lineTo(cx + ux * f + px * sb, cy + uy * f + py * sb);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 0.9;
+        }
+        ctx.restore();
+      }
+
+      // 外形填充
+      ctx.beginPath();
+      for (var i = 0; i <= NSH; i++) {
+        var k = i % NSH, a2 = k * Math.PI * 2 / NSH, r2 = shapeRaw[k] * sc;
+        var X = cx + r2 * Math.cos(a2), Y = cy - r2 * Math.sin(a2);
+        if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = scheme.light ? "rgba(217,119,6,0.16)" : "rgba(245,158,11,0.18)";
+      ctx.fill();
+      ctx.strokeStyle = scheme.semC; ctx.lineWidth = 2.2; ctx.stroke();
+
+      // 慢方向标记（直边中点）
+      ctx.save();
+      ctx.strokeStyle = scheme.semB; ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]);
+      for (var s2 = 0; s2 < symN; s2++) {
+        var as = (s2 + 0.5) * Math.PI * 2 / symN;
+        var rs = shapeRaw[Math.round(as / (Math.PI * 2) * NSH) % NSH] * sc;
+        ctx.beginPath(); ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + rs * Math.cos(as), cy - rs * Math.sin(as)); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+      ctx.restore();
+
+      var tx = R.x + R.w - 6, ty = R.y + 4;
+      label(tx, ty, t.cvFast, scheme.accent, 10, "right", "top");
+      label(tx, ty + 15, t.cvSlow, scheme.semB, 10, "right", "top");
+      var msg = faceted
+        ? (t.cvArms + (symN === 4 ? t.cvArms4 : t.cvArms6))
+        : t.cvSmooth;
+      // 教材 10.4.6 速率排序一句在「说明与公式」里；这里只留随 δ 实时变化的角点结论
+      label2(R.x + 4, R.y + R.h - 15, msg, faceted ? scheme.textSub : scheme.danger, 10, "left", "top", R.w - 8, 12);
+    }
+
+    /* ---------- 总绘制 ---------- */
+    function drawFrame() {
+      ctx.clearRect(0, 0, CW, CH);
+      var t = T();
+      if (!R_chan) arrowHub = null;
+      if (R_chan) { panelTitle(R_chan, t.pTitleGrow, scheme.accent, t.pTitleGrowS); drawChannel(); }
+      if (R_hist) { panelTitle(R_hist, t.pTitleHist, scheme.semA, t.pTitleHistS); drawHist(); }
+      if (R_polar) { panelTitle(R_polar, t.pTitlePolar, scheme.accent, t.pTitlePolarS); drawPolar(); }
+      if (R_shape) { panelTitle(R_shape, t.pTitleShape, scheme.semC, t.pTitleShapeS); drawShapePanel(); }
+    }
+
+    /* ============================================================
+       状态面板
+       ============================================================ */
+    function setTxt(id, s) { var e = document.getElementById(id); if (e) e.textContent = s; }
+    function setHtml(id, s) { var e = document.getElementById(id); if (e) e.innerHTML = s; }
+
+    function updateStatus() {
+      var t = T();
+      setTxt("s-prog", Math.round(progress * 100));
+      setTxt("s-live", liveCount + " / " + (grains.length - 1));
+      setTxt("s-mean", meanAbs.toFixed(1) + "°");
+      setTxt("s-sharp", Math.round(frac5 * 100) + " %");
+      setTxt("s-delta", delta.toFixed(3));
+      var dc = deltaCrit(), dcb = document.getElementById("s-dcb");
+      setTxt("s-dc", dc.toFixed(3));
+      if (dcb) { dcb.textContent = delta > dc ? t.dcYes : t.dcNo; dcb.className = "badge" + (delta > dc ? " yes" : ""); }
+      if (!selectorOn) setTxt("s-sel", t.selOff);
+      else if (!selExit) setTxt("s-sel", t.selNone);
+      else if (selExit.n === 1) setTxt("s-sel", t.selOne(selExit.theta.toFixed(1)));
+      else setTxt("s-sel", t.selOut(selExit.n, selExit.theta.toFixed(1)));
+      setTxt("s-seed", "#" + seedNo);
+      var stage = document.getElementById("s-stage"), badge = document.getElementById("s-badge");
+      if (delta <= 1e-6) { stage.textContent = t.stageIso; badge.textContent = t.badgeIso; badge.className = "stage-badge warn"; }
+      else if (finished) { stage.textContent = t.stageDone; badge.textContent = t.badgeDone; badge.className = "stage-badge done"; }
+      else { stage.textContent = t.stageRun; badge.textContent = t.badgeCol; badge.className = "stage-badge run"; }
+    }
+
+    function updateTranslations() {
+      var t = T();
+      setTxt("loading", t.loading);
+      setHtml("t-title", t.title);
+      setHtml("t-sub", t.sub);
+      setHtml("t-status", t.status);
+      setHtml("k-prog", t.kProg); setHtml("k-live", t.kLive); setHtml("k-mean", t.kMean);
+      setHtml("k-sharp", t.kSharp); setHtml("k-delta", t.kDelta); setHtml("k-dc", t.kDc);
+      setHtml("k-sel", t.kSel); setHtml("k-seed", t.kSeed);
+      setHtml("t-goal", t.goal);
+      setHtml("t-frame", t.frame);
+      setHtml("t-formula", t.formula);
+      // 画布②③④的三句说明，连同②的完整标题（θ 的定义，手机端画布只画短标题），收在抽屉里
+      setHtml("t-cvNote", t.pTitleHist + "<br>② " + t.cvBlade + "<br>③ " + t.cvNoteWulff + "<br>④ " + t.cvBook);
+      setHtml("t-note", t.note);
+      setHtml("t-legGood", t.legGood); setHtml("t-legBad", t.legBad); setHtml("t-legWall", t.legWall);
+      setHtml("l-psi", t.lPsi); setHtml("l-ng", t.lNg); setHtml("l-delta", t.lDelta); setHtml("l-opt", t.lOpt);
+      setHtml("l-sel", t.lSel); setHtml("l-view", t.lView);
+      setHtml("c-n4", t.cN4); setHtml("c-n6", t.cN6);
+      setHtml("c-sel", t.cSel); setHtml("c-reseed", t.cReseed); setHtml("c-hist", t.cHist);
+      setHtml("t-tabGrow", t.tabGrow); setHtml("t-tabShape", t.tabShape);
+      updateStatus();
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = "var(--accent)"; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = "var(--accent)"; panel.style.borderLeftColor = "var(--panel-border)"; }
+    };
+
+    /* ============================================================
+       控件
+       ============================================================ */
+    var sPsi = document.getElementById("slider-psi");
+    var sNg = document.getElementById("slider-ng");
+    var sDe = document.getElementById("slider-delta");
+
+    function applyPsi() {
+      document.getElementById("val-psi").textContent = (psiDeg > 0 ? "+" : "") + psiDeg + "°";
+      refreshGrainColors(); rebuildGW(); scanFront(); updateStatus();
+    }
+    sPsi.addEventListener("input", function () {
+      setPsi(parseFloat(sPsi.value));
+      applyPsi();
+    });
+    sNg.addEventListener("input", function () {
+      nGrains0 = parseInt(sNg.value, 10);
+      document.getElementById("val-ng").textContent = nGrains0;
+      resetSim(false); updateStatus();
+    });
+    sDe.addEventListener("input", function () {
+      delta = parseFloat(sDe.value);
+      document.getElementById("val-delta").textContent = delta.toFixed(3);
+      buildShape(); rebuildGW(); updateStatus();
+    });
+
+    window.togglePlay = function () {
+      MSE3D.vibrate(12);
+      running = !running;
+      var b = document.getElementById("btn-play");
+      b.classList.toggle("on", running);
+      document.getElementById("t-play").textContent = running ? "❚❚" : "▶";
+    };
+    window.setSym = function (n) {
+      MSE3D.vibrate(10);
+      if (symN === n) return;
+      symN = n;
+      document.getElementById("chip-n4").classList.toggle("active", n === 4);
+      document.getElementById("chip-n6").classList.toggle("active", n === 6);
+      buildShape(); resetSim(false); updateStatus();
+    };
+    window.toggleSelector = function () {
+      MSE3D.vibrate(12);
+      selectorOn = !selectorOn;
+      document.getElementById("chip-sel").classList.toggle("active", selectorOn);
+      resetSim(false); updateStatus();
+    };
+    window.reseed = function () {
+      MSE3D.vibrate(12);
+      resetSim(true); updateStatus();
+    };
+    window.toggleHist = function () {
+      MSE3D.vibrate(10);
+      histM = !histM;
+      document.getElementById("chip-hist").classList.toggle("active", histM);
+      handleResize();
+    };
+    window.setMobileTab = function (tab) {
+      MSE3D.vibrate(10);
+      mobileTab = tab;
+      var list = document.querySelectorAll(".mtab");
+      for (var i = 0; i < list.length; i++) list[i].classList.remove("active");
+      var el = document.getElementById("mtab-" + tab);
+      if (el) el.classList.add("active");
+      handleResize();
+    };
+
+    /* 桌面端：拖动热流轴箭头 */
+    var dragArrow = false;
+    function arrowFromPointer(e) {
+      if (!arrowHub) return;
+      var rect = canvas.getBoundingClientRect();
+      var dx = (e.clientX - rect.left) - arrowHub.x;
+      var dy = (e.clientY - rect.top) - arrowHub.y;
+      // 拖的是「通道轴 z」，它在屏幕上的角度为 −ψ
+      var ang = -Math.atan2(dx, -dy) * 180 / Math.PI;
+      ang = Math.max(-35, Math.min(35, Math.round(ang)));
+      if (ang === psiDeg) return;
+      setPsi(ang);
+      sPsi.value = ang;
+      applyPsi();
+    }
+    canvas.addEventListener("pointerdown", function (e) {
+      if (window.innerWidth <= 768 || !arrowHub) return;
+      var rect = canvas.getBoundingClientRect();
+      var dx = (e.clientX - rect.left) - arrowHub.x, dy = (e.clientY - rect.top) - arrowHub.y;
+      if (dx * dx + dy * dy <= arrowHub.r * arrowHub.r) {
+        dragArrow = true;
+        try { canvas.setPointerCapture(e.pointerId); } catch (er) { }
+        arrowFromPointer(e);
+        e.preventDefault();
+      }
+    });
+    canvas.addEventListener("pointermove", function (e) { if (dragArrow) arrowFromPointer(e); });
+    canvas.addEventListener("pointerup", function () { dragArrow = false; });
+    canvas.addEventListener("pointercancel", function () { dragArrow = false; });
+
+    /* ============================================================
+       回调注册
+       ============================================================ */
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function () {
+      readScheme();
+      refreshGrainColors();
+      window.updatePanelBorder();
+    };
+    window.addEventListener("resize", function () { handleResize(); window.updatePanelBorder(); });
+
+    /* ============================================================
+       主循环
+       ============================================================ */
+    var lastTs = 0, scanClock = 0, statClock = 0, drawErr = 0;
+    function loop(ts) {
+      if (!isFinite(ts)) ts = lastTs + 16;
+      var dt = lastTs ? (ts - lastTs) / 1000 : 0;
+      lastTs = ts;
+      dt = isFinite(dt) ? Math.max(0, Math.min(dt, 0.03)) : 0;
+      if (running && !finished) {
+        step(dt);
+        scanClock += dt; statClock += dt;
+        if (scanClock > 0.12) { scanFront(); scanClock = 0; }
+        if (statClock > 0.25) { updateStatus(); statClock = 0; }
+      }
+      try { drawFrame(); }
+      catch (e) {
+        drawErr++;
+        if (drawErr <= 3) console.error("[dendrite_competition] 渲染异常:", e);
+        if (drawErr === 1) {
+          ctx.clearRect(0, 0, CW, CH);
+          ctx.fillStyle = "#ff0054"; ctx.font = "13px monospace"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+          ctx.fillText("渲染异常: " + (e.message || e), 18, 18);
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+
+    /* ============================================================
+       启动
+       ============================================================ */
+    try {
+      readScheme();
+      buildShape();
+      setPsi(0);
+      nGrains0 = parseInt(sNg.value, 10);
+      delta = parseFloat(sDe.value);
+      document.getElementById("val-psi").textContent = "0°";
+      document.getElementById("val-ng").textContent = nGrains0;
+      document.getElementById("val-delta").textContent = delta.toFixed(3);
+      resetSim(false);
+      handleResize();
+      new ResizeObserver(handleResize).observe(document.getElementById("graph-wrapper"));
+      window.updatePanelBorder();
+      updateTranslations();
+      requestAnimationFrame(loop);
+      setTimeout(function () {
+        var ld = document.getElementById("loading");
+        if (ld) { ld.style.opacity = "0"; setTimeout(function () { if (ld.parentNode) ld.remove(); }, 600); }
+      }, 320);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>&#128165; 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[dendrite_competition] 启动失败:", initErr);
+    }
+  })();
+  </script>
+</body>
+</html>

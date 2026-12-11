@@ -1,0 +1,21 @@
+
+:root{--ms-ink:#e6ecea;--ms-muted:#a3b0ae;--ms-panel:#171d20;--ms-border:#313c40;--ms-canvas:#10171b}
+.light-theme{--ms-ink:#172722;--ms-muted:#51645f;--ms-panel:#ffffff;--ms-border:#d5dfda;--ms-canvas:#f5f8f6}
+body:not(.lab-page):has(#app-layout){font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif}
+body:not(.lab-page):has(#app-layout)::before,body:not(.lab-page):has(#app-layout)::after{box-shadow:none!important;opacity:.18!important}
+body:not(.lab-page):has(#app-layout) #graph-wrapper,
+body:not(.lab-page):has(#app-layout) #canvas-container{background-color:var(--ms-canvas)!important;border:1px solid var(--ms-border)!important;border-radius:7px!important;box-shadow:none!important}
+body:not(.lab-page):has(#app-layout) :is(.glass-panel,#controls-bottom,#status-panel){border:1px solid var(--ms-border)!important;border-radius:7px!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--ms-panel)!important}
+body:not(.lab-page):has(#app-layout) #header h1{font-weight:660!important;letter-spacing:0!important;text-shadow:none!important}
+body:not(.lab-page):has(#app-layout) :is(#controls-bottom,#controls) :is(button,select,input){font-family:inherit}
+body:not(.lab-page):has(#app-layout) :is(#controls-bottom,#controls) button{box-shadow:none!important;text-shadow:none!important;transition:background-color .12s,border-color .12s,color .12s!important}
+body:not(.lab-page):has(#app-layout) :is(#controls-bottom,#controls) button:hover{filter:none!important}
+body:not(.lab-page):has(#app-layout) :is(#controls-bottom,#controls) :is(label,.ctrl-label,.math-label){text-shadow:none!important;letter-spacing:0!important}
+body:not(.lab-page):has(#app-layout) :is(#controls-bottom,#controls) input[type=range]{min-width:0;accent-color:#91b7a9}
+body:not(.lab-page):has(#app-layout) :is(#controls-bottom,#controls) :is(.slider-row,.slider-item,.ctrl-row){min-width:0}
+body:not(.lab-page):has(#app-layout) :is(#controls-bottom,#controls) .val-display{font-variant-numeric:tabular-nums}
+body:not(.lab-page):has(#app-layout) mjx-container[display="true"]{overflow-x:auto;overflow-y:hidden;max-width:100%}
+body:not(.lab-page):has(#app-layout) :is(#graph-wrapper,#canvas-container) canvas{touch-action:none!important;cursor:grab}
+body:not(.lab-page):has(#app-layout) :is(#graph-wrapper,#canvas-container) canvas:active{cursor:grabbing}
+body:not(.lab-page) :is(#status-panel,#controls-bottom,.ms-minimal-status){scrollbar-color:var(--ms-border) transparent;scrollbar-width:thin}
+@media(prefers-reduced-motion:reduce){body:not(.lab-page) :is(#controls-bottom,#controls) button{transition:none!important}}

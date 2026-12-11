@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       氢键网络与冰的反常密度 · 模型专属样式
+       --------------------------------------------------------
+       语义色映射：
+         氢键 (O···H) → --semantic-a (Emerald)
+         氧原子 O     → --semantic-danger (Red)
+         空洞 (Void)  → --color-void (Blue)
+       ======================================================== */
+
+    :root {
+      --color-void: #3a86ff;
+    }
+/* —— 页面布局：左大画布 + 右侧信息列 —— */
+    #app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.legend {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-sub);
+      align-items: flex-start;
+    }
+button#btn-dimer.active span.sub { color: var(--semantic-a); }
+button#btn-tetra.active span.sub { color: var(--semantic-danger); }
+button#btn-void.active span.sub { color: var(--color-void); }
+@media (max-width: 768px){#app-layout {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          calc(max(8px, env(safe-area-inset-bottom)) + 12px)
+          max(8px, env(safe-area-inset-left));
+        overflow: hidden;
+      }
+.legend {
+        margin-top: 8px;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<div id="lang-toggle" class="hidden" aria-hidden="true"></div>
+<div id="theme-toggle" class="hidden" aria-hidden="true"></div>
+
+
+  <div id="loading">构建冰的氢键网络中...</div>
+
+  
+
+  <div id="app-layout">
+    <div class="top-row">
+      <div id="header" class="glass-panel">
+        <h1 id="t-title">氢键网络与冰晶格</h1>
+      </div>
+
+      <div id="status-panel" class="glass-panel">
+        <div class="status-title" id="t-status">当前物理状态</div>
+        <div class="status-value" id="current-mode-name">冰晶格空洞</div>
+        <div class="status-desc" id="current-mode-desc">反常密度：在常压下，氢键的方向性使冰 Ih 中的水分子形成较开放的近四面体网络。因此，冰 Ih 的密度低于邻近熔点的液态水。</div>
+        <div class="legend">
+          <div class="legend-item"><div class="dot o"></div><span id="t-leg-o">氧原子 (O)</span></div>
+          <div class="legend-item"><div class="dot h"></div><span id="t-leg-h">氢原子 (H)</span></div>
+          <div class="legend-item"><div class="dot cov"></div><span id="t-leg-cov">共价键</span></div>
+          <div class="legend-item"><div class="dot hbond"></div><span id="t-leg-hbond">氢键 (O···H)</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="gl-canvas"></canvas>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="btn-group-container">
+        <button class="toggle-btn" id="btn-dimer" onclick='setMode("dimer")'>
+          <span id="t-btn-dimer">氢键二聚体</span><span class="sub" id="t-sub-dimer">方向性</span>
+        </button>
+        <button class="toggle-btn" id="btn-tetra" onclick='setMode("tetra")'>
+          <span id="t-btn-tetra">四面体配位</span><span class="sub" id="t-sub-tetra">饱和性</span>
+        </button>
+        <button class="toggle-btn active" id="btn-void" onclick='setMode("void")'>
+          <span id="t-btn-void">冰晶格空洞</span><span class="sub" id="t-sub-void">反常密度</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /** 安全设置元素 innerHTML（元素不存在时静默跳过） */
+    function safeSetHTML(id, html) {
+      var el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    }
+
+    /** 三种模式的中英文说明 */
+    var MODE_INFO = {
+      dimer: {
+        zh: {
+          name: "氢键二聚体",
+          desc: "方向性：水分子之间通过 O···H-O 相互吸引。为了达到能量最低状态，三个原子尽量保持在一条直线上。"
+        },
+        en: {
+          name: "H-Bond Dimer",
+          desc: "Directionality: Water molecules attract via O···H-O. To minimize energy, the three atoms tend to align linearly."
+        }
+      },
+      tetra: {
+        zh: {
+          name: "四面体配位",
+          desc: "理想化局域图像：以两条供体氢键和两条受体氢键表示近四面体四配位。这不是对所有条件下真实水或冰的分子近邻数给出的严格上限。"
+        },
+        en: {
+          name: "Tetrahedral Coord.",
+          desc: "Idealized local geometry: two donor and two acceptor hydrogen bonds represent nearly tetrahedral fourfold coordination. Four is not a universal upper bound on molecular neighbors in real water or ice."
+        }
+      },
+      void: {
+        zh: {
+          name: "冰晶格空洞",
+          desc: "反常密度：在常压下，氢键的方向性使冰 Ih 中的水分子形成较开放的近四面体网络。因此，冰 Ih 的密度低于邻近熔点的液态水。"
+        },
+        en: {
+          name: "Ice Lattice Void",
+          desc: "Anomalous density: At ambient pressure, directional hydrogen bonding forms a relatively open, nearly tetrahedral network in ice Ih. Ice Ih is therefore less dense than liquid water near the melting point."
+        }
+      }
+    };
+
+    /** UI 文案字典 */
+    var LANG_DICT = {
+      zh: {
+        loading: "构建冰的氢键网络中...",
+        title: "氢键网络与冰晶格",status: "当前物理状态",
+        legO: "氧原子 (O)",
+        legH: "氢原子 (H)",
+        legCov: "共价键",
+        legHbond: "氢键 (O···H)",
+        btnDimer: "氢键二聚体", subDimer: "方向性",
+        btnTetra: "四面体配位", subTetra: "饱和性",
+        btnVoid: "冰晶格空洞", subVoid: "反常密度"
+      },
+      en: {
+        loading: "Building H-bond network...",
+        title: "Hydrogen Bond & Ice Lattice",status: "Physical State",
+        legO: "Oxygen (O)",
+        legH: "Hydrogen (H)",
+        legCov: "Covalent Bond",
+        legHbond: "H-Bond (O···H)",
+        btnDimer: "Dimer", subDimer: "Directional",
+        btnTetra: "Tetrahedron", subTetra: "Saturated",
+        btnVoid: "Lattice Void", subVoid: "Anomalous"
+      }
+    };
+
+    var currentMode = "void";
+
+    /** 应用当前语言的全部 UI 文案 */
+    function updateTranslations() {
+      var lang = MSE3D.lang;
+      var t = LANG_DICT[lang];
+
+      var loading = document.getElementById("loading");
+      if (loading && loading.innerHTML.indexOf("Error") === -1) loading.innerHTML = t.loading;
+
+      safeSetHTML("t-title", t.title);safeSetHTML("t-status", t.status);
+      safeSetHTML("t-leg-o", t.legO);
+      safeSetHTML("t-leg-h", t.legH);
+      safeSetHTML("t-leg-cov", t.legCov);
+      safeSetHTML("t-leg-hbond", t.legHbond);
+      safeSetHTML("t-btn-dimer", t.btnDimer);
+      safeSetHTML("t-sub-dimer", t.subDimer);
+      safeSetHTML("t-btn-tetra", t.btnTetra);
+      safeSetHTML("t-sub-tetra", t.subTetra);
+      safeSetHTML("t-btn-void", t.btnVoid);
+      safeSetHTML("t-sub-void", t.subVoid);
+
+      var info = MODE_INFO[currentMode][lang];
+      safeSetHTML("current-mode-name", info.name);
+      safeSetHTML("current-mode-desc", info.desc);
+    }
+
+    /** 根据当前模式更新状态面板的主题色边框与按钮配色 */
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+
+      // 模式 → 语义色映射
+      var themeColor = "var(--color-void)";                       // void: 空洞 (Blue)
+      if (currentMode === "dimer") themeColor = "var(--semantic-a)";       // 氢键 (Emerald)
+      if (currentMode === "tetra") themeColor = "var(--semantic-danger)";  // 氧 (Red)
+
+      document.documentElement.style.setProperty("--theme-color", themeColor);
+
+      var isMobile = window.innerWidth <= 768;
+      if (isMobile) {
+        panel.style.borderLeftColor = themeColor;
+        panel.style.borderTopColor = "var(--panel-border)";
+      } else {
+        panel.style.borderTopColor = themeColor;
+        panel.style.borderLeftColor = "var(--panel-border)";
+      }
+
+      var langBtn = document.getElementById("lang-toggle");
+      if (langBtn) { langBtn.style.borderColor = themeColor; langBtn.style.color = themeColor; }
+      var themeBtn = document.getElementById("theme-toggle");
+      if (themeBtn) { themeBtn.style.borderColor = themeColor; themeBtn.style.color = themeColor; }
+
+      // 当前模式名着色 + 光晕
+      var modeName = document.getElementById("current-mode-name");
+      if (modeName) {
+        modeName.style.color = themeColor;
+        modeName.style.textShadow = "0 0 15px " + themeColor + "80";
+      }
+    };
+
+    // 注册语言切换回调（注册即触发初始翻译）
+    MSE3D.onLangChange = updateTranslations;
+
+    window.addEventListener("resize", window.updatePanelBorder);
+  </script>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../../deps/three/three.module.min.js",
+      "three/addons/": "../../deps/three/addons/"
+    }
+  }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<link rel="modulepreload" href="../../deps/three/addons/environments/RoomEnvironment.js">
+
+
+  <script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    var VIEW_CONFIG = { desktop: { cameraZ: 20 }, mobile: { cameraZ: 26 } };
+    var wrapper = document.getElementById("graph-wrapper");
+
+    var width = wrapper.clientWidth;
+    var height = wrapper.clientHeight;
+    var aspect = width / height;
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 100);
+    var renderer = new ScientificRenderer({ antialias:true, canvas: document.getElementById("gl-canvas"), antialias: true, alpha: true });
+    renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+    renderer.setSize(width, height);
+    renderer.shadowMap.enabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+    /* —— 主题切换回调：刷新渲染器底色 —— */
+    window.updateRendererBg = function () {
+      var isLight = document.body.classList.contains("light-theme");
+      renderer.setClearColor(isLight ? 0xf1f5f9 : 0x0b0c10, 1);
+    };
+    window.updateRendererBg();
+
+    MSE3D.onThemeChange = function (theme) { window.updateRendererBg(); };
+
+    var pmremGenerator = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    var ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+
+    var dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    dirLight.position.set(5, 10, 8);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    var spotLight = new THREE.SpotLight(0x00f5d4, 15);
+    spotLight.position.set(-10, -5, -10);
+    scene.add(spotLight);
+
+    var controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.enableRotate = true;
+    controls.autoRotate = false;
+    window.__mse3dSpin = controls;
+    controls.autoRotateSpeed = 1;
+
+    var mainGroup = new THREE.Group();
+    scene.add(mainGroup);
+
+    /* —— 材质 / 几何参数 —— */
+    var CONFIG = {
+      colorOxygen: 0xff0054,
+      colorHydrogen: 0xffffff,
+      colorCovBond: 0xaaaaaa,
+      colorHBond: 0x00f5d4,
+      colorVoid: 0x3a86ff,
+      metalness: 0.15,
+      roughness: 0.2,
+      clearcoat: 1
+    };
+
+    var R_O = 0.6, R_H = 0.35;
+    var DIST_COV = 1.44, DIST_HBOND = 2.625, DIST_OO = 1.44 + 2.625;
+
+    var solidProps = { roughness: CONFIG.roughness, metalness: CONFIG.metalness, clearcoat: CONFIG.clearcoat, clearcoatRoughness: 0.1 };
+    var matO = new THREE.MeshPhysicalMaterial({ color: CONFIG.colorOxygen, ...solidProps });
+    var matH = new THREE.MeshPhysicalMaterial({ color: CONFIG.colorHydrogen, ...solidProps });
+    var matCov = new THREE.MeshPhysicalMaterial({ color: CONFIG.colorCovBond, roughness: 0.4, clearcoat: 0.5 });
+    var matHBond = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff, attenuationColor: new THREE.Color(CONFIG.colorHBond),
+      attenuationDistance: 2, transmission: 0.9, opacity: 1, roughness: 0.1, ior: 1.2, thickness: 1
+    });
+    var matVoid = new THREE.MeshBasicMaterial({
+      color: CONFIG.colorVoid, transparent: true, opacity: 0.25,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    });
+
+    var geoO = new THREE.SphereGeometry(0.6, 32, 32);
+    var geoH = new THREE.SphereGeometry(R_H, 32, 32);
+
+    /** 两点之间生成圆柱体 */
+    function createCylinder(p1, p2, radius, mat) {
+      var len = p1.distanceTo(p2);
+      var geo = new THREE.CylinderGeometry(radius, radius, len, 16);
+      var mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(p1).lerp(p2, 0.5);
+      var dir = new THREE.Vector3().subVectors(p2, p1).normalize();
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      return mesh;
+    }
+
+    /** 构建单个水分子（O + 2H + 2 共价键） */
+    function createWaterMolecule(center, h1Dir, h2Dir) {
+      var group = new THREE.Group();
+      group.position.copy(center);
+
+      var o = new THREE.Mesh(geoO, matO);
+      group.add(o);
+
+      var vH1 = h1Dir.clone().normalize().multiplyScalar(1.44);
+      var vH2 = h2Dir.clone().normalize().multiplyScalar(1.44);
+      var h1 = new THREE.Mesh(geoH, matH);
+      h1.position.copy(vH1);
+      var h2 = new THREE.Mesh(geoH, matH);
+      h2.position.copy(vH2);
+      group.add(h1, h2);
+
+      group.add(createCylinder(new THREE.Vector3(0, 0, 0), vH1, 0.12, matCov));
+      group.add(createCylinder(new THREE.Vector3(0, 0, 0), vH2, 0.12, matCov));
+
+      return { group: group, O: center.clone(), H1: center.clone().add(vH1), H2: center.clone().add(vH2) };
+    }
+
+    /** 按模式构建场景（清空旧内容，从 0.01 缩放渐入） */
+    function buildScene(mode) {
+      while (mainGroup.children.length > 0) mainGroup.remove(mainGroup.children[0]);
+      mainGroup.scale.set(0.01, 0.01, 0.01);
+
+      var tetraDirs = [
+        new THREE.Vector3(1, 1, 1).normalize(),
+        new THREE.Vector3(1, -1, -1).normalize(),
+        new THREE.Vector3(-1, 1, -1).normalize(),
+        new THREE.Vector3(-1, -1, 1).normalize()
+      ];
+
+      if (mode === "dimer") {
+        var m1 = createWaterMolecule(new THREE.Vector3(0, 0, 0), tetraDirs[0], tetraDirs[1]);
+        mainGroup.add(m1.group);
+        var m2 = createWaterMolecule(tetraDirs[0].clone().multiplyScalar(DIST_OO), tetraDirs[1].clone().negate(), tetraDirs[2].clone().negate());
+        mainGroup.add(m2.group);
+        mainGroup.add(createCylinder(m1.H1, m2.O, 0.18, matHBond));
+        mainGroup.position.set(-DIST_OO / 2, 0, 0);
+
+      } else if (mode === "tetra") {
+        var c = createWaterMolecule(new THREE.Vector3(0, 0, 0), tetraDirs[0], tetraDirs[1]);
+        mainGroup.add(c.group);
+
+        var n1 = createWaterMolecule(tetraDirs[0].clone().multiplyScalar(DIST_OO), tetraDirs[1].clone().negate(), tetraDirs[2].clone().negate());
+        mainGroup.add(n1.group);
+        mainGroup.add(createCylinder(c.H1, n1.O, 0.18, matHBond));
+
+        var n2 = createWaterMolecule(tetraDirs[1].clone().multiplyScalar(DIST_OO), tetraDirs[0].clone().negate(), tetraDirs[3].clone().negate());
+        mainGroup.add(n2.group);
+        mainGroup.add(createCylinder(c.H2, n2.O, 0.18, matHBond));
+
+        var n3 = createWaterMolecule(tetraDirs[2].clone().multiplyScalar(DIST_OO), tetraDirs[2].clone().negate(), tetraDirs[0].clone().negate());
+        mainGroup.add(n3.group);
+        mainGroup.add(createCylinder(n3.H1, c.O, 0.18, matHBond));
+
+        var n4 = createWaterMolecule(tetraDirs[3].clone().multiplyScalar(DIST_OO), tetraDirs[3].clone().negate(), tetraDirs[1].clone().negate());
+        mainGroup.add(n4.group);
+        mainGroup.add(createCylinder(n4.H1, c.O, 0.18, matHBond));
+
+        mainGroup.position.set(0, 0, 0);
+
+      } else if (mode === "void") {
+        var r = DIST_OO * Math.sqrt(2 / 3);
+        var yOff = DIST_OO / 3;
+        var t = 1.44 / DIST_OO;
+
+        // 六元环椅式
+        var ring = [];
+        for (var i = 0; i < 6; i++) {
+          var angle = i * Math.PI / 3;
+          var yy = (i % 2 === 0) ? yOff : -yOff;
+          ring.push(new THREE.Vector3(Math.cos(angle) * r, yy, Math.sin(angle) * r));
+        }
+
+        // 环上 6 个 O + 环边共价键 + 氢键
+        for (var e = 0; e < 6; e++) {
+          var o = new THREE.Mesh(geoO, matO);
+          o.position.copy(ring[e]);
+          mainGroup.add(o);
+
+          var next = (e + 1) % 6;
+          var a = ring[e], b = ring[next];
+          var mid = a.clone().lerp(b, t);
+          var h = new THREE.Mesh(geoH, matH);
+          h.position.copy(mid);
+          mainGroup.add(h);
+          mainGroup.add(createCylinder(a, mid, 0.12, matCov));
+          mainGroup.add(createCylinder(mid, b, 0.18, matHBond));
+        }
+
+        // 环上下各 6 个水（轴向延伸）
+        for (var e2 = 0; e2 < 6; e2++) {
+          var sign = (e2 % 2 === 0) ? 1 : -1;
+          var topO = ring[e2].clone();
+          topO.y += sign * DIST_OO;
+          var oTop = new THREE.Mesh(geoO, matO);
+          oTop.position.copy(topO);
+          mainGroup.add(oTop);
+
+          var mid2 = ring[e2].clone().lerp(topO, t);
+          var hMid = new THREE.Mesh(geoH, matH);
+          hMid.position.copy(mid2);
+          mainGroup.add(hMid);
+          mainGroup.add(createCylinder(ring[e2], mid2, 0.12, matCov));
+          mainGroup.add(createCylinder(mid2, topO, 0.18, matHBond));
+        }
+
+        // 中央六棱柱空洞
+        var voidGeo = new THREE.CylinderGeometry(0.65 * r, 0.65 * r, 2.5 * DIST_OO, 6);
+        var voidMesh = new THREE.Mesh(voidGeo, matVoid);
+        voidMesh.rotation.y = Math.PI / 6;
+        mainGroup.add(voidMesh);
+
+        mainGroup.position.set(0, 0, 0);
+      }
+    }
+
+    /** 切换模式（按钮 onclick=setMode(...)；force=true 用于初始化跳过判断/触感） */
+    window.setMode = function (mode, force) {
+      if (mode === currentMode && !force) return;
+      if (!force) MSE3D.vibrate(10);
+      currentMode = mode;
+      buildScene(mode);
+
+      var info = MODE_INFO[mode][MSE3D.lang];
+      safeSetHTML("current-mode-name", info.name);
+      safeSetHTML("current-mode-desc", info.desc);
+
+      document.querySelectorAll("button.toggle-btn").forEach(function (btn) { btn.classList.remove("active"); });
+      var activeBtn = document.getElementById("btn-" + mode);
+      if (activeBtn) activeBtn.classList.add("active");
+
+      window.updatePanelBorder();
+    };
+
+    /* —— 画布尺寸自适应 —— */
+    var resizeObserver = new ResizeObserver(function () {
+      if (!wrapper || !wrapper.clientWidth) return;
+      width = wrapper.clientWidth;
+      height = wrapper.clientHeight;
+      if (width === 0 || height === 0) return;
+
+      aspect = width / height;
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+
+      var z = window.innerWidth <= 768 ? VIEW_CONFIG.mobile.cameraZ : VIEW_CONFIG.desktop.cameraZ;
+      camera.position.set(0, 0, z);
+      controls.target.set(0, 0, 0);
+      window.updatePanelBorder();
+    });
+
+    /* —— 主渲染循环（含从 0.01 缩放渐入） —— */
+    function animate() {
+      if (mainGroup.scale.x < 1) {
+        var s = THREE.MathUtils.lerp(mainGroup.scale.x, 1, 0.08);
+        mainGroup.scale.set(s, s, s);
+      }
+      var cameraChanged = controls.update();
+      renderer.render(scene, camera);
+      return cameraChanged || mainGroup.scale.x < 0.999;
+    }
+
+    /* —— 启动 —— */
+    try {
+      resizeObserver.observe(wrapper);
+      window.setMode("void", true);
+      window.__mlRenderLoop = window.MLRenderLoop.start(({controls:controls,step:animate,active:function(){return mainGroup.scale.x < 0.999;}}));
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[H2O_hydrogen_bond] 启动失败:", initErr);
+    }
+
+    setTimeout(function () {
+      var loading = document.getElementById("loading");
+      if (loading && loading.innerHTML.indexOf("Error") === -1) {
+        loading.style.opacity = "0";
+        setTimeout(function () { loading.remove(); }, 600);
+      }
+    }, 300);
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,1114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       带隙与吸收边 · 模型专属样式（纯 Canvas 2D）
+       --------------------------------------------------------
+       物理：理想阶跃吸收的能量守恒：
+         吸收边  λ_g = hc/E_g ≈ 1240 nm/(E_g/eV)
+         hν < E_g（λ > λ_g）→ 透过；hν > E_g（λ < λ_g）→ 吸收
+         每个被吸收的光子保留一个 E_g 的能量上界，多出的 hν−E_g 变热（热化损失）
+         带边能量占比 η_ult = E_g·N(E_g)/P_in ——非电学效率
+       语义色映射：
+         太阳光谱曲线   → --c-spec   (accent)
+         带边能量 → --c-abs    (semantic-c)
+         热化损失       → --c-therm  (semantic-danger)
+         透过损失       → --c-trans  (semantic-b)
+         吸收边竖线     → --c-edge   (semantic-a)
+       ======================================================== */
+
+    :root { --theme-color: var(--accent); }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      /* 状态面板行留 150px 下限：「更多参数」展开后控件区在自己的滚动条里滚，免得把状态面板挤没 */
+      grid-template-rows: min-content minmax(150px, 1fr) minmax(0, auto);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.goal-box { display: none; font-size: 14px; line-height: 1.6; color: var(--text-sub); background: var(--accent-soft); border: 1px solid var(--panel-border); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); padding: 9px 11px; }
+.goal-box b { color: var(--text-main); font-weight: 800; }
+.stage-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stage-name { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--text-main); }
+.stage-badge { padding: 3px 9px; border-radius: var(--radius-sm); font-size: 14px; font-family: var(--font-ui); font-weight: 800; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.3); color: var(--text-main); }
+.stage-badge.uv { background: rgba(139,92,246,0.16); border-color: rgba(139,92,246,0.45); color: var(--semantic-b); }
+.stage-badge.vis { background: rgba(16,185,129,0.16); border-color: rgba(16,185,129,0.45); color: var(--semantic-a); }
+.stage-badge.ir { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.45); color: var(--semantic-danger); }
+.stage-badge.warn { background: rgba(245,158,11,0.16); border-color: rgba(245,158,11,0.5); color: var(--semantic-c); }
+.readout { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; font-size: 14px; color: var(--text-sub); line-height: 1.5; }
+.readout .k { font-weight: 700; color: var(--text-sub); white-space: nowrap; }
+.readout .v { font-family: var(--font-serif); font-weight: 700; color: var(--text-main); word-break: break-word; }
+.swatch { display: inline-block; width: 15px; height: 15px; border-radius: 3px; border: 1px solid var(--panel-border); vertical-align: -3px; margin-right: 5px; box-shadow: 0 0 4px rgba(0,0,0,0.35); }
+.src-note { font-size: 14px; color: var(--text-muted); line-height: 1.5; }
+.jump-link { display: inline-block; margin-top: 4px; font-size: 14px; font-weight: 700; color: var(--accent); text-decoration: none; border: 1px solid var(--panel-border); border-radius: var(--radius-sm); padding: 7px 10px; min-height: 34px; box-sizing: border-box; }
+.jump-link:hover { background: var(--accent-soft); border-color: var(--accent); }
+.legend-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 2px; padding-top: 9px; border-top: 1px dashed var(--panel-border); justify-content: flex-start; }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cursor: ew-resize; touch-action: none; }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.stage-name { font-size: 16px; }
+.readout { font-size: 14px; }
+.goal-box { display: none; font-size: 14px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">太阳光谱载入中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">吸收与能量分配</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+
+      <div class="goal-box" id="s-goal"></div>
+
+      <div class="stage-row">
+        <span class="stage-name" id="s-stage">硅 Si</span>
+        <span class="stage-badge ir" id="s-badge">近红外</span>
+      </div>
+
+      
+      <div class="readout">
+        <span class="k" id="k-lg">吸收边</span><span class="v">\(\lambda\)<sub>g</sub> = <span id="s-lg">1107</span> nm</span>
+        <span class="k" id="k-extra1">—</span><span class="v" id="s-extra1">—</span>
+        <span class="k" id="k-extra2">—</span><span class="v" id="s-extra2">—</span>
+      </div>
+      <div class="readout mp-fold">
+        <span class="k" id="k-eg">带隙</span><span class="v">E<sub>g</sub> = <span id="s-eg">1.12</span> eV</span>
+        <span class="k" id="k-split">太阳光谱</span><span class="v" id="s-split">吸收 76.1%｜透过 23.9%</span>
+        <span class="k" id="k-extra3">—</span><span class="v" id="s-extra3">—</span>
+      </div>
+
+      <div class="legend-row" id="legend-row">
+        <div class="legend-item"><div class="dot spec"></div><span id="t-legSpec">太阳光谱</span></div>
+        <div class="legend-item"><div class="dot edge"></div><span id="t-legEdge">吸收边 \(\lambda_{g}\)</span></div>
+        <div class="legend-item" id="li-abs"><div class="dot abs"></div><span id="t-legAbs">被吸收</span></div>
+        <div class="legend-item" id="li-therm"><div class="dot therm"></div><span id="t-legTherm">热化损失</span></div>
+        <div class="legend-item"><div class="dot trans"></div><span id="t-legTrans">透过</span></div>
+      </div>
+
+      <div class="status-desc" id="s-desc"></div>
+      <div class="note-small" id="s-sim"></div>
+      <a class="jump-link mp-fold" id="s-jump" href="energy_band.html">→ 上游模型：固态能带与费米面（为什么会有带隙）</a>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="render-canvas"></canvas>
+    </div>
+
+    
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-view">视角</div>
+        <div class="chip-row">
+          <div class="chip view active" id="chip-transmit" onclick="setView('transmit')"><span id="c-transmit">透过</span></div>
+          <div class="chip view" id="chip-emit" onclick="setView('emit')"><span id="c-emit">发光</span></div>
+          <div class="chip view" id="chip-pv" onclick="setView('pv')"><span id="c-pv">能量</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-eg">带隙</div>
+        <div class="slider-item">
+          <span class="lab">E<sub>g</sub></span>
+          <input type="range" id="slider-eg" min="0.30" max="4.50" step="0.01" value="1.12" aria-label="band gap">
+          <span class="val-display" id="val-eg">1.12 eV</span>
+          <div class="play-btn" id="btn-sweep" onclick="toggleSweep()" title="自动扫描"><span id="t-sweep">▶</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-mat">材料</div>
+        <div class="chip-row" id="mat-row"></div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-mat2">更多材料</div>
+        <div class="chip-row" id="mat-row2"></div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-opt">显示</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-vis" onclick="toggleOpt('vis')"><span id="c-vis">可见光带</span></div>
+          <div class="chip active" id="chip-fac" onclick="toggleOpt('fac')"><span id="c-fac">分量</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    // ==========================================================
+    // 0. 多语言字典
+    // ==========================================================
+    var LANG = {
+      zh: {
+        loading: "太阳光谱载入中...",
+        title: "吸收与能量分配",status: "当前状态",
+        goal: "",
+        kEg: "带隙", kLg: "吸收边", kSplit: "太阳光谱",
+        kColor: "透过色", kLook: "肉眼看去", kVis: "可见区",
+        kEmit: "复合光子", kEmitC: "发光颜色", kEmitVis: "可见性",
+        kTherm: "热化损失", kEta: "带边能量占比", kJsc: "光子计数电流",
+        legSpec: "太阳光谱", legEdge: "吸收边 λ_g", legAbs: "被吸收",
+        legTherm: "热化损失", legTrans: "透过",
+        lView: "视角", lEg: "带隙", lMat: "材料", lMat2: "更多材料", lOpt: "显示",
+        cTransmit: "透过", cEmit: "发光", cPv: "能量",
+        cVis: "可见光带", cFac: "分量",
+        jump: "→ 上游模型：固态能带与费米面（为什么会有带隙）",
+        // 画布文字
+        axLam: "波长 λ (nm)", axIrr: "光谱辐照度 (W·m⁻²·nm⁻¹)",
+        axEg: "带隙 E_g (eV)", axEff: "能量占比 (%)",
+        ruler: "可见光 400–700 nm（常用口径）",
+        barIn: "入射白光", barOut: "出射光", barSlab: "材料板 E_g",
+        emitBar: "可见光谱（400–700 nm 放大）",
+        uvOut: "紫外，肉眼不可见", irOut: "红外，肉眼不可见",
+        edgeOff: "吸收边在图外（λ_g = %L nm，远在紫外）→ 可见光全透",
+        absorbed: "吸收", transmitted: "透过", thermal: "热化", useful: "带边",
+        etaUlt: "P_gap / P_in",
+        uv: "紫外", visible: "可见", nir: "近红外", mir: "中红外", beyond: "越界",
+        transparent: "无色透明", nearClear: "近乎无色", tinted: "带色透明", dark: "不透可见光",
+        descT: "阶跃透射：λ &gt; λg。颜色为本光谱的近似积分；未计反射和带内吸收。",
+        descE: "光子能量 hν ≈ Eg；窄带颜色示意。发光强度、非辐射复合和间接跃迁未求解。",
+        descP: "P_in = P_tr + P_th + P_gap。P_gap=E_g·Φ_abs 是每个吸收光子保留一个带隙能量的上界；未求解电压、复合或电流提取，不能作为光伏转换效率。",
+        simT: "示意太阳谱，280–2500 nm 内归一为 1000 W·m⁻²，非标准 AM1.5G。阶跃吸收；一光子至多一电子；未计电学提取。颜色：<a href='https://jcgt.org/published/0002/02/01/' target='_blank' rel='noopener'>Wyman 等，2013</a>。",
+        egMore: "（超出滑块上限 4.5 eV，竖线已钉在左边缘）"
+      },
+      en: {
+        loading: "Loading solar spectrum...",
+        title: "Absorption and Energy Partition",status: "Current State",
+        goal: "",
+        kEg: "Band gap", kLg: "Absorption edge", kSplit: "Solar spectrum",
+        kColor: "Transmitted", kLook: "Appearance", kVis: "Visible range",
+        kEmit: "Emitted photon", kEmitC: "Emission colour", kEmitVis: "Visibility",
+        kTherm: "Thermalisation", kEta: "Gap-energy fraction", kJsc: "Photon-count current",
+        legSpec: "Solar spectrum", legEdge: "Absorption edge λ_g", legAbs: "Absorbed",
+        legTherm: "Thermalisation loss", legTrans: "Transmitted",
+        lView: "View", lEg: "Band gap", lMat: "Materials", lMat2: "More materials", lOpt: "Display",
+        cTransmit: "Transmit", cEmit: "Emit", cPv: "Budget",
+        cVis: "Visible band", cFac: "Components",
+        jump: "→ Upstream model: energy bands and Fermi surfaces (why a gap exists)",
+        axLam: "Wavelength λ (nm)", axIrr: "Spectral irradiance (W·m⁻²·nm⁻¹)",
+        axEg: "Band gap E_g (eV)", axEff: "Power fraction (%)",
+        ruler: "Visible 400–700 nm (as used in the book)",
+        barIn: "Incident white", barOut: "Transmitted", barSlab: "Slab E_g",
+        emitBar: "Visible spectrum (400–700 nm, zoomed)",
+        uvOut: "Ultraviolet, invisible", irOut: "Infrared, invisible",
+        edgeOff: "Edge off-chart (λ_g = %L nm, deep UV) → all visible light passes",
+        absorbed: "absorbed", transmitted: "transmitted", thermal: "thermalised", useful: "gap energy",
+        etaUlt: "P_gap / P_in",
+        uv: "UV", visible: "visible", nir: "near-IR", mir: "mid-IR", beyond: "off-scale",
+        transparent: "colourless, transparent", nearClear: "almost colourless", tinted: "tinted, transparent", dark: "opaque to visible light",
+        descT: "Step transmission: λ &gt; λg. Colours approximate this spectrum; reflection and intraband absorption are omitted.",
+        descE: "Photon energy hν ≈ Eg; schematic narrow-band colour. Intensity, nonradiative recombination and indirect transitions are not solved.",
+        descP: "P_in = P_tr + P_th + P_gap. Gap energy is an energy-accounting bound per absorbed photon, not electrical conversion efficiency; voltage, recombination and charge extraction are not solved.",
+        simT: "Illustrative solar spectrum, normalised to 1000 W·m⁻² over 280–2500 nm; not standard AM1.5G. Step absorption; at most one electron per photon; no electrical extraction model. Colour fit: <a href='https://jcgt.org/published/0002/02/01/' target='_blank' rel='noopener'>Wyman et al., 2013</a>.",
+        egMore: "(above the 4.5 eV slider limit; the line is pinned to the left edge)"
+      }
+    };
+
+    // ==========================================================
+    // 1. 物理常数与教材数值
+    // ==========================================================
+    // 教材 2.6 节习题取 hc ≈ 1240 eV·nm，本模型全程沿用同一记号与数值
+    var HC = 1240.0;          // eV·nm
+    var QE = 1.602176634e-19; // C，教材习题 B3 给 e = 1.6e-19 C
+    var VIS_LO = 400, VIS_HI = 700;   // 教材 5.1 节：可见光 400–700 nm
+    var LAM_MIN = 280, LAM_MAX = 2500;
+    var EG_MIN = 0.30, EG_MAX = 4.50;
+
+    // 代表性带隙预设；不含材料特异的跃迁强度或谱线数据
+    var MATS = [
+      { id: "Ge",  eg: 0.66, zh: "锗 Ge",      en: "Ge" },
+      { id: "Si",  eg: 1.12, zh: "硅 Si",      en: "Si" },
+      { id: "PVK", eg: 1.50, zh: "1.50 eV",    en: "1.50 eV" },
+      { id: "PVW", eg: 1.70, zh: "1.70 eV",    en: "1.70 eV" },
+      { id: "STO", eg: 3.20, zh: "SrTiO₃",     en: "SrTiO₃" },
+      { id: "GaN", eg: 3.40, zh: "GaN",        en: "GaN" },
+      { id: "C",   eg: 5.50, zh: "金刚石",     en: "diamond" },
+      { id: "AlO", eg: 8.80, zh: "Al₂O₃",      en: "Al₂O₃" }
+    ];
+    // 控件区外面只放三个代表材料（硅黑、钙钛矿光伏、GaN 透明/蓝光），其余进「更多参数」
+    var MAIN_MATS = { Si: true, PVK: true, GaN: true };
+
+    // ---------- 示意太阳谱（λ/nm, 辐照度/W·m⁻²·nm⁻¹）----------
+    // 粗采样示意谱：保留主要大气吸收带（O₂ 690/760、H₂O 940/1130/1400/1900 nm）。
+    // 载入时按梯形积分把 280–2500 nm 的总辐照度归一到 1000 W·m⁻²。
+    // 这是教学用的近似谱，不是 ASTM 标准数据文件，界面上已标「示意」。
+    var SPEC_RAW = [
+      280,0.00, 300,0.01, 310,0.07, 320,0.22, 330,0.44, 340,0.51, 350,0.56, 360,0.55,
+      370,0.69, 380,0.68, 390,0.72, 400,1.03, 410,1.19, 420,1.15, 430,1.06, 440,1.34,
+      450,1.60, 460,1.65, 470,1.63, 480,1.71, 490,1.63, 500,1.61, 510,1.62, 520,1.55,
+      530,1.60, 540,1.57, 550,1.56, 560,1.51, 570,1.53, 580,1.55, 590,1.49, 600,1.50,
+      610,1.51, 620,1.49, 630,1.46, 640,1.47, 650,1.42, 660,1.45, 670,1.45, 680,1.40,
+      690,1.16, 700,1.34, 710,1.33, 720,1.20, 730,1.24, 740,1.26, 750,1.25, 760,0.68,
+      770,1.18, 780,1.19, 790,1.16, 800,1.13, 810,1.06, 820,1.03, 830,1.06, 840,1.05,
+      850,1.03, 860,1.02, 870,1.00, 880,0.96, 890,0.75, 900,0.64, 910,0.62, 920,0.55,
+      930,0.42, 940,0.32, 950,0.35, 960,0.47, 970,0.60, 980,0.72, 990,0.79, 1000,0.80,
+      1020,0.80, 1040,0.78, 1060,0.77, 1080,0.75, 1100,0.71, 1120,0.44, 1130,0.24,
+      1150,0.16, 1170,0.33, 1200,0.55, 1230,0.58, 1260,0.57, 1290,0.55, 1320,0.48,
+      1350,0.20, 1380,0.02, 1400,0.00, 1420,0.00, 1450,0.03, 1480,0.17, 1500,0.26,
+      1550,0.33, 1600,0.33, 1650,0.31, 1700,0.28, 1750,0.22, 1800,0.09, 1850,0.01,
+      1900,0.00, 1950,0.00, 2000,0.05, 2050,0.11, 2100,0.15, 2150,0.16, 2200,0.16,
+      2250,0.15, 2300,0.13, 2350,0.12, 2400,0.09, 2450,0.06, 2500,0.05
+    ];
+
+    // ==========================================================
+    // 2. 光谱预处理：节点表 → 1 nm 细网格 → 前缀积分
+    // ==========================================================
+    var NODE_L = [], NODE_E = [];
+    (function () {
+      for (var i = 0; i < SPEC_RAW.length; i += 2) { NODE_L.push(SPEC_RAW[i]); NODE_E.push(SPEC_RAW[i + 1]); }
+    })();
+    function rawAt(l) {
+      if (l < NODE_L[0] || l > NODE_L[NODE_L.length - 1]) return 0;
+      if (l === NODE_L[0]) return NODE_E[0];
+      if (l === NODE_L[NODE_L.length-1]) return NODE_E[NODE_E.length-1];
+      var lo = 0, hi = NODE_L.length - 1;
+      while (hi - lo > 1) { var m = (lo + hi) >> 1; if (NODE_L[m] <= l) lo = m; else hi = m; }
+      var t = (l - NODE_L[lo]) / (NODE_L[hi] - NODE_L[lo]);
+      return NODE_E[lo] + t * (NODE_E[hi] - NODE_E[lo]);
+    }
+    var NG = LAM_MAX - LAM_MIN;             // 2220 段，步长 1 nm
+    var GE = new Float64Array(NG + 1);      // 归一后的 E_λ
+    var CUM_E = new Float64Array(NG + 1);   // ∫E dλ
+    var CUM_EL = new Float64Array(NG + 1);  // ∫E·λ dλ
+    var PIN = 0, SPEC_MAX = 0, NORM = 1;
+    (function buildSpectrum() {
+      var i, raw = new Float64Array(NG + 1), s = 0;
+      for (i = 0; i <= NG; i++) raw[i] = rawAt(LAM_MIN + i);
+      for (i = 0; i < NG; i++) s += 0.5 * (raw[i] + raw[i + 1]);
+      NORM = 1000.0 / s;                    // 归一到 1000 W·m⁻²
+      for (i = 0; i <= NG; i++) { GE[i] = raw[i] * NORM; if (GE[i] > SPEC_MAX) SPEC_MAX = GE[i]; }
+      CUM_E[0] = 0; CUM_EL[0] = 0;
+      for (i = 0; i < NG; i++) {
+        var l0 = LAM_MIN + i, l1 = l0 + 1;
+        CUM_E[i + 1] = CUM_E[i] + 0.5 * (GE[i] + GE[i + 1]);
+        var deltaE = GE[i + 1] - GE[i];
+        CUM_EL[i + 1] = CUM_EL[i] + GE[i] * l0 + (GE[i] + deltaE * l0) / 2 + deltaE / 3;
+      }
+      PIN = CUM_E[NG];
+    })();
+    function cumE(l) {   // ∫_280^l E dλ
+      if (l <= LAM_MIN) return 0;
+      if (l >= LAM_MAX) return CUM_E[NG];
+      var i = Math.floor(l - LAM_MIN), t = l - LAM_MIN - i;
+      var e0 = GE[i], e1 = e0 + (GE[i + 1] - e0) * t;
+      return CUM_E[i] + 0.5 * (e0 + e1) * t;
+    }
+    function cumEL(l) {  // ∫_280^l E·λ dλ
+      if (l <= LAM_MIN) return 0;
+      if (l >= LAM_MAX) return CUM_EL[NG];
+      var i = Math.floor(l - LAM_MIN), t = l - LAM_MIN - i;
+      var l0 = LAM_MIN + i, e0 = GE[i], e1 = e0 + (GE[i + 1] - e0) * t;
+      var deltaE = GE[i + 1] - e0;
+      return CUM_EL[i] + e0*l0*t + (e0+deltaE*l0)*t*t/2 + deltaE*t*t*t/3;
+    }
+    // 一次带隙的全部能量账（单位：W·m⁻²）
+    function budget(eg) {
+      var lg = HC / eg;
+      var lc = Math.max(LAM_MIN, Math.min(LAM_MAX, lg));
+      var absorbed = cumE(lc);                 // λ < λ_g 的全部能量
+      var useful = (lg > 0) ? cumEL(lc) / lg : 0;   // 每个光子只兑现 E_g
+      var thermal = absorbed - useful;
+      var transmitted = PIN - absorbed;
+      var jsc = cumEL(lc) / HC;                // A·m⁻²（每个吸收光子贡献一个电子）
+      return { lg: lg, abs: absorbed, use: useful, th: thermal, tr: transmitted, jsc: jsc };
+    }
+    window.MaterialsLabOpticalBudget=Object.freeze({budget:budget,irradiance:function(l){return rawAt(l)*NORM;},incident:PIN,range:Object.freeze([LAM_MIN,LAM_MAX]),hcEVnm:HC});
+
+    // ==========================================================
+    // 3. 颜色：CIE 1931 匹配函数（Wyman 等的多高斯解析拟合）→ sRGB
+    // ==========================================================
+    function gpw(x, mu, s1, s2) { var t = (x - mu) / (x < mu ? s1 : s2); return Math.exp(-0.5 * t * t); }
+    function cmfX(l) { return 1.056 * gpw(l, 599.8, 37.9, 31.0) + 0.362 * gpw(l, 442.0, 16.0, 26.7) - 0.065 * gpw(l, 501.1, 20.4, 26.2); }
+    function cmfY(l) { return 0.821 * gpw(l, 568.8, 46.9, 40.5) + 0.286 * gpw(l, 530.9, 16.3, 31.1); }
+    function cmfZ(l) { return 1.217 * gpw(l, 437.0, 11.8, 36.0) + 0.681 * gpw(l, 459.0, 26.0, 13.8); }
+    function xyz2rgb(X, Y, Z, scale, keepLum) {
+      X /= scale; Y /= scale; Z /= scale;
+      var r = 3.2406 * X - 1.5372 * Y - 0.4986 * Z;
+      var g = -0.9689 * X + 1.8758 * Y + 0.0415 * Z;
+      var b = 0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+      r = Math.max(r, 0); g = Math.max(g, 0); b = Math.max(b, 0);
+      if (!keepLum) { var mx = Math.max(r, g, b, 1e-12); r /= mx; g /= mx; b /= mx; }
+      function enc(v) { v = Math.max(0, Math.min(1, v)); v = v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; return Math.round(255 * v); }
+      return [enc(r), enc(g), enc(b)];
+    }
+    function rgbStr(c) { return "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")"; }
+    function hexStr(c) { function h(v) { return ("0" + v.toString(16)).slice(-2); } return "#" + h(c[0]) + h(c[1]) + h(c[2]); }
+
+    // 日光白点（用本模型的近似谱本身当光源）
+    var WHITE_XYZ = (function () {
+      var X = 0, Y = 0, Z = 0;
+      for (var l = 380; l <= 780; l += 2) { var w = GE[l - LAM_MIN] * 2; X += w * cmfX(l); Y += w * cmfY(l); Z += w * cmfZ(l); }
+      return { X: X, Y: Y, Z: Z };
+    })();
+    var WHITE_RGB = xyz2rgb(WHITE_XYZ.X, WHITE_XYZ.Y, WHITE_XYZ.Z, WHITE_XYZ.Y, true);
+
+    // 透过色：理想陡阶 T(λ)=1 (λ>λ_g)，保留亮度
+    function transmitColor(lg) {
+      var X = 0, Y = 0, Z = 0;
+      for (var l = 380; l <= 780; l += 2) {
+        if (l <= lg) continue;
+        var w = GE[l - LAM_MIN] * 2; X += w * cmfX(l); Y += w * cmfY(l); Z += w * cmfZ(l);
+      }
+      return { rgb: xyz2rgb(X, Y, Z, WHITE_XYZ.Y, true), lum: Y / WHITE_XYZ.Y };
+    }
+    // 发射色：λ_p 处的窄带（σ=12 nm，示意线宽），不保留亮度，只取色相
+    function emitColor(lp) {
+      var X = 0, Y = 0, Z = 0;
+      for (var l = 360; l <= 800; l += 2) {
+        var d = (l - lp) / 12.0, w = Math.exp(-0.5 * d * d) * 2;
+        X += w * cmfX(l); Y += w * cmfY(l); Z += w * cmfZ(l);
+      }
+      if (Y < 1e-6) return null;   // 落在可见区之外
+      return xyz2rgb(X, Y, Z, 1, false);
+    }
+    function spectralColor(l) { return xyz2rgb(cmfX(l), cmfY(l), cmfZ(l), 1, false); }
+
+    // ==========================================================
+    // 4. 状态
+    // ==========================================================
+    var Eg = 1.12;                 // 可超出滑块上限（金刚石 5.5 / Al₂O₃ 8.8）
+    var view = "transmit";
+    var opt = { vis: true, fac: true };
+    var sweeping = false, sweepDir = 1, lastTs = 0;
+    var activeMat = "Si";
+
+    var canvas = document.getElementById("render-canvas");
+    var ctx = canvas.getContext("2d");
+    var rSpec = null, rRule = null, rBar = null, rEff = null;
+    var scheme = {};
+    // 手机单列布局：画布紧贴页眉，右上角「返回 / EN / 主题」按钮列压在画布右上角约 30px 宽的一条上
+    var MQ_MOBILE = window.matchMedia ? window.matchMedia("(max-width: 768px)") : null;
+
+    // ==========================================================
+    // 5. 主题配色：全部从 theme.css 变量读取
+    // ==========================================================
+    function readScheme() {
+      var cs = getComputedStyle(document.body);
+      function v(n, d) { var s = cs.getPropertyValue(n); return (s && s.trim()) ? s.trim() : d; }
+      var light = document.body.classList.contains("light-theme");
+      scheme = {
+        light: light,
+        textMain: v("--text-main", "#f8fafc"),
+        textSub: v("--text-sub", "#94a3b8"),
+        textMuted: v("--text-muted", "#64748b"),
+        border: v("--panel-border", "rgba(255,255,255,0.08)"),
+        spec: v("--accent", "#06b6d4"),
+        abs: v("--semantic-c", "#f59e0b"),
+        therm: v("--semantic-danger", "#ef4444"),
+        trans: v("--semantic-b", "#8b5cf6"),
+        edge: v("--semantic-a", "#10b981"),
+        grid: light ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.07)",
+        fillAbs: light ? "rgba(180,83,9,0.20)" : "rgba(245,158,11,0.22)",
+        fillTherm: light ? "rgba(185,28,28,0.18)" : "rgba(239,68,68,0.20)",
+        fillTrans: light ? "rgba(124,58,237,0.14)" : "rgba(139,92,246,0.16)",
+        fillUse: light ? "rgba(4,120,87,0.22)" : "rgba(16,185,129,0.24)",
+        neutral: light ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.10)"
+      };
+    }
+
+    // ==========================================================
+    // 6. 画布布局
+    // ==========================================================
+    function handleResize() {
+      var wrap = document.getElementById("graph-wrapper");
+      if (!wrap) return;
+      var w = wrap.clientWidth, h = wrap.clientHeight;
+      if (!w || !h) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.scale(dpr, dpr);
+      layout(w, h);
+    }
+    function layout(W, H) {
+      var narrow = W < 520;
+      var ml = 58, mr = narrow ? 20 : 28, mt = 40, mb = 32;
+      // 能量预算保留 0–100% 的共同纵轴
+      
+      var innerW = Math.max(80, W - ml - mr);
+      var innerH = Math.max(120, H - mt - mb);
+      var ruleH = 20, gap = 48, axH = 34;
+      if (view === "pv") {
+        var effH = Math.max(90, Math.round((innerH - ruleH - gap - axH * 2) * 0.40));
+        var specH = Math.max(90, innerH - ruleH - gap - axH * 2 - effH);
+        rSpec = { x: ml, y: mt, w: innerW, h: specH };
+        rRule = { x: ml, y: mt + specH + axH, w: innerW, h: ruleH };
+        rBar = null;
+        rEff = { x: ml, y: mt + specH + axH + ruleH + gap, w: innerW, h: effH };
+      } else {
+        var barH = Math.max(56, Math.round(innerH * 0.24));
+        var specH2 = Math.max(90, innerH - ruleH - axH - gap - barH);
+        rSpec = { x: ml, y: mt, w: innerW, h: specH2 };
+        rRule = { x: ml, y: mt + specH2 + axH, w: innerW, h: ruleH };
+        rBar = { x: ml, y: mt + specH2 + axH + ruleH + gap, w: innerW, h: barH };
+        rEff = null;
+      }
+    }
+    function lamX(l) { return rSpec.x + (l - LAM_MIN) / (LAM_MAX - LAM_MIN) * rSpec.w; }
+    function xLam(px) { return LAM_MIN + (px - rSpec.x) / rSpec.w * (LAM_MAX - LAM_MIN); }
+    function irrY(e) { return rSpec.y + (1 - e / (SPEC_MAX * 1.12)) * rSpec.h; }
+    function egX(e) { return rEff.x + (e - EG_MIN) / (EG_MAX - EG_MIN) * rEff.w; }
+    function xEg(px) { return EG_MIN + (px - rEff.x) / rEff.w * (EG_MAX - EG_MIN); }
+    var EFF_MAX = 100;
+    function effY(p) { return rEff.y + (1 - p / EFF_MAX) * rEff.h; }
+
+    // ==========================================================
+    // 7. 绘制
+    // ==========================================================
+    function F(size, weight) { return (weight || 600) + " " + Math.max(14,size) + "px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif"; }
+
+    function specPath(lo, hi, wfun) {
+      // 沿 1 nm 网格生成 [lo,hi] 区间的填充路径（wfun 给出纵向权重，缺省 1）
+      ctx.beginPath();
+      var a = Math.max(LAM_MIN, lo), b = Math.min(LAM_MAX, hi);
+      if (b <= a) return false;
+      ctx.moveTo(lamX(a), irrY(0));
+      var step = Math.max(1, Math.round((b - a) / 320));
+      for (var l = a; l <= b; l += step) {
+        var e = GE[Math.round(l) - LAM_MIN];
+        ctx.lineTo(lamX(l), irrY(wfun ? e * wfun(l) : e));
+      }
+      var eb = GE[Math.round(b) - LAM_MIN];
+      ctx.lineTo(lamX(b), irrY(wfun ? eb * wfun(b) : eb));
+      ctx.lineTo(lamX(b), irrY(0));
+      ctx.closePath();
+      return true;
+    }
+
+    function drawSpectrumPanel(t, bud) {
+      var lg = bud.lg, lgC = Math.max(LAM_MIN, Math.min(LAM_MAX, lg));
+      // ---- 区域填充 ----
+      if (view === "pv") {
+        // 吸收区内再分「带边能量」与「热化损失」：兑现的包络是 E_λ·λ/λ_g
+        if (lg > LAM_MIN) {
+          ctx.fillStyle = scheme.fillTherm;
+          if (specPath(LAM_MIN, lgC, null)) ctx.fill();
+          ctx.fillStyle = scheme.fillUse;
+          if (specPath(LAM_MIN, lgC, function (l) { return l / lg; })) ctx.fill();
+        }
+      } else if (lg > LAM_MIN) {
+        ctx.fillStyle = scheme.fillAbs;
+        if (specPath(LAM_MIN, lgC, null)) ctx.fill();
+      }
+      ctx.fillStyle = scheme.fillTrans;
+      if (specPath(lgC, LAM_MAX, null)) ctx.fill();
+
+      // ---- 网格与坐标轴 ----
+      ctx.save();
+      ctx.strokeStyle = scheme.grid; ctx.lineWidth = 1;
+      var ticks = [400, 700, 1000, 1500, 2000, 2500];
+      // 横轴名与刻度数字同一行、靠右；被它盖住的刻度数字不写
+      ctx.font = F(11, 700);
+      var axLamL = rSpec.x + rSpec.w - ctx.measureText(t.axLam).width - 6;
+      ctx.font = F(10.5); ctx.fillStyle = scheme.textMuted;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      for (var i = 0; i < ticks.length; i++) {
+        var X = lamX(ticks[i]);
+        ctx.beginPath(); ctx.moveTo(X, rSpec.y); ctx.lineTo(X, rSpec.y + rSpec.h); ctx.stroke();
+        if (X + ctx.measureText(String(ticks[i])).width / 2 <= axLamL) ctx.fillText(ticks[i], X, rSpec.y + rSpec.h + 5);
+      }
+      var yt = [0.5, 1.0, 1.5];
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      for (i = 0; i < yt.length; i++) {
+        if (yt[i] > SPEC_MAX * 1.12) continue;
+        var Y = irrY(yt[i]);
+        ctx.beginPath(); ctx.moveTo(rSpec.x, Y); ctx.lineTo(rSpec.x + rSpec.w, Y); ctx.stroke();
+        ctx.fillText(yt[i].toFixed(1), rSpec.x - 6, Y);
+      }
+      ctx.strokeStyle = scheme.textSub; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(rSpec.x, irrY(0)); ctx.lineTo(rSpec.x + rSpec.w, irrY(0)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(rSpec.x, rSpec.y); ctx.lineTo(rSpec.x, rSpec.y + rSpec.h); ctx.stroke();
+      // 顶部的光子能量副刻度
+      ctx.font = F(10); ctx.fillStyle = scheme.textMuted;
+      ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+      var evTicks = [3.0, 2.0, 1.5, 1.0, 0.7];
+      var evLastR = -1e9;   // 窄画布上 3.0 / 2.0 / 1.5 eV 挤在一起：与左邻相撞的数字不写，刻度线照画
+      for (i = 0; i < evTicks.length; i++) {
+        var lv = HC / evTicks[i];
+        if (lv < LAM_MIN + 20 || lv > LAM_MAX - 20) continue;
+        var Xe = lamX(lv);
+        ctx.beginPath(); ctx.moveTo(Xe, rSpec.y); ctx.lineTo(Xe, rSpec.y + 5);
+        ctx.strokeStyle = scheme.grid; ctx.stroke();
+        var evLab = evTicks[i].toFixed(1) + " eV", evHalf = ctx.measureText(evLab).width / 2;
+        if (Xe - evHalf < evLastR + 4) continue;
+        ctx.fillText(evLab, Xe, rSpec.y - 2);
+        evLastR = Xe + evHalf;
+      }
+      // 可见光带
+      if (opt.vis) {
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = scheme.textMuted; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(lamX(VIS_LO), rSpec.y); ctx.lineTo(lamX(VIS_LO), rSpec.y + rSpec.h); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(lamX(VIS_HI), rSpec.y); ctx.lineTo(lamX(VIS_HI), rSpec.y + rSpec.h); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // ---- 光谱曲线 ----
+      ctx.save();
+      ctx.beginPath();
+      for (var l = LAM_MIN; l <= LAM_MAX; l += 4) ctx.lineTo(lamX(l), irrY(GE[l - LAM_MIN]));
+      ctx.strokeStyle = scheme.spec; ctx.lineWidth = 2.0; ctx.lineJoin = "round";
+      ctx.stroke();
+      // pv 视角额外画出「带边能量」包络线
+      if (view === "pv" && lg > LAM_MIN) {
+        ctx.beginPath();
+        var b0 = Math.min(LAM_MAX, lg);
+        for (l = LAM_MIN; l <= b0; l += 4) ctx.lineTo(lamX(l), irrY(GE[l - LAM_MIN] * l / lg));
+        ctx.strokeStyle = scheme.edge; ctx.lineWidth = 1.6; ctx.setLineDash([5, 4]); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+
+      // ---- 吸收边竖线 ----
+      ctx.save();
+      var Xg = lamX(lgC), off = (lg < LAM_MIN);
+      ctx.strokeStyle = scheme.edge; ctx.lineWidth = off ? 3.2 : 2.6;
+      if (off) ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(Xg, rSpec.y - 6); ctx.lineTo(Xg, rSpec.y + rSpec.h + 4); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(Xg, rSpec.y - 6, 5, 0, 2 * Math.PI); ctx.fillStyle = scheme.edge; ctx.fill();
+      ctx.font = F(11.5, 800); ctx.fillStyle = scheme.edge;
+      var lab = off ? ("λ_g = " + Math.round(lg) + " nm ←") : ("λ_g = " + Math.round(lg) + " nm");
+      // 标注右端不越过 rEdge：手机端给右上角按钮列让出 30px，否则 E_g≈0.5–0.8 eV 时标注钻到「主题」按钮底下
+      var rEdge = rSpec.x + rSpec.w - ((MQ_MOBILE && MQ_MOBILE.matches) ? 30 : 0);
+      var labW = ctx.measureText(lab).width;
+      var alignRight = (Xg > rSpec.x + rSpec.w * 0.72) || (Xg + 7 + labW > rEdge);
+      ctx.textAlign = alignRight ? "right" : "left"; ctx.textBaseline = "top";
+      ctx.fillText(lab, alignRight ? Math.min(Xg - 7, rEdge) : Xg + 7, rSpec.y + 4);
+      ctx.restore();
+
+      // ---- 区域百分比标注 ----
+      ctx.save();
+      ctx.font = F(11.5, 800); ctx.textBaseline = "bottom";
+      var yTxt = rSpec.y + rSpec.h - 6;
+      function pct(v) { return (100 * v / PIN).toFixed(1) + "%"; }
+      if (view === "pv") {
+        if (bud.use / PIN > 0.02) {
+          ctx.fillStyle = scheme.edge; ctx.textAlign = "center";
+          ctx.fillText(t.useful + " " + pct(bud.use), (rSpec.x + Xg) / 2, yTxt);
+        }
+        if (bud.th / PIN > 0.03) {
+          ctx.fillStyle = scheme.therm; ctx.textAlign = "center";
+          ctx.fillText(t.thermal + " " + pct(bud.th), (rSpec.x + Xg) / 2, yTxt - 15);
+        }
+      } else if (bud.abs / PIN > 0.02) {
+        ctx.fillStyle = scheme.abs; ctx.textAlign = "center";
+        ctx.fillText(t.absorbed + " " + pct(bud.abs), (rSpec.x + Xg) / 2, yTxt);
+      }
+      if (bud.tr / PIN > 0.02) {
+        ctx.fillStyle = scheme.trans; ctx.textAlign = "center";
+        ctx.fillText(t.transmitted + " " + pct(bud.tr), (Xg + rSpec.x + rSpec.w) / 2, yTxt);
+      }
+      ctx.restore();
+
+      // ---- 越界提示 ----
+      if (off) {
+        ctx.save();
+        ctx.font = F(11.5, 800); ctx.fillStyle = scheme.edge;
+        ctx.textAlign = "left"; ctx.textBaseline = "top";
+        var msg = t.edgeOff.replace("%L", Math.round(lg));
+        // 窄画布放不下一行时在「→」处折成两行，避免右端被画布边裁掉
+        var cut = msg.indexOf("→");
+        if (cut > 0 && ctx.measureText(msg).width > rSpec.w - 20) {
+          ctx.fillText(msg.slice(0, cut).trim(), rSpec.x + 10, rSpec.y + rSpec.h * 0.5);
+          ctx.fillText(msg.slice(cut), rSpec.x + 10, rSpec.y + rSpec.h * 0.5 + 16);
+        } else {
+          ctx.fillText(msg, rSpec.x + 10, rSpec.y + rSpec.h * 0.5);
+        }
+        ctx.restore();
+      }
+
+      // ---- 轴标题 ----
+      ctx.save();
+      ctx.font = F(11, 700); ctx.fillStyle = scheme.textSub;
+      ctx.textAlign = "right"; ctx.textBaseline = "top";
+      ctx.fillText(t.axLam, rSpec.x + rSpec.w, rSpec.y + rSpec.h + 5);
+      ctx.restore();
+    }
+
+    // 可见光色带（与主图共用同一条 λ 轴，做刻度尺）
+    var ruleGrad = null, ruleKey = "";
+    function drawRuler(t) {
+      var key = rRule.x + "|" + rRule.w;
+      if (ruleKey !== key || !ruleGrad) {
+        ruleGrad = ctx.createLinearGradient(lamX(VIS_LO), 0, lamX(VIS_HI), 0);
+        for (var i = 0; i <= 32; i++) {
+          var l = VIS_LO + (VIS_HI - VIS_LO) * i / 32;
+          ruleGrad.addColorStop(i / 32, rgbStr(spectralColor(l)));
+        }
+        ruleKey = key;
+      }
+      ctx.save();
+      ctx.fillStyle = scheme.neutral;
+      ctx.fillRect(rRule.x, rRule.y, rRule.w, rRule.h);
+      ctx.fillStyle = ruleGrad;
+      ctx.fillRect(lamX(VIS_LO), rRule.y, lamX(VIS_HI) - lamX(VIS_LO), rRule.h);
+      ctx.strokeStyle = scheme.border; ctx.lineWidth = 1;
+      ctx.strokeRect(rRule.x + 0.5, rRule.y + 0.5, rRule.w - 1, rRule.h - 1);
+      ctx.font = F(10, 700); ctx.fillStyle = scheme.textMuted;
+      ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText(t.ruler, lamX(VIS_HI) + 8, rRule.y + 1);
+      ctx.restore();
+    }
+
+    // 通栏结果色条：透过视角
+    function drawTransmitBar(t, bud, tc) {
+      var b = rBar, half = b.w * 0.42, gapW = 26;
+      ctx.save();
+      ctx.fillStyle = rgbStr(WHITE_RGB);
+      ctx.fillRect(b.x, b.y, half, b.h);
+      ctx.fillStyle = rgbStr(tc.rgb);
+      ctx.fillRect(b.x + half + gapW, b.y, b.w - half - gapW, b.h);
+      // 中间的「材料板」
+      ctx.fillStyle = scheme.neutral;
+      ctx.fillRect(b.x + half, b.y - 4, gapW, b.h + 8);
+      ctx.strokeStyle = scheme.edge; ctx.lineWidth = 2;
+      ctx.strokeRect(b.x + half + 0.5, b.y - 4.5, gapW - 1, b.h + 9);
+      ctx.strokeStyle = scheme.border; ctx.lineWidth = 1;
+      ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+      // 这两处文字压在算出来的色块上，深浅只能由色块本身的亮度决定，与主题无关
+      function inkOn(c) { return (c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114) > 128 ? "#111827" : "#f8fafc"; }
+      ctx.font = F(11, 800);
+      ctx.fillStyle = inkOn(WHITE_RGB); ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText(t.barIn, b.x + 9, b.y + 7);
+      ctx.fillStyle = inkOn(tc.rgb); ctx.textAlign = "right";
+      ctx.fillText(t.barOut + "  " + hexStr(tc.rgb), b.x + b.w - 9, b.y + 7);
+      ctx.fillStyle = scheme.edge; ctx.font = F(10, 800);
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(t.barSlab, b.x + half + gapW / 2, b.y + b.h + 8);
+      ctx.restore();
+    }
+
+    // 通栏结果色条：发光视角（把 400–700 nm 放大到整条）
+    var emitGrad = null, emitKey = "";
+    function drawEmitBar(t, bud) {
+      var b = rBar;
+      var key = b.x + "|" + b.w;
+      if (emitKey !== key || !emitGrad) {
+        emitGrad = ctx.createLinearGradient(b.x, 0, b.x + b.w, 0);
+        for (var i = 0; i <= 40; i++) {
+          var l = VIS_LO + (VIS_HI - VIS_LO) * i / 40;
+          emitGrad.addColorStop(i / 40, rgbStr(spectralColor(l)));
+        }
+        emitKey = key;
+      }
+      ctx.save();
+      ctx.globalAlpha = 0.32;
+      ctx.fillStyle = emitGrad; ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = scheme.border; ctx.lineWidth = 1;
+      ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+      var lp = bud.lg;
+      var ec = emitColor(lp);
+      var inside = (lp >= VIS_LO && lp <= VIS_HI);
+      var X = b.x + Math.max(0, Math.min(1, (lp - VIS_LO) / (VIS_HI - VIS_LO))) * b.w;
+      if (inside && ec) {
+        ctx.fillStyle = rgbStr(ec);
+        ctx.fillRect(X - 11, b.y + 2, 22, b.h - 4);
+        ctx.shadowColor = rgbStr(ec); ctx.shadowBlur = 18;
+        ctx.fillRect(X - 11, b.y + 2, 22, b.h - 4);
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = scheme.textMain; ctx.lineWidth = 1.2;
+        ctx.strokeRect(X - 11.5, b.y + 1.5, 23, b.h - 3);
+      } else {
+        ctx.fillStyle = scheme.neutral;
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.strokeStyle = scheme.textMuted; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        var Xe = (lp < VIS_LO) ? b.x + 2 : b.x + b.w - 2;
+        ctx.moveTo(Xe, b.y); ctx.lineTo(Xe, b.y + b.h); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = F(12, 800); ctx.fillStyle = scheme.textSub;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText((lp < VIS_LO ? t.uvOut : t.irOut) + "  (λ = " + Math.round(lp) + " nm)", b.x + b.w / 2, b.y + b.h / 2);
+      }
+      ctx.font = F(10, 700); ctx.fillStyle = scheme.textMuted;
+      ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText(t.emitBar, b.x + 2, b.y + b.h + 6);
+      if (inside) {
+        ctx.font = F(11, 800); ctx.fillStyle = scheme.textMain;
+        ctx.textAlign = (X > b.x + b.w * 0.75) ? "right" : "left"; ctx.textBaseline = "bottom";
+        ctx.fillText("λ = " + Math.round(lp) + " nm", X + (X > b.x + b.w * 0.75 ? -15 : 15), b.y - 3);
+      }
+      ctx.restore();
+    }
+
+    // 能量分量面板（保留 pv 路由以兼容历史链接）
+    function drawEffPanel(t) {
+      var P=rEff, samples=[],i;
+      for(i=0;i<=180;i++){var e=EG_MIN+(EG_MAX-EG_MIN)*i/180,b=budget(e);samples.push({e:e,gap:100*b.use/PIN,abs:100*b.abs/PIN});}
+      ctx.save();
+      function area(low,high,color){ctx.beginPath();samples.forEach(function(q,k){var x=egX(q.e),y=effY(high(q));if(k)ctx.lineTo(x,y);else ctx.moveTo(x,y);});for(var k=samples.length-1;k>=0;k--)ctx.lineTo(egX(samples[k].e),effY(low(samples[k])));ctx.closePath();ctx.fillStyle=color;ctx.fill();}
+      area(function(){return 0;},function(q){return q.gap;},scheme.fillUse);
+      area(function(q){return q.gap;},function(q){return q.abs;},scheme.fillTherm);
+      area(function(q){return q.abs;},function(){return 100;},scheme.fillTrans);
+      ctx.font=F(14);ctx.strokeStyle=scheme.grid;ctx.fillStyle=scheme.textSub;ctx.lineWidth=1;
+      ctx.textAlign="right";ctx.textBaseline="middle";
+      [0,50,100].forEach(function(v){var y=effY(v);ctx.beginPath();ctx.moveTo(P.x,y);ctx.lineTo(P.x+P.w,y);ctx.stroke();ctx.fillText(String(v),P.x-8,y);});
+      ctx.textAlign="center";ctx.textBaseline="top";
+      [1,2,3,4].forEach(function(v){var x=egX(v);ctx.beginPath();ctx.moveTo(x,P.y);ctx.lineTo(x,P.y+P.h);ctx.stroke();ctx.fillText(String(v),x,P.y+P.h+7);});
+      ctx.fillText(t.axEg,P.x+P.w/2,P.y+P.h+26);
+      function curve(key,color){ctx.beginPath();samples.forEach(function(q,k){var x=egX(q.e),y=effY(q[key]);if(k)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.strokeStyle=color;ctx.lineWidth=2.5;ctx.stroke();}
+      curve('gap',scheme.edge);curve('abs',scheme.therm);
+      var xc=egX(Math.max(EG_MIN,Math.min(EG_MAX,Eg))),b=budget(Eg);
+      ctx.strokeStyle=scheme.textSub;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(xc,P.y);ctx.lineTo(xc,P.y+P.h);ctx.stroke();ctx.setLineDash([]);
+      ctx.beginPath();ctx.arc(xc,effY(100*b.use/PIN),5,0,2*Math.PI);ctx.fillStyle=scheme.edge;ctx.fill();
+      if(opt.fac){
+        var labels=[[t.useful,scheme.edge,100*b.use/PIN],[t.thermal,scheme.therm,100*b.th/PIN],[t.transmitted,scheme.trans,100*b.tr/PIN]];
+        ctx.font=F(14,700);ctx.textAlign='left';ctx.textBaseline='middle';
+        // Only the three energy fractions; no uncomputed efficiency reference.
+        labels.forEach(function(q,k){var x=P.x+8+k*Math.min(128,P.w/3);ctx.fillStyle=q[1];ctx.fillText(q[0]+' '+q[2].toFixed(0)+'%',x,P.y+17);});
+      }
+      canvas.dataset.energyBudget=JSON.stringify({incident:PIN,absorbed:b.abs,gap:b.use,thermal:b.th,transmitted:b.tr,residual:PIN-b.use-b.th-b.tr,Eg:Eg});
+      ctx.restore();
+    }
+
+    function drawPanelTitle(rect, text, color) {
+      if (!rect) return;
+      ctx.save();
+      ctx.font = F(12.5, 800); ctx.fillStyle = scheme.textMain;
+      ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText(text, rect.x, rect.y - 24);
+      var w = Math.min(ctx.measureText(text).width, rect.w);
+      ctx.fillStyle = color; ctx.fillRect(rect.x, rect.y - 22, w, 2);
+      ctx.restore();
+    }
+
+    function drawFrame() {
+      if (!rSpec) return;
+      var t = LANG[MSE3D.lang] || LANG.zh;
+      var bud = budget(Eg);
+      canvas.dataset.energyBudget=JSON.stringify({incident:PIN,absorbed:bud.abs,gap:bud.use,thermal:bud.th,transmitted:bud.tr,residual:PIN-bud.use-bud.th-bud.tr,Eg:Eg});
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      // 图面只保留坐标含义；推导与假设放在说明中。
+      drawPanelTitle(rSpec, t.axIrr, scheme.spec);
+      drawSpectrumPanel(t, bud);
+      drawRuler(t);
+      if (view === "pv") { drawPanelTitle(rEff, t.axEff, scheme.edge); drawEffPanel(t); }
+      else if (view === "emit") drawEmitBar(t, bud);
+      else drawTransmitBar(t, bud, transmitColor(bud.lg));
+    }
+
+    // ==========================================================
+    // 8. 状态面板
+    // ==========================================================
+    function bandOf(l) {
+      var t = LANG[MSE3D.lang] || LANG.zh;
+      if (l < VIS_LO) return { txt: t.uv, cls: "uv" };
+      if (l <= VIS_HI) return { txt: t.visible, cls: "vis" };
+      if (l <= 1400) return { txt: t.nir, cls: "ir" };
+      return { txt: t.mir, cls: "ir" };
+    }
+    function setRow(n, k, v) {
+      document.getElementById("k-extra" + n).textContent = k;
+      var el = document.getElementById("s-extra" + n);
+      while (el.firstChild) el.removeChild(el.firstChild);
+      if (typeof v === "string") el.textContent = v;
+      else el.appendChild(v);
+      document.getElementById("k-extra" + n).style.display = k ? "" : "none";
+      el.style.display = k ? "" : "none";
+    }
+    function swatchNode(rgb, label) {
+      var frag = document.createDocumentFragment();
+      var sw = document.createElement("span");
+      sw.className = "swatch";
+      sw.style.background = rgbStr(rgb);
+      frag.appendChild(sw);
+      frag.appendChild(document.createTextNode(label));
+      return frag;
+    }
+    function matName(m) { return (MSE3D.lang === "en") ? m.en : m.zh; }
+
+    function updateStatus() {
+      var t = LANG[MSE3D.lang] || LANG.zh;
+      var bud = budget(Eg), lg = bud.lg;
+      var band = bandOf(lg);
+
+      var mat = null;
+      for (var i = 0; i < MATS.length; i++) if (Math.abs(MATS[i].eg - Eg) < 0.005) mat = MATS[i];
+      document.getElementById("s-stage").textContent = mat ? matName(mat) : ("E_g = " + Eg.toFixed(2) + " eV");
+      var badge = document.getElementById("s-badge");
+      badge.textContent = band.txt + (Eg > EG_MAX ? " · " + t.beyond : "");
+      badge.className = "stage-badge " + (Eg > EG_MAX ? "warn" : band.cls);
+
+      document.getElementById("s-eg").textContent = Eg.toFixed(2);
+      document.getElementById("s-lg").textContent = Math.round(lg);
+      document.getElementById("s-split").textContent =
+        t.absorbed + " " + (100 * bud.abs / PIN).toFixed(1) + "%｜" + t.transmitted + " " + (100 * bud.tr / PIN).toFixed(1) + "%";
+
+      if (view === "transmit") {
+        var tc = transmitColor(lg);
+        var look = tc.lum > 0.97 ? t.transparent : (tc.lum > 0.6 ? t.nearClear : (tc.lum > 0.02 ? t.tinted : t.dark));
+        setRow(1, t.kColor, swatchNode(tc.rgb, hexStr(tc.rgb)));
+        setRow(2, t.kLook, look);
+        // 可见段（400–700 nm）里有多少能量透过：按能量算，不按波长宽度算
+        var visAll = cumE(VIS_HI) - cumE(VIS_LO);
+        var visPass = cumE(VIS_HI) - cumE(Math.max(VIS_LO, Math.min(VIS_HI, lg)));
+        setRow(3, t.kVis, (100 * visPass / visAll).toFixed(0) + "% " + t.transmitted + "（400–700 nm）");
+        document.getElementById("s-desc").innerHTML = t.descT;
+      } else if (view === "emit") {
+        // 行 1、2 在面板外面（发光颜色、可见性）；行 3 收在抽屉里（复合光子能量与波长，已由 E_g / λ_g 读数给出）
+        var ec = emitColor(lg);
+        if (ec && lg >= VIS_LO && lg <= VIS_HI) {
+          setRow(1, t.kEmitC, swatchNode(ec, hexStr(ec)));
+          setRow(2, t.kEmitVis, t.visible);
+        } else {
+          setRow(1, t.kEmitC, "—");
+          setRow(2, t.kEmitVis, lg < VIS_LO ? t.uvOut : t.irOut);
+        }
+        setRow(3, t.kEmit, "hν ≈ E_g = " + Eg.toFixed(2) + " eV → λ ≈ " + Math.round(lg) + " nm");
+        document.getElementById("s-desc").innerHTML = t.descE;
+      } else {
+        
+        setRow(1, t.kEta, (100 * bud.use / PIN).toFixed(1) + "%");
+        setRow(2, t.kJsc, (bud.jsc / 10).toFixed(1) + " mA·cm⁻²");
+        setRow(3, t.kTherm, (100 * bud.th / PIN).toFixed(1) + "%　·　" + t.useful + " " + (100 * bud.use / PIN).toFixed(1) + "%");
+        document.getElementById("s-desc").innerHTML = t.descP;
+      }
+
+      document.getElementById("s-sim").innerHTML = t.simT;
+      document.getElementById("li-therm").style.display = (view === "pv") ? "" : "none";
+      // 能量视角的光谱图不画「被吸收」的琥珀色区（改分热化 / 带边能量），图例相应只留 4 项
+      document.getElementById("li-abs").style.display = (view === "pv") ? "none" : "";
+
+      var val = document.getElementById("val-eg");
+      val.textContent = Eg.toFixed(2) + " eV" + (Eg > EG_MAX ? " ↑" : "");
+      val.className = "val-display" + (Eg > EG_MAX ? " beyond" : "");
+      document.getElementById("slider-eg").value = Math.min(EG_MAX, Eg).toFixed(2);
+
+      for (i = 0; i < MATS.length; i++) {
+        var el = document.getElementById("mchip-" + MATS[i].id);
+        if (el) el.classList.toggle("active", MATS[i].id === activeMat);
+      }
+    }
+
+    // ==========================================================
+    // 9. 交互
+    // ==========================================================
+    var slider = document.getElementById("slider-eg");
+    slider.addEventListener("input", function () {
+      Eg = parseFloat(slider.value);
+      activeMat = null;
+      stopSweep();
+      updateStatus(); drawFrame();
+    });
+
+    window.setEg = function (v, matId) {
+      Eg = v; activeMat = matId || null; stopSweep();
+      updateStatus(); drawFrame();
+    };
+    window.setView = function (v) {
+      view = v;
+      ["transmit", "emit", "pv"].forEach(function (k) {
+        document.getElementById("chip-" + k).classList.toggle("active", k === v);
+      });
+      document.getElementById("chip-fac").style.display = (v === "pv") ? "" : "none";
+      handleResize(); updateStatus(); drawFrame();
+    };
+    window.toggleOpt = function (k) {
+      opt[k] = !opt[k];
+      document.getElementById("chip-" + k).classList.toggle("active", opt[k]);
+      if (k === "fac") handleResize();   // 右轴出现 / 消失会改变右边距，重新排版
+      drawFrame();
+    };
+    window.toggleSweep = function () {
+      sweeping = !sweeping;
+      document.getElementById("btn-sweep").classList.toggle("on", sweeping);
+      document.getElementById("t-sweep").innerHTML = sweeping ? "&#10074;&#10074;" : "&#9654;";
+      if (sweeping && Eg > EG_MAX) Eg = EG_MAX;
+    };
+    function stopSweep() {
+      if (!sweeping) return;
+      sweeping = false;
+      document.getElementById("btn-sweep").classList.remove("on");
+      document.getElementById("t-sweep").innerHTML = "&#9654;";
+    }
+
+    // 画布拖动：光谱区按 λ 定 E_g，能量区按 E_g 轴直接定
+    var dragging = false;
+    function applyPointer(e) {
+      var rect = canvas.getBoundingClientRect();
+      var cx = e.clientX - rect.left, cy = e.clientY - rect.top;
+      var v = null;
+      if (rEff && cy >= rEff.y - 10 && cy <= rEff.y + rEff.h + 10 && cx >= rEff.x - 10) {
+        v = xEg(cx);
+      } else if (rSpec && cy >= rSpec.y - 12 && cy <= rSpec.y + rSpec.h + 12) {
+        var lam = xLam(cx);
+        if (lam < 50) return;
+        v = HC / lam;
+      }
+      if (v === null) return;
+      Eg = Math.round(Math.max(EG_MIN, Math.min(EG_MAX, v)) * 100) / 100;
+      activeMat = null; stopSweep();
+      updateStatus(); drawFrame();
+    }
+    canvas.addEventListener("pointerdown", function (e) {
+      dragging = true; applyPointer(e);
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    canvas.addEventListener("pointermove", function (e) { if (dragging) applyPointer(e); });
+    canvas.addEventListener("pointerup", function () { dragging = false; });
+    canvas.addEventListener("pointercancel", function () { dragging = false; });
+
+    // ==========================================================
+    // 10. 材料芯片（DOM 构建，不用 innerHTML 拼字符串）
+    // ==========================================================
+    // 按钮只写材料名，带隙数值不上按钮（选中后状态名、滑块读数与抽屉里的 E_g 行都显示；悬停提示仍给出 E_g）
+    function buildMatChips() {
+      var row = document.getElementById("mat-row");
+      var row2 = document.getElementById("mat-row2");
+      while (row.firstChild) row.removeChild(row.firstChild);
+      while (row2.firstChild) row2.removeChild(row2.firstChild);
+      MATS.forEach(function (m) {
+        var d = document.createElement("div");
+        d.className = "chip mat" + (m.eg > EG_MAX ? " over" : "") + (m.id === activeMat ? " active" : "");
+        d.id = "mchip-" + m.id;
+        var n = document.createElement("span");
+        n.className = "mname";
+        n.textContent = matName(m);
+        d.appendChild(n);
+        d.title = m.zh + "  E_g = " + m.eg + " eV";
+        d.addEventListener("click", function () { window.setEg(m.eg, m.id); });
+        (MAIN_MATS[m.id] ? row : row2).appendChild(d);
+      });
+    }
+
+    // ==========================================================
+    // 11. 语言与主题回调
+    // ==========================================================
+    function updateTranslations() {
+      var t = LANG[MSE3D.lang] || LANG.zh;
+      function setT(id, s) { var el = document.getElementById(id); if (el) el.textContent = s; }
+      function setH(id, s) { var el = document.getElementById(id); if (el) el.innerHTML = s; }
+      var ld = document.getElementById("loading"); if (ld) ld.textContent = t.loading;
+      setT("t-title", t.title); setH("t-sub", t.sub); setT("t-status", t.status);
+      setH("s-goal", t.goal);
+      setT("k-eg", t.kEg); setT("k-lg", t.kLg); setT("k-split", t.kSplit);
+      setT("t-legSpec", t.legSpec); setT("t-legEdge", t.legEdge); setT("t-legAbs", t.legAbs);
+      setT("t-legTherm", t.legTherm); setT("t-legTrans", t.legTrans);
+      setT("l-view", t.lView); setT("l-eg", t.lEg); setT("l-mat", t.lMat); setT("l-mat2", t.lMat2); setT("l-opt", t.lOpt);
+      setT("c-transmit", t.cTransmit); setT("c-emit", t.cEmit); setT("c-pv", t.cPv);
+      setT("c-vis", t.cVis); setT("c-fac", t.cFac);
+      setT("s-jump", t.jump);
+      buildMatChips();
+      updateStatus();
+      if (rSpec) drawFrame();
+    }
+
+    // ==========================================================
+    // 12. 渲染循环（仅自动扫描时推进）
+    // ==========================================================
+    var drawErr = 0;
+    function loop(ts) {
+      if (!isFinite(ts)) ts = lastTs + 16;
+      var dt = lastTs ? (ts - lastTs) / 1000 : 0; lastTs = ts;
+      dt = Math.max(0, Math.min(dt, 0.05));
+      if (sweeping) {
+        Eg += sweepDir * 0.75 * dt;
+        if (Eg >= EG_MAX) { Eg = EG_MAX; sweepDir = -1; }
+        if (Eg <= EG_MIN) { Eg = EG_MIN; sweepDir = 1; }
+        Eg = Math.round(Eg * 100) / 100;
+        activeMat = null;
+        updateStatus();
+      }
+      try { drawFrame(); }
+      catch (e) {
+        drawErr++;
+        if (drawErr <= 3) console.error("[band_gap_optics] 渲染异常:", e);
+        if (drawErr === 1) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = "#ff0054"; ctx.font = "13px monospace";
+          ctx.textAlign = "left"; ctx.textBaseline = "top";
+          ctx.fillText("渲染异常: " + (e.message || e), 20, 20);
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+
+    // ==========================================================
+    // 13. 启动
+    // ==========================================================
+    try {
+      readScheme();
+      buildMatChips();
+      new ResizeObserver(handleResize).observe(document.getElementById("graph-wrapper"));
+      handleResize();
+      MSE3D.onThemeChange = function () { readScheme(); ruleGrad = null; emitGrad = null; if (rSpec) drawFrame(); };
+      MSE3D.onLangChange = updateTranslations;
+      // 手机端能量视角的能量图只有约 90px 高：能量分量标签默认不画（「更多参数 → 显示」里随时打开）
+      if (MQ_MOBILE && MQ_MOBILE.matches) {
+        opt.fac = false;
+        document.getElementById("chip-fac").classList.remove("active");
+      }
+      window.setView("transmit");
+      requestAnimationFrame(loop);
+      setTimeout(function () {
+        var l = document.getElementById("loading");
+        if (l) { l.style.opacity = "0"; setTimeout(function () { if (l.parentNode) l.remove(); }, 600); }
+      }, 300);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[band_gap_optics] 启动失败:", initErr);
+    }
+  })();
+  </script>
+
+</body>
+</html>

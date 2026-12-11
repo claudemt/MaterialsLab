@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  
+  
+
+  <style>:root {
+      --color-motif-solid: #ff0054;
+      --color-motif-ghost: rgba(255, 0, 84, 0.3);
+      --color-axis-line: #00f5d4;
+      --color-mirror-line: rgba(255, 255, 255, 0.6);
+      --color-flip-arrow: #a0aab5;
+      --theme-color: var(--color-motif-solid);
+    }
+.light-theme {
+      --color-motif-solid: #e11d48;
+      --color-motif-ghost: rgba(225, 29, 72, 0.3);
+      --color-axis-line: #0d9488;
+      --color-mirror-line: rgba(0, 0, 0, 0.4);
+      --color-flip-arrow: #4b5563;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows:min-content minmax(0,1fr) minmax(0,auto);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding: max(15px,env(safe-area-inset-top)) max(15px,env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(15px,env(safe-area-inset-left));
+      position: relative; z-index: 10;
+    }
+.valid-badge { padding: 4px 10px; border-radius: var(--radius-sm); font-size: 13px; font-family: var(--font-ui); font-weight: 800; }
+.badge-normal { background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.3); color: var(--text-main); }
+.math-alert { background: rgba(128,128,128,0.1); border: 1px solid var(--theme-color); color: var(--theme-color); padding: 10px 12px; border-radius: var(--radius-sm); font-weight: 700; font-size: 16px; font-family: var(--font-serif); font-style: italic; margin-top: 4px; word-break: break-word; transition: all var(--duration-theme) var(--ease-smooth); }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); }
+.math-alert { font-size: 13px; padding: 8px 10px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">对称引擎启动中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">二维对称操作：平移、镜面与滑移</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前对称操作</div>
+      <div class="status-value">
+        <span id="current-name">滑移</span>
+        <span class="valid-badge badge-normal" id="current-badge">基本变换</span>
+      </div>
+      <div class="math-alert" id="current-result">\(g = t_{1/2} \cdot m\)</div>
+      <div class="status-desc" id="current-desc">复合操作：首先沿轴线平移半个周期，随后立刻沿该轴面进行镜像翻转。这一操作无法被拆解为独立的对称元素。</div>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="render-canvas"></canvas>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-op">操作选取：</div>
+        <div class="chip-group">
+          <div class="chip" id="btn-translation" onclick='setMode("translation")'>平移</div>
+          <div class="chip" id="btn-mirror" onclick='setMode("mirror")'>镜面</div>
+          <div class="chip active" id="btn-glide" onclick='setMode("glide")'>滑移</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var currentColors = { motifSolid: "#ff0054", motifGhost: "rgba(255, 0, 84, 0.3)", axisLine: "#00f5d4", mirrorLine: "rgba(255, 255, 255, 0.6)", flipArrow: "#a0aab5" };
+
+    function updateThemeColors() {
+      var cs = getComputedStyle(document.documentElement);
+      currentColors.motifSolid = cs.getPropertyValue("--color-motif-solid").trim();
+      currentColors.motifGhost = cs.getPropertyValue("--color-motif-ghost").trim();
+      currentColors.axisLine = cs.getPropertyValue("--color-axis-line").trim();
+      currentColors.mirrorLine = cs.getPropertyValue("--color-mirror-line").trim();
+      currentColors.flipArrow = cs.getPropertyValue("--color-flip-arrow").trim();
+    }
+
+    var CONFIG = {
+      view: { scale: { desktop: 110, mobile: 60 }, offsetX: { desktop: -150, mobile: -80 }, offsetY: { desktop: 0, mobile: 0 } },
+      layout: { stepT: 1, offsetF: 0.45, arrowGap: 0.15 },
+      style: { fontSize: { desktop: 60, mobile: 35 }, fontFamily: "sans-serif", lineWidth: 2.5, arrowSize: { desktop: 12, mobile: 8 }, dashArray: [12, 10] },
+      anim: { phaseDuration: 800, holdDuration: 2000, maxSteps: 3 }
+    };
+
+    var OP_DICT = {
+      translation: { zh: { name: "平移 (Translation)", result: "\\(t = T\\)", desc: "最基础的对称操作。基元沿特定方向移动一个晶格周期 \\(T\\)，在此过程中不发生任何旋转或翻转，保持手性不变。" }, en: { name: "Translation", result: "\\(t = T\\)", desc: "The fundamental operation. The motif shifts by a lattice period \\(T\\) along a vector, preserving its orientation and chirality." } },
+      mirror: { zh: { name: "镜面 (Mirror)", result: "\\(m\\ (y \\rightarrow -y)\\)", desc: "基元跨越镜面发生反射。在此操作下，基元的上下（或左右）完全颠倒，物理手性 (Chirality) 发生反转。" }, en: { name: "Mirror Reflection", result: "\\(m\\ (y \\rightarrow -y)\\)", desc: "The motif reflects across a plane. This operation reverses the motif's top/bottom layout and inverts its physical chirality (handedness)." } },
+      glide: { zh: { name: "滑移 (Glide)", result: "\\(g = t_{1/2} \\cdot m\\)", desc: "复合操作：先沿滑移面平移半个周期，随后立刻进行镜像翻转。它是不可分割的整体，广泛存在于实际晶体结构中。" }, en: { name: "Glide Reflection", result: "\\(g = t_{1/2} \\cdot m\\)", desc: "A composite operation: Translation by half a period, immediately followed by reflection across the glide plane. It is an indivisible symmetry element." } }
+    };
+
+    var LANG_UI = {
+      zh: { loading: "对称引擎启动中...", title: "二维对称操作：平移、镜面与滑移",status: "当前对称操作", l1: "操作选取：", badge: "基本变换", btnTrans: "平移", btnMir: "镜面", btnGlide: "滑移" },
+      en: { loading: "Symmetry Engine Init...", title: "2D Symmetry: Translation, Mirror, Glide",status: "Current Operation", l1: "Select Action:", badge: "Base Transform", btnTrans: "Translation", btnMir: "Mirror", btnGlide: "Glide" }
+    };
+
+    var currentMode = "glide";
+    var animStartTime = Date.now();
+
+    function refreshMathJax() { if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise().catch(function (e) { console.log("MathJax error:", e); }); }
+
+    function updateUIDescription() {
+      var op = OP_DICT[currentMode];
+      document.getElementById("current-name").innerHTML = op[MSE3D.lang].name;
+      document.getElementById("current-result").innerHTML = op[MSE3D.lang].result;
+      document.getElementById("current-desc").innerHTML = op[MSE3D.lang].desc;
+      document.querySelectorAll(".chip").forEach(function (c) { c.classList.remove("active"); });
+      document.getElementById("btn-" + currentMode).classList.add("active");
+      var tc = "var(--color-motif-solid)";
+      if (currentMode === "translation") tc = "var(--color-axis-line)";
+      else if (currentMode === "mirror") tc = "var(--color-mirror-line)";
+      document.documentElement.style.setProperty("--theme-color", tc);
+      refreshMathJax();
+    }
+
+    function updateTranslations() {
+      var e = LANG_UI[MSE3D.lang];
+      var loading = document.getElementById("loading");
+      if (loading) loading.innerHTML = e.loading;
+      document.getElementById("t-title").innerHTML = e.title;
+      
+      document.getElementById("t-status").innerHTML = e.status;
+      document.getElementById("l-op").innerHTML = e.l1;
+      document.getElementById("current-badge").innerHTML = e.badge;
+      document.getElementById("btn-translation").innerHTML = e.btnTrans;
+      document.getElementById("btn-mirror").innerHTML = e.btnMir;
+      document.getElementById("btn-glide").innerHTML = e.btnGlide;
+      updateUIDescription();
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      var tc = document.documentElement.style.getPropertyValue("--theme-color") || "var(--color-motif-solid)";
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = tc; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = tc; panel.style.borderLeftColor = "var(--panel-border)"; }
+    };
+
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function (theme) { window.updatePanelBorder(); updateThemeColors(); };
+    window.addEventListener("resize", window.updatePanelBorder);
+
+    window.setMode = function (mode) {
+      MSE3D.vibrate(10);
+      currentMode = mode;
+      animStartTime = Date.now();
+      updateUIDescription();
+    };
+
+    // ---- Canvas 2D 绘制 ----
+    var canvas = document.getElementById("render-canvas");
+    var ctx = canvas.getContext("2d");
+    var cx, cy, scale, arrowSize, fontSize;
+
+    function handleResize() {
+      var wrapper = document.getElementById("graph-wrapper");
+      if (!wrapper) return;
+      var w = wrapper.clientWidth, h = wrapper.clientHeight;
+      if (w === 0 || h === 0) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+      var mobile = window.innerWidth <= 768;
+      cx = w / 2 + (mobile ? CONFIG.view.offsetX.mobile : CONFIG.view.offsetX.desktop);
+      cy = h / 2 + (mobile ? CONFIG.view.offsetY.mobile : CONFIG.view.offsetY.desktop);
+      scale = mobile ? CONFIG.view.scale.mobile : CONFIG.view.scale.desktop;
+      arrowSize = mobile ? CONFIG.style.arrowSize.mobile : CONFIG.style.arrowSize.desktop;
+      fontSize = mobile ? CONFIG.style.fontSize.mobile : CONFIG.style.fontSize.desktop;
+      window.dispatchEvent(new Event("resize"));
+    }
+
+    function drawF(x, y, flip, alpha, ghost) {
+      ctx.save();
+      ctx.translate(x, y);
+      if (flip) ctx.scale(1, -1);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = ghost ? currentColors.motifGhost : currentColors.motifSolid;
+      ctx.font = "bold " + fontSize + "px " + CONFIG.style.fontFamily;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      if (!ghost) { ctx.shadowColor = currentColors.motifSolid; ctx.shadowBlur = 10; }
+      ctx.fillText("F", 0, 0);
+      ctx.restore();
+    }
+
+    function drawArrow(x1, y1, x2, y2, color, dashed, showHead) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = CONFIG.style.lineWidth;
+      if (dashed) ctx.setLineDash(CONFIG.style.dashArray);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      if (showHead) {
+        ctx.setLineDash([]);
+        ctx.fillStyle = color;
+        var ang = Math.atan2(y2 - y1, x2 - x1);
+        ctx.translate(x2, y2);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-arrowSize, arrowSize / 2);
+        ctx.lineTo(-arrowSize, -arrowSize / 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function clamp(v, min, max) { return Math.min(Math.max(v, min), max); }
+
+    function renderLoop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      var stepT = CONFIG.layout.stepT * scale;
+      var offF = CONFIG.layout.offsetF * scale;
+      var arrowGap = CONFIG.layout.arrowGap * scale;
+      var phaseDur = CONFIG.anim.phaseDuration;
+
+      var totalDur = 0;
+      if (currentMode === "translation") totalDur = CONFIG.anim.maxSteps * phaseDur + CONFIG.anim.holdDuration;
+      else if (currentMode === "mirror") totalDur = phaseDur + CONFIG.anim.holdDuration;
+      else if (currentMode === "glide") totalDur = 2 * CONFIG.anim.maxSteps * phaseDur + CONFIG.anim.holdDuration;
+
+      var t = (Date.now() - animStartTime) % totalDur;
+
+      if (currentMode === "glide") {
+        drawArrow(-0.5 * stepT, 0, (CONFIG.anim.maxSteps + 0.5) * stepT, 0, currentColors.axisLine, true, false);
+        drawF(0, -offF, false, 1);
+        for (var n = 0; n < CONFIG.anim.maxSteps; n++) {
+          var isEven = n % 2 === 0;
+          var yFrom = isEven ? -offF : offF;
+          var yTo = isEven ? offF : -offF;
+          var flipFrom = !isEven;
+          var flipTo = isEven;
+          var mTrans = 2 * n * phaseDur;
+          var p1 = clamp((t - mTrans) / phaseDur, 0, 1);
+          if (p1 > 0) { drawArrow(n * stepT, 0, (n + p1) * stepT, 0, currentColors.axisLine, true); drawF((n + p1) * stepT, yFrom, flipFrom, p1, true); }
+          var mFlip = mTrans + phaseDur;
+          var p2 = clamp((t - mFlip) / phaseDur, 0, 1);
+          if (p2 > 0) {
+            drawF((n + 1) * stepT, yFrom, flipFrom, 1, true);
+            var yMid = yFrom + (isEven ? arrowGap : -arrowGap);
+            drawArrow((n + 1) * stepT, yMid, (n + 1) * stepT, yMid + (yTo - yFrom) * p2 - (isEven ? arrowGap : -arrowGap) * p2, currentColors.flipArrow, true);
+            drawF((n + 1) * stepT, yTo, flipTo, p2, false);
+          }
+          if (t > mFlip + phaseDur) drawF((n + 1) * stepT, yTo, flipTo, 1, false);
+        }
+      } else if (currentMode === "translation") {
+        drawF(0, 0, false, 1);
+        for (var r = 0; r < CONFIG.anim.maxSteps; r++) {
+          var mT = r * phaseDur;
+          var pT = clamp((t - mT) / phaseDur, 0, 1);
+          if (pT > 0) { drawArrow(r * stepT, offF, (r + pT) * stepT, offF, currentColors.axisLine, true); drawF((r + pT) * stepT, 0, false, pT, true); }
+          if (t > mT + phaseDur) drawF((r + 1) * stepT, 0, false, 1, false);
+        }
+      } else if (currentMode === "mirror") {
+        drawArrow(-0.5 * stepT, 0, 0.5 * stepT, 0, currentColors.mirrorLine, true, false);
+        drawF(0, -offF, false, 1);
+        var pM = clamp(t / phaseDur, 0, 1);
+        if (pM > 0) {
+          drawArrow(0, -offF + arrowGap, 0, -offF + arrowGap + (2 * offF - 2 * arrowGap) * pM, currentColors.flipArrow, true);
+          drawF(0, offF, true, pM, false);
+        }
+      }
+
+      ctx.restore();
+      requestAnimationFrame(renderLoop);
+    }
+
+    try {
+      new ResizeObserver(function () { handleResize(); }).observe(document.getElementById("graph-wrapper"));
+      updateThemeColors();
+      setTimeout(function () {
+        var loading = document.getElementById("loading");
+        if (loading && !loading.innerHTML.includes("Error")) { loading.style.opacity = "0"; setTimeout(function () { loading.remove(); }, 600); }
+      }, 300);
+      requestAnimationFrame(renderLoop);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML = '<div style="padding:20px;color:#ff0054;background:#000;width:100%;height:100%;box-sizing:border-box;"><b>💥 启动失败:</b> ' + (initErr.message || initErr) + '</div>';
+      }
+      console.error("[2D_glide] 启动失败:", initErr);
+    }
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  
+  
+
+  <style>:root { --primary-color:#00f5d4; --accent-color:#4cc9f0; --ligand-color:#ff0054; }
+.light-theme { --primary-color:#0d9488; --accent-color:#2563eb; --ligand-color:#be185d; }
+#app-layout { display:grid; grid-template-columns:minmax(0,3fr) minmax(280px,1fr); grid-template-rows:min-content minmax(0,1fr) minmax(0,auto); gap:15px; height:100%; box-sizing:border-box; padding:max(15px,env(safe-area-inset-top)) max(15px,env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(15px,env(safe-area-inset-left)); position:relative; z-index:10; }
+@media (max-width:768px){#app-layout { display:flex; flex-direction:column; gap:8px; padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">构建分子多面体中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">VSEPR 构型模型</h1>
+    </div>
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前空间构型</div>
+      <div class="status-value" id="current-vsepr-name">\(\mathrm{AX}_4\) 正四面体</div>
+      <div class="status-desc" id="current-vsepr-desc">键角: \(109.47^\circ\) | 高度对称的空间分布</div>
+      <div class="legend-container">
+        <div class="legend-item"><div class="dot center"></div><span id="t-leg-center">中心原子(A)</span></div>
+        <div class="legend-item"><div class="dot ligand"></div><span id="t-leg-ligand">配位原子(X)</span></div>
+        <div class="legend-item"><div class="dot bond"></div><span id="t-leg-bond">化学键</span></div>
+      </div>
+    </div>
+    <div id="graph-wrapper"></div>
+    <div id="controls-bottom" class="glass-panel">
+      <div class="btn-group-container">
+        <button onclick='window.switchModel("linear")' class="toggle-btn" id="btn-linear"><span id="t-btn-linear">\(\mathrm{AX}_2\)</span><span class="sub" id="t-sub-linear">直线型</span></button>
+        <button onclick='window.switchModel("trigonal")' class="toggle-btn" id="btn-trigonal"><span id="t-btn-trigonal">\(\mathrm{AX}_3\)</span><span class="sub" id="t-sub-trigonal">平面三角</span></button>
+        <button onclick='window.switchModel("tetrahedral")' class="toggle-btn active" id="btn-tetrahedral"><span id="t-btn-tetrahedral">\(\mathrm{AX}_4\)</span><span class="sub" id="t-sub-tetrahedral">正四面体</span></button>
+        <button onclick='window.switchModel("bipyramidal")' class="toggle-btn" id="btn-bipyramidal"><span id="t-btn-bipyramidal">\(\mathrm{AX}_5\)</span><span class="sub" id="t-sub-bipyramidal">三角双锥</span></button>
+        <button onclick='window.switchModel("octahedral")' class="toggle-btn" id="btn-octahedral"><span id="t-btn-octahedral">\(\mathrm{AX}_6\)</span><span class="sub" id="t-sub-octahedral">正八面体</span></button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var VSEPR_INFO = {
+      linear: { zh: { name: "\\(\\mathrm{AX}_2\\) 直线型", desc: "键角: \\(180^\\circ\\) | 无孤对电子互斥" }, en: { name: "\\(\\mathrm{AX}_2\\) Linear", desc: "Angle: \\(180^\\circ\\) | No lone pair repulsion" } },
+      trigonal: { zh: { name: "\\(\\mathrm{AX}_3\\) 平面三角", desc: "键角: \\(120^\\circ\\) | 共面分布排斥力最小" }, en: { name: "\\(\\mathrm{AX}_3\\) Trigonal", desc: "Angle: \\(120^\\circ\\) | Coplanar min repulsion" } },
+      tetrahedral: { zh: { name: "\\(\\mathrm{AX}_4\\) 正四面体", desc: "键角: \\(109.47^\\circ\\) | 高度对称的空间分布" }, en: { name: "\\(\\mathrm{AX}_4\\) Tetrahedral", desc: "Angle: \\(109.47^\\circ\\) | Highly symmetric" } },
+      bipyramidal: { zh: { name: "\\(\\mathrm{AX}_5\\) 三角双锥", desc: "键角: 轴向\\(90^\\circ\\) / 赤道向\\(120^\\circ\\)" }, en: { name: "\\(\\mathrm{AX}_5\\) Bipyramidal", desc: "Angle: Ax \\(90^\\circ\\) / Eq \\(120^\\circ\\)" } },
+      octahedral: { zh: { name: "\\(\\mathrm{AX}_6\\) 正八面体", desc: "键角: \\(90^\\circ\\) | 六配位最稳态" }, en: { name: "\\(\\mathrm{AX}_6\\) Octahedral", desc: "Angle: \\(90^\\circ\\) | 6-coordinate stable" } }
+    };
+
+    var LANG_DICT = {
+      zh: { loading:"构建分子多面体中...", title:"VSEPR 构型模型",status:"当前空间构型", legCenter:"中心原子(A)", legLigand:"配位原子(X)", legBond:"化学键", btnLinear:"\\(\\mathrm{AX}_2\\)", btnLinearSub:"直线型", btnTrigonal:"\\(\\mathrm{AX}_3\\)", btnTrigonalSub:"平面三角", btnTetrahedral:"\\(\\mathrm{AX}_4\\)", btnTetrahedralSub:"正四面体", btnBipyramidal:"\\(\\mathrm{AX}_5\\)", btnBipyramidalSub:"三角双锥", btnOctahedral:"\\(\\mathrm{AX}_6\\)", btnOctahedralSub:"正八面体" },
+      en: { loading:"Building molecular polyhedron...", title:"VSEPR Models",status:"Spatial Geometry", legCenter:"Central Atom (A)", legLigand:"Ligand Atom (X)", legBond:"Chemical Bond", btnLinear:"\\(\\mathrm{AX}_2\\)", btnLinearSub:"Linear", btnTrigonal:"\\(\\mathrm{AX}_3\\)", btnTrigonalSub:"Trigonal Planar", btnTetrahedral:"\\(\\mathrm{AX}_4\\)", btnTetrahedralSub:"Tetrahedral", btnBipyramidal:"\\(\\mathrm{AX}_5\\)", btnBipyramidalSub:"Bipyramidal", btnOctahedral:"\\(\\mathrm{AX}_6\\)", btnOctahedralSub:"Octahedral" }
+    };
+
+    window.currentActiveModel = "tetrahedral";
+
+    function refreshMathJax() { if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise().catch(function(e) { console.log(e); }); }
+
+    function updateTranslations() {
+      var e = LANG_DICT[MSE3D.lang];
+      var loading = document.getElementById("loading");
+      if (loading) loading.innerHTML = e.loading;
+      document.getElementById("t-title").innerHTML = e.title;
+      
+      document.getElementById("t-status").innerHTML = e.status;
+      document.getElementById("t-leg-center").innerHTML = e.legCenter;
+      document.getElementById("t-leg-ligand").innerHTML = e.legLigand;
+      document.getElementById("t-leg-bond").innerHTML = e.legBond;
+      document.getElementById("t-btn-linear").innerHTML = e.btnLinear; document.getElementById("t-sub-linear").innerHTML = e.btnLinearSub;
+      document.getElementById("t-btn-trigonal").innerHTML = e.btnTrigonal; document.getElementById("t-sub-trigonal").innerHTML = e.btnTrigonalSub;
+      document.getElementById("t-btn-tetrahedral").innerHTML = e.btnTetrahedral; document.getElementById("t-sub-tetrahedral").innerHTML = e.btnTetrahedralSub;
+      document.getElementById("t-btn-bipyramidal").innerHTML = e.btnBipyramidal; document.getElementById("t-sub-bipyramidal").innerHTML = e.btnBipyramidalSub;
+      document.getElementById("t-btn-octahedral").innerHTML = e.btnOctahedral; document.getElementById("t-sub-octahedral").innerHTML = e.btnOctahedralSub;
+      var info = VSEPR_INFO[window.currentActiveModel][MSE3D.lang];
+      document.getElementById("current-vsepr-name").innerHTML = info.name;
+      document.getElementById("current-vsepr-desc").innerHTML = info.desc;
+      refreshMathJax();
+    }
+
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function (theme) { if (typeof window.updateThreeTheme === "function") window.updateThreeTheme(); };
+
+    window.switchModel = function (model) {
+      MSE3D.vibrate(15);
+      window.currentActiveModel = model;
+      var info = VSEPR_INFO[model][MSE3D.lang];
+      document.getElementById("current-vsepr-name").innerHTML = info.name;
+      document.getElementById("current-vsepr-desc").innerHTML = info.desc;
+      document.querySelectorAll(".toggle-btn").forEach(function (btn) { btn.classList.remove("active"); });
+      document.getElementById("btn-" + model).classList.add("active");
+      refreshMathJax();
+      if (typeof window.render3DModel === "function") window.render3DModel(model);
+    };
+  </script>
+
+  <script type="importmap">
+  { "imports": { "three": "../../deps/three/three.module.min.js", "three/addons/": "../../deps/three/addons/" } }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<link rel="modulepreload" href="../../deps/three/addons/environments/RoomEnvironment.js">
+
+
+  <script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    var scene, camera, renderer, controls;
+    var container = document.getElementById("graph-wrapper");
+    var width = container.clientWidth, height = container.clientHeight;
+    var currentModelGroup = new THREE.Group();
+    var targetScale = 1;
+
+    var glassProps = { transmission: 0.95, opacity: 1, roughness: 0.1, ior: 1.5, thickness: 2.5, clearcoat: 1, clearcoatRoughness: 0.1 };
+    var matCenter = new THREE.MeshPhysicalMaterial({ color: 0xffffff, attenuationColor: new THREE.Color(0x4cc9f0), attenuationDistance: 1, ...glassProps });
+    var matLigand = new THREE.MeshPhysicalMaterial({ color: 0xffffff, attenuationColor: new THREE.Color(0xff0054), attenuationDistance: 0.8, ...glassProps });
+    var matBond = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 0.7, roughness: 0.3, ior: 1.2, thickness: 1, clearcoat: 0.5 });
+    var centerGeo = new THREE.SphereGeometry(0.8, 64, 64);
+    var ligandGeo = new THREE.SphereGeometry(0.6, 64, 64);
+    var R = 2.6;
+    var ambientLight, dirLight, fillLight;
+
+    function updateThreeTheme() {
+      var isLight = document.body.classList.contains("light-theme");
+      scene.background = new THREE.Color(isLight ? 0xf1f5f9 : 0x0b0c10);
+      if (ambientLight) ambientLight.intensity = isLight ? 0.9 : 0.8;
+      if (dirLight) dirLight.intensity = isLight ? 1.7 : 1.5;
+      if (fillLight) fillLight.intensity = isLight ? 0.3 : 0.5;
+    }
+
+    function init() {
+      var isLight = document.body.classList.contains("light-theme");
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(isLight ? 0xf1f5f9 : 0x0b0c10);
+      camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+      renderer = new ScientificRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+      renderer.setSize(width, height);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      container.appendChild(renderer.domElement);
+      var pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      ambientLight = new THREE.AmbientLight(0xffffff, isLight ? 0.9 : 0.8);
+      scene.add(ambientLight);
+      dirLight = new THREE.DirectionalLight(0xffffff, isLight ? 1.7 : 1.5);
+      dirLight.position.set(5, 15, 10);
+      scene.add(dirLight);
+      fillLight = new THREE.DirectionalLight(0x4cc9f0, isLight ? 0.3 : 0.5);
+      fillLight.position.set(-10, -10, 5);
+      scene.add(fillLight);
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+      controls.autoRotate = false;
+      window.__mse3dSpin = controls;
+      controls.autoRotateSpeed = 1.2;
+      controls.enablePan = window.innerWidth > 768;
+      scene.add(currentModelGroup);
+      buildModel(window.currentActiveModel);
+      adjustCamera();
+      new ResizeObserver(function () {
+        if (!container || !container.clientWidth) return;
+        width = container.clientWidth; height = container.clientHeight;
+        if (width === 0 || height === 0) return;
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(width, height);
+        adjustCamera();
+      }).observe(container);
+      setTimeout(function () {
+        var loading = document.getElementById("loading");
+        if (loading && !loading.innerHTML.includes("Error")) { loading.style.opacity = "0"; setTimeout(function () { loading.remove(); }, 600); }
+      }, 600);
+    }
+
+    function adjustCamera() {
+      var dist = 10;
+      if (window.innerWidth <= 768) dist = width / height < 0.6 ? 15 : 13;
+      camera.position.set(0.6 * dist, 0.4 * dist, dist);
+      controls.target.set(0, 0, 0);
+      controls.update();
+    }
+
+    function addLigandAndBond(pos) {
+      var origin = new THREE.Vector3(0, 0, 0);
+      var ligand = new THREE.Mesh(ligandGeo, matLigand);
+      ligand.position.copy(pos);
+      currentModelGroup.add(ligand);
+      var dist = origin.distanceTo(pos);
+      var bondGeo = new THREE.CylinderGeometry(0.15, 0.15, dist, 32);
+      var bond = new THREE.Mesh(bondGeo, matBond);
+      bond.position.copy(origin).lerp(pos, 0.5);
+      bond.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pos.clone().sub(origin).normalize());
+      currentModelGroup.add(bond);
+    }
+
+    function buildModel(type) {
+      while (currentModelGroup.children.length > 0) currentModelGroup.remove(currentModelGroup.children[0]);
+      currentModelGroup.scale.set(0.01, 0.01, 0.01);
+      targetScale = 1;
+      currentModelGroup.add(new THREE.Mesh(centerGeo, matCenter));
+
+      if (type === "linear") { addLigandAndBond(new THREE.Vector3(0, R, 0)); addLigandAndBond(new THREE.Vector3(0, -R, 0)); currentModelGroup.rotation.z = Math.PI / 4; }
+      else if (type === "trigonal") { addLigandAndBond(new THREE.Vector3(0, R, 0)); addLigandAndBond(new THREE.Vector3(R * Math.sqrt(3) / 2, -1.3, 0)); addLigandAndBond(new THREE.Vector3(-R * Math.sqrt(3) / 2, -1.3, 0)); currentModelGroup.rotation.x = -Math.PI / 4; }
+      else if (type === "tetrahedral") { var e = R / Math.sqrt(3); addLigandAndBond(new THREE.Vector3(e, e, e)); addLigandAndBond(new THREE.Vector3(-e, -e, e)); addLigandAndBond(new THREE.Vector3(e, -e, -e)); addLigandAndBond(new THREE.Vector3(-e, e, -e)); }
+      else if (type === "bipyramidal") { addLigandAndBond(new THREE.Vector3(0, R, 0)); addLigandAndBond(new THREE.Vector3(0, -R, 0)); addLigandAndBond(new THREE.Vector3(R, 0, 0)); addLigandAndBond(new THREE.Vector3(-1.3, 0, R * Math.sqrt(3) / 2)); addLigandAndBond(new THREE.Vector3(-1.3, 0, -R * Math.sqrt(3) / 2)); currentModelGroup.rotation.x = Math.PI / 6; currentModelGroup.rotation.z = Math.PI / 8; }
+      else if (type === "octahedral") { addLigandAndBond(new THREE.Vector3(R, 0, 0)); addLigandAndBond(new THREE.Vector3(-R, 0, 0)); addLigandAndBond(new THREE.Vector3(0, R, 0)); addLigandAndBond(new THREE.Vector3(0, -R, 0)); addLigandAndBond(new THREE.Vector3(0, 0, R)); addLigandAndBond(new THREE.Vector3(0, 0, -R)); currentModelGroup.rotation.x = Math.PI / 6; currentModelGroup.rotation.y = Math.PI / 4; }
+    }
+
+    function animate() {
+      if (currentModelGroup.scale.x < targetScale) {
+        var s = THREE.MathUtils.lerp(currentModelGroup.scale.x, targetScale, 0.12);
+        currentModelGroup.scale.set(s, s, s);
+      }
+      var cameraChanged = controls.update();
+      renderer.render(scene, camera);
+      return cameraChanged || currentModelGroup.scale.x < targetScale - 1e-3;
+    }
+
+    window.render3DModel = function (type) { currentModelGroup.rotation.set(0, 0, 0); buildModel(type); };
+    window.updateThreeTheme = updateThreeTheme;
+
+    try {
+      init();
+      window.__mlRenderLoop = window.MLRenderLoop.start(({controls:controls,step:animate,active:function(){return currentModelGroup.scale.x < targetScale - 1e-3;}}));
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) { loadingEl.innerHTML = '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;"><b>💥 启动失败:</b> ' + (initErr.message || initErr) + '</div>'; }
+      console.error("[vsepr] 启动失败:", initErr);
+    }
+  </script>
+
+</body>
+</html>

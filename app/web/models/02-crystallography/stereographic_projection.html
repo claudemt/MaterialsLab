@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>:root {
+      --color-grid: #00f5d4;
+      --color-pole3D: #fca311;
+      --color-proj2D: #ff0054;
+      --theme-color: var(--color-grid);
+      --sphere-glass-opacity: 0.04;
+      --equator-glass-opacity: 0.1;
+      --wireframe-color: #4a5568;
+      --wireframe-opacity: 0.3;
+      --normal-line-color: #fca311;
+      --proj-line-color: #ff0054;
+    }
+.light-theme {
+      --color-grid: #008a6e;
+      --color-pole3D: #b87a00;
+      --color-proj2D: #c7003e;
+      --sphere-glass-opacity: 0.06;
+      --equator-glass-opacity: 0.15;
+      --wireframe-color: #94a3b8;
+      --wireframe-opacity: 0.4;
+      --normal-line-color: #b87a00;
+      --proj-line-color: #c7003e;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding: max(15px,env(safe-area-inset-top)) max(15px,env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(15px,env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.ctrl-title { font-weight: 700; font-size: 14px; color: var(--text-main); letter-spacing: 1px; border-bottom: 2px solid var(--panel-border); padding-bottom: 6px; width: 100%; text-align: left; }
+.slider-group { display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 4px; }
+.slider-header { display: flex; justify-content: space-between; align-items: center; }
+.slider-label { font-size: 13px; color: var(--text-sub); font-weight: 700; }
+.slider-val { font-family: var(--font-mono); font-size: 16px; font-weight: 700; }
+#val-rho { color: var(--color-pole3D); }
+#val-phi { color: var(--color-grid); }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) calc(max(8px,env(safe-area-inset-bottom)) + 12px) max(8px,env(safe-area-inset-left)); overflow: hidden; }
+.ctrl-title { font-size: 12px; border: none; padding-bottom: 0; display: none; }
+.slider-group { margin-top: 0; gap: 8px; }
+.slider-label { font-size: 12px; }
+.slider-val { font-size: 14px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<div id="lang-toggle" class="hidden" aria-hidden="true"></div>
+<div id="theme-toggle" class="hidden" aria-hidden="true"></div>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">计算投影矩阵中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">极射赤面投影 & (100)极图</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">动态极点坐标</div>
+      <div class="status-value" id="current-coords">P (45°, 45°)</div>
+      <div class="status-desc" id="t-desc">3D 球面上的极点 P 通过与南极点的连线，投影到赤道面上形成 2D 极点 P'。底面即为标准 (100) 极图。</div>
+      <div class="legend-container">
+        <div class="legend-item"><div class="dot pole3d"></div><span id="t-leg-3d">极点 P (3D球面)</span></div>
+        <div class="legend-item"><div class="dot proj2d"></div><span id="t-leg-2d">投影点 P' (2D底面)</span></div>
+        <div class="legend-item"><span style="color:var(--color-grid);font-size:14px;letter-spacing:1px;margin-right:4px">■ ▲ ⬬</span><span id="t-leg-static">静态晶面极点</span></div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper"></div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="ctrl-title" id="t-ctrl-title">投影坐标控制</div>
+      <div class="slider-group">
+        <div class="slider-header">
+          <span class="slider-label" id="t-lbl-rho">极距角 \(\rho\)</span>
+          <span class="slider-val" id="val-rho">45°</span>
+        </div>
+        <input type="range" id="slider-rho" min="0" max="90" value="45" step="1">
+      </div>
+      <div class="slider-group">
+        <div class="slider-header">
+          <span class="slider-label" id="t-lbl-phi">方位角 \(\varphi\)</span>
+          <span class="slider-val" id="val-phi">45°</span>
+        </div>
+        <input type="range" id="slider-phi" min="0" max="360" value="45" step="1">
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function safeSetHTML(id, html) { var el = document.getElementById(id); if (el) el.innerHTML = html; }
+
+    var LANG_DICT = {
+      zh: { loading: "计算投影矩阵中...", title: "极射赤面投影 & (100)极图",infoTitle: "动态极点坐标", ctrlTitle: "投影坐标控制", desc: "3D 球面上的极点 P 通过与南极点的连线，投影到赤道面上形成 2D 极点 P'。底面即为标准 (100) 极图。", leg3d: "极点 P (3D球面)", leg2d: "投影点 P' (2D底面)", legStatic: "静态晶面极点", lblRho: "极距角 ρ (Polar Angle)", lblPhi: "方位角 φ (Azimuth)" },
+      en: { loading: "Computing Projection Matrix...", title: "Stereographic Projection",infoTitle: "Dynamic Pole Coords", ctrlTitle: "Projection Controls", desc: "3D pole P is projected onto the equatorial plane via a line connecting to the South Pole, forming 2D pole P'. The base represents a standard (100) pole figure.", leg3d: "Pole P (3D Sphere)", leg2d: "Projected P' (2D Base)", legStatic: "Static Lattice Poles", lblRho: "Polar Angle (ρ)", lblPhi: "Azimuth (φ)" }
+    };
+
+    function updateTranslations() {
+      var e = LANG_DICT[MSE3D.lang];
+      var loading = document.getElementById("loading");
+      if (loading && !loading.innerHTML.includes("Error")) loading.innerHTML = e.loading;
+      safeSetHTML("t-title", e.title);
+      safeSetHTML("t-sub", e.sub);
+      safeSetHTML("t-status", e.infoTitle);
+      safeSetHTML("t-ctrl-title", e.ctrlTitle);
+      safeSetHTML("t-desc", e.desc);
+      safeSetHTML("t-leg-3d", e.leg3d);
+      safeSetHTML("t-leg-2d", e.leg2d);
+      safeSetHTML("t-leg-static", e.legStatic);
+      safeSetHTML("t-lbl-rho", e.lblRho);
+      safeSetHTML("t-lbl-phi", e.lblPhi);
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      var t = document.documentElement.style.getPropertyValue("--theme-color") || "var(--color-grid)";
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = t; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = t; panel.style.borderLeftColor = "var(--panel-border)"; }
+      var langBtn = document.getElementById("lang-toggle");
+      if (langBtn) { langBtn.style.borderColor = t; langBtn.style.color = t; }
+      var themeBtn = document.getElementById("theme-toggle");
+      if (themeBtn) { themeBtn.style.borderColor = t; themeBtn.style.color = themeBtn; }
+    };
+
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function (theme) {
+      window.updatePanelBorder();
+      if (window.applyThreeTheme) window.applyThreeTheme();
+    };
+    window.addEventListener("resize", window.updatePanelBorder);
+  </script>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../../deps/three/three.module.min.js",
+      "three/addons/": "../../deps/three/addons/"
+    }
+  }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+
+    function getThemeColors() {
+      var cs = getComputedStyle(document.documentElement);
+      return {
+        colorGrid: new THREE.Color(cs.getPropertyValue("--color-grid").trim() || "#00f5d4"),
+        colorPole3D: new THREE.Color(cs.getPropertyValue("--color-pole3D").trim() || "#fca311"),
+        colorProj2D: new THREE.Color(cs.getPropertyValue("--color-proj2D").trim() || "#ff0054"),
+        wireframeColor: new THREE.Color(cs.getPropertyValue("--wireframe-color").trim() || "#4a5568"),
+        wireframeOpacity: parseFloat(cs.getPropertyValue("--wireframe-opacity").trim()) || 0.3,
+        sphereGlassOpacity: parseFloat(cs.getPropertyValue("--sphere-glass-opacity").trim()) || 0.04,
+        equatorGlassOpacity: parseFloat(cs.getPropertyValue("--equator-glass-opacity").trim()) || 0.1,
+        normalLineColor: new THREE.Color(cs.getPropertyValue("--normal-line-color").trim() || "#fca311"),
+        projLineColor: new THREE.Color(cs.getPropertyValue("--proj-line-color").trim() || "#ff0054")
+      };
+    }
+
+    var scene = new THREE.Scene();
+    var camera, renderer, controls;
+    var R = 3.5;
+    var SOUTH_POLE = new THREE.Vector3(0, -R, 0);
+    var ORIGIN = new THREE.Vector3(0, 0, 0);
+    var polePoint, projPoint, normalLine, projLine;
+    var sphereGlassMat, equatorGlassMat, wireframeMat, wulffMat2D, wulffMat3D, normalLineMat, projLineMat;
+    var staticGroup, staticMeshes = [], labelSprites = [];
+
+    window.currentRho = 45;
+    window.currentPhi = 45;
+
+    var wrapper = document.getElementById("graph-wrapper");
+    var width = wrapper.clientWidth, height = wrapper.clientHeight, aspect = width / height;
+
+    function init() {
+      camera = new THREE.PerspectiveCamera(40, aspect, 0.1, 100);
+      renderer = new ScientificRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+      renderer.setSize(width, height);
+      wrapper.appendChild(renderer.domElement);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+      var dirL = new THREE.DirectionalLight(0xffffff, 0.6);
+      dirL.position.set(5, 10, 7);
+      scene.add(dirL);
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.addEventListener('change', requestSceneRender);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+      controls.autoRotate = false;
+      window.__mse3dSpin = controls;
+      controls.autoRotateSpeed = 0.6;
+      rebuildStaticEnvironment();
+      createDynamicElements();
+      setupEvents();
+      updateProjection();
+      adjustCameras();
+      window.updatePanelBorder();
+      new ResizeObserver(function () {
+        if (!wrapper || !wrapper.clientWidth) return;
+        width = wrapper.clientWidth; height = wrapper.clientHeight;
+        if (width === 0 || height === 0) return;
+        aspect = width / height;
+        renderer.setSize(width, height);
+        adjustCameras();
+        window.updatePanelBorder();
+      }).observe(wrapper);
+      setTimeout(function () {
+        var loading = document.getElementById("loading");
+        if (loading && !loading.innerHTML.includes("Error")) {
+          loading.style.opacity = "0";
+          setTimeout(function () { loading.remove(); }, 600);
+        }
+      }, 600);
+    }
+
+    function adjustCameras() {
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      if (window.innerWidth <= 768) { camera.position.set(8, 5, 9); controls.target.set(0, 0.5, 0); }
+      else { camera.position.set(7.5, 4.5, 8.5); controls.target.set(0, 0, 0); }
+      controls.update();
+    }
+
+    function createPoleLabel(h, k, l, color) {
+      var canvas = document.createElement("canvas");
+      canvas.width = 128; canvas.height = 64;
+      var ctx = canvas.getContext("2d");
+      ctx.font = "bold 32px -apple-system, 'Times New Roman', serif";
+      ctx.fillStyle = color; ctx.strokeStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      var vals = [h, k, l], xs = [42, 64, 86];
+      for (var i = 0; i < 3; i++) {
+        ctx.fillText(Math.abs(vals[i]).toString(), xs[i], 36);
+        if (vals[i] < 0) { ctx.beginPath(); ctx.moveTo(xs[i] - 8, 16); ctx.lineTo(xs[i] + 8, 16); ctx.stroke(); }
+      }
+      var tex = new THREE.CanvasTexture(canvas);
+      tex.minFilter = THREE.LinearFilter;
+      var sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+      sprite.scale.set(0.65, 0.325, 1);
+      return sprite;
+    }
+
+    function rebuildStaticEnvironment() {
+      if (staticGroup) {
+        scene.remove(staticGroup);
+        staticGroup.traverse(function (e) { if (e.geometry) e.geometry.dispose(); if (e.material) { if (Array.isArray(e.material)) e.material.forEach(function (m) { m.dispose(); }); else e.material.dispose(); } });
+      }
+      var tc = getThemeColors();
+      staticMeshes = []; labelSprites = [];
+      staticGroup = new THREE.Group();
+
+      sphereGlassMat = new THREE.MeshBasicMaterial({ color: 0xffffff, opacity: tc.sphereGlassOpacity, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      equatorGlassMat = new THREE.MeshBasicMaterial({ color: 0xffffff, opacity: tc.equatorGlassOpacity, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      wireframeMat = new THREE.LineBasicMaterial({ color: tc.wireframeColor, transparent: true, opacity: tc.wireframeOpacity });
+
+      var sphereGeo = new THREE.SphereGeometry(R, 32, 16);
+      staticGroup.add(new THREE.Mesh(sphereGeo, sphereGlassMat));
+      staticGroup.add(new THREE.LineSegments(new THREE.WireframeGeometry(sphereGeo), wireframeMat));
+
+      var equatorGeo = new THREE.CylinderGeometry(R, R, 0.01, 64);
+      staticGroup.add(new THREE.Mesh(equatorGeo, equatorGlassMat));
+      staticGroup.add(new THREE.LineSegments(new THREE.EdgesGeometry(equatorGeo), new THREE.LineBasicMaterial({ color: tc.wireframeColor, opacity: tc.wireframeOpacity, transparent: true })));
+
+      var dotGeo = new THREE.SphereGeometry(0.06, 16, 16);
+      staticGroup.add(new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0x556677 })));
+      var southDot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0x4a5568 }));
+      southDot.position.copy(SOUTH_POLE);
+      staticGroup.add(southDot);
+
+      wulffMat2D = new THREE.LineBasicMaterial({ color: tc.colorGrid, transparent: true, opacity: 0.5 });
+      wulffMat3D = new THREE.LineBasicMaterial({ color: tc.colorGrid, transparent: true, opacity: 0.2 });
+
+      [[1,0,0],[0,1,0],[0,0,1],[1,1,0],[1,-1,0],[1,0,1],[1,0,-1],[0,1,1],[0,1,-1]].forEach(function(e) {
+        var t = new THREE.Vector3(e[2], e[0], e[1]).normalize();
+        if (t.x === 0 && t.z === 0) return;
+        var r = new THREE.Vector3(t.z, 0, -t.x).normalize();
+        var o = new THREE.Vector3().crossVectors(t, r).normalize();
+        if (o.y < 0) o.multiplyScalar(-1);
+        var pts3D = [], pts2D = [];
+        for (var i = 0; i <= 64; i++) {
+          var a = i / 64 * Math.PI;
+          var p3d = new THREE.Vector3().addVectors(r.clone().multiplyScalar(R * Math.cos(a)), o.clone().multiplyScalar(R * Math.sin(a)));
+          pts3D.push(p3d.clone());
+          var s = R / (p3d.y + R);
+          pts2D.push(new THREE.Vector3(p3d.x * s, 0.005, p3d.z * s));
+        }
+        staticGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts2D), wulffMat2D));
+        staticGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts3D), wulffMat3D));
+      });
+
+      var mat2DSolid = new THREE.MeshBasicMaterial({ color: tc.colorGrid, transparent: true, opacity: 0.95 });
+      var mat3DSolid = new THREE.MeshStandardMaterial({ color: tc.colorGrid, roughness: 0.4, metalness: 0.1 });
+      var geoSq = new THREE.BoxGeometry(0.12, 0.12, 0.02);
+      var geoTri = new THREE.CylinderGeometry(0.08, 0.08, 0.02, 3); geoTri.rotateX(Math.PI / 2);
+      var geoHex = new THREE.CylinderGeometry(0.08, 0.08, 0.02, 16); geoHex.rotateX(Math.PI / 2).scale(0.4, 1, 1);
+      var geoSq2 = new THREE.BoxGeometry(0.12, 0.02, 0.12);
+      var geoTri2 = new THREE.CylinderGeometry(0.08, 0.02, 0.08, 3);
+      var geoHex2 = new THREE.CylinderGeometry(0.08, 0.02, 0.08, 16); geoHex2.scale(0.4, 1, 1);
+
+      [[1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],[1,1,0],[1,-1,0],[1,0,1],[1,0,-1],[0,1,1],[0,1,-1],[0,-1,1],[0,-1,-1],[1,1,1],[1,-1,1],[1,1,-1],[1,-1,-1]].forEach(function(pole) {
+        var h = pole[0], k = pole[1], l = pole[2];
+        var sum = Math.abs(h) + Math.abs(k) + Math.abs(l);
+        var pos = new THREE.Vector3(l, h, k).normalize().multiplyScalar(R);
+        var mesh3D = (sum === 1) ? new THREE.Mesh(geoSq, mat3DSolid) : (sum === 3) ? new THREE.Mesh(geoTri, mat3DSolid) : new THREE.Mesh(geoHex, mat3DSolid);
+        mesh3D.position.copy(pos.clone().multiplyScalar(1.015));
+        mesh3D.up.set(0, 1, 0);
+        mesh3D.lookAt(pos.clone().multiplyScalar(2));
+        staticGroup.add(mesh3D);
+        staticMeshes.push(mesh3D);
+
+        var proj_s = R / (pos.y + R);
+        var px = pos.x * proj_s, pz = pos.z * proj_s;
+        var mesh2D = (sum === 1) ? new THREE.Mesh(geoSq2, mat2DSolid) : (sum === 3) ? new THREE.Mesh(geoTri2, mat2DSolid) : new THREE.Mesh(geoHex2, mat2DSolid);
+        mesh2D.position.set(px, 0.01, pz);
+        if (sum === 2 || sum === 3) mesh2D.rotation.y = Math.atan2(px, pz);
+        staticGroup.add(mesh2D);
+        staticMeshes.push(mesh2D);
+
+        var label = createPoleLabel(h, k, l, "#" + tc.colorGrid.getHexString());
+        label.position.set(px + 0.22, 0.03, pz + 0.22);
+        staticGroup.add(label);
+        labelSprites.push({ sprite: label, h: h, k: k, l: l });
+      });
+
+      scene.add(staticGroup);
+    }
+
+    function updateLabelSprites() {
+      var color = "#" + getThemeColors().colorGrid.getHexString();
+      labelSprites.forEach(function (item) {
+        var newLabel = createPoleLabel(item.h, item.k, item.l, color);
+        if (item.sprite.material.map) item.sprite.material.map.dispose();
+        item.sprite.material.map = newLabel.material.map;
+        item.sprite.material.needsUpdate = true;
+      });
+    }
+
+    window.applyThreeTheme = function () {
+      var tc = getThemeColors();
+      if (sphereGlassMat) sphereGlassMat.opacity = tc.sphereGlassOpacity;
+      if (equatorGlassMat) equatorGlassMat.opacity = tc.equatorGlassOpacity;
+      if (wireframeMat) { wireframeMat.color.copy(tc.wireframeColor); wireframeMat.opacity = tc.wireframeOpacity; }
+      if (wulffMat2D) wulffMat2D.color.copy(tc.colorGrid);
+      if (wulffMat3D) wulffMat3D.color.copy(tc.colorGrid);
+      if (normalLineMat) normalLineMat.color.copy(tc.normalLineColor);
+      if (projLineMat) projLineMat.color.copy(tc.projLineColor);
+      if (polePoint) polePoint.material.color.copy(tc.colorPole3D);
+      if (projPoint) projPoint.material.color.copy(tc.colorProj2D);
+      if (staticMeshes) staticMeshes.forEach(function (m) { if (m.material) { if (Array.isArray(m.material)) m.material.forEach(function (mm) { if (mm.color) mm.color.copy(tc.colorGrid); }); else if (m.material.color) m.material.color.copy(tc.colorGrid); } });
+      updateLabelSprites();
+    };
+
+    function createDynamicElements() {
+      var tc = getThemeColors();
+      polePoint = new THREE.Mesh(new THREE.SphereGeometry(0.12, 32, 32), new THREE.MeshStandardMaterial({ color: tc.colorPole3D, roughness: 0.3, metalness: 0.2 }));
+      scene.add(polePoint);
+      projPoint = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 16), new THREE.MeshBasicMaterial({ color: tc.colorProj2D }));
+      var ring = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.2, 32), new THREE.MeshBasicMaterial({ color: tc.colorProj2D, side: THREE.DoubleSide }));
+      ring.rotation.x = Math.PI / 2;
+      projPoint.add(ring);
+      scene.add(projPoint);
+      normalLineMat = new THREE.LineBasicMaterial({ color: tc.normalLineColor, transparent: true, opacity: 0.9 });
+      normalLine = new THREE.Line(new THREE.BufferGeometry(), normalLineMat);
+      scene.add(normalLine);
+      projLineMat = new THREE.LineDashedMaterial({ color: tc.projLineColor, dashSize: 0.15, gapSize: 0.1, transparent: true, opacity: 0.9 });
+      projLine = new THREE.Line(new THREE.BufferGeometry(), projLineMat);
+      scene.add(projLine);
+    }
+
+    function setupEvents() {
+      var updateVals = function () {
+        safeSetHTML("val-rho", window.currentRho + "°");
+        safeSetHTML("val-phi", window.currentPhi + "°");
+        safeSetHTML("current-coords", "P (" + window.currentRho + "°, " + window.currentPhi + "°)");
+      };
+      document.getElementById("slider-rho").addEventListener("input", function (e) {
+        window.currentRho = parseFloat(e.target.value);
+        updateVals(); updateProjection();
+        if (window.currentRho % 45 === 0) MSE3D.vibrate(15);
+      });
+      document.getElementById("slider-phi").addEventListener("input", function (e) {
+        window.currentPhi = parseFloat(e.target.value);
+        updateVals(); updateProjection();
+        if (window.currentPhi % 45 === 0) MSE3D.vibrate(15);
+      });
+    }
+
+    function updateProjection() {
+      var rho = THREE.MathUtils.degToRad(window.currentRho);
+      var phi = THREE.MathUtils.degToRad(window.currentPhi);
+      var x = R * Math.sin(rho) * Math.cos(phi);
+      var y = R * Math.cos(rho);
+      var z = R * Math.sin(rho) * Math.sin(phi);
+      var p3d = new THREE.Vector3(x, y, z);
+      var s = R / (y + R);
+      var p2d = new THREE.Vector3(x * s, 0, z * s);
+      polePoint.position.copy(p3d);
+      projPoint.position.copy(p2d);
+      normalLine.geometry.setFromPoints([ORIGIN, p3d]);
+      projLine.geometry.setFromPoints([SOUTH_POLE, p3d]);
+      projLine.computeLineDistances();
+    }
+
+    
+    // Render only while the user manipulates the scene or the camera damps.
+    // Original geometry updates remain managed by the model's own handlers.
+    let sceneFramePending = false;
+    function requestSceneRender() {
+      if (sceneFramePending || document.hidden) return;
+      sceneFramePending = true;
+      requestAnimationFrame(() => { sceneFramePending = false; animate(); });
+    }
+    function wakeScene() { requestSceneRender(); }
+    window.__msRequestSceneRender = requestSceneRender;
+    document.addEventListener('input', wakeScene, { passive: true });
+    document.addEventListener('change', wakeScene, { passive: true });
+    document.addEventListener('click', wakeScene, { passive: true });
+    window.addEventListener('resize', requestSceneRender, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) requestSceneRender(); });
+function animate() {
+      
+      if (controls) controls.update();
+      if (renderer && scene && camera) renderer.render(scene, camera);
+    
+      if (controls.autoRotate) requestSceneRender();
+    }
+
+    try {
+      init();
+      animate();
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML = '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;"><b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br><b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' + (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[stereographic_projection] 启动失败:", initErr);
+    }
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,6 @@
+
+.sym-character-bars,.sym-permutation-plot,.sym-composition-plot{display:block;width:100%;height:auto;overflow:visible;color:var(--ui-text,#f1f5f8)}
+.sym-plot-label,.sym-plot-value{fill:currentColor;font:15px system-ui,sans-serif}.sym-zero{stroke:#849aa8;stroke-width:1}.sym-bar.positive{fill:#8fdad3}.sym-bar.negative{fill:#e8b87c}
+.sym-permutation-plot text{fill:#d9e8f1;font:14px system-ui,sans-serif}
+.sym-matrix-field{fill:#101d28;stroke:#40576a;stroke-width:1}.sym-permutation-band{fill:#e8b87c;opacity:.12}.sym-permutation-cell{fill:#8fdad3;cursor:pointer;stroke:transparent;stroke-width:7;pointer-events:all}.sym-permutation-cell:hover,.sym-permutation-cell.selected{fill:#ffd494;stroke:#e8b87c44}
+.sym-cube-edge{fill:none;stroke:#476070;stroke-width:1}.sym-axis{stroke:#647d8d;stroke-width:1;stroke-dasharray:3 4}.sym-axis-label{fill:#a8bccb;font:13px system-ui,sans-serif}.sym-vector{stroke-width:3;stroke-linecap:round}.sym-vector.vector-0{stroke:#abb8c3}.sym-vector.vector-1{stroke:#89d8d3}.sym-vector.vector-2{stroke:#ffc679}.sym-vector-dot.vector-0{fill:#abb8c3}.sym-vector-dot.vector-1{fill:#89d8d3}.sym-vector-dot.vector-2{fill:#ffc679}.sym-composition-path{fill:none;stroke:#83c9cb;stroke-width:1.3;stroke-dasharray:5 4}.sym-composition-title{fill:currentColor;font:20px Georgia,serif}.sym-composition-sequence{fill:#c1d0dc;font:14px system-ui,sans-serif}

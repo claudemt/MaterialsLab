@@ -1,0 +1,1329 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       随机游走与扩散标度律 · 模型专属样式（纯 Canvas 2D）
+       --------------------------------------------------------
+       物理（教材 §7.10.1 扩散系数的微观推导）：
+         ⟨R²⟩ = Σ⟨r_i²⟩ + Σ_ {i≠j}
+⟨r_i·r_j⟩ = nλ²   （方向独立 ⇒ 交叉项为零）
+         ⟨R²⟩ = Γλ²t，  ⟨R²⟩ = 2d·D·t（d=3 取 6，d=2 取 4，d=1 取 2）
+         ⇒ D = λ²Γ/(2d)，教材主式 D = λ²Γ/6 为三维情形
+       语义色（全部由 theme.css 的主题变量派生，深浅两套显式给出）：
+         粒子云   → --c-cloud    (accent)
+         高亮轨迹 → --c-traj     (danger, 对应教材图的红色折线)
+         起点     → --c-start    (semantic-a, 教材图绿色)
+         终点     → --c-end      (蓝色, 教材图蓝色)
+         理论曲线 → --c-theory   (semantic-c)
+         交叉项   → --c-cross    (semantic-b)
+       ======================================================== */
+
+    :root {
+      --c-cloud: #22d3ee;
+      --c-traj: #ef4444;
+      --c-start: #10b981;
+      --c-end: #38bdf8;
+      --c-theory: #f59e0b;
+      --c-cross: #a78bfa;
+      --c-axis: #cbd5e1;
+      --c-grid: rgba(255, 255, 255, 0.07);
+      --c-lattice: rgba(255, 255, 255, 0.10);
+      --theme-color: var(--c-cloud);
+    }
+.light-theme {
+      --c-cloud: #0891b2;
+      --c-traj: #dc2626;
+      --c-start: #047857;
+      --c-end: #0284c7;
+      --c-theory: #b45309;
+      --c-cross: #7c3aed;
+      --c-axis: #334155;
+      --c-grid: rgba(0, 0, 0, 0.08);
+      --c-lattice: rgba(0, 0, 0, 0.12);
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr);
+      grid-template-rows: min-content minmax(0, 1fr) minmax(0, auto);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.stage-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.badge { padding: 3px 9px; border-radius: var(--radius-sm); font-size: 12px; font-family: var(--font-ui); font-weight: 800; white-space: nowrap; background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.32); color: var(--text-main); }
+.badge.one { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.45); color: var(--c-traj); }
+.badge.few { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.45); color: var(--c-theory); }
+.badge.many { background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.45); color: var(--c-start); }
+.badge.quant { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.ro-list { display: flex; flex-direction: column; gap: 3px; margin-top: 3px; }
+.ro-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 12.5px; line-height: 1.5; }
+.ro-k { color: var(--text-sub); font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+.ro-v { font-family: var(--font-serif); font-weight: 700; color: var(--text-main); text-align: right; }
+.ro-row.hide { display: none; }
+.status-note { font-size: 12.5px; color: var(--c-theory); line-height: 1.5; margin-top: 2px; }
+.status-note.hide { display: none; }
+.status-fine { font-size: 12px; color: var(--text-muted); line-height: 1.5; margin-top: 4px; }
+.goal { font-size: 12px; font-weight: 700; color: var(--text-main); line-height: 1.5; text-align: left; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--panel-border); }
+canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; touch-action: none; }
+.ctrl-section { width: 100%; display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 7px; width: 100%; }
+.num-row { display: flex; gap: 10px; align-items: center; }
+.num-item { flex: 1; display: flex; align-items: center; gap: 6px; min-height: 38px; }
+.num-item label { font-family: var(--font-serif); font-style: italic; font-weight: 700; font-size: 15px; color: var(--text-main); }
+.num-item input {
+      width: 100%; min-width: 0; min-height: 34px; padding: 4px 7px;
+      background: rgba(128,128,128,0.12); border: 1px solid var(--panel-border);
+      border-radius: var(--radius-sm); color: var(--text-main);
+      font-family: var(--font-mono); font-size: 12.5px; font-weight: 700; text-align: right;
+    }
+.num-item input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
+.num-unit { font-size: 12px; color: var(--text-sub); font-weight: 700; white-space: nowrap; }
+#tab-row { display: none; }
+/* 读数、图例并入右侧控制栏；配色点沿用本页语义色 */
+#controls-bottom .ro-list { border-top: 1px dashed var(--panel-border); padding-top: 9px; }
+#controls-bottom .ro-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; line-height: 1.7; }
+#controls-bottom .ro-k { color: var(--text-sub); }
+#controls-bottom .ro-v { font-family: var(--font-mono); font-weight: 700; color: var(--text-main); }
+#controls-bottom .legend-row { display: flex; flex-wrap: wrap; gap: 7px 14px; padding-top: 9px; border-top: 1px dashed var(--panel-border); }
+#controls-bottom .legend-item { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-sub); white-space: nowrap; }
+#controls-bottom .legend-item .dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+#controls-bottom .dot.cloud { background: var(--c-cloud); }
+#controls-bottom .dot.traj { background: var(--c-traj); }
+#controls-bottom .dot.theory { background: var(--c-theory); }
+#controls-bottom .dot.start { background: var(--c-start); }
+#controls-bottom .dot.end { background: var(--c-end); }
+#controls-bottom .dot.cross { background: var(--c-cross); }
+#controls-bottom .ctrl-section { width: 100%; }
+@media (min-width: 769px){
+  body.ms-minimal-layout #app-layout:has(> #graph-wrapper):has(> #controls-bottom) > #controls-bottom {
+    align-self: stretch !important; justify-content: space-between; gap: 10px !important;
+  }
+}
+@media (max-width: 768px){#app-layout {
+        display: flex; flex-direction: column; gap: 8px; touch-action: pan-y;
+        padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      }
+#tab-row { display: flex; }
+.num-item { min-height: 46px; }
+.num-item input { min-height: 44px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">随机游走模拟中...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">随机游走与扩散标度律</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前状态</div>
+      <div class="stage-row">
+        <span class="status-value" id="s-mode">单次实现</span>
+        <span class="badge one" id="s-badge">N = 1</span>
+        <span class="badge quant" id="s-quant">定量</span>
+      </div>
+
+      
+      <div class="ro-list">
+        <div class="ro-row"><span class="ro-k" id="k-n">跃迁步数</span><span class="ro-v" id="s-n">n = 25</span></div>
+        <div class="ro-row"><span class="ro-k" id="k-rms">√⟨\(\mathrm{R}^{2}\)⟩</span><span class="ro-v" id="s-rms" data-no-math="1">3.606 \(\lambda\)</span></div>
+      </div>
+
+      <div class="status-note hide" id="s-warn">含漂移项，D 不再是纯扩散系数</div>
+
+      
+      <div class="legend-row">
+        <div class="legend-item"><div class="dot cloud"></div><span id="t-legCloud">粒子云/实测</span></div>
+        <div class="legend-item"><div class="dot traj"></div><span id="t-legTraj">高亮轨迹</span></div>
+        <div class="legend-item"><div class="dot theory"></div><span id="t-legTheory">理论/高斯</span></div>
+      </div>
+
+      
+      <div class="ro-list mp-fold">
+        <div class="ro-row"><span class="ro-k" id="k-path">总路程 n\(\lambda\)</span><span class="ro-v" id="s-path" data-no-math="1">25.0 \(\lambda\)</span></div>
+        <div class="ro-row"><span class="ro-k" id="k-r1">单粒子 |R|</span><span class="ro-v" id="s-r1" data-no-math="1">3.606 \(\lambda\)</span></div>
+        <div class="ro-row"><span class="ro-k" id="k-ratio">净位移/路程</span><span class="ro-v" id="s-ratio">0.144</span></div>
+        <div class="ro-row"><span class="ro-k" id="k-cross">交叉项</span><span class="ro-v" id="s-cross" data-no-math="1">−12.0 \(\lambda\)²</span></div>
+        <div class="ro-row"><span class="ro-k" id="k-D">反算 D</span><span class="ro-v" id="s-D" data-no-math="1">—</span></div>
+        <div class="ro-row hide" id="row-drift"><span class="ro-k" id="k-drift">偏置 p</span><span class="ro-v" id="s-drift">0</span></div>
+      </div>
+      <div class="legend-row mp-fold">
+        <div class="legend-item"><div class="dot start"></div><span id="t-legStart">起点</span></div>
+        <div class="legend-item"><div class="dot end"></div><span id="t-legEnd">终点</span></div>
+        <div class="legend-item"><div class="dot cross"></div><span id="t-legCross">交叉项</span></div>
+      </div>
+
+      <div class="goal" id="s-goal">看懂：净位移只有 \(\sqrt{n}\) \(\lambda\) 而不是 n\(\lambda\)，所以扩散只走 \(\sqrt{t}\)。</div>
+      <div class="status-desc" id="s-desc" data-no-math="1">把 N 从 1 拖到 2000：杂乱轨迹收敛成 ⟨\(\mathrm{R}^{2}\)⟩ = n\(\lambda\)\(\mathrm{^{2}}\) 的直线，交叉项贴上零线，位置分布长成高斯。</div>
+      <div class="status-fine" id="s-fine">定量：跃迁按随机游走模型逐步模拟，⟨\(\mathrm{R}^{2}\)⟩、直方图、反算 D 均为真实统计量；\(\lambda\)、\(\Gamma\) 只定时间轴与 D 的刻度。反算走爱因斯坦关系 ⟨\(\mathrm{R}^{2}\)⟩ = 2dDt，即 D = \(\lambda\)\(\mathrm{^{2}}\)\(\Gamma\)/(2d)，d 为所选维数；D = \(\lambda\)\(\mathrm{^{2}}\)\(\Gamma\)/6 即 d = 3 的特例。</div>
+    </div>
+
+    <div id="graph-wrapper">
+      <canvas id="render-canvas"></canvas><button id="rw-fit" type="button" aria-label="重新取景，参数变化保留空间尺度" title="重新取景；参数变化保留空间尺度" style="position:absolute;right:12px;top:10px;width:34px;height:34px;border:1px solid var(--panel-border);border-radius:7px;background:var(--bg-panel);color:var(--text-main);font-size:19px;z-index:3">⌖</button>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel"><div class="ctrl-section"><label for="slider-step">n <output id="val-step">25</output></label><input type="range" id="slider-step" min="0" max="400" step="1" value="25" aria-label="随机游走步数 n"></div>
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-N">粒子数 N</div>
+        <div class="slider-item">
+          <span class="math-label">N</span>
+          <input type="range" id="slider-n" min="0" max="16" step="1" value="0">
+          <span class="val-display" id="val-n">1</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="btn-row">
+          <div class="jump-btn" id="btn-play" role="button" tabindex="0"><span id="t-play">▶ 播放</span></div>
+          <div class="jump-btn" id="btn-step" role="button" tabindex="0"><span id="t-step">⏭ 单步</span></div>
+          <div class="jump-btn" id="btn-reset" role="button" tabindex="0"><span id="t-reset">⟲ 重置</span></div>
+          <div class="jump-btn" id="btn-speed" role="button" tabindex="0"><span id="t-speed">中速</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-label" id="l-view">维数</div>
+        <div class="chip-row">
+          <div class="chip" id="chip-1d" role="button" tabindex="0"><span id="c-1d">1D</span></div>
+          <div class="chip active" id="chip-2d" role="button" tabindex="0"><span id="c-2d">2D 方格</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section" id="tab-row-wrap">
+        <div class="chip-row" id="tab-row">
+          <div class="chip active" id="tab-a" role="button" tabindex="0"><span id="c-tabA">⟨\(\mathrm{R}^{2}\)⟩–n</span></div>
+          <div class="chip" id="tab-b" role="button" tabindex="0"><span id="c-tabB">位置分布</span></div>
+        </div>
+      </div>
+
+      
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-show">显示</div>
+        <div class="chip-row">
+          <div class="chip active" id="chip-trace" role="button" tabindex="0"><span id="c-trace">高亮轨迹</span></div>
+          <div class="chip" id="chip-cross" role="button" tabindex="0"><span id="c-cross">交叉项</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-bias">方向偏置 p</div>
+        <div class="slider-item">
+          <span class="math-label">p</span>
+          <input type="range" id="slider-p" min="0" max="0.3" step="0.01" value="0">
+          <span class="val-display" id="val-p">0.00</span>
+        </div>
+      </div>
+
+      <div class="ctrl-section mp-adv">
+        <div class="ctrl-label" id="l-scale">时间轴标度 \(\lambda\)、\(\Gamma\)</div>
+        <div class="num-row">
+          <div class="num-item">
+            <label for="in-lambda">\(\lambda\)</label>
+            <input type="number" id="in-lambda" value="0.25" min="0.05" max="2" step="0.01" inputmode="decimal">
+            <span class="num-unit">nm</span>
+          </div>
+          <div class="num-item">
+            <label for="in-gamma">\(\Gamma\)</label>
+            <input type="number" id="in-gamma" value="1.0" min="0.001" max="10000" step="0.1" inputmode="decimal">
+            <span class="num-unit">×\(10^{9}\) \(s^{-1}\)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    /* ==========================================================
+       0. 多语言字典
+       ========================================================== */
+    var LANG = {
+      zh: {
+        loading: "随机游走模拟中...",
+        title: "随机游走与扩散标度律",status: "当前状态",
+        modeOne: "单次实现", modeFew: "小系综 · 涨落大", modeMany: "系综已收敛",
+        quant: "定量",
+        kN: "跃迁步数", kPath: "总路程 nλ",
+        kR1: "单粒子 |R|", kRms: "√⟨R²⟩", kRatio: "净位移/路程",
+        kCross: "交叉项", kD: "反算 D", kDrift: "偏置 p",
+        theoryPre: "理论 ", warn: "含漂移项 (vt)²，D 非纯扩散系数",
+        goal: "看懂：净位移只有 √n λ 而不是 nλ，所以扩散只走 √t。",
+        desc: "把 N 从 1 拖到 2000：杂乱轨迹收敛成 ⟨R²⟩ = nλ² 的直线，交叉项贴上零线，位置分布长成高斯。",
+        descBook: "N = 1、n = 25 复刻经典 25 步轨迹：总路程 25λ，终点 (3, −2)，|R| = √13 λ ≈ 3.606 λ，并不等于 √n λ = 5 λ——后者是系综平均，把 N 拖大即见。",
+        descBias: "偏置开启后 ⟨R²⟩ 里含漂移项 (vt)²，反算的 D 不再是纯扩散系数。对应电迁移案例：电子风给每次跃迁加了一个方向偏好。",
+        fine: "定量：跃迁按随机游走模型逐步模拟，⟨R²⟩、直方图、反算 D 均为真实统计量；λ、Γ 只定时间轴与 D 的刻度。反算走爱因斯坦关系 ⟨R²⟩ = 2dDt，即 D = λ²Γ/(2d)，d 为所选维数；D = λ²Γ/6 即 d = 3 的特例。② 图阴影为理论 ±2 倍标准误：N 个粒子平均时约 95% 的实测曲线落在带内，带宽随 1/√N 收窄。",
+        legCloud: "粒子云/实测", legTraj: "高亮轨迹", legStart: "起点", legEnd: "终点",
+        legTheory: "理论/高斯", legCross: "交叉项",
+        lN: "粒子数 N", lView: "维数", lShow: "显示", lBias: "方向偏置 p", lScale: "时间轴标度 λ、Γ",
+        play: "▶ 播放", pause: "⏸ 暂停", step: "⏭ 单步", reset: "⟲ 重置",
+        spd0: "慢速", spd1: "中速", spd2: "快速",
+        c1d: "1D", c2d: "2D 方格", cTrace: "高亮轨迹", cCross: "交叉项",
+        tabA: "⟨R²⟩–n", tabB: "位置分布",
+        pCloud2: "① 二维方格点阵上的随机游走", pCloud1: "① 一维随机游走的世界线",
+        pA: "② 系综均方位移 ⟨R²⟩ – n", pB: "③ x 位置分布",
+        axN: "n（跃迁次数）", axMSD: "⟨R²⟩ / λ²", axCross: "Σ(i≠j)⟨ri·rj⟩ / λ²",
+        axX: "x / λ", axY: "y / λ", axFrac: "占比",
+        lbTheory: "理论", lbMeas: "实测", lbCross: "交叉项", lbEnv: "高斯包络", lbRms: "理论 rms 圈",
+        lbStart: "起点", lbEnd: "终点", lbSigma: "±σ 包络",
+        done: "已达 n_max", noteN1: "偏离理论属正常：阴影是 95% 涨落带"
+      },
+      en: {
+        loading: "Simulating random walk...",
+        title: "Random Walk & the √t Diffusion Law",status: "Current State",
+        modeOne: "Single realization", modeFew: "Small ensemble · noisy", modeMany: "Ensemble converged",
+        quant: "Quantitative",
+        kN: "Jumps", kPath: "Path length nλ",
+        kR1: "Walker |R|", kRms: "√⟨R²⟩", kRatio: "Net / path",
+        kCross: "Cross term", kD: "D from ⟨R²⟩", kDrift: "Bias p",
+        theoryPre: "theory ", warn: "⟨R²⟩ has drift term (vt)²; D not pure diffusion",
+        goal: "See: net displacement is √n λ, not nλ — so diffusion goes as √t.",
+        desc: "Drag N from 1 to 2000: the erratic walk converges onto the line ⟨R²⟩ = nλ², the cross term collapses to zero, the histogram becomes Gaussian.",
+        descBook: "N = 1, n = 25 reproduces the classic 25-step walk: path length 25λ, end point (3, −2), |R| = √13 λ ≈ 3.606 λ — not √n λ = 5 λ, which is an ensemble average; raise N to see it.",
+        descBias: "With bias on, ⟨R²⟩ contains the drift term (vt)², so the back-computed D is no longer a pure diffusion coefficient. This is the electromigration case later in the chapter: the electron wind gives every jump a preferred direction.",
+        fine: "Quantitative: jumps follow the random-walk model step by step; ⟨R²⟩, the histogram and the back-computed D are genuine statistics; λ, Γ only set the time axis and the scale of D. D comes from the Einstein relation ⟨R²⟩ = 2dDt, i.e. D = λ²Γ/(2d) with d the selected dimension; D = λ²Γ/6 is the d = 3 case. The shading in (2) is theory ± 2 standard errors: for an N-particle average about 95% of measured curves fall inside it, and it narrows as 1/√N.",
+        legCloud: "Cloud/measured", legTraj: "Highlighted walk", legStart: "Start", legEnd: "End",
+        legTheory: "Theory/Gaussian", legCross: "Cross term",
+        lN: "Particles N", lView: "Dimension", lShow: "Display", lBias: "Bias p", lScale: "Time scale λ, Γ",
+        play: "▶ Play", pause: "⏸ Pause", step: "⏭ Step", reset: "⟲ Reset",
+        spd0: "Slow", spd1: "Medium", spd2: "Fast",
+        c1d: "1D", c2d: "2D square", cTrace: "Highlight walk", cCross: "Cross term",
+        tabA: "⟨R²⟩–n", tabB: "Histogram",
+        pCloud2: "① Random walk on a 2D square lattice", pCloud1: "① World lines of the 1D walk",
+        pA: "② Ensemble mean square displacement ⟨R²⟩ – n", pB: "③ Distribution of x",
+        axN: "n (jumps)", axMSD: "⟨R²⟩ / λ²", axCross: "Σ(i≠j)⟨ri·rj⟩ / λ²",
+        axX: "x / λ", axY: "y / λ", axFrac: "fraction",
+        lbTheory: "theory", lbMeas: "measured", lbCross: "cross term", lbEnv: "Gaussian", lbRms: "theory rms circle",
+        lbStart: "start", lbEnd: "end", lbSigma: "±σ envelope",
+        done: "n_max reached", noteN1: "Deviations are normal: shading = 95% band"
+      }
+    };
+    function T() { return LANG[(window.MSE3D && MSE3D.lang) || "zh"]; }
+
+    /* ==========================================================
+       1. 常量与状态
+       ========================================================== */
+    // 教材图 fig:random_walk 的 25 步折线（逐段与图一致）：
+    // (0,0)(0,1)(1,1)(1,0)(1,-1)(0,-1)(0,-2)(0,-3)(-1,-3)(-1,-2)(-2,-2)(-2,-1)(-3,-1)(-3,0)
+    // (-2,0)(-2,1)(-1,1)(-1,0)(0,0)(1,0)(2,0)(2,-1)(2,-2)(2,-3)(3,-3)(3,-2)
+    // 编码 0=+x 1=−x 2=+y 3=−y；第 18 步恰好走回原点，终点 (3, −2)，|R| = √13 λ ≈ 3.606 λ
+    var BOOK_SEQ = [2,0,3,3,1,3,3,1,2,1,2,1,2,0,2,0,3,0,0,0,3,3,3,0,2];
+    var BOOK_STEPS = BOOK_SEQ.length;             // 25
+    var N_TABLE = [1,2,3,5,8,12,20,30,50,80,120,200,300,500,800,1200,2000];
+    var N_MAX_MOBILE_IDX = 14;                    // 手机端上限 800
+    var NMAX = 400;                               // 总步数上限
+    var NWL = 16;                                 // 一维世界线条数
+    var SPEEDS = [3, 20, 150];                    // 步/秒
+
+    var Nidx = 13, N = 500;
+    var dim = 2;                                  // 1 或 2
+    var bias = 0;                                 // 方向偏置 p ∈ [0, 0.3]
+    var nCur = BOOK_STEPS;                        // 打开即停在教材那张 25 步图
+    var playing = false, speedIdx = 1;
+    var showTrace = true, showCross = false, tab = 0;
+    var lamNm = 0.25, gam9 = 1.0;                 // λ (nm)，Γ (×10⁹ s⁻¹)
+    // Fixed without selecting for a favorable error band: parameter comparisons
+    // reuse the same random stream; finite-ensemble deviations remain visible.
+    var SEED = 0x3e5d8a21;
+    var spatialLocked = true, fitNext = false, suspended = false;
+
+
+    var posX = null, posY = null, msdHist = null, mxHist = null,
+        trajX = null, trajY = null, wlX = null, rng = null;
+    var needRebuild = false, wide = true;
+
+    /* ==========================================================
+       2. 理论式（教材 §7.10.1）
+          无偏置：⟨R²⟩ = nλ²，交叉项 Σ_{i≠j}⟨r_i·r_j⟩ = 0
+          有偏置 p：每步 ⟨r⟩ ≠ 0，交叉项 = n(n−1)⟨r⟩²，⟨R²⟩ 由线性翘成抛物
+          全部以 λ² 为单位
+       ========================================================== */
+    function theoryMSD(n) {
+      var p = bias;
+      if (dim === 2) return n * (1 - p * p / 4) + n * n * p * p / 4;
+      return n * (1 - p * p) + n * n * p * p;
+    }
+    function theoryCross(n) { return theoryMSD(n) - n; }        // = n(n−1)p²/4 (2D)
+    function theoryMu(n) { return dim === 2 ? n * bias / 2 : n * bias; }
+    function theorySig(n) {
+      var p = bias, v = (dim === 2) ? n * (2 - p * p) / 4 : n * (1 - p * p);
+      return Math.sqrt(Math.max(v, 1e-9));
+    }
+    // 单个粒子 R² 的方差（λ⁴ 为单位，累积量展开，含偏置 p）；N 个粒子平均后的标准误 = √(varR2/N)。
+    // 无偏置时 2D 为 n² − n、1D 为 2(n² − n)
+    function varR2(n) {
+      var p = bias, v;
+      if (dim === 1) {
+        var k1 = p, k2 = 1 - p * p, k3 = -2 * p * k2, k4 = -2 * k2 * (1 - 3 * p * p);
+        v = n * k4 + 4 * n * k3 * n * k1 + 2 * n * n * k2 * k2 + 4 * n * k2 * n * n * k1 * k1;
+      } else {
+        var m = p / 2, c20 = 0.5 - m * m, c30 = -m / 2 + 2 * m * m * m, c40 = -0.25 + 2 * m * m - 6 * m * m * m * m;
+        var vx = n * c40 + 4 * n * c30 * n * m + 2 * n * n * c20 * c20 + 4 * n * c20 * n * n * m * m;
+        var vy = -0.25 * n + 0.5 * n * n;
+        var cov = n * (m * m - 0.25) - n * n * m * m;
+        v = vx + vy + 2 * cov;
+      }
+      return Math.max(v, 0);
+    }
+    function lamM() { return lamNm * 1e-9; }                    // λ，米
+    function gamma() { return gam9 * 1e9; }                     // Γ，s⁻¹
+    function Dtheory() { return lamM() * lamM() * gamma() / (2 * dim); }  // D = λ²Γ/(2d)
+    function tNow() { return nCur / gamma(); }
+
+    /* ==========================================================
+       3. 模拟（mulberry32 定种，参数变动可完全重现）
+       ========================================================== */
+    function mulberry32(a) {
+      return function () {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        var t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function scripted() { return N === 1 && dim === 2 && bias === 0; }
+
+    function stepOne() {
+      if (needRebuild) rebuild();       // 参数刚改过还没到下一帧就点单步：先把系综重建到位
+      if (nCur >= NMAX) return false;
+      var i, r, d, s2 = 0, sx = 0;
+      var useBook = scripted() && nCur < BOOK_STEPS;
+      if (dim === 2) {
+        var c1 = (1 + bias) / 4, c2 = 0.5, c3 = 0.75;
+        for (i = 0; i < N; i++) {
+          if (useBook && i === 0) { d = BOOK_SEQ[nCur]; }
+          else { r = rng(); d = r < c1 ? 0 : (r < c2 ? 1 : (r < c3 ? 2 : 3)); }
+          if (d === 0) posX[i]++; else if (d === 1) posX[i]--;
+          else if (d === 2) posY[i]++; else posY[i]--;
+          s2 += posX[i] * posX[i] + posY[i] * posY[i];
+          sx += posX[i];
+        }
+      } else {
+        var cp = (1 + bias) / 2;
+        for (i = 0; i < N; i++) {
+          if (rng() < cp) posX[i]++; else posX[i]--;
+          s2 += posX[i] * posX[i];
+          sx += posX[i];
+        }
+      }
+      nCur++;
+      msdHist[nCur] = s2 / N;
+      mxHist[nCur] = sx / N;
+      trajX[nCur] = posX[0];
+      trajY[nCur] = (dim === 2) ? posY[0] : 0;
+      var k = Math.min(N, NWL);
+      for (i = 0; i < k; i++) wlX[i * (NMAX + 1) + nCur] = posX[i];
+      return true;
+    }
+
+    function rebuild() {
+      needRebuild = false;              // 先清标志，下面 stepOne 才不会递归回来
+      N = N_TABLE[Nidx];
+      posX = new Int32Array(N); posY = new Int32Array(N);
+      msdHist = new Float64Array(NMAX + 1); mxHist = new Float64Array(NMAX + 1);
+      trajX = new Int32Array(NMAX + 1); trajY = new Int32Array(NMAX + 1);
+      wlX = new Int32Array(NWL * (NMAX + 1));
+      rng = mulberry32(SEED);
+      var target = Math.min(nCur, NMAX);
+      nCur = 0;
+      for (var k = 0; k < target; k++) stepOne();
+    }
+
+    /* ==========================================================
+       4. 数值格式化
+       ========================================================== */
+    var SUP = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
+    function sup(e) { return String(e).split("").map(function (c) { return SUP[c] || c; }).join(""); }
+    function sci(v, d) {
+      if (!isFinite(v)) return "—";
+      if (v === 0) return "0";
+      var e = Math.floor(Math.log(Math.abs(v)) / Math.LN10);
+      var m = v / Math.pow(10, e);
+      if (Math.abs(m) >= 9.995) { m /= 10; e++; }
+      return m.toFixed(d) + "×10" + sup(e);
+    }
+    function fmtTime(t) {
+      if (!isFinite(t) || t <= 0) return "0";
+      var U = [["s", 1], ["ms", 1e-3], ["μs", 1e-6], ["ns", 1e-9], ["ps", 1e-12]];
+      for (var i = 0; i < U.length; i++) {
+        if (t >= U[i][1]) { var v = t / U[i][1]; return (v < 10 ? v.toFixed(2) : v.toFixed(1)) + " " + U[i][0]; }
+      }
+      return sci(t, 2) + " s";
+    }
+    function minus(s) { return s.replace(/-/g, "−"); }
+
+    /* ==========================================================
+       5. 画布、主题配色与版面
+       ========================================================== */
+    var canvas = document.getElementById("render-canvas");
+    var ctx = canvas.getContext("2d");
+    var wrapper = document.getElementById("graph-wrapper");
+    var CW = 0, CH = 0;
+    var Pcloud = null, PchartA = null, PchartB = null, showA = true, showB = true;
+    var FUI = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+
+    var SC = {};
+    function readScheme() {
+      var cs = getComputedStyle(document.body);
+      function g(name, fb) { var v = cs.getPropertyValue(name); v = v && v.trim(); return v || fb; }
+      SC.cloud = g("--c-cloud", "#22d3ee");
+      SC.traj = g("--c-traj", "#ef4444");
+      SC.start = g("--c-start", "#10b981");
+      SC.end = g("--c-end", "#38bdf8");
+      SC.theory = g("--c-theory", "#f59e0b");
+      SC.cross = g("--c-cross", "#a78bfa");
+      SC.axis = g("--c-axis", "#cbd5e1");
+      SC.grid = g("--c-grid", "rgba(255,255,255,0.07)");
+      SC.lattice = g("--c-lattice", "rgba(255,255,255,0.10)");
+      SC.textMain = g("--text-main", "#f8fafc");
+      SC.textSub = document.body.classList.contains("light-theme") ? "#46566a" : "#bbcdd9";
+      SC.muted = document.body.classList.contains("light-theme") ? "#526273" : "#b7c8d4";
+      SC.plate = (window.MSE3D && MSE3D.theme === "light") ? "rgba(255,255,255,0.82)" : "rgba(8,12,22,0.74)";
+    }
+
+    function mk(b, ml, mr, mt, mb) {
+      return { ox: b.x, oy: b.y, ow: b.w, oh: b.h,
+               x: b.x + ml, y: b.y + mt,
+               w: Math.max(24, b.w - ml - mr), h: Math.max(24, b.h - mt - mb) };
+    }
+    function layout(W, H) {
+      var pad = 9;
+      wide = (W >= 700);
+      if (wide) {
+        var gap = 24;
+        var innerW = W - 2 * pad - gap;
+        var lw = Math.round(innerW * 0.505), rw = innerW - lw;
+        var hh = Math.floor((H - 2 * pad - 12) / 2);
+        Pcloud = mk({ x: pad, y: pad, w: lw, h: H - 2 * pad }, 58, 16, 36, 48);
+        PchartA = mk({ x: pad + lw + gap, y: pad, w: rw, h: hh }, 62, showCross ? 62 : 18, 36, 48);
+        PchartB = mk({ x: pad + lw + gap, y: pad + hh + 12, w: rw, h: H - 2 * pad - hh - 12 }, 62, 18, 36, 48);
+        showA = true; showB = true;
+      } else {
+        var ch = Math.round((H - 2 * pad) * 0.51);
+        Pcloud = mk({ x: pad, y: pad, w: W - 2 * pad, h: ch }, 54, 14, 36, 48);
+        var box = { x: pad, y: pad + ch + 8, w: W - 2 * pad, h: H - 2 * pad - ch - 8 };
+        if (tab === 0) { PchartA = mk(box, 58, showCross ? 58 : 14, 36, 48); showA = true; showB = false; }
+        else { PchartB = mk(box, 58, 14, 36, 48); showA = false; showB = true; }
+      }
+    }
+    function handleResize() {
+      var w = wrapper.clientWidth, h = wrapper.clientHeight;
+      if (!w || !h) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      CW = w; CH = h;
+      layout(w, h);
+      applyMobileCap();
+    }
+
+    function applyMobileCap() {
+      var maxIdx = (window.innerWidth <= 768) ? N_MAX_MOBILE_IDX : N_TABLE.length - 1;
+      var sl = document.getElementById("slider-n");
+      if (parseInt(sl.max, 10) !== maxIdx) sl.max = String(maxIdx);
+      if (Nidx > maxIdx) { Nidx = maxIdx; sl.value = String(Nidx); needRebuild = true; syncNLabel(); }
+      var tw = document.getElementById("tab-row-wrap");
+      tw.style.display = (window.innerWidth <= 768) ? "" : "none";
+    }
+
+    /* ==========================================================
+       6. 视窗（缓动，避免播放时画面跳动）
+       ========================================================== */
+    var V = { hw: 14, cx: 0, nView: 32, yA: 40, rHalf: 320, hb: 8, cb: 0, yB: 1.2, snap: true };
+    // 实际点云半径：视窗宁可贴着数据，也不要让 N=1 的那条轨迹缩成一个点
+    function cloudSpan() {
+      var mu = theoryMu(nCur), r = 1, i, d;
+      for (i = 0; i < N; i++) {
+        d = Math.abs(posX[i] - mu); if (d > r) r = d;
+        if (dim === 2) { d = Math.abs(posY[i]); if (d > r) r = d; }
+      }
+      if (showTrace) {
+        for (i = 0; i <= nCur; i++) {
+          d = Math.abs(trajX[i] - mu); if (d > r) r = d;
+          if (dim === 2) { d = Math.abs(trajY[i]); if (d > r) r = d; }
+        }
+      }
+      return r;
+    }
+    function targets() {
+      var n = Math.max(nCur, 1);
+      var mu = theoryMu(n);
+      var nView = Math.max(32, nCur);
+      var hw = Math.max(4, 1.18 * cloudSpan(), 1.35 * theorySig(n));
+      var mMax = 0;
+      for (var q = 1; q <= nCur; q++) if (msdHist[q] > mMax) mMax = msdHist[q];
+      var yA = Math.max(theoryMSD(nView), mMax) * 1.18 + 1;
+      var rH = Math.max(0.75 * nView, 1.3 * Math.abs(theoryCross(nView)) + 1);
+      if (dim === 1) {
+        hw = Math.max(4, 1.15 * Math.max(cloudSpan(), theorySig(nView) * 2.2));
+        mu = theoryMu(nView) * 0.5;
+      }
+      var sg = theorySig(n), hb = Math.max(3, 3.6 * sg), cb = theoryMu(n);
+      return { hw: hw, cx: mu, nView: nView, yA: yA, rHalf: rH, hb: hb, cb: cb };
+    }
+    function fitSpatialView(){var t=targets();V.hw=t.hw;V.cx=t.cx;spatialLocked=true;}
+    function stepView() {
+      var t = targets(), k = V.snap ? 1 : 0.16;
+      if(!spatialLocked){V.hw += (t.hw - V.hw) * k; V.cx += (t.cx - V.cx) * k;}
+      V.nView += (t.nView - V.nView) * k; V.yA += (t.yA - V.yA) * k;
+      V.rHalf += (t.rHalf - V.rHalf) * k;
+      V.hb += (t.hb - V.hb) * k; V.cb += (t.cb - V.cb) * k;
+      V.snap = false;
+    }
+
+    /* ==========================================================
+       7. 通用绘图工具
+       ========================================================== */
+    function niceTicks(lo, hi, want) {
+      var span = hi - lo; if (!(span > 0)) return [lo];
+      var raw = span / Math.max(1, want);
+      var mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+      var nrm = raw / mag;
+      var st = (nrm <= 1 ? 1 : nrm <= 2 ? 2 : nrm <= 5 ? 5 : 10) * mag;
+      var out = [], v = Math.ceil(lo / st - 1e-9) * st;
+      for (; v <= hi + 1e-9 && out.length < 40; v += st) out.push(Math.abs(v) < st * 1e-6 ? 0 : v);
+      return out;
+    }
+    function tickLabel(v) {
+      var a = Math.abs(v);
+      if (a === 0) return "0";
+      if (a >= 10000 || a < 0.01) return minus(sci(v, 1));
+      if (a >= 100) return minus(String(Math.round(v)));
+      if (a >= 10) return minus(v.toFixed(a % 1 === 0 ? 0 : 1));
+      return minus(v.toFixed(a % 1 === 0 ? 0 : (a < 1 ? 2 : 1)));
+    }
+    function panelTitle(P, txt) {
+      ctx.fillStyle = SC.textMain; ctx.font = "700 14px " + FUI;
+      ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+      ctx.fillText(txt, P.ox + 4, P.oy + 15);
+    }
+    function frame(P) {
+      ctx.strokeStyle = SC.grid; ctx.lineWidth = 1;
+      ctx.strokeRect(P.x + 0.5, P.y + 0.5, P.w, P.h);
+    }
+    function dash(on) { ctx.setLineDash(on ? [5, 4] : []); }
+    // 纵轴名沿轴竖排，避开刻度数字，也避开面板标题
+    function ylabel(P, txt, col) {
+      ctx.save();
+      ctx.translate(P.ox + 10, P.y + P.h / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = col || SC.muted; ctx.font = "600 14px " + FUI;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(txt, 0, 0);
+      ctx.restore();
+    }
+    function yrlabel(P, txt, col) {
+      ctx.save();
+      ctx.translate(P.ox + P.ow - 9, P.y + P.h / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.fillStyle = col || SC.muted; ctx.font = "600 14px " + FUI;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(txt, 0, 0);
+      ctx.restore();
+    }
+
+    /* ==========================================================
+       8. 面板一：粒子云 / 世界线
+       ========================================================== */
+    function drawCloud() {
+      var P = Pcloud, t = T();
+      panelTitle(P, (dim === 2 ? "" : "x(n) · ") + "N = " + N);
+      frame(P);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(P.x, P.y, P.w, P.h); ctx.clip();
+      if (dim === 2) drawCloud2D(P, t); else drawWorld1D(P, t);
+      ctx.restore();
+      if (dim === 2) axes2D(P, t); else axes1D(P, t);
+    }
+
+    function sc2D(P) {
+      var s = Math.min(P.w, P.h) / (2 * V.hw);
+      return {
+        s: s,
+        X: function (x) { return P.x + P.w / 2 + (x - V.cx) * s; },
+        Y: function (y) { return P.y + P.h / 2 - y * s; }
+      };
+    }
+
+    function drawCloud2D(P, t) {
+      var m = sc2D(P), i;
+      // 点阵网格
+      if (m.s >= 7) {
+        ctx.strokeStyle = SC.lattice; ctx.lineWidth = 1;
+        var x0 = Math.ceil((V.cx - P.w / 2 / m.s)), x1 = Math.floor((V.cx + P.w / 2 / m.s));
+        var y0 = Math.ceil(-P.h / 2 / m.s), y1 = Math.floor(P.h / 2 / m.s);
+        ctx.beginPath();
+        for (i = x0; i <= x1; i++) { var px = Math.round(m.X(i)) + 0.5; ctx.moveTo(px, P.y); ctx.lineTo(px, P.y + P.h); }
+        for (i = y0; i <= y1; i++) { var py = Math.round(m.Y(i)) + 0.5; ctx.moveTo(P.x, py); ctx.lineTo(P.x + P.w, py); }
+        ctx.stroke();
+      }
+      // 坐标轴十字：用 --c-axis 而不是极淡的 --c-grid，否则浅色主题下这两条线几乎看不见
+      ctx.strokeStyle = SC.axis; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.5;
+      ctx.beginPath();
+      ctx.moveTo(P.x, m.Y(0)); ctx.lineTo(P.x + P.w, m.Y(0));
+      ctx.moveTo(m.X(0), P.y); ctx.lineTo(m.X(0), P.y + P.h);
+      ctx.stroke(); ctx.globalAlpha = 1;
+
+      // 理论 rms 圈（无偏置时半径恰为 √n λ）
+      var varTot = Math.max(theoryMSD(nCur) - theoryMu(nCur) * theoryMu(nCur), 0);
+      var rr = Math.sqrt(varTot) * m.s;
+      if (rr > 3 && nCur > 0) {
+        ctx.strokeStyle = SC.theory; ctx.lineWidth = 1.4; dash(true); ctx.globalAlpha = 0.85;
+        ctx.beginPath(); ctx.arc(m.X(theoryMu(nCur)), m.Y(0), rr, 0, Math.PI * 2); ctx.stroke();
+        dash(false); ctx.globalAlpha = 1;
+      }
+
+      // 粒子云
+      var ds = Math.max(2, Math.min(5, m.s * 0.34));
+      ctx.globalAlpha = Math.max(0.3, Math.min(0.95, 1.05 - N / 2600));
+      ctx.fillStyle = SC.cloud;
+      for (i = 0; i < N; i++) {
+        ctx.fillRect(m.X(posX[i]) - ds / 2, m.Y(posY[i]) - ds / 2, ds, ds);
+      }
+      ctx.globalAlpha = 1;
+
+      // 高亮轨迹（教材图：红色折线，绿起点，蓝终点，虚线箭头 R）
+      if (showTrace && nCur > 0) {
+        ctx.strokeStyle = SC.traj; ctx.lineWidth = 1.8; ctx.lineJoin = "round"; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(m.X(trajX[0]), m.Y(trajY[0]));
+        for (i = 1; i <= nCur; i++) ctx.lineTo(m.X(trajX[i]), m.Y(trajY[i]));
+        ctx.stroke();
+        arrowR(m.X(0), m.Y(0), m.X(trajX[nCur]), m.Y(trajY[nCur]));
+        marker(m.X(0), m.Y(0), SC.start, 4.5);
+        marker(m.X(trajX[nCur]), m.Y(trajY[nCur]), SC.end, 5.5);
+      }
+    }
+
+    function marker(x, y, col, r) {
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = SC.textMain; ctx.lineWidth = 1; ctx.globalAlpha = 0.55; ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    function arrowR(x0, y0, x1, y1) {
+      var dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy);
+      if (L < 4) return;
+      ctx.strokeStyle = SC.textMain; ctx.globalAlpha = 0.75; ctx.lineWidth = 1.6; dash(true);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); dash(false);
+      var a = Math.atan2(dy, dx), hl = 9;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 - hl * Math.cos(a - 0.4), y1 - hl * Math.sin(a - 0.4));
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 - hl * Math.cos(a + 0.4), y1 - hl * Math.sin(a + 0.4));
+      ctx.stroke();
+      ctx.fillStyle = SC.textMain; ctx.font = "italic 700 14px " + FUI;
+      ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText("R", (x0 + x1) / 2 + 6, (y0 + y1) / 2 - 3);
+      ctx.globalAlpha = 1;
+    }
+
+    function axes2D(P, t) {
+      var m = sc2D(P);
+      ctx.fillStyle = SC.textSub; ctx.font = "600 14px " + FUI;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      var span = P.w / m.s;
+      var tk = niceTicks(V.cx - span / 2, V.cx + span / 2, 4);
+      for (var i = 0; i < tk.length; i++) {
+        var X = m.X(tk[i]); if (X < P.x - 1 || X > P.x + P.w + 1) continue;
+        ctx.fillText(tickLabel(tk[i]), X, P.y + P.h + 5);
+      }
+      var tv = niceTicks(-P.h / 2 / m.s, P.h / 2 / m.s, 4);
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      for (i = 0; i < tv.length; i++) {
+        var Y = m.Y(tv[i]); if (Y < P.y - 1 || Y > P.y + P.h + 1) continue;
+        ctx.fillText(tickLabel(tv[i]), P.x - 6, Y);
+      }
+      ctx.fillStyle = SC.muted; ctx.font = "600 14px " + FUI;
+      ctx.textAlign = "right"; ctx.textBaseline = "top";
+      ctx.fillText(t.axX, P.x + P.w, P.y + P.h + 27);
+      ylabel(P, t.axY, SC.muted);
+    }
+
+    // 一维：横轴 x，纵轴步数 n（世界线）
+    function sc1D(P) {
+      var lo = V.cx - V.hw, hi = V.cx + V.hw, nv = Math.max(V.nView, 1);
+      return {
+        X: function (x) { return P.x + (x - lo) / (hi - lo) * P.w; },
+        Y: function (n) { return P.y + n / nv * P.h; },
+        lo: lo, hi: hi, nv: nv
+      };
+    }
+    function drawWorld1D(P, t) {
+      var m = sc1D(P), i, k;
+      ctx.strokeStyle = SC.axis; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.5;
+      ctx.beginPath(); ctx.moveTo(m.X(0), P.y); ctx.lineTo(m.X(0), P.y + P.h); ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // ±σ 理论包络（√n 锥）
+      ctx.strokeStyle = SC.theory; ctx.lineWidth = 1.5; dash(true); ctx.globalAlpha = 0.9;
+      for (var sgn = -1; sgn <= 1; sgn += 2) {
+        ctx.beginPath();
+        for (k = 0; k <= 60; k++) {
+          var nn = m.nv * k / 60;
+          var xv = theoryMu(nn) + sgn * theorySig(nn);
+          if (k === 0) ctx.moveTo(m.X(xv), m.Y(nn)); else ctx.lineTo(m.X(xv), m.Y(nn));
+        }
+        ctx.stroke();
+      }
+      dash(false); ctx.globalAlpha = 1;
+
+      // 世界线（最多 16 条，示意系综的展开）
+      var kw = Math.min(N, NWL);
+      if (nCur > 0 && kw > 0) {
+        ctx.strokeStyle = SC.cloud; ctx.lineWidth = 1; ctx.globalAlpha = 0.42;
+        for (i = 0; i < kw; i++) {
+          ctx.beginPath(); ctx.moveTo(m.X(0), m.Y(0));
+          for (k = 1; k <= nCur; k++) ctx.lineTo(m.X(wlX[i * (NMAX + 1) + k]), m.Y(k));
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+      // 当前时刻全部粒子（当前行）
+      ctx.fillStyle = SC.cloud;
+      ctx.globalAlpha = Math.max(0.35, Math.min(0.95, 1.05 - N / 2600));
+      var yc = m.Y(nCur);
+      for (i = 0; i < N; i++) ctx.fillRect(m.X(posX[i]) - 1.5, yc - 1.5, 3, 3);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = SC.cloud; ctx.lineWidth = 1; ctx.globalAlpha = 0.35;
+      ctx.beginPath(); ctx.moveTo(P.x, yc); ctx.lineTo(P.x + P.w, yc); ctx.stroke(); ctx.globalAlpha = 1;
+
+      // 高亮世界线
+      if (showTrace && nCur > 0) {
+        ctx.strokeStyle = SC.traj; ctx.lineWidth = 1.8; ctx.lineJoin = "round";
+        ctx.beginPath(); ctx.moveTo(m.X(0), m.Y(0));
+        for (k = 1; k <= nCur; k++) ctx.lineTo(m.X(trajX[k]), m.Y(k));
+        ctx.stroke();
+        marker(m.X(0), m.Y(0), SC.start, 4.5);
+        marker(m.X(trajX[nCur]), m.Y(nCur), SC.end, 5.5);
+      }
+    }
+    function axes1D(P, t) {
+      var m = sc1D(P);
+      ctx.fillStyle = SC.textSub; ctx.font = "600 14px " + FUI;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      var tk = niceTicks(m.lo, m.hi, 4);
+      for (var i = 0; i < tk.length; i++) ctx.fillText(tickLabel(tk[i]), m.X(tk[i]), P.y + P.h + 5);
+      var tv = niceTicks(0, m.nv, 4);
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      for (i = 0; i < tv.length; i++) {
+        if (tv[i] < 0 || tv[i] > m.nv) continue;
+        ctx.fillText(tickLabel(tv[i]), P.x - 6, m.Y(tv[i]));
+      }
+      ctx.fillStyle = SC.muted;
+      ctx.textAlign = "right"; ctx.textBaseline = "top";
+      ctx.fillText(t.axX, P.x + P.w, P.y + P.h + 27);
+      ylabel(P, "n", SC.muted);
+    }
+
+    /* ==========================================================
+       9. 面板二：⟨R²⟩ – n（左轴）＋ 交叉项（右轴）
+       ========================================================== */
+    function drawChartA() {
+      var P = PchartA, t = T(), i;
+      frame(P);
+      var nv = Math.max(V.nView, 1), yA = Math.max(V.yA, 1e-6), rH = Math.max(V.rHalf, 1e-6);
+      function X(n) { return P.x + n / nv * P.w; }
+      function YL(v) { return P.y + P.h - v / yA * P.h; }
+      function YR(v) { return P.y + P.h / 2 - v / rH * (P.h / 2); }
+
+      // 网格与刻度
+      ctx.strokeStyle = SC.grid; ctx.lineWidth = 1;
+      ctx.fillStyle = SC.textSub; ctx.font = "600 14px " + FUI;
+      var tkx = niceTicks(0, nv, 4);
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      for (i = 0; i < tkx.length; i++) {
+        var xx = Math.round(X(tkx[i])) + 0.5;
+        ctx.beginPath(); ctx.moveTo(xx, P.y); ctx.lineTo(xx, P.y + P.h); ctx.stroke();
+        ctx.fillText(tickLabel(tkx[i]), xx, P.y + P.h + 4);
+      }
+      var tky = niceTicks(0, yA, 4);
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      for (i = 0; i < tky.length; i++) {
+        var yy = Math.round(YL(tky[i])) + 0.5;
+        if (yy < P.y - 1 || yy > P.y + P.h + 1) continue;
+        ctx.beginPath(); ctx.moveTo(P.x, yy); ctx.lineTo(P.x + P.w, yy); ctx.stroke();
+        ctx.fillText(tickLabel(tky[i]), P.x - 5, yy);
+      }
+      ctx.fillStyle = SC.muted; ctx.font = "600 14px " + FUI;
+      ctx.textAlign = "right"; ctx.textBaseline = "top";
+      ctx.fillText(t.axN, P.x + P.w, P.y + P.h + 27);
+      ylabel(P, t.axMSD, SC.muted);
+
+      ctx.save();
+      ctx.beginPath(); ctx.rect(P.x, P.y, P.w, P.h); ctx.clip();
+
+      // 交叉项（右轴）
+      if (showCross) {
+        ctx.strokeStyle = SC.cross; ctx.globalAlpha = 0.35; ctx.lineWidth = 1; dash(true);
+        ctx.beginPath(); ctx.moveTo(P.x, YR(0)); ctx.lineTo(P.x + P.w, YR(0)); ctx.stroke();
+        dash(false); ctx.globalAlpha = 1;
+        if (nCur > 0) {
+          ctx.strokeStyle = SC.cross; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.95;
+          ctx.beginPath();
+          for (i = 0; i <= nCur; i++) {
+            var cv = msdHist[i] - i;
+            if (i === 0) ctx.moveTo(X(0), YR(0)); else ctx.lineTo(X(i), YR(cv));
+          }
+          ctx.stroke(); ctx.globalAlpha = 1;
+        }
+        if (bias > 0) {
+          ctx.strokeStyle = SC.cross; ctx.lineWidth = 1.3; dash(true); ctx.globalAlpha = 0.6;
+          ctx.beginPath();
+          for (i = 0; i <= 80; i++) { var nn = nv * i / 80; var v = theoryCross(nn); if (i === 0) ctx.moveTo(X(nn), YR(v)); else ctx.lineTo(X(nn), YR(v)); }
+          ctx.stroke(); dash(false); ctx.globalAlpha = 1;
+        }
+      }
+
+      // 理论 ±2 倍标准误带：N 个粒子平均时，实测 ⟨R²⟩ 约 95% 落在带内（N = 1 时带宽与 ⟨R²⟩ 同量级）
+      ctx.fillStyle = SC.theory; ctx.globalAlpha = 0.13;
+      ctx.beginPath();
+      for (i = 0; i <= 80; i++) {
+        var nb = nv * i / 80, eb = 2 * Math.sqrt(varR2(nb) / N);
+        if (i === 0) ctx.moveTo(X(0), YL(0)); else ctx.lineTo(X(nb), YL(theoryMSD(nb) + eb));
+      }
+      for (i = 80; i >= 0; i--) {
+        var nb2 = nv * i / 80, eb2 = 2 * Math.sqrt(varR2(nb2) / N);
+        ctx.lineTo(X(nb2), YL(Math.max(theoryMSD(nb2) - eb2, 0)));
+      }
+      ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+
+      // 理论 ⟨R²⟩
+      ctx.strokeStyle = SC.theory; ctx.lineWidth = 2; dash(true);
+      ctx.beginPath();
+      for (i = 0; i <= 80; i++) { var n2 = nv * i / 80; if (i === 0) ctx.moveTo(X(0), YL(0)); else ctx.lineTo(X(n2), YL(theoryMSD(n2))); }
+      ctx.stroke(); dash(false);
+
+      // 实测 ⟨R²⟩
+      if (nCur > 0) {
+        ctx.strokeStyle = SC.cloud; ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (i = 0; i <= nCur; i++) { if (i === 0) ctx.moveTo(X(0), YL(0)); else ctx.lineTo(X(i), YL(msdHist[i])); }
+        ctx.stroke();
+        if (nCur <= 60) {
+          ctx.fillStyle = SC.cloud;
+          for (i = 1; i <= nCur; i++) { ctx.beginPath(); ctx.arc(X(i), YL(msdHist[i]), 2.2, 0, Math.PI * 2); ctx.fill(); }
+        }
+        ctx.fillStyle = SC.cloud;
+        ctx.beginPath(); ctx.arc(X(nCur), YL(msdHist[nCur]), 3.6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+
+      // 右轴刻度
+      if (showCross) {
+        ctx.fillStyle = SC.cross; ctx.font = "600 14px " + FUI;
+        ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        var tr = niceTicks(-rH, rH, 4);
+        for (i = 0; i < tr.length; i++) {
+          var yr = YR(tr[i]); if (yr < P.y - 1 || yr > P.y + P.h + 1) continue;
+          ctx.fillText(tickLabel(tr[i]), P.x + P.w + 5, yr);
+        }
+        yrlabel(P, t.axCross, SC.cross);
+      }
+
+      // 图内小图例
+      var items = [
+        { col: SC.theory, txt: t.lbTheory, dashed: true, band: true },
+        { col: SC.cloud, txt: t.lbMeas, dashed: false }
+      ];
+      if (showCross) items.push({ col: SC.cross, txt: t.lbCross, dashed: false });
+      legendRow(P, items);
+    }
+    // 图内小图例：先量宽度铺一层半透明底板，避免压在曲线上看不清
+    function legendRow(P, items) {
+      // Legends occupy the reserved heading row instead of hiding the curve.
+      ctx.font = "600 14px " + FUI; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      var i, wsum = 0;
+      for (i = 0; i < items.length; i++) wsum += 26 + ctx.measureText(items[i].txt).width;
+      var x = P.x, y = P.oy + 16;
+      ctx.fillStyle = SC.plate;
+      ctx.fillRect(x - 5, y - 11, Math.min(wsum + 6, P.w + 8), 22);
+      for (i = 0; i < items.length; i++) {
+        var it = items[i];
+        if (it.band) { ctx.fillStyle = it.col; ctx.globalAlpha = 0.13; ctx.fillRect(x, y - 6, 16, 12); ctx.globalAlpha = 1; }
+        ctx.strokeStyle = it.col; ctx.lineWidth = 2.4; dash(!!it.dashed);
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 16, y); ctx.stroke(); dash(false);
+        ctx.fillStyle = it.col; ctx.fillText(it.txt, x + 20, y + 0.5);
+        x += 26 + ctx.measureText(it.txt).width;
+      }
+    }
+
+    /* ==========================================================
+       10. 面板三：x 位置直方图 ＋ 解析高斯包络
+       ========================================================== */
+    function computeHist() {
+      var base = (dim === 1) ? 2 : 1;                 // 一维步长奇偶性 ⇒ 分箱宽取 2λ
+      var n = Math.max(nCur, 0);
+      var sg = (n === 0) ? 0.5 : theorySig(n);
+      var mu = theoryMu(n);
+      var half = Math.max(V.hb, 2), lo = V.cb - half, hi = V.cb + half;
+      // 分箱数随 N 走：粒子少时用宽箱，免得柱子全是 0/1 的噪声
+      var want = Math.max(8, Math.min(46, Math.round(4 * Math.sqrt(N))));
+      var w = Math.max(base, Math.round((hi - lo) / want / base) * base);
+      // 一维格点上 x 与步数 n 同奇偶，若按 k=round(x/w) 分箱，奇数步会整体错开半个箱
+      // （JS 的 Math.round 把 ±0.5 一律进到 +∞ 侧），直方图会相对高斯包络平移 λ。
+      // 这里把箱心锚在合法格点的奇偶性 par 上：箱心 = k·w + par。
+      // 箱宽是格距 base 的偶数倍时，箱里的格点落在 [k·w − w/2, k·w + w/2) 上、关于 k·w + par 不对称，
+      // 内容中心比它低半个格距：画柱与比高度时补 off = −base/2，柱心才对准所装格点的中心。
+      var par = (dim === 1) ? (n & 1) : 0;
+      var off = ((w / base) % 2 === 0) ? -base / 2 : 0;
+      var kLo = Math.round((lo - par) / w), kHi = Math.round((hi - par) / w);
+      if (kHi - kLo > 400) { kHi = kLo + 400; }
+      var cnt = new Float64Array(kHi - kLo + 1);
+      for (var i = 0; i < N; i++) {
+        var k = Math.round((posX[i] - par) / w) - kLo;
+        if (k >= 0 && k < cnt.length) cnt[k]++;
+      }
+      return { cnt: cnt, w: w, kLo: kLo, par: par, off: off, lo: lo, hi: hi, sg: sg, mu: mu };
+    }
+    function drawChartB() {
+      var P = PchartB, t = T(), i;
+      frame(P);
+      var H = computeHist();
+      // 高斯包络的归一化因子（每箱概率）：先算一次，别在每帧的循环里反复开方
+      var gnorm = H.w / (H.sg * Math.sqrt(2 * Math.PI));
+      var maxF = 0;
+      for (i = 0; i < H.cnt.length; i++) {
+        var xc = (H.kLo + i) * H.w + H.par + H.off;
+        var ev0 = gnorm * Math.exp(-(xc - H.mu) * (xc - H.mu) / (2 * H.sg * H.sg));
+        var f = H.cnt[i] / N;
+        if (f > maxF) maxF = f;
+        if (ev0 > maxF) maxF = ev0;
+      }
+      var yMax = Math.max(0.02, maxF * 1.18);
+      function X(x) { return P.x + (x - H.lo) / (H.hi - H.lo) * P.w; }
+      function Y(v) { return P.y + P.h - v / yMax * P.h; }
+
+      ctx.strokeStyle = SC.grid; ctx.lineWidth = 1;
+      ctx.fillStyle = SC.textSub; ctx.font = "600 14px " + FUI;
+      var tkx = niceTicks(H.lo, H.hi, 4);
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      for (i = 0; i < tkx.length; i++) {
+        var xx = Math.round(X(tkx[i])) + 0.5;
+        ctx.beginPath(); ctx.moveTo(xx, P.y); ctx.lineTo(xx, P.y + P.h); ctx.stroke();
+        ctx.fillText(tickLabel(tkx[i]), xx, P.y + P.h + 4);
+      }
+      var tky = niceTicks(0, yMax, 4);
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      for (i = 0; i < tky.length; i++) {
+        var yy = Math.round(Y(tky[i])) + 0.5;
+        if (yy < P.y - 1 || yy > P.y + P.h + 1) continue;
+        ctx.beginPath(); ctx.moveTo(P.x, yy); ctx.lineTo(P.x + P.w, yy); ctx.stroke();
+        ctx.fillText(tickLabel(tky[i]), P.x - 5, yy);
+      }
+      ctx.fillStyle = SC.muted;
+      ctx.textAlign = "right"; ctx.textBaseline = "top";
+      ctx.fillText(t.axX, P.x + P.w, P.y + P.h + 27);
+      ylabel(P, t.axFrac, SC.muted);
+
+      ctx.save();
+      ctx.beginPath(); ctx.rect(P.x, P.y, P.w, P.h); ctx.clip();
+      // 柱
+      var bw = Math.max(1.5, P.w / (H.hi - H.lo) * H.w - 1);
+      ctx.fillStyle = SC.cloud; ctx.globalAlpha = 0.72;
+      for (i = 0; i < H.cnt.length; i++) {
+        if (!H.cnt[i]) continue;
+        var f2 = H.cnt[i] / N, cx2 = (H.kLo + i) * H.w + H.par + H.off;
+        ctx.fillRect(X(cx2) - bw / 2, Y(f2), bw, P.y + P.h - Y(f2));
+      }
+      ctx.globalAlpha = 1;
+      // 解析高斯包络
+      ctx.strokeStyle = SC.theory; ctx.lineWidth = 2; dash(true);
+      ctx.beginPath();
+      for (i = 0; i <= 120; i++) {
+        var xv = H.lo + (H.hi - H.lo) * i / 120;
+        var ev = gnorm * Math.exp(-(xv - H.mu) * (xv - H.mu) / (2 * H.sg * H.sg));
+        if (i === 0) ctx.moveTo(X(xv), Y(ev)); else ctx.lineTo(X(xv), Y(ev));
+      }
+      ctx.stroke(); dash(false);
+      // 漂移中心
+      if (bias > 0) {
+        ctx.strokeStyle = SC.cross; ctx.lineWidth = 1.4; dash(true);
+        ctx.beginPath(); ctx.moveTo(X(H.mu), P.y); ctx.lineTo(X(H.mu), P.y + P.h); ctx.stroke(); dash(false);
+      }
+      ctx.restore();
+
+      legendRow(P, [
+        { col: SC.cloud, txt: "N = " + N, dashed: false },
+        { col: SC.theory, txt: "σ = " + H.sg.toFixed(2) + "λ", dashed: true }
+      ]);
+    }
+
+    /* ==========================================================
+       11. 读数面板
+       ========================================================== */
+    var EL = {};
+    ["s-mode", "s-badge", "s-quant", "s-n", "s-path", "s-r1", "s-rms", "s-ratio",
+     "s-cross", "s-D", "s-drift", "row-drift", "s-warn", "s-desc", "val-n", "val-p"].forEach(function (id) {
+      EL[id] = document.getElementById(id);
+    });
+
+    function updateStatus() {
+      var stepInput=document.getElementById('slider-step');if(stepInput)stepInput.value=String(nCur);document.getElementById('val-step').textContent=String(nCur);
+      canvas.dataset.physicalState=JSON.stringify({n:nCur,N:N,p:bias,dimension:dim,msd:msdHist[nCur]||0,meanX:mxHist[nCur]||0,theoryMSD:theoryMSD(nCur),theoryMean:theoryMu(nCur),positions:Array.from(posX.slice(0,24)).map(function(x,i){return [x,posY[i]];}),frame:{halfWidth:V.hw,center:V.cx},playing:playing});
+      var t = T();
+      var n = nCur, msd = msdHist[n] || 0;
+      var rms = Math.sqrt(msd), rmsT = Math.sqrt(theoryMSD(n));
+      var r1 = Math.hypot(trajX[n], trajY[n]);
+
+      EL["s-mode"].textContent = (N === 1) ? t.modeOne : (N < 50 ? t.modeFew : t.modeMany);
+      EL["s-badge"].textContent = "N = " + N;
+      EL["s-badge"].className = "badge " + (N === 1 ? "one" : (N < 50 ? "few" : "many"));
+      EL["s-quant"].textContent = t.quant;
+
+      EL["s-n"].textContent = "n = " + n + "  ·  t = " + fmtTime(tNow()) +
+                              (n >= NMAX ? "  ·  " + t.done : "");
+      EL["s-path"].textContent = n.toFixed(0) + " λ";
+      EL["s-r1"].textContent = r1.toFixed(3) + " λ";
+      EL["s-rms"].textContent = rms.toFixed(3) + " λ  ·  " + t.theoryPre + rmsT.toFixed(3) + " λ";
+
+      if (n > 0) {
+        EL["s-ratio"].textContent = (rms / n).toFixed(3) + "  ·  " + t.theoryPre + (rmsT / n).toFixed(3);
+      } else { EL["s-ratio"].textContent = "—"; }
+
+      var cm = msd - n, ctv = theoryCross(n);
+      EL["s-cross"].textContent = minus(cm.toFixed(1)) + " λ²  ·  " + t.theoryPre + minus(ctv.toFixed(1)) + " λ²";
+
+      if (n > 0) {
+        var Dm = msd * lamM() * lamM() * gamma() / (2 * dim * n);
+        EL["s-D"].textContent = sci(Dm, 2) + " m²/s  ·  " + t.theoryPre + sci(Dtheory(), 2);
+      } else { EL["s-D"].textContent = "—"; }
+
+      if (bias > 0) {
+        EL["row-drift"].classList.remove("hide");
+        EL["s-warn"].classList.remove("hide");
+        var v = gamma() * lamM() * (dim === 2 ? bias / 2 : bias);
+        EL["s-drift"].textContent = bias.toFixed(2) + "  ·  ⟨x⟩ = " + (mxHist[n] || 0).toFixed(1) + " λ  ·  v = " + sci(v, 2) + " m/s";
+        EL["s-warn"].textContent = t.warn;
+      } else if (N === 1) {
+        EL["row-drift"].classList.add("hide");
+        EL["s-warn"].classList.remove("hide");
+        EL["s-warn"].textContent = t.noteN1;
+      } else {
+        EL["row-drift"].classList.add("hide");
+        EL["s-warn"].classList.add("hide");
+      }
+
+      EL["s-desc"].textContent = bias > 0 ? t.descBias :
+        ((N === 1 && dim === 2 && n === BOOK_STEPS) ? t.descBook : t.desc);
+    }
+
+    /* ==========================================================
+       12. 翻译
+       ========================================================== */
+    function setTx(id, s) { var e = document.getElementById(id); if (e) e.innerHTML = s; }
+    function updateTranslations() {
+      var t = T();
+      var ld = document.getElementById("loading"); if (ld) ld.textContent = t.loading;
+      setTx("t-title", t.title); setTx("t-sub", t.sub); setTx("t-status", t.status);
+      setTx("k-n", t.kN); setTx("k-path", t.kPath);
+      setTx("k-r1", t.kR1); setTx("k-rms", t.kRms); setTx("k-ratio", t.kRatio);
+      setTx("k-cross", t.kCross); setTx("k-D", t.kD); setTx("k-drift", t.kDrift);
+      setTx("t-legCloud", t.legCloud); setTx("t-legTraj", t.legTraj);
+      setTx("t-legStart", t.legStart); setTx("t-legEnd", t.legEnd);
+      setTx("t-legTheory", t.legTheory); setTx("t-legCross", t.legCross);
+      setTx("l-N", t.lN); setTx("l-view", t.lView); setTx("l-show", t.lShow); setTx("l-bias", t.lBias); setTx("l-scale", t.lScale);
+      setTx("t-play", playing ? t.pause : t.play); setTx("t-step", t.step); setTx("t-reset", t.reset);
+      setTx("t-speed", [t.spd0, t.spd1, t.spd2][speedIdx]);
+      setTx("c-1d", t.c1d); setTx("c-2d", t.c2d); setTx("c-trace", t.cTrace); setTx("c-cross", t.cCross);
+      setTx("c-tabA", t.tabA); setTx("c-tabB", t.tabB);
+      setTx("s-goal", t.goal); setTx("s-fine", t.fine);
+      updateStatus();
+    }
+
+    /* ==========================================================
+       13. 控件
+       ========================================================== */
+    function syncNLabel() { EL["val-n"].textContent = String(N_TABLE[Nidx]); }
+    function setPlay(on) {
+      playing = on;
+      var b = document.getElementById("btn-play");
+      if (on) b.classList.add("on"); else b.classList.remove("on");
+      setTx("t-play", on ? T().pause : T().play);
+    }
+    function bind(id, fn) {
+      var e = document.getElementById(id);
+      e.addEventListener("click", fn);
+      e.addEventListener("keydown", function (ev) { if (e.tagName!=="BUTTON"&&(ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); fn(); } });
+    }
+    function setChip(id, on) {
+      var e = document.getElementById(id);
+      if (on) e.classList.add("active"); else e.classList.remove("active");
+    }
+
+    function wireControls() {
+      document.getElementById('rw-fit').addEventListener('click',function(){if(needRebuild)rebuild();fitSpatialView();});
+      document.getElementById('slider-step').addEventListener('input',function(event){setPlay(false);nCur=Math.max(0,Math.min(NMAX,Math.round(Number(event.target.value))));needRebuild=true;V.snap=true;});
+      var sn = document.getElementById("slider-n");
+      sn.addEventListener("input", function () {
+        Nidx = parseInt(sn.value, 10) || 0;
+        N = N_TABLE[Nidx]; syncNLabel(); needRebuild = true;
+      });
+      var sp = document.getElementById("slider-p");
+      sp.addEventListener("input", function () {
+        bias = parseFloat(sp.value) || 0;
+        EL["val-p"].textContent = bias.toFixed(2);
+        needRebuild = true; V.snap = true;
+      });
+      bind("btn-play", function () {
+        if (!playing && nCur >= NMAX) { nCur = 0; needRebuild = true; V.snap = true; }
+        setPlay(!playing);
+      });
+      bind("btn-step", function () { setPlay(false); stepOne(); updateStatus(); });
+      bind("btn-reset", function () { setPlay(false); nCur = 0; rebuild(); V.snap = true; updateStatus(); });
+      bind("btn-speed", function () {
+        speedIdx = (speedIdx + 1) % 3;
+        setTx("t-speed", [T().spd0, T().spd1, T().spd2][speedIdx]);
+      });
+      bind("chip-1d", function () { if (dim === 1) return; dim = 1; fitNext = true; setChip("chip-1d", true); setChip("chip-2d", false); needRebuild = true; V.snap = true; });
+      bind("chip-2d", function () { if (dim === 2) return; dim = 2; fitNext = true; setChip("chip-2d", true); setChip("chip-1d", false); needRebuild = true; V.snap = true; });
+      bind("chip-trace", function () { showTrace = !showTrace; setChip("chip-trace", showTrace); });
+      bind("chip-cross", function () { showCross = !showCross; setChip("chip-cross", showCross); layout(CW, CH); });
+      bind("tab-a", function () { tab = 0; setChip("tab-a", true); setChip("tab-b", false); layout(CW, CH); });
+      bind("tab-b", function () { tab = 1; setChip("tab-b", true); setChip("tab-a", false); layout(CW, CH); });
+
+      var il = document.getElementById("in-lambda");
+      il.addEventListener("input", function () {
+        var v = parseFloat(il.value);
+        if (isFinite(v) && v > 0) { lamNm = Math.min(2, Math.max(0.05, v)); updateStatus(); }
+      });
+      var ig = document.getElementById("in-gamma");
+      ig.addEventListener("input", function () {
+        var v = parseFloat(ig.value);
+        if (isFinite(v) && v > 0) { gam9 = Math.min(1e4, Math.max(1e-3, v)); updateStatus(); }
+      });
+    }
+
+    function updatePanelBorder() {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      var narrow = window.innerWidth <= 768;
+      if (narrow) { panel.style.borderTopColor = "var(--panel-border)"; panel.style.borderLeftColor = SC.cloud; }
+      else { panel.style.borderTopColor = SC.cloud; panel.style.borderLeftColor = "var(--panel-border)"; }
+    }
+
+    /* ==========================================================
+       14. 主循环
+       ========================================================== */
+    var lastTs = 0, acc = 0, statTick = 0, drawErr = 0;
+    window.addEventListener('ml:pause',function(){suspended=true;lastTs=0;});
+    window.addEventListener('ml:resume',function(){suspended=false;lastTs=0;});
+    function renderLoop(ts) {
+      if(suspended||document.hidden){lastTs=0;requestAnimationFrame(renderLoop);return;}
+      if (!isFinite(ts)) ts = lastTs + 16;
+      var dt = lastTs ? (ts - lastTs) / 1000 : 0; lastTs = ts;
+      dt = Math.max(0, Math.min(dt, 0.06));
+
+      if (needRebuild) { rebuild();if(fitNext){fitSpatialView();fitNext=false;}updateStatus(); V.snap = V.snap || false; }
+
+      if (playing) {
+        acc += dt * SPEEDS[speedIdx];
+        var budget = 0;
+        while (acc >= 1 && budget < 400) { acc -= 1; budget++; if (!stepOne()) { setPlay(false); acc = 0; break; } }
+        if (nCur >= NMAX) { setPlay(false); acc = 0; }
+      }
+
+      stepView();
+      ctx.clearRect(0, 0, CW, CH);
+      try {
+        if (Pcloud) drawCloud();
+        if (showA && PchartA) drawChartA();
+        if (showB && PchartB) drawChartB();
+      } catch (e) {
+        drawErr++;
+        if (drawErr <= 3) console.error("[random_walk_diffusion] 渲染异常:", e);
+        if (drawErr === 1) {
+          ctx.fillStyle = "#ef4444"; ctx.font = "13px monospace"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+          ctx.fillText("渲染异常: " + (e.message || e), 16, 16);
+        }
+      }
+
+      statTick += dt;
+      if (playing ? statTick > 0.1 : statTick > 0.25) { statTick = 0; updateStatus(); }
+      requestAnimationFrame(renderLoop);
+    }
+
+    /* ==========================================================
+       15. 启动
+       ========================================================== */
+    try {
+      readScheme();
+      document.getElementById("slider-n").value = String(Nidx);
+      document.getElementById("slider-p").value = "0";
+      EL["val-p"].textContent = "0.00";
+      syncNLabel();
+      rebuild();
+      wireControls();
+
+      MSE3D.onLangChange = updateTranslations;
+      MSE3D.onThemeChange = function () { readScheme(); updatePanelBorder(); };
+
+      handleResize();
+      updatePanelBorder();
+      window.addEventListener("resize", function () { handleResize(); updatePanelBorder(); });
+      if (window.ResizeObserver) new ResizeObserver(handleResize).observe(wrapper);
+      fitSpatialView();
+      V.snap = true;
+      updateStatus();
+      requestAnimationFrame(renderLoop);
+
+      setTimeout(function () {
+        var l = document.getElementById("loading");
+        if (l) { l.style.opacity = "0"; setTimeout(function () { if (l.parentNode) l.remove(); }, 600); }
+      }, 300);
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[random_walk_diffusion] 启动失败:", initErr);
+    }
+  })();
+  </script>
+  
+</body>
+</html>

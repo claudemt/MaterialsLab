@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>/* ========================================================
+       双频叠加与拍频 · 模型专属样式
+       --------------------------------------------------------
+       语义色映射：
+         叠加波 s(t)  → --color-comp (#ff2a6d 粉红)
+         低频分量     → --color-low  (#05d9e8 青)
+         高频分量     → --color-high (#01ffc3 青绿)
+         频谱 S(ω)    → --color-freq (#ffd700 金)
+       ======================================================== */
+
+    :root {
+      --color-comp: #ff2a6d;
+      --color-low: #05d9e8;
+      --color-high: #01ffc3;
+      --color-freq: #ffd700;
+    }
+.light-theme {
+      --color-comp: #be123c;
+      --color-low: #0891b2;
+      --color-high: #059669;
+      --color-freq: #b45309;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+.math-eq {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-serif);
+      font-size: 20px;
+      color: var(--text-main);
+      font-style: italic;
+      font-weight: 700;
+      letter-spacing: 1px;
+      line-height: 1.4;
+    }
+.var-low { color: var(--color-low); text-shadow: 0 0 10px rgba(5, 217, 232, 0.4); white-space: nowrap; }
+.var-high { color: var(--color-high); text-shadow: 0 0 10px rgba(1, 255, 195, 0.4); white-space: nowrap; }
+.math-alert-box {
+      margin-top: 8px;
+      width: 100%;
+    }
+.math-alert {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      background: color-mix(in srgb, var(--color-comp) 10%, transparent);
+      border: 1px solid color-mix(in srgb, var(--color-comp) 55%, transparent);
+      color: var(--text-main);
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      text-align: center;
+      width: 100%;
+      box-sizing: border-box;
+    }
+.math-alert .ratio-tag {
+      font-size: 12px;
+      font-weight: 700;
+      font-style: normal;
+      color: var(--color-comp);
+    }
+/* 函数名（sin 等）用直立体，不随方程变量斜体 */
+    .fn { font-style: normal; }
+canvas#gl-canvas { display: block; width: 100%; height: 100%; outline: 0; border-radius: var(--radius-lg); }
+#labels-container {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 5;
+    }
+.scene-label {
+      position: absolute;
+      color: rgba(255, 255, 255, 0.9);
+      font-family: var(--font-serif);
+      font-size: 15px;
+      font-weight: 700;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      text-shadow: 0 2px 4px #000;
+      text-align: center;
+      transition: opacity 0.1s;
+    }
+.light-theme .scene-label { color: rgba(30, 30, 50, 0.9); text-shadow: 0 1px 3px rgba(255, 255, 255, 0.6); }
+.scene-label span { font-size: 12px; font-family: var(--font-ui); font-style: normal; }
+.control-column {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+    }
+.control-title {
+      font-size: 13px;
+      font-weight: 700;
+      border-bottom: 1px dashed var(--panel-border);
+      padding-bottom: 6px;
+      letter-spacing: 1px;
+      text-align: left;
+    }
+.slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      min-height: 36px;
+    }
+@media (max-width: 768px){#app-layout {
+        display: flex; flex-direction: column; gap: 8px;
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          calc(max(8px, env(safe-area-inset-bottom)) + 12px)
+          max(8px, env(safe-area-inset-left));
+        overflow: hidden;
+      }
+.math-eq { font-size: 18px; margin-top: 4px; }
+.math-alert-box { margin-top: 6px; }
+.math-alert { font-size: 13px; padding: 5px 10px; justify-content: flex-start; text-align: left; }
+.math-alert .ratio-tag { font-size: 12px; }
+.control-column { gap: 10px; background: rgba(0, 0, 0, 0.3); padding: 12px 10px; border-radius: var(--radius-sm); }
+.light-theme .control-column { background: rgba(0, 0, 0, 0.04); }
+.control-title { margin: 0; border: none; padding-bottom: 0; }
+.slider-row { gap: 10px; min-height: 32px; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+  <div id="loading">构建双频波形…</div>
+
+  
+
+  <div id="app-layout">
+    <div class="top-row">
+      <div id="header" class="glass-panel">
+        <h1 id="t-title">双频叠加与拍频</h1>
+      </div>
+
+      <div id="status-panel" class="glass-panel">
+        <div class="status-title" id="t-info-title">实时叠加方程 s</div>
+        <div class="math-eq">
+          <span class="var-low"><span id="eq-a1">1.20</span><span class="fn">sin</span>(<span id="eq-w1">1.50</span>t)</span>
+          <span id="eq-sign-2" style="color:var(--text-main);margin:0 4px">+</span>
+          <span class="var-high"><span id="eq-a2">0.80</span><span class="fn">sin</span>(<span id="eq-w2">4.50</span>t)</span>
+        </div>
+        <div class="math-alert-box">
+          <div class="math-alert" id="math-beat">\(\Delta\)\(\omega\) = <span id="v-beat">3.00</span> · <span class="ratio-tag" id="t-beat-tag">拍角频率 |ω₂ − ω₁|</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="graph-wrapper" data-wm="bl">
+      <div id="labels-container">
+        <div id="lbl-time" class="scene-label"><i id="t-lbl-time1">s(t)</i><br><span id="t-lbl-time2">时域平面</span></div>
+        <div id="lbl-freq" class="scene-label"><i id="t-lbl-freq1">A(\(\omega\))</i><br><span id="t-lbl-freq2">正弦系数</span></div>
+      </div>
+      <canvas id="gl-canvas"></canvas>
+    </div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="control-column">
+        <div class="control-title" id="t-ctrl-c1" style="color:var(--color-low)">波形分量 1 (低频)</div>
+        <div class="slider-row">
+          <span class="math-label" style="color:var(--color-low)">\(A_{1}\)</span>
+          <input type="range" id="a1-slider" min="-2.0" max="2.0" step="0.05" value="1.2">
+          <span class="val-display" id="a1-val">1.20</span>
+        </div>
+        <div class="slider-row">
+          <span class="math-label" style="color:var(--color-low)">\(\omega_{1}\)</span>
+          <input type="range" id="w1-slider" min="0.5" max="3.0" step="0.05" value="1.5">
+          <span class="val-display" id="w1-val">1.50</span>
+        </div>
+      </div>
+      <div class="control-column">
+        <div class="control-title" id="t-ctrl-c2" style="color:var(--color-high)">波形分量 2 (高频)</div>
+        <div class="slider-row">
+          <span class="math-label" style="color:var(--color-high)">\(A_{2}\)</span>
+          <input type="range" id="a2-slider" min="-2.0" max="2.0" step="0.05" value="0.8">
+          <span class="val-display" id="a2-val">0.80</span>
+        </div>
+        <div class="slider-row">
+          <span class="math-label" style="color:var(--color-high)">\(\omega_{2}\)</span>
+          <input type="range" id="w2-slider" min="3.5" max="6.5" step="0.05" value="4.5">
+          <span class="val-display" id="w2-val">4.50</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function safeSetText(id, t) { var el = document.getElementById(id); if (el) el.innerText = t; }
+    function safeSetHTML(id, t) { var el = document.getElementById(id); if (el) el.innerHTML = t; }
+
+    var LANG_DICT = {
+      zh: {
+        loading: "构建双频波形…",
+        title: "双频叠加与拍频",infoTitle: "实时叠加方程 s(t)",
+        lblTime1: "s(t)", lblTime2: "时域平面",
+        lblFreq1: "A(ω)", lblFreq2: "正弦系数",
+        ctrlC1: "波形分量 1 (低频)", ctrlC2: "波形分量 2 (高频)",
+        beatTag: "拍角频率 |ω₂ − ω₁|"
+      },
+      en: {
+        loading: "Building two-frequency waves…",
+        title: "Two-Frequency Superposition and Beats",infoTitle: "Real-time Superposition s(t)",
+        lblTime1: "s(t)", lblTime2: "Time Domain",
+        lblFreq1: "A(ω)", lblFreq2: "Sine coefficients",
+        ctrlC1: "Wave Component 1 (Low Freq)", ctrlC2: "Wave Component 2 (High Freq)",
+        beatTag: "Beat angular frequency |ω₂ − ω₁|"
+      }
+    };
+
+    function updateTranslations() {
+      var lang = MSE3D.lang;
+      var t = LANG_DICT[lang];
+      document.title=t.title;
+      safeSetText("loading", t.loading);
+      safeSetHTML("t-title", t.title);safeSetHTML("t-info-title", t.infoTitle);
+      safeSetHTML("t-lbl-time1", t.lblTime1);
+      safeSetHTML("t-lbl-time2", t.lblTime2);
+      safeSetHTML("t-lbl-freq1", t.lblFreq1);
+      safeSetHTML("t-lbl-freq2", t.lblFreq2);
+      safeSetHTML("t-ctrl-c1", t.ctrlC1);
+      safeSetHTML("t-ctrl-c2", t.ctrlC2);
+      safeSetHTML("t-beat-tag", t.beatTag);
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      if (window.innerWidth <= 768) {
+        panel.style.borderLeftColor = "var(--color-comp)";
+        panel.style.borderTopColor = "var(--panel-border)";
+      } else {
+        panel.style.borderTopColor = "var(--color-comp)";
+        panel.style.borderLeftColor = "var(--panel-border)";
+      }
+    };
+
+    MSE3D.onLangChange = updateTranslations;
+    window.addEventListener("resize", window.updatePanelBorder);
+  </script>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../../deps/three/three.module.min.js",
+      "three/addons/": "../../deps/three/addons/"
+    }
+  }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<link rel="modulepreload" href="../../deps/three/addons/environments/RoomEnvironment.js">
+
+
+  <script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    var VIEW_CONFIG = {
+      /* Slightly wider fov: the floor grid used to be clipped by the stage edge. */
+      desktopFOV: 42, mobileFOV: 56,
+      cameraPos: [12, 10, 15], targetPos: [0.5, 0.3, 3.5]
+    };
+    var CONFIG = { waveStartX: -4.5, waveEndX: 4.5, freqPlaneX: 5.5, maxZ: 7 };
+
+    var state = { A1: 1.2, w1: 1.5, A2: 0.8, w2: 4.5 };
+
+    var wrapper = document.getElementById("graph-wrapper");
+    var labelsContainer = document.getElementById("labels-container");
+    var width = wrapper.clientWidth, height = wrapper.clientHeight;
+    var aspect = width / height;
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(aspect < 1 ? VIEW_CONFIG.mobileFOV : VIEW_CONFIG.desktopFOV, aspect, 0.1, 100);
+    camera.position.set(VIEW_CONFIG.cameraPos[0], VIEW_CONFIG.cameraPos[1], VIEW_CONFIG.cameraPos[2]);
+
+    var renderer = new ScientificRenderer({ antialias:true, canvas: document.getElementById("gl-canvas"), antialias: true, alpha: true });
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+
+    var controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.target.set(VIEW_CONFIG.targetPos[0], VIEW_CONFIG.targetPos[1], VIEW_CONFIG.targetPos[2]);
+    controls.autoRotate = false;
+    window.__mse3dSpin = controls;
+    controls.autoRotateSpeed = 0.5;
+
+    var pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    var matProps = { roughness: 0.15, metalness: 0.6, clearcoat: 1 };
+    var materials = {
+      comp: new THREE.MeshPhysicalMaterial({ color: 0xff2a6d, ...matProps }),
+      low: new THREE.MeshPhysicalMaterial({ color: 0x05d9e8, ...matProps }),
+      high: new THREE.MeshPhysicalMaterial({ color: 0x01ffc3, ...matProps }),
+      freq: new THREE.MeshPhysicalMaterial({ color: 0xffd700, ...matProps, emissive: 0xffd700, emissiveIntensity: 0.8 })
+    };
+
+    var groups = { comp: new THREE.Group(), low: new THREE.Group(), high: new THREE.Group(), grid: new THREE.Group() };
+    Object.values(groups).forEach(function (g) { scene.add(g); });
+
+    function buildGrid() {
+      var timePlane = new THREE.Mesh(new THREE.PlaneGeometry(10, 6), new THREE.MeshBasicMaterial({ color: 0xff2a6d, transparent: true, opacity: 0.05, side: THREE.DoubleSide }));
+      var timeGrid = new THREE.GridHelper(10, 20, 0x55607a, 0x222a3a);
+      timeGrid.rotation.x = Math.PI / 2;
+      groups.grid.add(timePlane, timeGrid);
+
+      var freqPlane = new THREE.Mesh(new THREE.PlaneGeometry(CONFIG.maxZ, 6), new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.05, side: THREE.DoubleSide }));
+      freqPlane.position.set(CONFIG.freqPlaneX, 0, CONFIG.maxZ / 2);
+      freqPlane.rotation.y = -Math.PI / 2;
+      var freqGrid = new THREE.GridHelper(CONFIG.maxZ, 14, 0x88a088, 0x445544);
+      freqGrid.position.set(CONFIG.freqPlaneX, 0, CONFIG.maxZ / 2);
+      freqGrid.rotation.z = Math.PI / 2;
+      groups.grid.add(freqPlane, freqGrid);
+
+      var axisMat = new THREE.LineBasicMaterial({ color: 0x94a3b8, linewidth: 2 });
+      groups.grid.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-5, 0, 0), new THREE.Vector3(CONFIG.freqPlaneX, 0, 0)]), axisMat));
+      groups.grid.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(CONFIG.freqPlaneX, 0, 0), new THREE.Vector3(CONFIG.freqPlaneX, 0, CONFIG.maxZ)]), new THREE.LineBasicMaterial({ color: 0xffd700 })));
+    }
+    buildGrid();
+
+    var meshes = { tc: null, tl: null, th: null, s1: null, h1: null, s2: null, h2: null, l1: null, l2: null };
+
+    function updateSim() {
+      var A1 = state.A1, w1 = state.w1, A2 = state.A2, w2 = state.w2;
+
+      var buildCurve = function (fn) {
+        var pts = [];
+        for (var x = CONFIG.waveStartX; x <= CONFIG.waveEndX; x += 0.02) pts.push(new THREE.Vector3(x, fn(x), 0));
+        return new THREE.CatmullRomCurve3(pts);
+      };
+      var setTube = function (oldMesh, curve, mat, group) {
+        if (oldMesh) { oldMesh.geometry.dispose(); group.remove(oldMesh); }
+        var m = new THREE.Mesh(new THREE.TubeGeometry(curve, 256, 0.05, 8, false), mat);
+        group.add(m);
+        return m;
+      };
+
+      meshes.tc = setTube(meshes.tc, buildCurve(function (t) { return A1 * Math.sin(w1 * t) + A2 * Math.sin(w2 * t); }), materials.comp, groups.comp);
+      meshes.tl = setTube(meshes.tl, buildCurve(function (t) { return A1 * Math.sin(w1 * t); }), materials.low, groups.low);
+      meshes.th = setTube(meshes.th, buildCurve(function (t) { return A2 * Math.sin(w2 * t); }), materials.high, groups.high);
+
+      groups.low.position.z = w1;
+      groups.high.position.z = w2;
+
+      var setFreqPulse = function (oldS, oldH, oldL, A, w, group) {
+        if (oldS) { oldS.geometry.dispose(); group.remove(oldS); }
+        if (oldH) { oldH.geometry.dispose(); group.remove(oldH); }
+        if (oldL) { oldL.geometry.dispose(); group.remove(oldL); }
+        if (A === 0) return { s: null, h: null, l: null };
+        var absA = Math.abs(A);
+        var cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, absA, 12), materials.freq);
+        cyl.position.set(CONFIG.freqPlaneX, A > 0 ? A / 2 : -absA / 2, 0);
+        var cone = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.25, 12), materials.freq);
+        cone.position.set(CONFIG.freqPlaneX, A > 0 ? A + 0.12 : -absA - 0.12, 0);
+        if (A < 0) cone.rotation.z = Math.PI;
+        var halfW = Math.PI / (2 * w);
+        var dashLine = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(halfW, A, 0), new THREE.Vector3(CONFIG.freqPlaneX, A, 0)]),
+          new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.2, gapSize: 0.1, transparent: true, opacity: 0.6 })
+        );
+        dashLine.computeLineDistances();
+        group.add(cyl, cone, dashLine);
+        return { s: cyl, h: cone, l: dashLine };
+      };
+
+      var r1 = setFreqPulse(meshes.s1, meshes.h1, meshes.l1, A1, w1, groups.low);
+      meshes.s1 = r1.s; meshes.h1 = r1.h; meshes.l1 = r1.l;
+      var r2 = setFreqPulse(meshes.s2, meshes.h2, meshes.l2, A2, w2, groups.high);
+      meshes.s2 = r2.s; meshes.h2 = r2.h; meshes.l2 = r2.l;
+
+      safeSetText("eq-a1", A1.toFixed(2));
+      safeSetText("eq-w1", w1.toFixed(2));
+      safeSetHTML("eq-sign-2", A2 >= 0 ? "+" : "-");
+      safeSetText("eq-a2", Math.abs(A2).toFixed(2));
+      safeSetText("eq-w2", w2.toFixed(2));
+      safeSetText("v-beat", Math.abs(w2 - w1).toFixed(2));
+    }
+
+    updateSim();
+
+    var bindSlider = function (id, key) {
+      var slider = document.getElementById(id + "-slider");
+      var valEl = document.getElementById(id + "-val");
+      if (!slider || !valEl) return;
+      slider.addEventListener("input", function (e) {
+        var v = parseFloat(e.target.value);
+        state[key] = v;
+        valEl.innerText = v.toFixed(2);
+        updateSim();
+      });
+      slider.addEventListener("change", function () { MSE3D.vibrate(5); });
+    };
+    bindSlider("a1", "A1");
+    bindSlider("w1", "w1");
+    bindSlider("a2", "A2");
+    bindSlider("w2", "w2");
+
+    var lblTime = document.getElementById("lbl-time");
+    var lblFreq = document.getElementById("lbl-freq");
+    function updateLabels() {
+      var w = wrapper.clientWidth, h = wrapper.clientHeight;
+      var project = function (el, x, y, z) {
+        if (!el) return;
+        var p = new THREE.Vector3(x, y, z).project(camera);
+        if (p.z > 1) { el.style.opacity = 0; return; }
+        el.style.opacity = 1;
+        /* Keep the two-line tag inside the stage so it is never cut at the edge. */
+        var hw = (el.offsetWidth || 90) / 2 + 4, hh = (el.offsetHeight || 34) / 2 + 4;
+        el.style.left = Math.min(w - hw, Math.max(hw, (0.5 * p.x + 0.5) * w)) + "px";
+        el.style.top = Math.min(h - hh, Math.max(hh, (-0.5 * p.y + 0.5) * h)) + "px";
+      };
+      project(lblTime, -4.7, -4.6, 0);
+      project(lblFreq, CONFIG.freqPlaneX, -3.5, CONFIG.maxZ / 2);
+    }
+
+    var resizeObserver = new ResizeObserver(function () {
+      if (!wrapper || !wrapper.clientWidth) return;
+      width = wrapper.clientWidth; height = wrapper.clientHeight;
+      if (width === 0 || height === 0) return;
+      aspect = width / height;
+      camera.aspect = aspect;
+      camera.fov = aspect < 1 ? VIEW_CONFIG.mobileFOV : VIEW_CONFIG.desktopFOV;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+      window.updatePanelBorder();
+      updateLabels();
+    });
+
+    // 主题切换回调：颜色写死在材质里，仅刷新面板边框
+    MSE3D.onThemeChange = function (theme) { window.updatePanelBorder(); };
+
+    
+    // Render only while the user manipulates the scene or the camera damps.
+    // Original geometry updates remain managed by the model's own handlers.
+    let sceneFramePending = false;
+    function requestSceneRender() {
+      if (sceneFramePending || document.hidden) return;
+      sceneFramePending = true;
+      requestAnimationFrame(() => { sceneFramePending = false; animate(); });
+    }
+    function wakeScene() { requestSceneRender(); }
+    window.__msRequestSceneRender = requestSceneRender;
+    controls.addEventListener('change', requestSceneRender);
+    document.addEventListener('input', wakeScene, { passive: true });
+    document.addEventListener('change', wakeScene, { passive: true });
+    document.addEventListener('click', wakeScene, { passive: true });
+    window.addEventListener('resize', requestSceneRender, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) requestSceneRender(); });
+function animate() {
+      
+      controls.update();
+      renderer.render(scene, camera);
+      updateLabels();
+    
+      if (controls.autoRotate) requestSceneRender();
+    }
+
+    try {
+      resizeObserver.observe(wrapper);
+      animate();
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[Fourier_time_frequency] 启动失败:", initErr);
+    }
+
+    setTimeout(function () {
+      var loading = document.getElementById("loading");
+      if (loading && !loading.innerHTML.includes("Error")) {
+        loading.style.opacity = "0";
+        setTimeout(function () { loading.remove(); }, 600);
+      }
+    }, 300);
+  </script>
+</body>
+</html>

@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MaterialsLab</title>
+
+  <script src="../../assets/theme.js"></script>
+
+  <style>.light-theme {
+      --primary-color: #0d9488;
+      --invalid-color: #be185d;
+    }
+#app-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      grid-template-rows: min-content min-content minmax(0, 1fr);
+      gap: 15px;
+      height: 100%;
+      box-sizing: border-box;
+      padding:
+        max(15px, env(safe-area-inset-top))
+        max(15px, env(safe-area-inset-right))
+        max(15px, env(safe-area-inset-bottom))
+        max(15px, env(safe-area-inset-left));
+      position: relative;
+      z-index: 10;
+    }
+#graph-container:active { cursor: grabbing; }
+#graph-container canvas { display: block; width: 100%; height: 100%; outline: 0; border-radius: var(--radius-lg); }
+@media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) calc(max(8px, env(safe-area-inset-bottom)) + 12px) max(8px, env(safe-area-inset-left)); overflow: hidden; }
+#graph-container { flex: 1 1 0; height: auto; min-height: 38vh; }
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<div id="lang-toggle" class="hidden" aria-hidden="true"></div>
+<div id="theme-toggle" class="hidden" aria-hidden="true"></div>
+<p id="t-sub" class="hidden" aria-hidden="true"></p>
+
+
+  <div id="loading">几何镶嵌引擎初始化...</div>
+
+  
+
+  <div id="app-layout">
+    <div id="header" class="glass-panel">
+      <h1 id="t-title">正多边形的镶嵌</h1>
+    </div>
+
+    <div id="status-panel" class="glass-panel">
+      <div class="status-title" id="t-status">当前镶嵌状态</div>
+      <div class="status-value" id="current-dim-name">正方形</div>
+      <div class="status-desc" id="current-dim-desc">4 × 90° = 360°；正方形可单一、边对边铺砌。</div>
+    </div>
+
+    <div id="graph-container"></div>
+
+    <div id="controls-bottom" class="glass-panel">
+      <div class="btn-group-container">
+        <button onclick="window.setMode(3)" class="toggle-btn" id="btn-3"><span id="t-btn-3">正三角形</span><span class="sub" id="t-sub-3">60°</span></button>
+        <button onclick="window.setMode(4)" class="toggle-btn active" id="btn-4"><span id="t-btn-4">正方形</span><span class="sub" id="t-sub-4">90°</span></button>
+        <button onclick="window.setMode(6)" class="toggle-btn" id="btn-6"><span id="t-btn-6">正六边形</span><span class="sub" id="t-sub-6">120°</span></button>
+        <button onclick="window.setMode(5)" class="toggle-btn" id="btn-5"><span id="t-btn-5">正五边形</span><span class="sub" id="t-sub-5">108°</span></button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function safeSetHTML(id, html) { var el = document.getElementById(id); if (el) el.innerHTML = html; }
+
+    var POLYGON_INFO = {
+      3: { zh: { name: "正三角形 (60°)", desc: "6 × 60° = 360°；正三角形可单一、边对边铺砌。" }, en: { name: "Triangle (60°)", desc: "6 × 60° = 360°: an edge-to-edge tiling by congruent equilateral triangles." } },
+      4: { zh: { name: "正方形 (90°)", desc: "4 × 90° = 360°；正方形可单一、边对边铺砌。" }, en: { name: "Square (90°)", desc: "4 × 90° = 360°: an edge-to-edge tiling by congruent squares." } },
+      6: { zh: { name: "正六边形 (120°)", desc: "3 × 120° = 360°；正六边形可单一、边对边铺砌。" }, en: { name: "Hexagon (120°)", desc: "3 × 120° = 360°: an edge-to-edge tiling by congruent regular hexagons." } },
+      5: { zh: { name: "正五边形 (108°)", desc: "3 × 108° = 324°，余 36°。这排除了正五边形的单一边对边铺砌，不是晶体限制定理的一般证明。" }, en: { name: "Pentagon (108°)", desc: "3 × 108° leaves 36°. Regular pentagons cannot make a monohedral edge-to-edge tiling; this is not a general proof of crystallographic restriction." } }
+    };
+
+    var LANG_DICT = {
+      zh: { loading: "几何镶嵌引擎初始化...", title: "正多边形的镶嵌",status: "当前镶嵌状态", btn3: "正三角形", sub3: "60°", btn4: "正方形", sub4: "90°", btn6: "正六边形", sub6: "120°", btn5: "正五边形", sub5: "108°" },
+      en: { loading: "Initializing geometry engine...", title: "Polygon Tessellation",status: "Current State", btn3: "Triangle", sub3: "60°", btn4: "Square", sub4: "90°", btn6: "Hexagon", sub6: "120°", btn5: "Pentagon", sub5: "108°" }
+    };
+
+    window.currentActiveMode = 4;
+    window.isAnimating = false;
+
+    function updateTranslations() {
+      var e = LANG_DICT[MSE3D.lang];
+      var loading = document.getElementById("loading");
+      if (loading) loading.innerHTML = e.loading;
+      safeSetHTML("t-title", e.title);
+      safeSetHTML("t-sub", e.sub);
+      safeSetHTML("t-status", e.status);
+      safeSetHTML("t-btn-3", e.btn3); safeSetHTML("t-sub-3", e.sub3);
+      safeSetHTML("t-btn-4", e.btn4); safeSetHTML("t-sub-4", e.sub4);
+      safeSetHTML("t-btn-6", e.btn6); safeSetHTML("t-sub-6", e.sub6);
+      safeSetHTML("t-btn-5", e.btn5); safeSetHTML("t-sub-5", e.sub5);
+      var n = POLYGON_INFO[window.currentActiveMode][MSE3D.lang];
+      safeSetHTML("current-dim-name", n.name);
+      safeSetHTML("current-dim-desc", n.desc);
+    }
+
+    window.updatePanelBorder = function () {
+      var panel = document.getElementById("status-panel");
+      if (!panel) return;
+      var t = (window.currentActiveMode === 5) ? "var(--invalid-color)" : "var(--primary-color)";
+      document.documentElement.style.setProperty("--theme-color", t);
+      if (window.innerWidth <= 768) { panel.style.borderLeftColor = t; panel.style.borderTopColor = "var(--panel-border)"; }
+      else { panel.style.borderTopColor = t; panel.style.borderLeftColor = "var(--panel-border)"; }
+      var langBtn = document.getElementById("lang-toggle");
+      if (langBtn) { langBtn.style.borderColor = t; langBtn.style.color = t; }
+      var themeBtn = document.getElementById("theme-toggle");
+      if (themeBtn) { themeBtn.style.borderColor = t; themeBtn.style.color = t; }
+    };
+
+    MSE3D.onLangChange = updateTranslations;
+    MSE3D.onThemeChange = function (theme) {
+      window.updatePanelBorder();
+      if (typeof updateThreeTheme === "function") updateThreeTheme();
+    };
+    window.addEventListener("resize", window.updatePanelBorder);
+
+    window.setMode = function (mode) {
+      if (window.isAnimating) return;
+      MSE3D.vibrate(10);
+      window.currentActiveMode = mode;
+      var info = POLYGON_INFO[mode][MSE3D.lang];
+      safeSetHTML("current-dim-name", info.name);
+      safeSetHTML("current-dim-desc", info.desc);
+      document.querySelectorAll(".toggle-btn").forEach(function (btn) { btn.classList.remove("active"); });
+      var btn = document.getElementById("btn-" + mode);
+      if (btn) btn.classList.add("active");
+      window.updatePanelBorder();
+      if (typeof window.render3DMode === "function") window.render3DMode(mode);
+    };
+  </script>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../../deps/three/three.module.min.js",
+      "three/addons/": "../../deps/three/addons/"
+    }
+  }
+  </script>
+<link rel="modulepreload" href="../../deps/three/three.module.min.js">
+<script type="module">
+    import * as THREE from "three";
+import { ScientificRenderer } from '../../assets/scientific-renderer.js';
+    import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.js';
+
+    var VIEW_CONFIG = { desktop: { targetY: 0, cameraZ: 20 }, mobile: { targetY: -1, cameraZ: 28 } };
+    var scene, camera, renderer, controls;
+    var container = document.getElementById("graph-container");
+    var width = container.clientWidth, height = container.clientHeight, aspect = width / height;
+    var mainGroup = new THREE.Group();
+    var polygons = [];
+    var currentCfg, gapMesh = null, errorMesh = null;
+
+    var EDGE_LENGTH = 3;
+    var matValid = new THREE.MeshPhysicalMaterial({ color: 0x00f5d4, transparent: true, opacity: 0.75, roughness: 0.15, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.1 });
+    var matInvalid = new THREE.MeshPhysicalMaterial({ color: 0xff0054, transparent: true, opacity: 0.85, roughness: 0.2, emissive: 0x554433, clearcoat: 1 });
+    var matEdge = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2, transparent: true, opacity: 0.6 });
+    var matGap = new THREE.MeshBasicMaterial({ color: 0xfca311, transparent: true, opacity: 0, blending: THREE.AdditiveBlending });
+    var centerDot = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    var ambientLight, dirLight, fillLight;
+    var animPhase = 0, animProgress = 0, targetAngles = [];
+
+    function init() {
+      scene = new THREE.Scene();
+      var isLight = document.body.classList.contains("light-theme");
+      scene.background = new THREE.Color(isLight ? 0xf1f5f9 : 0x0b0c10);
+      camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 100);
+      renderer = new ScientificRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(window.MLRenderPolicy.pixelRatio());
+      renderer.setSize(width, height);
+      container.appendChild(renderer.domElement);
+      ambientLight = new THREE.AmbientLight(0xffffff, isLight ? 0.8 : 0.7);
+      scene.add(ambientLight);
+      dirLight = new THREE.DirectionalLight(0xffffff, isLight ? 1.8 : 1.5);
+      dirLight.position.set(5, 15, 10);
+      scene.add(dirLight);
+      fillLight = new THREE.DirectionalLight(0x00f5d4, isLight ? 0.3 : 0.5);
+      fillLight.position.set(-10, -10, 5);
+      scene.add(fillLight);
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+      controls.enableRotate = false;
+      controls.enableZoom = true;
+      controls.maxDistance = 40;
+      controls.minDistance = 10;
+      scene.add(mainGroup);
+      mainGroup.add(centerDot);
+      mainGroup.rotation.x = -Math.PI / 12;
+      adjustCamera();
+      window.render3DMode(window.currentActiveMode);
+      window.updatePanelBorder();
+      new ResizeObserver(function () {
+        if (!container || !container.clientWidth) return;
+        width = container.clientWidth; height = container.clientHeight;
+        if (width === 0 || height === 0) return;
+        aspect = width / height;
+        renderer.setSize(width, height);
+        adjustCamera();
+        window.updatePanelBorder();
+      }).observe(container);
+      setTimeout(function () {
+        var loading = document.getElementById("loading");
+        if (loading) { loading.style.opacity = "0"; setTimeout(function () { loading.remove(); }, 600); }
+      }, 600);
+    }
+
+    function adjustCamera() {
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      var mobile = window.innerWidth <= 768;
+      currentCfg = mobile ? VIEW_CONFIG.mobile : VIEW_CONFIG.desktop;
+      var z = currentCfg.cameraZ, y = currentCfg.targetY;
+      if (mobile && aspect < 0.6) { z = 32; y = -2; }
+      camera.position.set(0, y, z);
+      controls.target.set(0, y, 0);
+      controls.update();
+    }
+
+    function createPolygonGeometry(n) {
+      var shape = new THREE.Shape();
+      var r = 3 / (2 * Math.sin(Math.PI / n));
+      for (var i = 0; i < n; i++) {
+        var angle = 2 * i * Math.PI / n - Math.PI / 2;
+        var x = r * Math.cos(angle), y = r * Math.sin(angle);
+        if (i === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
+      }
+      shape.closePath();
+      var geo = new THREE.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.05, bevelThickness: 0.05 });
+      geo.translate(0, r, -0.1);
+      return geo;
+    }
+
+    function buildTiling(n) {
+      window.isAnimating = true;
+      polygons.forEach(function (p) { mainGroup.remove(p); });
+      polygons.length = 0;
+      if (gapMesh) { mainGroup.remove(gapMesh); gapMesh = null; }
+      if (errorMesh) { mainGroup.remove(errorMesh); errorMesh = null; }
+
+      var interiorAngle = 180 - 360 / n;
+      var count = Math.floor(360 / interiorAngle);
+      var geo = createPolygonGeometry(n);
+      var edges = new THREE.EdgesGeometry(geo);
+
+      for (var i = 0; i < count; i++) {
+        var mesh = new THREE.Mesh(geo, matValid);
+        var edgeLine = new THREE.LineSegments(edges, matEdge);
+        mesh.add(edgeLine);
+        mesh.position.set(0, 0, 5);
+        mesh.scale.set(0.1, 0.1, 0.1);
+        targetAngles.push(i * interiorAngle * (Math.PI / 180));
+        mainGroup.add(mesh);
+        polygons.push(mesh);
+      }
+
+      if (n === 5) {
+        var gapShape = new THREE.Shape();
+        gapShape.moveTo(0, 0);
+        gapShape.arc(0, 0, 3 * 1.2, 0, 36 * Math.PI / 180, false);
+        gapShape.closePath();
+        gapMesh = new THREE.Mesh(new THREE.ShapeGeometry(gapShape), matGap);
+        gapMesh.rotation.z = 270 * Math.PI / 180;
+        gapMesh.position.z = 0.1;
+        mainGroup.add(gapMesh);
+
+        errorMesh = new THREE.Mesh(geo, matInvalid);
+        var errEdges = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xff8a65, linewidth: 2, transparent: true, opacity: 0.6 }));
+        errorMesh.add(errEdges);
+        errorMesh.position.set(0, 0, 5);
+        errorMesh.scale.set(0.1, 0.1, 0.1);
+        errorMesh.visible = false;
+        mainGroup.add(errorMesh);
+      }
+
+      animPhase = 1;
+      animProgress = 0;
+    }
+
+    function animate() {
+      if (animPhase === 1) {
+        animProgress += 0.04;
+        var e1 = Math.min(animProgress, 1);
+        var eased1 = 1 - Math.pow(1 - e1, 3);
+        polygons.forEach(function (poly, idx) {
+          poly.scale.setScalar(eased1);
+          poly.position.z = THREE.MathUtils.lerp(5, 0, eased1);
+          poly.rotation.z = targetAngles[idx] * eased1;
+        });
+        if (e1 >= 1) { animProgress = 0; animPhase = (window.currentActiveMode === 5) ? 2 : 3; if (animPhase === 3) window.isAnimating = false; }
+      } else if (animPhase === 2 && window.currentActiveMode === 5) {
+        animProgress += 0.01;
+        if (animProgress < 0.3) matGap.opacity = 0.8 * Math.abs(Math.sin(30 * animProgress));
+        else {
+          matGap.opacity = 0;
+          errorMesh.visible = true;
+          var e2 = Math.min((animProgress - 0.3) / 0.7, 1);
+          var eased2 = 1 - Math.pow(1 - e2, 3);
+          errorMesh.scale.setScalar(eased2);
+          errorMesh.position.z = THREE.MathUtils.lerp(5, 0, eased2);
+          errorMesh.rotation.z = Math.PI / 180 * 324 * eased2;
+          if (e2 >= 1) { animPhase = 3; window.isAnimating = false; matInvalid.opacity = 0.9; }
+        }
+      }
+      var cameraChanged = controls.update();
+      renderer.render(scene, camera);
+      return animPhase === 1 || animPhase === 2 || cameraChanged;
+}
+
+    window.render3DMode = function (mode) {
+      targetAngles = [];
+      buildTiling(mode);
+    };
+
+    // 主题切换：读 body.light-theme（theme.js 切 body）
+    function updateThreeTheme() {
+      var isLight = document.body.classList.contains("light-theme");
+      scene.background = new THREE.Color(isLight ? 0xf1f5f9 : 0x0b0c10);
+      ambientLight.intensity = isLight ? 0.8 : 0.7;
+      dirLight.intensity = isLight ? 1.8 : 1.5;
+      fillLight.intensity = isLight ? 0.3 : 0.5;
+      centerDot.material.color.set(isLight ? 0x1a1a2e : 0xffffff);
+      matEdge.color.set(isLight ? 0x1a1a2e : 0xffffff);
+      matEdge.opacity = isLight ? 0.8 : 0.6;
+      matValid.opacity = isLight ? 0.85 : 0.75;
+    }
+
+    try {
+      init();
+      window.__mlRenderLoop = window.MLRenderLoop.start({controls:controls,step:animate,active:function(){return animPhase===1 || animPhase===2;}});
+    } catch (initErr) {
+      var loadingEl = document.getElementById("loading");
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
+          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          (initErr.stack || "无堆栈") + '</pre></div>';
+      }
+      console.error("[tessellate] 启动失败:", initErr);
+    }
+  </script>
+
+</body>
+</html>

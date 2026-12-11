@@ -1,0 +1,25 @@
+@import url('../assets/theme.css');
+:root{color-scheme:dark}body{margin:0;background:var(--surface-0,#10151b);color:var(--text,#e6edf3);font-family:-apple-system,BlinkMacSystemFont,'Microsoft YaHei',sans-serif}
+.quiz-shell{max-width:1040px;margin:0 auto;padding:calc(var(--toolbar-h,44px) + 26px) 24px 64px;box-sizing:border-box}
+.settings{margin-bottom:16px}
+.setting-block{display:flex;flex-direction:column;gap:7px;min-width:0}
+.setting-label{color:var(--muted,#9facbc);font-size:12px;font-weight:650;letter-spacing:.04em}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tab{font:inherit;font-size:13px;line-height:1.2;color:var(--text-2,#b6c3cf);background:var(--surface-1,#1a232e);border:1px solid var(--line,#31404c);border-radius:6px;padding:7px 11px;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+.tab:hover{background:var(--surface-2,#22303c);border-color:var(--line-strong,#46596a);color:var(--text,#e6edf3)}
+.tab.active{background:var(--accent-soft,#243b50);border-color:var(--accent,#84b8ee);color:var(--text,#e8f0fa);font-weight:650}
+.setting-row{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-top:12px}
+.start{font:inherit;font-size:14px;cursor:pointer;background:var(--accent-soft,#243b50);color:var(--text,#e8f0fa);border:1px solid var(--accent,#84b8ee);border-radius:6px;padding:9px 22px;min-height:38px;font-weight:680;margin-left:auto}
+.native-select{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+.quiz-panel{background:var(--surface-1,#19232c);border:1px solid var(--line,#344250);border-radius:8px;padding:clamp(18px,3vw,28px);min-height:clamp(240px,calc(100vh - 430px),520px)}
+.quiz-panel:has(#start-hint:not(.hidden)){display:flex;flex-direction:column;justify-content:center}.quiz-topline{display:flex;justify-content:space-between;gap:12px;color:var(--muted,#a6b5c2);font-size:14px}.question{font-size:clamp(19px,2.4vw,25px);font-weight:650;line-height:1.7;margin:22px 0}.options{display:grid;gap:11px}.option{display:flex;gap:12px;align-items:flex-start;cursor:pointer;line-height:1.55;padding:15px 16px;background:var(--surface-0,#121a21);border:1px solid var(--line,#384856);border-radius:7px;text-align:left;color:inherit;font:inherit;font-size:16px}.option:focus-visible{outline:2px solid var(--accent,#7eafd9)}.option .letter{font-weight:750;flex:0 0 1.5em;color:var(--accent,#88bbeb)}.option.correct{border-color:#369b7c;background:rgba(40,160,116,.12)}.option.wrong{border-color:#bf5a5a;background:rgba(200,75,75,.1)}.option:disabled{cursor:default;opacity:.88}
+.explanation{margin-top:22px;padding-top:20px;border-top:1px solid var(--line,#394851);line-height:1.85;font-size:16px}.explanation strong{display:block;margin-bottom:6px}.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:22px}.actions button,.actions a{font:inherit;font-size:15px;cursor:pointer;border:1px solid var(--line,#394851);border-radius:7px;padding:11px 18px;text-decoration:none;color:inherit;background:var(--surface-2,#23313b)}.actions button.primary{background:var(--accent-soft,#2b4155);font-weight:700}.actions a{color:var(--accent,#8fc9fa)}.progress{width:100%;height:4px;background:var(--line,#2c3943);margin:20px 0 4px;border-radius:2px;overflow:hidden}.progress>div{height:100%;background:var(--accent,#8bbbe2);transition:width .2s}.hidden{display:none!important}.result{margin:12px 0 0;font-size:17px}.empty{font-size:15px;color:var(--muted,#9facbc);margin:4px 0 18px}
+.light-theme{color-scheme:light}@media(max-width:620px){.quiz-shell{padding:calc(var(--toolbar-h,44px) + 18px) 13px 44px}.quiz-panel{padding:16px 14px}.option{padding:13px 11px}.tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.setting-row{gap:12px}.start{margin-left:0;width:100%}}
+
+.quiz-shell,.quiz-panel,.question,.explanation,.option{box-sizing:border-box;min-width:0;max-width:100%}
+.question,.explanation,.option{overflow-wrap:break-word}
+.question mjx-container[display="true"],.explanation mjx-container[display="true"]{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden}
+@media(max-width:620px){html,body{max-width:100%;overflow-x:clip}}
+
+
+.quiz-panel:has(#start-hint:not(.hidden)){min-height:0;padding-block:14px;background:transparent;border-color:transparent}

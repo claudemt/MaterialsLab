@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MaterialsLab</title>
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css"><link rel="stylesheet" href="../../assets/labs.css"><link rel="stylesheet" href="../../assets/math-ui.css">
+<script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+<script defer src="../../deps/mathjax/tex-svg.js"></script>
+<script defer src="../../assets/math-ui.js"></script>
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head><body class="page lab-page lab-release"><main class="page-shell lab-shell">
+<div class="lab-grid">
+  <section class="lab-chart-panel" aria-label="实时数值可视化">
+    <div class="lab-studybar" aria-label="可视化控制">
+      <div class="lab-tabs" id="lab-tabs" role="tablist" aria-label="物理量" hidden></div>
+      <div class="lab-view-tabs" role="tablist" aria-label="版面">
+        <button type="button" class="lab-tab" data-lab-view="coupled" role="tab" aria-selected="true">联动</button>
+        <button type="button" class="lab-tab" data-lab-view="plot" role="tab" aria-selected="false" tabindex="-1">图线</button>
+        <button type="button" class="lab-tab" data-lab-view="scene" role="tab" aria-selected="false" tabindex="-1">场景</button>
+      </div>
+      <div class="lab-study-actions">
+        <button type="button" class="lab-tool" id="lab-reference" aria-label="记录参考" title="记录当前参数作为比较参考">◎</button>
+        <button type="button" class="lab-tool" id="lab-reset" aria-label="重置" title="重置">↺</button>
+      </div>
+    </div>
+    <div class="lab-chart-inner lab-coupled" data-view="coupled">
+      <div id="lab-figure" class="lab-figure" hidden></div>
+      <div class="lab-chart-frame"><svg id="lab-chart" viewBox="0 0 880 455" role="img" aria-label="交互数值曲线"></svg></div>
+    </div>
+    <div class="lab-chart-foot"><p class="lab-model-note" id="lab-model-note"></p></div>
+    <div id="lab-warning" class="lab-warning" role="alert" hidden></div>
+  </section>
+  <aside class="lab-control-panel" aria-label="交互参数">
+    <div class="lab-panel-head lab-compact-heading"><h1>Paris 疲劳裂纹扩展</h1></div>
+    <div class="lab-controls-list" id="lab-controls"></div>
+    <div class="lab-metrics" id="lab-metrics" aria-live="polite"></div>
+    <div class="lab-effects" id="lab-effects" hidden><p class="lab-effects-title">参数影响</p><div id="lab-effects-list"></div></div>
+    <div class="lab-relation" id="lab-relation" hidden></div>
+    <a class="lab-lecture-link" href="../../docs/materials-mechanics.html">对应讲义</a>
+  </aside>
+</div>
+<details class="lab-reading" aria-label="推导与材料算例">
+  <summary>公式与材料算例</summary>
+  <div class="lab-reading-inner">
+    <article class="lab-theory"><h2>理论关系</h2><div class="lab-eq">\[\frac{\mathrm da}{\mathrm dN}=C(\Delta K)^m,\qquad \Delta K=Y\Delta\sigma\sqrt{\pi a},\qquad N=\int_{a_0}^{a_f}\frac{\mathrm da}{C\,[Y\Delta\sigma\sqrt{\pi a}]^m}\]</div><p>每周期裂纹增量由 \(\Delta K\) 的幂律给出。裂纹增长又提高 \(\Delta K\)，形成加速扩展。仅积分稳定 Paris 区间。</p></article>
+    <article class="lab-case"><h2>材料实例</h2><p>\(\Delta\sigma=80\,\mathrm{MPa}\)、\(a_0=0.5\,\mathrm{mm}\) 时扩展约 \(2.8\times10^7\) 周达到 40 mm 的积分上限。</p><div class="lab-rel"></div></article>
+  </div>
+</details>
+</main>
+<script>window.LAB_SPEC={"id": "fatigue_paris", "title": "Paris 疲劳裂纹扩展", "params": [{"key": "ds", "name": "应力幅 Δσ", "min": 20, "max": 180, "step": 5, "value": 80, "unit": "MPa", "caption": "", "log": false, "modes": null}, {"key": "Y", "name": "几何修正系数 Y", "min": 0.85, "max": 1.3, "step": 0.01, "value": 1, "unit": "", "caption": "", "log": false, "modes": null}, {"key": "a0", "name": "初始半裂纹长 a₀", "min": 0.1, "max": 3, "step": 0.1, "value": 0.5, "unit": "mm", "caption": "", "log": false, "modes": null}, {"key": "Kc", "name": "上限 K_Ic", "min": 20, "max": 100, "step": 5, "value": 50, "unit": "MPa·√m", "caption": "", "log": false, "modes": null}, {"key": "logC", "name": "系数 log₁₀ C", "min": -14, "max": -9, "step": 0.5, "value": -12, "unit": "", "caption": "", "log": false, "modes": null}, {"key": "m", "name": "Paris 指数 m", "min": 2, "max": 5, "step": 0.25, "value": 3, "unit": "", "caption": "", "log": false, "modes": null}], "series": ["累计周次 N"], "effects": ["应力幅 Δσ ↑ → 扩展速率按 Δσ^m 激增", "初始裂纹 a₀ ↑ → 剩余寿命显著缩短", "韧度 K_Ic ↑ → 临界裂纹更长", "指数 m ↑ → 后期加速更剧烈", "系数 C ↑ → 相同 ΔK 下扩展更快"]};</script><script src="../../assets/theme.js"></script>
+<script src="../../assets/lab_physics.js"></script><script src="../../assets/lab-observables.js"></script><script src="../../assets/lab_diagrams.js"></script><script src="../../assets/math-svg.js"></script><script defer src="../../assets/labs_ui.js"></script>
+</body></html>

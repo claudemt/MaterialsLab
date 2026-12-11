@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang=zh-CN>
+<head>
+<meta charset=UTF-8>
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MaterialsLab</title>
+<script src="../../assets/theme.js"></script>
+<style>:root {--color-proton:#ff0055;--color-neutron:#9d00ff;--color-electron:#00f0ff;--color-orbit:#475569;--btn-border:var(--color-electron);--btn-text:var(--color-electron);--btn-hover-bg:rgba(0, 240, 255, 0.15);--val-display-color:#fff;--graph-bg:rgba(0, 0, 0, 0.2);--graph-shadow:inset 0 0 50px rgba(0, 0, 0, 0.8);--loading-color:var(--color-electron);--color-photon:#facc15}
+.light-theme {--btn-border:var(--color-electron);--btn-text:#0d7377;--btn-hover-bg:rgba(0, 240, 255, 0.15);--val-display-color:#1a1a2e;--graph-bg:rgba(255, 255, 255, 0.3);--graph-shadow:inset 0 0 40px rgba(0, 0, 0, 0.05);--loading-color:#0d7377;--color-photon:#b45309}
+#app-layout {display:grid;grid-template-columns:minmax(0,3fr) minmax(280px,1fr);grid-template-rows:min-content minmax(0,1fr) minmax(0,auto);gap:15px;height:100%;box-sizing:border-box;padding:max(15px,env(safe-area-inset-top)) max(15px,env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(15px,env(safe-area-inset-left));position:relative;z-index:10}
+.badges-container {display:flex;gap:8px;justify-content:flex-start;margin-top:4px;flex-wrap:wrap}
+.badge {padding:4px 10px;border-radius:6px;font-size:13px;font-family:-apple-system,sans-serif;font-weight:800}
+canvas#atom-canvas {display:block;width:100%;height:100%;outline:0;border-radius:16px}
+@media (max-width:768px){#app-layout {display:flex;flex-direction:column;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+.badges-container {margin-top:6px;gap:6px}
+.badge {padding:2px 6px;font-size:12px}
+}
+.readout {display:flex;flex-direction:column;gap:6px;margin-top:2px}
+.ro-row {display:flex;justify-content:space-between;gap:10px;font-size:13px;line-height:1.55}
+.ro-k {color:var(--text-sub);font-weight:700;white-space:nowrap;text-align:left}
+.ro-v {color:var(--text-main);font-weight:700;font-family:"Times New Roman",serif;font-style:italic;text-align:right;font-variant-numeric:tabular-nums}
+#s-photon {color:var(--color-photon);font-family:-apple-system,sans-serif;font-style:normal;font-size:12.5px;text-shadow:0 0 8px rgba(250,204,21,.3)}
+.legend-row {display:flex;flex-wrap:wrap;gap:12px;margin-top:4px;padding-top:10px;border-top:1px dashed rgba(128,128,128,.35);justify-content:flex-start}
+.jump-row {display:flex;gap:10px;width:100%}
+@media (max-width:768px){/* —— 移动端：统一字号体系（整体再小一档）+ 内容简化 —— */
+#app-layout {overflow-y:auto}
+.badge {padding:2px 7px;font-size:9.5px}
+.readout {gap:4px}
+.ro-row {font-size:12px;line-height:1.4}
+#s-photon {font-size:12px}
+.ro-row.photon {display:none}
+.ro-row.photon.has-photon {display:flex}
+.legend-row {display:none}
+.jump-row {gap:8px}
+}
+</style>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/math-ui.css">
+  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script defer src="../../deps/mathjax/tex-svg.js"></script>
+  <script defer src="../../assets/math-ui.js"></script>
+<style id="bohr-release-grid">
+  #element-chips{
+    display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    gap:6px!important;width:100%!important
+  }
+  #element-chips .chip{
+    width:100%!important;min-width:0!important;min-height:34px!important;padding:4px 6px!important;
+    box-sizing:border-box;cursor:pointer;border:1px solid var(--line);border-radius:6px;
+    background:transparent;color:var(--text-2);font:600 13.5px/1.1 var(--font-ui,sans-serif);
+    display:inline-flex!important;align-items:center;justify-content:center;
+    transition:background .15s,border-color .15s,color .15s
+  }
+  #element-chips .chip:hover{background:var(--surface-2);border-color:var(--line-strong);color:var(--text)}
+  #element-chips .chip.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+  @media (max-width:768px){
+    #element-chips{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important}
+    #element-chips .chip{min-height:32px!important;font-size:13px}
+  }
+</style>
+
+
+
+
+
+<link rel="stylesheet" href="../../assets/model-surface.css">
+</head>
+<body>
+<div id=loading>计算角动量...</div>
+<div class=top-right-buttons>
+</div>
+<div id=app-layout>
+<div id=header class=glass-panel>
+<h1 id=t-title>玻尔原子模型</h1>
+</div>
+<div id=status-panel class=glass-panel>
+<div class=status-title id=t-info-title>原子结构</div>
+<div class=status-value id=t-element>铍-9</div>
+<div class=badges-container>
+<span class="badge p" id=badge-p>4 \(\mathrm{P}^{+}\)</span>
+<span class="badge n" id=badge-n>5 \(\mathrm{N}^{0}\)</span>
+<span class="badge e" id=badge-e>4 \(e^{-}\)</span>
+</div>
+<div class=readout>
+<div class=ro-row><span class=ro-k id=t-config>电子排布（内→外）</span><span class=ro-v id=s-config>2, 2</span></div>
+<div class=ro-row><span class=ro-k id=t-demo>演示电子</span><span class=ro-v id=s-demo>n = 2</span></div>
+<div class="ro-row photon" id=photon-row><span class=ro-k id=t-photon>光子能量</span><span class=ro-v id=s-photon>—</span></div>
+</div>
+<div class=legend-row>
+<div class=legend-item><div class=dot style=background:var(--color-proton)></div><span id=t-proton>质子</span></div>
+<div class=legend-item><div class=dot style=background:var(--color-neutron)></div><span id=t-neutron>中子</span></div>
+<div class=legend-item><div class=dot style=background:var(--color-electron)></div><span id=t-electron>电子</span></div>
+<div class=legend-item><div class=dot style=background:var(--color-photon)></div><span id=t-photon-leg>光子 \(\gamma\)</span></div>
+</div>
+</div>
+<div id=graph-wrapper>
+<canvas id=atom-canvas></canvas>
+</div>
+<div id=controls-bottom class=glass-panel>
+<div class=ctrl-row>
+<div class=ctrl-label id=t-elements>选择元素</div>
+<div class=chip-row id=element-chips></div>
+</div>
+<div class=ctrl-row>
+<div class=ctrl-label id=t-transition>光子跃迁（类氢近似）</div>
+<div class=jump-row>
+<div class=jump-btn id=btn-absorb onclick=startJump(1)><span>⬆</span><span id=t-absorb>吸收光子</span></div>
+<div class=jump-btn id=btn-emit onclick=startJump(-1)><span>⬇</span><span id=t-emit>发射光子</span></div>
+</div>
+</div>
+<div class=ctrl-row>
+<div class=slider-group-container>
+<div class=slider-item>
+<span class=math-label id=t-speed>轨道角速度</span>
+<span class=val-display id=speed-val>1.0x</span>
+<input type=range id=speed-slider min=0 max=3 step=0.1 value=1.0>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<script>
+const LANG_DICT={zh:{title:"玻尔原子模型",infoTitle:"原子结构",lblSpeed:"轨道角速度",neutron:"中子",proton:"质子",electron:"电子",elements:"选择元素",transition:"光子跃迁（类氢近似）",absorb:"吸收光子",emit:"发射光子",config:"电子排布（内→外）",demo:"演示电子",photon:"光子能量",demoAt:"n = ",absorbNote:"吸收",emitNote:"发射",photonLeg:"光子 γ",multiNote:"多电子原子：仅示意电子排布"},en:{title:"Bohr Atomic Model",infoTitle:"Atomic Structure",lblSpeed:"Orbital Speed",neutron:"Neutron",proton:"Proton",electron:"Electron",elements:"Element",transition:"Photon transitions (H-like)",absorb:"Absorb",emit:"Emit",config:"Config (inner→outer)",demo:"Demo electron",photon:"Photon energy",demoAt:"n = ",absorbNote:"absorption",emitNote:"emission",photonLeg:"Photon γ",multiNote:"Multi-electron atom: shell diagram only"}};
+
+function updateTranslations(){
+  var t=LANG_DICT[MSE3D.lang];
+  document.getElementById("t-title").innerHTML=t.title;
+  
+  document.getElementById("t-info-title").innerHTML=t.infoTitle;
+  document.getElementById("t-speed").innerHTML=t.lblSpeed;
+  document.getElementById("t-elements").innerHTML=t.elements;
+  document.getElementById("t-transition").innerHTML=t.transition;
+  document.getElementById("t-absorb").innerHTML=t.absorb;
+  document.getElementById("t-emit").innerHTML=t.emit;
+  document.getElementById("t-config").innerHTML=t.config;
+  document.getElementById("t-demo").innerHTML=t.demo;
+  document.getElementById("t-photon").innerHTML=t.photon;
+  document.getElementById("t-proton").innerHTML=t.proton;
+  document.getElementById("t-neutron").innerHTML=t.neutron;
+  document.getElementById("t-electron").innerHTML=t.electron;
+  document.getElementById("t-photon-leg").innerHTML=t.photonLeg;
+  updateStatus();
+}
+
+
+// ---------- 元素数据（常用同位素）与轨道 ----------
+const ELEMENTS=[
+ {sym:"H", zh:"氢", en:"Hydrogen", Z:1, N:0, shells:[1]},
+ {sym:"He",zh:"氦", en:"Helium", Z:2, N:2, shells:[2]},
+ {sym:"Li",zh:"锂", en:"Lithium", Z:3, N:4, shells:[2,1]},
+ {sym:"Be",zh:"铍", en:"Beryllium", Z:4, N:5, shells:[2,2]},
+ {sym:"B", zh:"硼", en:"Boron", Z:5, N:6, shells:[2,3]},
+ {sym:"C", zh:"碳", en:"Carbon", Z:6, N:6, shells:[2,4]},
+ {sym:"N", zh:"氮", en:"Nitrogen", Z:7, N:7, shells:[2,5]},
+ {sym:"O", zh:"氧", en:"Oxygen", Z:8, N:8, shells:[2,6]},
+ {sym:"F", zh:"氟", en:"Fluorine", Z:9, N:10, shells:[2,7]},
+ {sym:"Ne",zh:"氖", en:"Neon", Z:10, N:10, shells:[2,8]},
+ {sym:"Na",zh:"钠", en:"Sodium", Z:11, N:12, shells:[2,8,1]},
+ {sym:"Mg",zh:"镁", en:"Magnesium", Z:12, N:12, shells:[2,8,2]}
+];
+const ORBITS=[{r:0.70,speed:1.5},{r:1.45,speed:0.8},{r:2.20,speed:0.45}];
+const VIEW_CONFIG={desktop:{baseScale:130},mobile:{baseScale:100}};
+const DARK_COLORS={
+ proton:{core:"#fff",main:"#ff0055",shadow:"#7f0f33",text:"#fff",glow:"#ff0055"},
+ neutron:{core:"#fff",main:"#9d00ff",shadow:"#4c1d95",text:"#fff",glow:"#9d00ff"},
+ electron:{core:"#fff",main:"#00f0ff",shadow:"#0e7490",text:"#fff",glow:"#06b6d4"},
+ photon:{core:"#fff",main:"#facc15",glow:"#f59e0b",text:"#fde68a"},
+ orbit:"rgba(100,116,139,0.5)",textSub:"#94a3b8",
+ labelNeutron:"#c084fc",labelProton:"#fb7185",labelElectron:"#22d3ee"
+};
+const LIGHT_COLORS={
+ proton:{core:"#fff",main:"#e11d48",shadow:"#9f1239",text:"#fff",glow:"#e11d48"},
+ neutron:{core:"#fff",main:"#7e22ce",shadow:"#4c1d95",text:"#fff",glow:"#7e22ce"},
+ electron:{core:"#fff",main:"#0e7490",shadow:"#164e63",text:"#fff",glow:"#06b6d4"},
+ photon:{core:"#fff",main:"#d97706",glow:"#b45309",text:"#92400e"},
+ orbit:"rgba(100,116,139,0.5)",textSub:"#64748b",
+ labelNeutron:"#7e22ce",labelProton:"#e11d48",labelElectron:"#0e7490"
+};
+function getThemeColors(){return MSE3D.theme==="light"?LIGHT_COLORS:DARK_COLORS}
+
+// ---------- 状态 ----------
+let state={speedMultiplier:1,userScale:1,time:0};
+let curEl=3,nucleus=[],electrons=[];
+let demo={shell:2,angle:1.2};
+let photon=null,lastPhotonHtml="—";
+const canvas=document.getElementById("atom-canvas"),ctx=canvas.getContext("2d",{alpha:true});
+let width,height,dpr,currentCfg;
+
+function handleResize(){
+  const e=document.getElementById("graph-wrapper");
+  if(!e||!e.clientWidth)return;
+  width=e.clientWidth;height=e.clientHeight;
+  if(width===0||height===0)return;
+  dpr=Math.min(window.devicePixelRatio||1,2);
+  const pixelWidth=Math.round(width*dpr),pixelHeight=Math.round(height*dpr);
+  if(canvas.width!==pixelWidth)canvas.width=pixelWidth;
+  if(canvas.height!==pixelHeight)canvas.height=pixelHeight;
+  ctx.setTransform(1,0,0,1,0,0);ctx.scale(dpr,dpr);
+  currentCfg=window.innerWidth<=768?VIEW_CONFIG.mobile:VIEW_CONFIG.desktop;
+}
+// Canvas backing-size writes must not occur during ResizeObserver delivery:
+// the workspace is reparented once and the initial font/CSS layout can resize
+// its container in that same delivery cycle.
+let resizeFrame=0;
+const resizeObserver=new ResizeObserver(function(){
+  if(!resizeFrame)resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;handleResize()});
+});
+resizeObserver.observe(document.getElementById("graph-wrapper"));
+
+// ---------- 元素重建（核子密堆 + 电子壳层） ----------
+function rebuild(){
+  const el=ELEMENTS[curEl];
+  const order=[];
+  let p=0,n=0;
+  for(let i=0;i<el.Z+el.N;i++){
+    if(i%2===0){ order.push(p<el.Z?"p":"n"); if(order[i]==="p")p++;else n++; }
+    else { order.push(n<el.N?"n":"p"); if(order[i]==="n")n++;else p++; }
+  }
+  const total=el.Z+el.N;
+  const rmax=0.15+0.0085*total;
+  nucleus=order.map(function(type,i){
+    const t=total<=1?0:i/(total-1);
+    const ang=i*2.399963229728653;
+    const jit=((i*2654435761)%97)/97;
+    const r=rmax*(0.60+0.40*jit)*Math.sqrt(t+0.06);
+    const a=ang+(jit-0.5)*0.7;
+    return {type:type,x:r*Math.cos(a),y:r*Math.sin(a)};
+  });
+  electrons=[];
+  el.shells.forEach(function(count,si){
+    for(let i=0;i<count;i++){
+      electrons.push({shell:si,angle:(i/Math.max(1,count))*Math.PI*2+si*0.8});
+    }
+  });
+  demo={shell:el.shells.length-1,angle:1.2};
+  photon=null;lastPhotonHtml="—";
+  document.querySelectorAll("#element-chips .chip").forEach(function(c,i){c.classList.toggle("active",i===curEl)});
+  updateStatus();
+}
+
+// ---------- 状态面板 ----------
+function updateStatus(){
+  const t=LANG_DICT[MSE3D.lang],el=ELEMENTS[curEl];
+  document.getElementById("t-element").innerHTML=el[MSE3D.lang]+"-"+(el.Z+el.N)+" ("+el.sym+")";
+  document.getElementById("badge-p").innerHTML="\\("+el.Z+"\\,\\mathrm{P}^{+}\\)";
+  document.getElementById("badge-n").innerHTML="\\("+el.N+"\\,\\mathrm{N}^{0}\\)";
+  document.getElementById("badge-e").innerHTML="\\("+el.Z+"\\,e^{-}\\)";
+  document.getElementById("s-config").innerHTML=el.shells.join(", ");
+  document.getElementById("s-demo").innerHTML=photon
+    ?"\\("+ (photon.from+1)+" \\to "+(photon.to+1)+"\\)"
+    :"\\(n = "+(demo.shell+1)+"\\)";
+  document.getElementById("s-photon").innerHTML=el.Z===1?(photon?photonHtml():lastPhotonHtml):t.multiNote;
+  document.getElementById("photon-row").classList.toggle("has-photon",el.Z!==1||!!(photon||lastPhotonHtml!=="—"));
+  // Neutral multi-electron atoms need screening, angular momentum and electron correlation;
+  // the 13.6 Z²/n² spectrum cannot be inferred from their shell cartoons.
+  document.getElementById("btn-absorb").classList.toggle("disabled",el.Z!==1||!!photon||demo.shell>=2);
+  document.getElementById("btn-emit").classList.toggle("disabled",el.Z!==1||!!photon||demo.shell<=0);
+}
+// Positive photon energy; the atom's signed energy change is +Eγ on absorption
+// and −Eγ on emission. Applicable to H and one-electron hydrogenic ions only.
+function photonEnergyEv(ni,nf,Z){
+  return 13.6*Z*Z*Math.abs(1/(ni*ni)-1/(nf*nf));
+}
+function photonHtml(){
+  const t=LANG_DICT[MSE3D.lang],el=ELEMENTS[curEl];
+  if(el.Z!==1)return t.multiNote;
+  const ni=photon.from+1,nf=photon.to+1;
+  const eGamma=photonEnergyEv(ni,nf,1);
+  const label=photon.dir>0?t.absorbNote:t.emitNote;
+  return "\\(E_{\\gamma}=13.6\\,\\mathrm{eV}\\,|n_i^{-2}-n_f^{-2}|\\) ≈ "+eGamma.toFixed(2)+" eV（"+label+"）";
+}
+
+// ---------- 光子跃迁 ----------
+window.startJump=function(dir){
+  if(photon||ELEMENTS[curEl].Z!==1)return;
+  const from=demo.shell,to=from+dir;
+  if(to<0||to>2)return;
+  try{MSE3D.vibrate(10)}catch(e){}
+  photon={dir:dir,from:from,to:to,prog:0};
+  lastPhotonHtml=photonHtml();
+  updateStatus();
+};
+
+// ---------- 元素芯片 ----------
+(function buildChips(){
+  const wrap=document.getElementById("element-chips");
+  ELEMENTS.forEach(function(el,i){
+    const c=document.createElement("div");
+    c.className="chip"+(i===curEl?" active":"");
+    c.textContent=el.sym;
+    c.title=el.zh+" / "+el.en;
+    c.onclick=function(){curEl=i;rebuild();try{MSE3D.vibrate(8)}catch(e){}};
+    wrap.appendChild(c);
+  });
+})();
+
+// ---------- 绘制 ----------
+function draw3DBall(x,y,r,col,label,glow){
+  ctx.save();
+  if(glow){ctx.shadowColor=col.glow||col.main;ctx.shadowBlur=1.5*r;}
+  const g=ctx.createRadialGradient(x-0.3*r,y-0.3*r,0.1*r,x,y,1.1*r);
+  g.addColorStop(0,col.core);g.addColorStop(0.3,col.main);g.addColorStop(1,col.shadow);
+  ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fillStyle=g;ctx.fill();
+  if(label){ctx.shadowBlur=0;ctx.fillStyle=col.text;ctx.font="bold "+Math.round(1.4*r)+"px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(label,x,y+0.1*r);}
+  ctx.restore();
+}
+function drawLabelWithLine(x0,y0,x1,y1,text,color){
+  ctx.save();
+  ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.setLineDash([3,4]);
+  ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle=color;ctx.font="bold 14px -apple-system, sans-serif";
+  ctx.textAlign=x1>x0?"left":"right";ctx.textBaseline="middle";
+  ctx.fillText(text,x1+(x1>x0?5:-5),y1);
+  ctx.restore();
+}
+function drawStaticText(x,y,text,color){
+  ctx.save();ctx.fillStyle=color;ctx.font="bold 14px -apple-system, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,x,y);ctx.restore();
+}
+function drawPhotonWave(angle,headR,scale,col,time,dir){
+  ctx.save();
+  ctx.rotate(angle);
+  const tail=0.6,steps=24;
+  ctx.beginPath();
+  for(let k=0;k<=steps;k++){
+    const frac=k/steps;
+    const rr=(headR-tail+tail*frac)*scale;
+    const amp=0.05*scale*Math.sin(Math.PI*frac);
+    const off=amp*Math.sin(frac*9-time*26);
+    if(k===0)ctx.moveTo(rr,off);else ctx.lineTo(rr,off);
+  }
+  ctx.strokeStyle=col.main;ctx.lineWidth=3;ctx.lineCap="round";
+  ctx.shadowColor=col.glow;ctx.shadowBlur=14;ctx.stroke();ctx.shadowBlur=0;
+  const hx=(headR+0.04)*scale;
+  const g=ctx.createRadialGradient(hx,0,0,hx,0,0.09*scale);
+  g.addColorStop(0,col.main);g.addColorStop(1,"rgba(250,204,21,0)");
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(hx,0,0.09*scale,0,2*Math.PI);ctx.fill();
+  ctx.fillStyle=col.text;ctx.font="bold 15px -apple-system, sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText("γ",hx+(dir>0?10:-10),-16);
+  ctx.restore();
+}
+
+function render(){
+  if(width===0||height===0)return requestAnimationFrame(render);
+  ctx.clearRect(0,0,width,height);
+  const cx=width/2,cy=height/2;
+  const fitBase=Math.max(38,(Math.min(width,height)/2-42)/2.20);
+  const scale=Math.min(currentCfg.baseScale,fitBase)*state.userScale;
+  const bob=3*Math.sin(2*state.time);
+  const colors=getThemeColors(),t=LANG_DICT[MSE3D.lang];
+
+  // 轨道 + n 标号
+  ctx.save();ctx.translate(cx,cy+bob);
+  ORBITS.forEach(function(o,si){
+    ctx.beginPath();ctx.arc(0,0,o.r*scale,0,2*Math.PI);
+    ctx.strokeStyle=colors.orbit;ctx.lineWidth=1.5;ctx.setLineDash([6,6]);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font="bold 12px -apple-system, sans-serif";
+    ctx.fillStyle=colors.textSub;ctx.textAlign="left";ctx.textBaseline="middle";
+    ctx.fillText("n="+(si+1),Math.cos(0.35)*o.r*scale+9,Math.sin(0.35)*o.r*scale+8);
+  });
+
+  // 原子核
+  nucleus.forEach(function(nu){
+    draw3DBall(nu.x*scale,nu.y*scale,0.115*scale,nu.type==="p"?colors.proton:colors.neutron,(nu.type==="p"&&nucleus.length<=8)?"+":"",false);
+  });
+
+  // 演示电子始终对应电子列表中的最后一个（价电子）。
+  // 跃迁时它只改变轨道，不凭空增加一个电子；全程总数严格保持为 Z。
+  const demoElectronIndex=electrons.length-1;
+  electrons.forEach(function(e,index){
+    if(index===demoElectronIndex)return;
+    const o=ORBITS[e.shell];
+    const a=e.angle+state.time*o.speed*state.speedMultiplier*2;
+    draw3DBall(Math.cos(a)*o.r*scale,Math.sin(a)*o.r*scale,0.105*scale,colors.electron,"-",true);
+  });
+
+  // 演示电子（跃迁时径向插值 + 高亮虚线环）
+  let demoR=ORBITS[demo.shell].r;
+  if(photon){
+    const p=Math.min(1,photon.prog);
+    const ease=p<0.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+    demoR=ORBITS[photon.from].r+(ORBITS[photon.to].r-ORBITS[photon.from].r)*ease;
+  }
+  const da=demo.angle+state.time*ORBITS[demo.shell].speed*state.speedMultiplier*2;
+  const dx=Math.cos(da)*demoR*scale,dy=Math.sin(da)*demoR*scale;
+  draw3DBall(dx,dy,0.105*scale,colors.electron,"-",true);
+  ctx.beginPath();ctx.arc(dx,dy,0.20*scale,0,2*Math.PI);
+  ctx.strokeStyle=colors.electron.main;ctx.lineWidth=1.5;ctx.setLineDash([4,4]);ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 光子波动画
+  if(photon){
+    const p=Math.min(1,photon.prog);
+    let headR;
+    if(photon.dir>0){headR=ORBITS[photon.to].r+0.5-(0.5+ORBITS[photon.to].r-ORBITS[photon.from].r)*p;}
+    else{headR=ORBITS[photon.from].r+0.15+p*1.0;}
+    drawPhotonWave(da,headR,scale,colors.photon,state.time,photon.dir);
+  }
+
+  // 核子与电子标注
+  drawLabelWithLine(-0.30*scale,-0.10*scale,-1.05*scale,-0.42*scale,t.neutron,colors.labelNeutron);
+  drawLabelWithLine(0.28*scale,-0.12*scale,1.05*scale,-0.42*scale,t.proton,colors.labelProton);
+  const labelR=Math.min(2.55*scale,width/2-70,height/2-50);
+  const la=-55*Math.PI/180;
+  drawStaticText(Math.cos(la)*labelR,Math.sin(la)*labelR,t.electron,colors.labelElectron);
+  ctx.restore();
+
+  state.time+=0.01;
+  demo.angle+=0.02*ORBITS[demo.shell].speed*state.speedMultiplier*2;
+  if(photon){
+    photon.prog+=0.011;
+    if(photon.prog>=1){demo.shell=photon.to;photon=null;updateStatus();}
+  }
+  requestAnimationFrame(render);
+}
+
+// ---------- 控件 ----------
+const speedSlider=document.getElementById("speed-slider"),speedVal=document.getElementById("speed-val");
+speedSlider.addEventListener("input",function(e){
+  state.speedMultiplier=parseFloat(e.target.value);
+  speedVal.innerText=state.speedMultiplier.toFixed(1)+"x";
+  speedVal.style.color=state.speedMultiplier===0?"#cbd5e1":"";
+  if(navigator.userActivation&&navigator.userActivation.hasBeenActive){try{navigator.vibrate(5)}catch(e){}}
+});
+
+// 滚轮缩放
+canvas.addEventListener("wheel",function(e){
+  e.preventDefault();
+  state.userScale-=0.0015*e.deltaY;
+  state.userScale=Math.max(0.3,Math.min(state.userScale,4));
+},{passive:false});
+
+// 双指捏合缩放
+let initialPinchDist=null,initialScale=1;
+canvas.addEventListener("touchstart",function(e){
+  if(e.touches.length===2){
+    e.preventDefault();
+    initialPinchDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    initialScale=state.userScale;
+  }
+},{passive:false});
+canvas.addEventListener("touchmove",function(e){
+  if(e.touches.length===2){
+    e.preventDefault();
+    const k=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)/initialPinchDist;
+    state.userScale=Math.max(0.3,Math.min(initialScale*k,4));
+  }
+},{passive:false});
+canvas.addEventListener("touchend",function(e){
+  if(e.touches.length<2)initialPinchDist=null;
+});
+
+// ---------- 启动 ----------
+setTimeout(function(){
+  handleResize();
+  MSE3D.onLangChange=updateTranslations;
+  MSE3D.onThemeChange=function(){};
+  updateTranslations();
+  rebuild();
+  const l=document.getElementById("loading");
+  if(l){l.style.opacity="0";setTimeout(function(){l.remove()},600);}
+  requestAnimationFrame(render);
+},100);
+
+</script>
+
+</body>
+</html>
