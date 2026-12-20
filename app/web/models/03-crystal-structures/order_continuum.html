@@ -92,7 +92,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -987,7 +987,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       ctx.restore();
 
       // 拖动提示与标题同一行、右对齐到方框右缘（放得下时），腾出方框与下方 g(r) 标题之间的空隙
-      ctx.font = "600 10.5px " + C.fontUI;
+      ctx.font = "600 12px " + C.fontUI;
       ctx.fillStyle = C.muted;
       if (titleW + ctx.measureText(t.hintDrag).width + 10 <= s) {
         ctx.textAlign = "right";
@@ -1058,7 +1058,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       ctx.strokeStyle = withA(C.textSub, 0.55); ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(px0, py0); ctx.lineTo(px0, py0 + ph); ctx.lineTo(px0 + pw, py0 + ph); ctx.stroke();
-      ctx.fillStyle = C.textSub; ctx.font = "600 10.5px " + C.fontUI;
+      ctx.fillStyle = C.textSub; ctx.font = "600 12px " + C.fontUI;
       ctx.textAlign = "center";
       for (r = 0; r <= 6; r++) ctx.fillText(String(r), X(r), py0 + ph + 13);
       ctx.textAlign = "right";
@@ -1071,7 +1071,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       ctx.restore();
 
       // 标注
-      ctx.font = "700 11px " + C.fontUI; ctx.textAlign = "left";
+      ctx.font = "700 12px " + C.fontUI; ctx.textAlign = "left";
       ctx.fillStyle = C.semB;
       ctx.fillText(t.farBand, X(4) + 3, py0 + 12);
       ctx.fillStyle = C.textMain;
@@ -1126,10 +1126,10 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       ctx.strokeStyle = withA(C.textSub, 0.45); ctx.lineWidth = 1;
       ctx.strokeRect(x0 + 0.5, y0 + 0.5, side - 1, side - 1);
 
-      ctx.font = "600 10.5px " + C.fontUI; ctx.fillStyle = C.muted; ctx.textAlign = "left";
+      ctx.font = "600 12px " + C.fontUI; ctx.fillStyle = C.muted; ctx.textAlign = "left";
       ctx.fillText((aperture === "ring" ? t.apRingLbl : t.apFullLbl) +
         " · n = " + (DIFF ? DIFF.n : "—"), R.x, y0 + side + 14);
-      ctx.font = "700 11px " + C.fontUI; ctx.fillStyle = C.textMain;
+      ctx.font = "700 12px " + C.fontUI; ctx.fillStyle = C.textMain;
       wrapText(ctx, lastAnn, R.x, Math.min(y0 + side + 30, cssH - 8), R.w, 13);
       ctx.restore();
     }
@@ -1520,9 +1520,9 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[order_continuum] 启动失败:", initErr);

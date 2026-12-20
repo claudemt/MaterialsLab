@@ -1,49 +1,218 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>MaterialsLab</title><link rel="icon" href="../../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../../assets/theme.css"><style>
-*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden}body{color:var(--text-main,#edf4f7);background:var(--bg-deep,#101c27);font:16px var(--font-ui,system-ui)}#boundary-layout{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:8px;gap:8px}header{display:flex;align-items:center;gap:8px;min-height:40px}h1{font-size:18px;margin:0 10px 0 0}nav{display:flex;gap:4px}button{border:1px solid var(--panel-border,#42515c);border-radius:7px;background:var(--panel-bg,#182b38);color:inherit;min-height:36px;padding:5px 12px;font:inherit;font-size:14px;cursor:pointer}button[aria-selected=true]{background:color-mix(in srgb,var(--accent,#61d4e5) 20%,transparent);border-color:var(--accent,#61d4e5)}.spacer{flex:1}#boundary-figure{min-height:0;border:1px solid var(--panel-border,#42515c);border-radius:9px;overflow:hidden}svg{display:block;width:100%;height:100%;touch-action:none;outline-offset:-3px}footer{width:min(900px,100%);margin:auto;display:flex;gap:24px;align-items:center;border:1px solid var(--panel-border,#42515c);background:var(--panel-bg,#182b38);border-radius:9px;padding:12px 18px;font-size:14px}.field{min-width:150px;flex:1}.field label{display:flex;justify-content:space-between;gap:12px}.field input{width:100%;accent-color:var(--accent,#61d4e5);min-height:28px;margin:5px 0 0}.readout{display:flex;gap:18px;white-space:nowrap}output{font-variant-numeric:tabular-nums;color:var(--text-main,#edf4f7)}dialog{width:min(430px,calc(100vw - 28px));max-height:calc(100dvh - 30px);overflow:auto;color:inherit;background:var(--bg-deep,#101c27);border:1px solid var(--panel-border,#42515c);border-radius:10px;padding:20px}dialog::backdrop{background:#0008}dialog header{justify-content:space-between;margin-bottom:12px}dialog p{line-height:1.65;font-size:16px;color:var(--text-sub,#c5d1d9)}dialog .field{margin:16px 0}a{color:var(--accent,#61d4e5)}@media(max-width:600px){h1{display:none}footer{flex-direction:column;gap:8px;padding:10px 12px}.field{width:100%}.readout{width:100%;justify-content:space-between;gap:12px}button{padding:5px 9px}}
-</style></head><body><main id="boundary-layout"><header><h1>小角晶界</h1><nav role="tablist" aria-label="晶界视图"><button type="button" role="tab" data-view="linked" aria-selected="true">联动</button><button type="button" role="tab" data-view="wall" aria-selected="false">晶界</button><button type="button" role="tab" data-view="energy" aria-selected="false">能量</button></nav><span class="spacer"></span><button type="button" id="boundary-theory" aria-haspopup="dialog">参数</button><button type="button" id="boundary-reset" aria-label="重置">↺</button></header><section id="boundary-figure"><svg id="boundary-svg" role="slider" tabindex="0" aria-label="取向差，拖动能量曲线或使用左右键" aria-valuemin="0.5" aria-valuemax="15" aria-valuenow="5"></svg></section><footer><div class="field"><label for="slider-th"><span>θ</span><output id="boundary-angle">5°</output></label><input id="slider-th" type="range" min="0.5" max="15" step="0.1" value="5" aria-label="取向差 θ"></div><div class="readout"><span>D <output id="boundary-spacing"></output> nm</span><span>γ <output id="boundary-energy"></output> J/m²</span></div></footer></main><dialog id="boundary-dialog"><header><strong>小角晶界</strong><button type="button" id="boundary-close" aria-label="关闭">×</button></header><div class="field"><label for="slider-a"><span>A</span><output id="boundary-core"></output></label><input id="slider-a" type="range" min="0.1" max="1" step="0.01" value="0.3" aria-label="位错芯常数 A"></div><p>D = b/[2 sin(θ/2)]<br>γ ≈ γ₀ θ(A − ln θ)</p><p>θ 以弧度计算；b = 0.25 nm，γ₀ = 1.5 J/m²，A = ln(b/r₀)。D 采用理想对称倾转晶界的几何关系，能量采用小角度、各向同性线弹性近似。</p><p>晶界图保持固定的 40b 观察高度。此模型不外推大角晶界能，也不把 Σ 值当作晶界能。</p><p><a href="../../docs/materials-interfaces.html">界面讲义</a> · <a href="../05-defects/Burgers_edge_dislocation.html">Burgers 回路</a></p></dialog>
-<script src="../../assets/theme.js"></script><script type="module">
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MaterialsLab</title>
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/theme.css">
+<style>
+:root{--bnd-a:#0b6e99;--bnd-b:#b8325c;--bnd-d:#a85f00;--bnd-rule:#5f6f7a}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{color:var(--text,#1c2228);background:var(--bg,#f4f6f8);font:15px/1.5 var(--font-ui,system-ui)}
+#app-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);grid-template-rows:auto minmax(0,1fr);gap:12px;height:100dvh;padding:calc(var(--toolbar-h,42px) + 12px) 14px 14px}
+#header{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:8px 14px}
+#header h1{margin:0;font-size:17px;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#boundary-reset{min-width:36px;min-height:34px;padding:4px 10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:transparent;color:var(--text-2);font:inherit;font-size:16px;line-height:1;cursor:pointer}
+#boundary-reset:hover{background:var(--surface-2);border-color:var(--line-strong);color:var(--text)}
+#stage{grid-column:1;grid-row:2;display:flex;flex-direction:column;min-width:0;min-height:0}
+#graph-wrapper{position:relative;flex:1 1 auto;min-width:0;min-height:0;overflow:hidden;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--canvas-bg,#eef2f4);cursor:default}
+#boundary-svg{display:block;width:100%;height:100%;touch-action:none;outline-offset:-3px}
+#boundary-svg:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+#side-col{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;overflow:auto}
+#status-panel{display:flex;flex-direction:column;gap:8px;padding:12px 14px;background:var(--surface-1);border:1px solid var(--line);border-top:2px solid var(--theme-color,var(--line-strong));border-radius:var(--radius-lg);overflow:visible;min-height:0}
+#status-panel .readout{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;font-size:13.5px;color:var(--text-2);line-height:1.5}
+#status-panel .readout .k{font-weight:700;color:var(--muted);white-space:nowrap}
+#status-panel .readout .v{font-family:var(--font-mono);font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.legend-row{display:flex;flex-wrap:wrap;gap:8px 14px;padding-top:9px;border-top:1px dashed var(--line);font-size:13px;color:var(--text-2)}
+.legend-item{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.swatch{display:inline-block;width:10px;height:10px;border-radius:50%;flex:0 0 auto}
+.swatch.grainA{background:var(--bnd-a)}
+.swatch.grainB{background:var(--bnd-b)}
+.swatch.disl{background:var(--bnd-d)}
+.swatch.curve{width:16px;height:3px;border-radius:2px;background:var(--bnd-a)}
+#controls-bottom{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:12px;padding:12px 14px;background:var(--surface-1);border:1px solid var(--line);border-radius:var(--radius-lg);overflow:visible;min-height:0}
+#side-col #status-panel{grid-column:auto;grid-row:auto}
+#side-col #controls-bottom{grid-column:auto;grid-row:auto;flex:0 0 auto}
+#side-col #formula-panel{flex:0 0 auto}
+.ctrl-section{display:flex;flex-direction:column;gap:8px;min-width:0}
+.view-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:3px;border:1px solid var(--line);border-radius:7px;background:var(--surface-0)}
+.view-tabs button{min-height:34px;padding:5px 8px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--text-2);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.view-tabs button:hover{background:var(--surface-2);color:var(--text)}
+.view-tabs button[aria-selected=true]{background:var(--surface-2);border-color:var(--line-strong);color:var(--text)}
+.view-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#formula-panel{display:flex;flex-direction:column;gap:8px;padding:12px 14px;background:var(--surface-1);border:1px solid var(--line);border-radius:var(--radius-lg);font-size:13px;color:var(--text-2)}
+#formula-panel .formula{font-family:var(--font-mono);font-size:13.5px;line-height:1.65;color:var(--text)}
+#formula-panel p{margin:0;line-height:1.6}
+#formula-panel a{color:var(--accent)}
+#formula-panel a:hover{text-decoration:underline}
+@media(max-width:768px){
+ html,body{overflow:auto}
+ #app-layout{display:flex;flex-direction:column;height:auto;min-height:100dvh;gap:8px;padding:calc(var(--toolbar-h,42px) + 8px) 8px calc(8px + env(safe-area-inset-bottom))}
+ #stage{flex:0 0 auto;min-height:min(46dvh,420px)}
+ #graph-wrapper{flex:1 1 auto;min-height:min(46dvh,420px)}
+ #header{padding:7px 10px}
+ #header h1{font-size:15px}
+ #side-col{overflow:visible}
+ #controls-bottom{padding:10px 12px}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div id="app-layout">
+  <header id="header">
+    <h1>小角度晶界与位错墙</h1>
+    <button type="button" id="boundary-reset" aria-label="重置" title="重置">↺</button>
+  </header>
+  <div id="stage">
+    <div id="graph-wrapper">
+      <svg id="boundary-svg" role="slider" tabindex="0" aria-label="取向差，拖动能量曲线或使用左右键" aria-valuemin="0.5" aria-valuemax="15" aria-valuenow="5"></svg>
+    </div>
+  </div>
+  <aside id="side-col">
+    <section id="status-panel" aria-label="输出">
+      <div class="readout">
+        <span class="k">位错间距 D</span><span class="v"><output id="boundary-spacing"></output> nm</span>
+        <span class="k">晶界能 γ</span><span class="v"><output id="boundary-energy"></output> J/m²</span>
+      </div>
+      <div class="legend-row">
+        <span class="legend-item"><i class="swatch grainA"></i>晶粒 A</span>
+        <span class="legend-item"><i class="swatch grainB"></i>晶粒 B</span>
+        <span class="legend-item"><i class="swatch disl"></i>位错</span>
+        <span class="legend-item"><i class="swatch curve"></i>γ(θ)</span>
+      </div>
+    </section>
+    <section id="controls-bottom" aria-label="参数">
+      <div class="ctrl-section">
+        <div class="ctrl-label">视图</div>
+        <div class="view-tabs" role="tablist" aria-label="晶界视图">
+          <button type="button" role="tab" data-view="linked" aria-selected="true">联动</button>
+          <button type="button" role="tab" data-view="wall" aria-selected="false" tabindex="-1">晶界</button>
+          <button type="button" role="tab" data-view="energy" aria-selected="false" tabindex="-1">能量</button>
+        </div>
+      </div>
+      <div class="ctrl-section">
+        <div class="ctrl-label">取向差与芯能</div>
+        <div class="slider-item">
+          <label class="lab" for="slider-th">θ</label>
+          <input id="slider-th" type="range" min="0.5" max="15" step="0.1" value="5" aria-label="取向差 θ">
+          <output class="val-display" id="boundary-angle">5°</output>
+        </div>
+        <div class="slider-item">
+          <label class="lab" for="slider-a">A</label>
+          <input id="slider-a" type="range" min="0.1" max="1" step="0.01" value="0.3" aria-label="位错芯常数 A">
+          <output class="val-display" id="boundary-core">0.3</output>
+        </div>
+      </div>
+    </section>
+    <section id="formula-panel" aria-label="公式与说明">
+      <div class="formula">D = b / [2 sin(θ/2)]<br>γ ≈ γ₀ θ(A − ln θ)</div>
+      <p>θ 取弧度；b = 0.25 nm，γ₀ = 1.5 J/m²，A = ln(b/r₀)。小角线弹性近似，不外推到大角晶界。</p>
+      <p><a href="../../docs/08-interfaces.html">界面讲义</a> · <a href="../05-defects/Burgers_edge_dislocation.html">Burgers 回路</a></p>
+    </section>
+  </aside>
+</div>
+<script src="../../assets/theme.js"></script>
+<script type="module">
 import {lowAngleBoundary} from '../../assets/materials-strength-core.mjs';
-const svg=document.getElementById('boundary-svg'),figure=document.getElementById('boundary-figure'),thetaInput=document.getElementById('slider-th'),aInput=document.getElementById('slider-a'),dialog=document.getElementById('boundary-dialog'),abort=new AbortController();
+const svg=document.getElementById('boundary-svg'),thetaInput=document.getElementById('slider-th'),aInput=document.getElementById('slider-a'),abort=new AbortController();
 let state={theta:5,A:.3,view:'linked'},plot=null,paused=false,scheduled=0,disposed=false;
 const listen=(el,type,fn)=>el.addEventListener(type,fn,{signal:abort.signal}),fmt=(x,n=3)=>Number(x.toPrecision(n)).toString();
-const text=(x,y,t,c,anchor='start')=>`<text x="${x}" y="${y}" fill="${c}" font-size="14" font-family="inherit" text-anchor="${anchor}">${t}</text>`;
-const line=(a,b,c,d,color,width=1,dash='')=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${color}" stroke-width="${width}"${dash?` stroke-dasharray="${dash}"`:''}/>`;
-function colors(){const s=getComputedStyle(document.body),g=(k,f)=>s.getPropertyValue(k).trim()||f;return {text:g('--text-main','#edf4f7'),muted:g('--text-sub','#b5c5d1'),grid:g('--panel-border','#344954'),accent:g('--accent','#61d4e5'),warm:g('--semantic-c','#efb06c'),other:g('--semantic-b','#a4b7e8')}}
+const text=(x,y,t,c,anchor='start',size=14)=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" fill="${c}" font-size="${size}" font-family="inherit" text-anchor="${anchor}">${t}</text>`;
+const line=(a,b,c,d,color,width=1,dash='')=>`<line x1="${a.toFixed(1)}" y1="${b.toFixed(1)}" x2="${c.toFixed(1)}" y2="${d.toFixed(1)}" stroke="${color}" stroke-width="${width}"${dash?` stroke-dasharray="${dash}"`:''}/>`;
+function colors(){const s=getComputedStyle(document.body),g=(k,f)=>s.getPropertyValue(k).trim()||f;return {text:g('--text','#1c2228'),muted:g('--text-2','#3d454c'),rule:g('--bnd-rule','#5f6f7a'),grid:g('--line-strong','#b8c0c6'),canvas:g('--canvas-bg','#eef2f4'),grainA:g('--bnd-a','#0b6e99'),grainB:g('--bnd-b','#b8325c'),disl:g('--bnd-d','#a85f00')}}
 function wall(box,d,c){
- const pad=28,cy=box.y+box.h/2,scale=Math.min((box.h-70)/40,(box.w-50)/32),cx=box.x+box.w/2,D=d.spacing/d.b;
- let out=text(box.x+16,box.y+24,'θ  '+fmt(state.theta)+'°',c.text)+`<defs><clipPath id="boundary-wall-clip"><rect x="${box.x+10}" y="${box.y+37}" width="${box.w-20}" height="${box.h-50}"/></clipPath></defs><g clip-path="url(#boundary-wall-clip)">`;
- for(const side of [-1,1]){const t=side*d.theta/2,cs=Math.cos(t),sn=Math.sin(t);for(let i=1;i<17;i++)for(let j=-22;j<=22;j++){
-  const xx=side*i*cs-j*sn,yy=side*i*sn+j*cs;if(xx*side<0)continue;out+=`<circle cx="${cx+xx*scale}" cy="${cy+yy*scale}" r="${Math.max(1.3,Math.min(3.2,scale*.17))}" fill="${side<0?c.accent:c.other}" fill-opacity=".72"/>`;
- }}
- out+=line(cx,cy-20*scale,cx,cy+20*scale,c.grid,1.5);
- for(let j=-Math.floor(20/D);j<=Math.floor(20/D);j++){const y=cy+j*D*scale;out+=line(cx-6,y,cx+6,y,c.warm,2.5)+line(cx,y,cx,y-9,c.warm,2.5);}
+ const viewB=box.h<240?24:40,clipTop=box.y+33,clipBottom=box.y+box.h-8,cy=(clipTop+clipBottom)/2,cx=box.x+box.w/2;
+ const scale=Math.min((clipBottom-clipTop)/viewB,(box.w-38)/32),D=d.spacing/d.b;
+ const radius=Math.max(1.5,Math.min(3.6,scale*.2)),clipId='boundary-wall-clip',rows=Math.ceil(viewB/2)+4;
+ let out=`<defs><clipPath id="${clipId}"><rect x="${box.x+8}" y="${clipTop}" width="${box.w-16}" height="${clipBottom-clipTop}"/></clipPath></defs><g clip-path="url(#${clipId})">`;
+ out+=`<rect x="${box.x}" y="${clipTop}" width="${cx-box.x}" height="${clipBottom-clipTop}" fill="${c.grainA}" fill-opacity=".06"/>`;
+ out+=`<rect x="${cx}" y="${clipTop}" width="${box.x+box.w-cx}" height="${clipBottom-clipTop}" fill="${c.grainB}" fill-opacity=".06"/>`;
+ for(const side of [-1,1]){
+  const t=side*d.theta/2,cs=Math.cos(t),sn=Math.sin(t),fill=side<0?c.grainA:c.grainB;
+  for(let i=1;i<18;i++)for(let j=-rows;j<=rows;j++){
+   const xx=side*i*cs-j*sn,yy=side*i*sn+j*cs;if(xx*side<0)continue;
+   const px=cx+xx*scale,py=cy+yy*scale;if(px<box.x-4||px>box.x+box.w+4||py<clipTop-4||py>clipBottom+4)continue;
+   out+=`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${radius.toFixed(1)}" fill="${fill}" stroke="${c.canvas}" stroke-width=".8"/>`;
+  }
+ }
+ out+=line(cx,clipTop,cx,clipBottom,c.rule,1.6,'5 5');
+ const dislArm=Math.max(8,Math.min(11,scale*1.2)),dislUp=Math.max(9,Math.min(14,scale*1.5));
+ for(let j=-Math.ceil(viewB/2/D)-1;j<=Math.ceil(viewB/2/D)+1;j++){
+  const y=cy+j*D*scale;if(y<clipTop+5||y>clipBottom-5)continue;
+  out+=line(cx-dislArm,y,cx+dislArm,y,c.canvas,dislArm*.55)+line(cx-dislArm,y,cx+dislArm,y,c.disl,2.8)+line(cx,y,cx,y-dislUp,c.canvas,dislArm*.55)+line(cx,y,cx,y-dislUp,c.disl,2.8);
+ }
  out+='</g>';
- const rulerX=box.x+18,rulerY=box.y+box.h-17;out+=line(rulerX,rulerY,rulerX+10*scale,rulerY,c.text,2)+text(rulerX+10*scale+7,rulerY+4,'10b',c.text);
+ out+=text(box.x+14,box.y+23,`θ = ${fmt(state.theta)}°`,c.text,'start',15);
+ const rw=10*scale,rulerX=Math.max(box.x+86,box.x+box.w-18-rw-34),rulerY=box.y+19;
+ out+=line(rulerX,rulerY,rulerX+rw,rulerY,c.text,2)+text(rulerX+rw+6,rulerY+4,'10b',c.text,'start',13);
+ out+=`<text x="${(box.x+14).toFixed(1)}" y="${(box.y+box.h-11).toFixed(1)}" fill="${c.grainA}" stroke="${c.canvas}" stroke-width="3" paint-order="stroke" font-size="13" font-family="inherit">晶粒 A</text>`;
+ out+=`<text x="${(box.x+box.w-14).toFixed(1)}" y="${(box.y+box.h-11).toFixed(1)}" fill="${c.grainB}" stroke="${c.canvas}" stroke-width="3" paint-order="stroke" font-size="13" font-family="inherit" text-anchor="end">晶粒 B</text>`;
  return out;
 }
 function energy(box,d,c){
- const b={x:box.x+60,y:box.y+42,w:box.w-80,h:box.h-99},X=t=>b.x+t/15*b.w,Y=g=>b.y+b.h-g/1.0*b.h;plot={...b,X};
- let out=text(box.x+16,box.y+24,'γ ≈ γ₀ θ(A − ln θ)',c.text)+`<defs><clipPath id="boundary-energy-clip"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"/></clipPath></defs>`;
- for(const y of [0,.25,.5,.75,1])out+=line(b.x,Y(y),b.x+b.w,Y(y),c.grid)+text(b.x-9,Y(y)+4,String(y),c.muted,'end');
- for(const x of [0,5,10,15])out+=line(X(x),b.y,X(x),b.y+b.h,c.grid)+text(X(x),b.y+b.h+22,String(x),c.muted,'middle');
- out+=text(b.x+b.w/2,b.y+b.h+47,'θ / °',c.text,'middle')+`<text transform="translate(${box.x+17} ${b.y+b.h/2}) rotate(-90)" fill="${c.text}" font-size="14" font-family="inherit" text-anchor="middle">γ / J m⁻²</text>`;
- const pts=Array.from({length:151},(_,i)=>[X(i/10),Y(lowAngleBoundary(i/10,state.A).gamma)]);out+=`<g clip-path="url(#boundary-energy-clip)"><path d="${pts.map((p,i)=>(i?'L':'M')+p.join(',')).join(' ')}" fill="none" stroke="${c.accent}" stroke-width="2.8"/>`+line(X(state.theta),b.y,X(state.theta),b.y+b.h,c.muted,1,'4 5')+`<circle cx="${X(state.theta)}" cy="${Y(d.gamma)}" r="5" fill="${c.accent}"/></g>`;
+ const b={x:box.x+54,y:box.y+40,w:Math.max(40,box.w-72),h:Math.max(30,box.h-92)},X=t=>b.x+t/15*b.w,Y=g=>b.y+b.h-g/1.0*b.h;plot={...b,X};
+ let out=text(box.x+16,box.y+24,'γ ≈ γ₀ θ(A − ln θ)',c.text,'start',15)+`<defs><clipPath id="boundary-energy-clip"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"/></clipPath></defs>`;
+ for(const y of [0,.25,.5,.75,1])out+=line(b.x,Y(y),b.x+b.w,Y(y),c.grid,1)+text(b.x-9,Y(y)+4,String(y),c.muted,'end',13);
+ for(const x of [0,5,10,15])out+=line(X(x),b.y,X(x),b.y+b.h,c.grid,1)+text(X(x),b.y+b.h+22,String(x),c.muted,'middle',13);
+ out+=text(b.x+b.w/2,b.y+b.h+47,'θ / °',c.text,'middle',14)+`<text transform="translate(${(box.x+17).toFixed(1)} ${(b.y+b.h/2).toFixed(1)}) rotate(-90)" fill="${c.text}" font-size="14" font-family="inherit" text-anchor="middle">γ / J m⁻²</text>`;
+ const pts=Array.from({length:151},(_,i)=>[X(i/10),Y(lowAngleBoundary(i/10,state.A).gamma)]);
+ const curve=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+ const area=curve+` L${X(15).toFixed(1)},${Y(0).toFixed(1)} L${X(0).toFixed(1)},${Y(0).toFixed(1)} Z`;
+ out+=`<g clip-path="url(#boundary-energy-clip)"><path d="${area}" fill="${c.grainA}" fill-opacity=".1"/><path d="${curve}" fill="none" stroke="${c.grainA}" stroke-width="3" stroke-linejoin="round"/>`+line(X(state.theta),b.y,X(state.theta),b.y+b.h,c.rule,1.4,'4 5')+`<circle cx="${X(state.theta).toFixed(1)}" cy="${Y(d.gamma).toFixed(1)}" r="6" fill="${c.disl}" stroke="${c.canvas}" stroke-width="2"/></g>`;
  return out;
 }
-function draw(){scheduled=0;if(disposed||paused)return;const {width:w,height:h}=figure.getBoundingClientRect();if(w<20||h<20)return;svg.setAttribute('viewBox',`0 0 ${w} ${h}`);const d=lowAngleBoundary(state.theta,state.A),c=colors();plot=null;let out='';
- if(state.view==='linked'&&w>=700){const mid=w*.47;out=wall({x:0,y:0,w:mid,h},d,c)+line(mid,14,mid,h-14,c.grid)+energy({x:mid,y:0,w:w-mid,h},d,c);}
+function draw(){
+ scheduled=0;if(disposed||paused)return;
+ const rect=svg.getBoundingClientRect(),w=rect.width,h=rect.height;if(w<20||h<20)return;
+ svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+ const d=lowAngleBoundary(state.theta,state.A),c=colors();plot=null;let out='';
+ if(state.view==='linked'&&(w>=680||h<250)){const mid=w*.47;out=wall({x:0,y:0,w:mid,h},d,c)+line(mid,14,mid,h-14,c.grid)+energy({x:mid,y:0,w:w-mid,h},d,c);}
  else if(state.view==='linked'){const top=Math.max(190,h*.45);out=wall({x:0,y:0,w,h:top},d,c)+line(12,top,w-12,top,c.grid)+energy({x:0,y:top,w,h:h-top},d,c);}
- else if(state.view==='wall')out=wall({x:0,y:0,w,h},d,c);else out=energy({x:0,y:0,w,h},d,c);
- svg.innerHTML=out;svg.setAttribute('aria-valuenow',String(state.theta));svg.dataset.thetaRadians=String(d.theta);svg.dataset.spacingMetres=String(d.spacing);svg.dataset.energy=String(d.gamma);document.getElementById('boundary-angle').textContent=fmt(state.theta)+'°';document.getElementById('boundary-spacing').textContent=fmt(d.spacing*1e9);document.getElementById('boundary-energy').textContent=fmt(d.gamma);document.getElementById('boundary-core').textContent=fmt(state.A);thetaInput.value=String(state.theta);aInput.value=String(state.A);document.querySelectorAll('[data-view]').forEach(b=>{const active=b.dataset.view===state.view;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;});}
+ else if(state.view==='wall')out=wall({x:0,y:0,w,h},d,c);
+ else out=energy({x:0,y:0,w,h},d,c);
+ svg.innerHTML=out;svg.setAttribute('aria-valuenow',String(state.theta));
+ svg.dataset.thetaRadians=String(d.theta);svg.dataset.spacingMetres=String(d.spacing);svg.dataset.energy=String(d.gamma);
+ document.getElementById('boundary-angle').textContent=fmt(state.theta)+'°';
+ document.getElementById('boundary-spacing').textContent=fmt(d.spacing*1e9);
+ document.getElementById('boundary-energy').textContent=fmt(d.gamma);
+ document.getElementById('boundary-core').textContent=fmt(state.A);
+ thetaInput.value=String(state.theta);aInput.value=String(state.A);
+ document.querySelectorAll('[data-view]').forEach(b=>{const active=b.dataset.view===state.view;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;});
+}
 function schedule(){if(!scheduled&&!paused&&!disposed)scheduled=requestAnimationFrame(draw);}
-function setState(p={}){if(Number.isFinite(Number(p.theta)))state.theta=Math.max(.5,Math.min(15,Number(p.theta)));if(Number.isFinite(Number(p.A)))state.A=Math.max(.1,Math.min(1,Number(p.A)));if(['linked','wall','energy'].includes(p.view))state.view=p.view;schedule();}
-listen(thetaInput,'input',()=>setState({theta:+thetaInput.value}));listen(aInput,'input',()=>setState({A:+aInput.value}));document.querySelectorAll('[data-view]').forEach(b=>listen(b,'click',()=>setState({view:b.dataset.view})));listen(document.getElementById('boundary-theory'),'click',()=>dialog.showModal());listen(document.getElementById('boundary-close'),'click',()=>dialog.close());listen(document.getElementById('boundary-reset'),'click',()=>setState({theta:5,A:.3,view:'linked'}));
+function setState(p={}){
+ if(Number.isFinite(Number(p.theta)))state.theta=Math.max(.5,Math.min(15,Number(p.theta)));
+ if(Number.isFinite(Number(p.A)))state.A=Math.max(.1,Math.min(1,Number(p.A)));
+ if(['linked','wall','energy'].includes(p.view))state.view=p.view;
+ schedule();
+}
+listen(thetaInput,'input',()=>setState({theta:+thetaInput.value}));
+listen(aInput,'input',()=>setState({A:+aInput.value}));
+const viewTabs=[...document.querySelectorAll('.view-tabs [data-view]')];
+viewTabs.forEach(b=>listen(b,'click',()=>setState({view:b.dataset.view})));
+listen(document.getElementById('boundary-reset'),'click',()=>setState({theta:5,A:.3,view:'linked'}));
 let pointer=null;
 function pick(e){if(!plot)return;const r=svg.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(y<plot.y||y>plot.y+plot.h)return;setState({theta:15*(x-plot.x)/plot.w});}
-listen(svg,'pointerdown',e=>{if(!plot)return;const r=svg.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(x<plot.x||x>plot.x+plot.w||y<plot.y||y>plot.y+plot.h)return;pointer=e.pointerId;svg.setPointerCapture(pointer);pick(e);});listen(svg,'pointermove',e=>{if(e.pointerId===pointer)pick(e);});listen(svg,'pointerup',()=>pointer=null);listen(svg,'pointercancel',()=>pointer=null);listen(svg,'keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();setState({theta:e.key==='Home'?.5:e.key==='End'?15:state.theta+(e.key==='ArrowLeft'?-.1:.1)});});
-listen(document.querySelector('nav'),'keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;const tabs=[...document.querySelectorAll('[data-view]')],i=tabs.indexOf(e.target);if(i<0)return;e.preventDefault();const next=tabs[(i+(e.key==='ArrowLeft'?-1:1)+tabs.length)%tabs.length];setState({view:next.dataset.view});next.focus();});
-const resize=new ResizeObserver(schedule);resize.observe(figure);const themeObserver=new MutationObserver(schedule);themeObserver.observe(document.body,{attributes:true,attributeFilter:['class']});
-if(new URLSearchParams(location.search).get('studio')==='1')document.querySelector('h1').hidden=true;
-window.MaterialsLabExperiment={ready:Promise.resolve(),getState:()=>({...state}),setState,pause(){paused=true;if(scheduled)cancelAnimationFrame(scheduled);scheduled=0;},resume(){paused=false;schedule();},dispose(){disposed=true;abort.abort();resize.disconnect();themeObserver.disconnect();if(scheduled)cancelAnimationFrame(scheduled);}};schedule();
-</script></body></html>
+listen(svg,'pointerdown',e=>{if(!plot)return;const r=svg.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(x<plot.x||x>plot.x+plot.w||y<plot.y||y>plot.y+plot.h)return;pointer=e.pointerId;svg.setPointerCapture(pointer);pick(e);});
+listen(svg,'pointermove',e=>{if(e.pointerId===pointer)pick(e);});
+listen(svg,'pointerup',()=>pointer=null);listen(svg,'pointercancel',()=>pointer=null);
+listen(svg,'keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();setState({theta:e.key==='Home'?.5:e.key==='End'?15:state.theta+(e.key==='ArrowLeft'?-.1:.1)});});
+listen(document.querySelector('.view-tabs'),'keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const i=viewTabs.indexOf(document.activeElement);if(i<0)return;e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?viewTabs.length-1:(i+(e.key==='ArrowLeft'?-1:1)+viewTabs.length)%viewTabs.length;setState({view:viewTabs[next].dataset.view});viewTabs[next].focus();});
+const resize=new ResizeObserver(schedule);resize.observe(svg);
+const themeObserver=new MutationObserver(schedule);themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['class']});themeObserver.observe(document.body,{attributes:true,attributeFilter:['class']});
+window.MaterialsLabExperiment={
+ ready:Promise.resolve(),
+ getState:()=>({...state}),
+ setState,
+ getPhysics:()=>{const d=lowAngleBoundary(state.theta,state.A);return {theta:state.theta,spacing_nm:d.spacing*1e9,gamma:d.gamma,core_A:state.A};},
+ pause(){paused=true;if(scheduled)cancelAnimationFrame(scheduled);scheduled=0;},
+ resume(){paused=false;schedule();},
+ dispose(){disposed=true;abort.abort();resize.disconnect();themeObserver.disconnect();if(scheduled)cancelAnimationFrame(scheduled);}
+};
+schedule();
+</script>
+</body>
+</html>

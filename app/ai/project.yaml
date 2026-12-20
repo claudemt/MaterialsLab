@@ -1,0 +1,13 @@
+api: 1
+name: materialslab
+label: MaterialsLab 材料科学工作台
+description: 材料科学交互模型与理论讲义工作台；AI 结合本地讲义与模型答疑，并按项目架构提议新增模型或功能。
+runtime_dir: .shareagent
+skills: app/ai/skills
+ignored_paths:
+  - runtime
+  - content
+  - output
+  - app/ai
+  - app/dist
+  - app/web/deps

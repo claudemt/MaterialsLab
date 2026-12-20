@@ -88,7 +88,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
   
 
   <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -276,7 +276,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       bdSuper: "液相亚稳：过冷液体", bdOver: "固相亚稳：过热固体", bdEq: "G_α = G_L", bdNone: "搜索温区内无交点",
       warnNoTm: "当前搜索温区内未找到自由能交点。当 ΔC_p = 0、ΔH_m > 0 且 ΔS_m ≤ 0 时，D 在全部正温下为正；有热容差时不能据 ΔS_m 的符号作这一全局判断。",
       warnCp: "ΔC_p ≠ 0（示意）：精确落差已偏离直线。小 ΔT 两者几乎重合，ΔT 越大偏差越大——这就是线性近似里「≈」的适用边界。",
-      axT: "温度 T (K)", axG: "G (J/mol)", axDT: "过冷度 ΔT (K)", axD: "驱动力 D (J/mol)",
+      axT: "温度 T (K)", axG: "G (J/mol)", axGsub: "G − 基线 (J/mol)", axDT: "过冷度 ΔT (K)", axD: "驱动力 D (J/mol)",
       lbSolidStable: "固相稳定", lbLiquidStable: "液相稳定",
       lbTm: "T_m", lbExact: "精确", lbLin: "线性 ΔH_mΔT/T_m",
       lbMeta: "亚稳延伸", lbSteeper: "更陡：S_L > S_α",
@@ -305,7 +305,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       bdSuper: "Liquid metastable: undercooled", bdOver: "Solid metastable: superheated", bdEq: "G_α = G_L", bdNone: "No crossing in range",
       warnNoTm: "No free-energy crossing was found in the searched temperature interval. For ΔC_p = 0, ΔH_m > 0 and ΔS_m ≤ 0, D is positive at every positive temperature; a nonzero heat-capacity difference invalidates that global inference from ΔS_m alone.",
       warnCp: "ΔC_p ≠ 0 (illustrative): the exact gap has left the straight line. The two agree at small ΔT and diverge as ΔT grows — that is the validity limit of the linear approximation.",
-      axT: "Temperature T (K)", axG: "G (J/mol)", axDT: "Undercooling ΔT (K)", axD: "Driving force D (J/mol)",
+      axT: "Temperature T (K)", axG: "G (J/mol)", axGsub: "G − baseline (J/mol)", axDT: "Undercooling ΔT (K)", axD: "Driving force D (J/mol)",
       lbSolidStable: "solid stable", lbLiquidStable: "liquid stable",
       lbTm: "T_m", lbExact: "exact", lbLin: "linear ΔH_mΔT/T_m",
       lbMeta: "metastable", lbSteeper: "steeper: S_L > S_α",
@@ -329,7 +329,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
   var Tcur = P.Tref - P.dT0;
   var winMode = 300;            /* 50 | 300 | "pan" */
   var show = { sub: true, meta: true, gap: true, slope: true, dsub: true };
-  /* 手机端画布只放主图；D–ΔT 小图默认收起，在「更多参数 → 显示要素」里一键打开（只在启动时判断一次，不覆盖用户之后的选择） */
+  /* 手机端画布只放主图；D–ΔT 小图默认收起，在「更多参数 → 显示要素」里直接打开（只在启动时判断一次，不覆盖用户之后的选择） */
   try {
     if (window.matchMedia && window.matchMedia("(max-width: 768px)").matches) {
       show.dsub = false;
@@ -511,7 +511,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
   }
 
   function bubble(x, y, lines, col, align) {
-    ctx.font = "700 11.5px " + FUI;
+    ctx.font = "700 12px " + FUI;
     var i, w = 0;
     for (i = 0; i < lines.length; i++) w = Math.max(w, ctx.measureText(lines[i]).width);
     var padx = 7, pady = 5, lh = 14;
@@ -555,7 +555,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
     for (i = 0; i < yt.length; i++) { py = Math.round(my(yt[i])) + 0.5; ctx.moveTo(p.x, py); ctx.lineTo(p.x + p.w, py); }
     ctx.stroke();
 
-    ctx.font = "600 10.5px " + FMONO;
+    ctx.font = "600 12px " + FMONO;
     ctx.fillStyle = SC.muted; ctx.textAlign = "center"; ctx.textBaseline = "top";
     for (i = 0; i < xt.length; i++) ctx.fillText(String(Math.round(xt[i])), mx(xt[i]), p.y + p.h + 6);
     ctx.textAlign = "right"; ctx.textBaseline = "middle";
@@ -567,7 +567,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
     ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y + p.h); ctx.lineTo(p.x + p.w, p.y + p.h);
     ctx.stroke();
 
-    ctx.font = "700 11.5px " + FUI; ctx.fillStyle = SC.sub;
+    ctx.font = "700 12px " + FUI; ctx.fillStyle = SC.sub;
     ctx.textAlign = "right"; ctx.textBaseline = "bottom";
     ctx.fillText(t.axT, p.x + p.w, p.y + p.h + 30);
     ctx.textAlign = "left"; ctx.textBaseline = "bottom";
@@ -620,9 +620,9 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       ctx.restore();
       ctx.fillStyle = SC.text;
       ctx.beginPath(); ctx.arc(xm2, ym2, 4.5, 0, 6.2832); ctx.fill();
-      ctx.font = "700 11px " + FUI; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+      ctx.font = "700 12px " + FUI; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
       ctx.fillText(t.lbTm + " = " + Math.round(cross) + " K", xm2, p.y + p.h - 4);
-      ctx.font = "700 10.5px " + FUI; ctx.fillStyle = SC.muted;
+      ctx.font = "700 12px " + FUI; ctx.fillStyle = SC.muted;
       ctx.textAlign = "left"; ctx.textBaseline = "top";
       ctx.fillText(t.lbSolidStable, p.x + 5, p.y + p.h - 16);
       ctx.textAlign = "right";
@@ -656,7 +656,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
         ctx.stroke();
         ctx.restore();
         if (label) {
-          ctx.font = "700 10.5px " + FUI; ctx.fillStyle = col;
+          ctx.font = "700 12px " + FUI; ctx.fillStyle = col;
           ctx.textAlign = "left"; ctx.textBaseline = "middle";
           var lx = mx(t0 + dxT) + 5;
           if (lx > p.x + p.w - 70) { ctx.textAlign = "right"; lx = mx(t0 - dxT) - 5; }
@@ -700,7 +700,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
     }
 
     if (show.meta && cross !== null) {
-      ctx.font = "600 10px " + FUI; ctx.fillStyle = SC.muted;
+      ctx.font = "600 12px " + FUI; ctx.fillStyle = SC.muted;
       ctx.textAlign = "left"; ctx.textBaseline = "top";
       ctx.fillText(t.lbMeta, p.x + 5, p.y + 6);
     }
@@ -710,14 +710,14 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
     if (!plotSub) return;
     var t = T(), p = plotSub, i, px, py;
     /* 小图只写纵轴名（横轴名 axDT 在下方） */
-    ctx.font = "700 10.5px " + FUI; ctx.fillStyle = SC.sub;
+    ctx.font = "700 12px " + FUI; ctx.fillStyle = SC.sub;
     ctx.textAlign = "left"; ctx.textBaseline = "bottom";
     ctx.fillText(t.axD, p.x - 6, p.y - 8);
 
     if (Tm === null) {
       ctx.strokeStyle = SC.border; ctx.lineWidth = 1.2;
       ctx.strokeRect(p.x, p.y, p.w, p.h);
-      ctx.font = "700 11.5px " + FUI; ctx.fillStyle = SC.warn;
+      ctx.font = "700 12px " + FUI; ctx.fillStyle = SC.warn;
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(t.bdNone, p.x + p.w / 2, p.y + p.h / 2);
       return;
@@ -750,13 +750,13 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
     ctx.strokeStyle = SC.border; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y + p.h); ctx.lineTo(p.x + p.w, p.y + p.h); ctx.stroke();
 
-    ctx.font = "600 10px " + FMONO; ctx.fillStyle = SC.muted;
+    ctx.font = "600 12px " + FMONO; ctx.fillStyle = SC.muted;
     ctx.textAlign = "center"; ctx.textBaseline = "top";
     for (i = 0; i < xt.length; i++) ctx.fillText(String(Math.round(xt[i])), sx(xt[i]), p.y + p.h + 5);
     ctx.textAlign = "right"; ctx.textBaseline = "middle";
     ctx.fillText(fmtEshort(subRange.max), p.x - 7, p.y + 6);
     ctx.fillText(fmtEshort(Math.max(0, subRange.min)), p.x - 7, p.y + p.h - 6);
-    ctx.font = "700 10.5px " + FUI; ctx.fillStyle = SC.sub;
+    ctx.font = "700 12px " + FUI; ctx.fillStyle = SC.sub;
     ctx.textAlign = "right"; ctx.textBaseline = "top";
     ctx.fillText(t.axDT, p.x + p.w, p.y + p.h + 18);
 
@@ -787,7 +787,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       ctx.strokeStyle = SC.text; ctx.lineWidth = 1.3; ctx.globalAlpha = 0.75;
       ctx.beginPath(); ctx.arc(cvx, cvy, 4.5, 0, 6.2832); ctx.stroke();
       ctx.globalAlpha = 1;
-      ctx.font = "600 10px " + FUI; ctx.fillStyle = SC.muted;
+      ctx.font = "600 12px " + FUI; ctx.fillStyle = SC.muted;
       ctx.textAlign = (cvx > p.x + p.w * 0.62) ? "right" : "left";
       ctx.textBaseline = "bottom";
       ctx.fillText(t[ck[j].k], cvx + (ctx.textAlign === "right" ? -7 : 7), cvy - 3);
@@ -807,7 +807,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
     }
 
     /* 图例 */
-    ctx.font = "600 10px " + FUI;
+    ctx.font = "600 12px " + FUI;
     ctx.textAlign = "left"; ctx.textBaseline = "middle";
     var lx = p.x + 8, ly = p.y + 10;
     ctx.strokeStyle = SC.gap; ctx.lineWidth = 2.2;
@@ -1072,9 +1072,9 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
     if (loadingEl) {
       loadingEl.innerHTML =
         '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-        'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+        'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
         '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-        '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+        '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
         (initErr.stack || "无堆栈") + '</pre></div>';
     }
     console.error("[g_vs_t_melting] 启动失败:", initErr);

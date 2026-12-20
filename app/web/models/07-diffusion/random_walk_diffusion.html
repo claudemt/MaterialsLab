@@ -108,11 +108,6 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
 #controls-bottom .dot.end { background: var(--c-end); }
 #controls-bottom .dot.cross { background: var(--c-cross); }
 #controls-bottom .ctrl-section { width: 100%; }
-@media (min-width: 769px){
-  body.ms-minimal-layout #app-layout:has(> #graph-wrapper):has(> #controls-bottom) > #controls-bottom {
-    align-self: stretch !important; justify-content: space-between; gap: 10px !important;
-  }
-}
 @media (max-width: 768px){#app-layout {
         display: flex; flex-direction: column; gap: 8px; touch-action: pan-y;
         padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
@@ -133,7 +128,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -199,7 +194,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
     </div>
 
     <div id="graph-wrapper">
-      <canvas id="render-canvas"></canvas><button id="rw-fit" type="button" aria-label="重新取景，参数变化保留空间尺度" title="重新取景；参数变化保留空间尺度" style="position:absolute;right:12px;top:10px;width:34px;height:34px;border:1px solid var(--panel-border);border-radius:7px;background:var(--bg-panel);color:var(--text-main);font-size:19px;z-index:3">⌖</button>
+      <canvas id="render-canvas"></canvas><button id="rw-fit" type="button" aria-label="重新取景，参数变化保留空间尺度" title="重新取景；参数变化保留空间尺度" style="position:absolute;right:12px;top:10px;min-width:56px;height:36px;padding:0 12px;border:1px solid var(--panel-border);border-radius:7px;background:var(--bg-panel);color:var(--text-main);font-size:13px;font-weight:600;cursor:pointer;z-index:3">适应视图</button>
     </div>
 
     <div id="controls-bottom" class="glass-panel"><div class="ctrl-section"><label for="slider-step">n <output id="val-step">25</output></label><input type="range" id="slider-step" min="0" max="400" step="1" value="25" aria-label="随机游走步数 n"></div>
@@ -1315,9 +1310,9 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[random_walk_diffusion] 启动失败:", initErr);

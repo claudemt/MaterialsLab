@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MaterialsLab</title>
+<title>点群 · MaterialsLab</title>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../assets/theme.css">
 <link rel="stylesheet" href="../assets/pointgroups-atlas.css">
@@ -12,7 +12,7 @@
 <script defer src="../assets/theme.js"></script>
 </head>
 <body class="page pg-page">
-<header class="site-bar"><a class="site-bar-back" href="../index.html">返回</a><span class="site-bar-title">晶体点群</span><span class="site-bar-spacer"></span><nav class="site-bar-actions"><a class="text-btn" href="../molecules/index.html">分子</a><a class="text-btn" href="../docs/crystallography-point-groups.html">推导</a><button class="text-btn" id="ms-theme-toggle" type="button" aria-label="切换主题"></button></nav></header>
+<header class="site-bar"><a class="site-bar-back" href="../index.html" aria-label="返回目录" title="返回目录"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a><a class="site-bar-title" href="../docs/02-crystallography.html" title="打开讲义">点群</a><span class="site-bar-spacer"></span><nav class="site-bar-actions"><a class="text-btn" href="../molecules/index.html">分子对称</a><a class="text-btn" href="../quiz/index.html?topic=2">小测</a></nav></header>
 <main class="pg-layout">
   <button class="pg-backdrop" id="pg-index-backdrop" type="button" aria-label="关闭点群选择" hidden></button>
   <aside class="pg-index" id="pg-index" aria-label="点群选择" hidden>
@@ -43,7 +43,7 @@
     </section>
   </article>
   <aside id="pg-character-inspector" class="pg-character-inspector" aria-label="特征标与表示矩阵" hidden><header><strong id="pg-character-caption"></strong><button id="pg-character-close" class="pg-icon" type="button" aria-label="关闭表示矩阵">×</button></header><div id="pg-character-matrix"></div></aside>
-  <aside class="pg-details-drawer" id="pg-details-drawer" aria-label="群资料" hidden><header class="pg-details-head"><span>群资料</span><button class="pg-icon" id="pg-details-close" type="button" aria-label="关闭群资料">×</button></header><div class="pg-details-body" id="pg-panel-details"><div id="pg-stat" class="pg-stat"></div><p id="pg-info"></p><details class="pg-class-detail" open><summary>共轭类</summary><div id="pg-class-members" class="pg-class-members"></div></details><details class="pg-examples-detail"><summary>分子实例</summary><div class="pg-molecule-examples" id="pg-molecule-examples" hidden></div></details><a class="pg-theory-link" href="../docs/crystallography-point-groups.html">推导 ↗</a></div></aside>
+  <aside class="pg-details-drawer" id="pg-details-drawer" aria-label="群资料" hidden><header class="pg-details-head"><span>群资料</span><button class="pg-icon" id="pg-details-close" type="button" aria-label="关闭群资料">×</button></header><div class="pg-details-body" id="pg-panel-details"><div id="pg-stat" class="pg-stat"></div><p id="pg-info"></p><details class="pg-class-detail" open><summary>共轭类</summary><div id="pg-class-members" class="pg-class-members"></div></details><details class="pg-examples-detail"><summary>分子实例</summary><div class="pg-molecule-examples" id="pg-molecule-examples" hidden></div></details><a class="pg-theory-link" href="../docs/02-crystallography.html">推导 ↗</a></div></aside>
 </main>
 </body>
 </html>

@@ -117,7 +117,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
   
 
   <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -799,7 +799,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       // 点选提示：一行短语放在网络顶上（宽屏贴着网络上缘、让开跨边界的键桩；手机贴着窗口上缘），
       // 不压网络底边、不挨 g(r) 标题
       if (st.sel < 0) {
-        ctx.font = "600 11px " + FONT_SANS;
+        ctx.font = "600 12px " + FONT_SANS;
         ctx.fillStyle = COL.sub; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
         ctx.fillText(t.clickHint, R.x + R.w / 2, Math.max(R.y, netOy - s) - 5);
       }
@@ -958,7 +958,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       ctx.strokeStyle = COL.text; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2; ctx.globalAlpha = 0.7;
       ctx.beginPath(); ctx.moveTo(R.x, Y(1)); ctx.lineTo(R.x + R.w, Y(1)); ctx.stroke();
       ctx.setLineDash([]); ctx.globalAlpha = 1;
-      ctx.font = "600 10px " + FONT_MONO; ctx.fillStyle = COL.sub;
+      ctx.font = "600 12px " + FONT_MONO; ctx.fillStyle = COL.sub;
       ctx.textAlign = "right"; ctx.textBaseline = "bottom";
       ctx.fillText("g = 1  (ρ = ρ₀)", R.x + R.w - 3, Y(1) - 3);
 
@@ -984,12 +984,12 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       // 坐标轴
       ctx.strokeStyle = COL.sub; ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.moveTo(R.x, R.y); ctx.lineTo(R.x, R.y + R.h); ctx.lineTo(R.x + R.w, R.y + R.h); ctx.stroke();
-      ctx.font = "600 10.5px " + FONT_MONO; ctx.fillStyle = COL.sub;
+      ctx.font = "600 12px " + FONT_MONO; ctx.fillStyle = COL.sub;
       ctx.textAlign = "center"; ctx.textBaseline = "top";
       for (var tx = 0; tx <= RMAX; tx++) ctx.fillText(String(tx), X(tx), R.y + R.h + 5);
       ctx.textAlign = "right"; ctx.textBaseline = "middle";
       for (var ty = 0; ty <= GMAX; ty += 1) if (ty % 1 === 0) ctx.fillText(String(ty), R.x - 5, Y(ty));
-      ctx.font = "700 11px " + FONT_SANS; ctx.fillStyle = COL.text;
+      ctx.font = "700 12px " + FONT_SANS; ctx.fillStyle = COL.text;
       ctx.textAlign = "center"; ctx.textBaseline = "top";
       ctx.fillText(t.axR, R.x + R.w / 2, R.y + R.h + 19);
       ctx.save();
@@ -1011,7 +1011,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       ctx.fillStyle = COL.light ? "rgba(255,255,255,0.82)" : "rgba(2,6,23,0.80)";
       ctx.strokeStyle = COL.border; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.fill(); ctx.stroke();
-      ctx.font = "700 10px " + FONT_SANS; ctx.fillStyle = COL.sq;
+      ctx.font = "700 12px " + FONT_SANS; ctx.fillStyle = COL.sq;
       ctx.textAlign = "left"; ctx.textBaseline = "top";
       ctx.fillText(t.sqTitle, b.x + 6, b.y + 4);
       var ip = { x: b.x + 8, y: b.y + 18, w: b.w - 16, h: b.h - 30 };
@@ -1026,7 +1026,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
         if (q === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
       }
       ctx.stroke();
-      ctx.font = "600 10px " + FONT_MONO; ctx.fillStyle = COL.muted;
+      ctx.font = "600 12px " + FONT_MONO; ctx.fillStyle = COL.muted;
       ctx.textAlign = "right"; ctx.textBaseline = "bottom";
       ctx.fillText(t.axQ, ip.x + ip.w, b.y + b.h - 1);
       ctx.restore();
@@ -1052,7 +1052,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       ctx.strokeStyle = COL.nbo; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.moveTo(X(XC), R.y); ctx.lineTo(X(XC), R.y + R.h); ctx.stroke();
       ctx.setLineDash([]);
-      ctx.font = "700 10px " + FONT_MONO; ctx.fillStyle = COL.nbo;
+      ctx.font = "700 12px " + FONT_MONO; ctx.fillStyle = COL.nbo;
       ctx.textAlign = "left"; ctx.textBaseline = "top";
       ctx.fillText(t.pcLine, X(XC) + 4, R.y + 4);
 
@@ -1075,12 +1075,12 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
 
       ctx.strokeStyle = COL.sub; ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.moveTo(R.x, R.y); ctx.lineTo(R.x, R.y + R.h); ctx.lineTo(R.x + R.w, R.y + R.h); ctx.stroke();
-      ctx.font = "600 10.5px " + FONT_MONO; ctx.fillStyle = COL.sub;
+      ctx.font = "600 12px " + FONT_MONO; ctx.fillStyle = COL.sub;
       ctx.textAlign = "center"; ctx.textBaseline = "top";
       for (var tx = 0; tx <= 6; tx++) ctx.fillText((tx * 10) + "%", X(tx * 0.1), R.y + R.h + 5);
       ctx.textAlign = "right"; ctx.textBaseline = "middle";
       for (var ty = 0; ty <= 5; ty++) ctx.fillText((ty * 20) + "%", R.x - 5, Y(ty * 0.2));
-      ctx.font = "700 11px " + FONT_SANS; ctx.fillStyle = COL.text;
+      ctx.font = "700 12px " + FONT_SANS; ctx.fillStyle = COL.text;
       ctx.textAlign = "center"; ctx.textBaseline = "top";
       ctx.fillText(t.axX, R.x + R.w / 2, R.y + R.h + 19);
       ctx.save();
@@ -1287,9 +1287,9 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[amorphous_rdf] 启动失败:", initErr);

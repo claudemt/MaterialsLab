@@ -72,18 +72,29 @@
     }
   };
 
-  var THEME_KEY = "ms_theme";
   var currentLang = "zh";
-  var currentTheme = null;
+  var currentTheme = "light";
   var _onLangChange = null;
   var _onThemeChange = null;
 
-  function initTheme() {
-    try { currentTheme = localStorage.getItem(THEME_KEY) || "dark"; } catch (e) { currentTheme = "dark"; }
-    if (currentTheme === "light") document.body.classList.add("light-theme");
+  document.documentElement.classList.add("light-theme");
+  function applyBodyTheme() {
+    if (document.body) document.body.classList.add("light-theme");
   }
-  function persistTheme() {
-    try { localStorage.setItem(THEME_KEY, currentTheme); } catch (e) {}
+  applyBodyTheme();
+  if (!document.body && typeof MutationObserver === "function") {
+    var themeObserver = new MutationObserver(function () {
+      if (!document.body) return;
+      applyBodyTheme();
+      themeObserver.disconnect();
+    });
+    themeObserver.observe(document.documentElement, { childList: true });
+  }
+
+  function initTheme() {
+    currentTheme = "light";
+    document.documentElement.classList.add("light-theme");
+    applyBodyTheme();
   }
 
   
@@ -107,12 +118,10 @@
       if (typeof _onLangChange === "function") { try { _onLangChange(currentLang); } catch (e) { console.error(e); } }
     },
     toggleTheme: function () {
-      var body = document.body;
-      currentTheme = body.classList.contains("light-theme") ? "dark" : "light";
-      body.classList.toggle("light-theme", currentTheme === "light");
-      persistTheme();
-      syncThemeBtn();
-      if (typeof MSE3D.onThemeChange === "function") { try { MSE3D.onThemeChange(currentTheme); } catch (e) {} }
+      document.documentElement.classList.add("light-theme");
+      applyBodyTheme();
+      currentTheme = "light";
+      if (typeof _onThemeChange === "function") { try { _onThemeChange(currentTheme); } catch (e) { console.error(e); } }
     }
   };
 
@@ -134,12 +143,10 @@
       bar.id = "site-bar";
       bar.className = "site-bar";
       bar.innerHTML =
-        '<a class="site-bar-back" href="' + backHref() + '">返回</a>' +
-        '<span class="site-bar-title"></span>' +
+        '<a class="site-bar-back" href="' + backHref() + '" aria-label="返回目录" title="返回目录"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>' +
+        '<a class="site-bar-title"></a>' +
         '<span class="site-bar-spacer"></span>' +
-        '<nav class="site-bar-actions">' +
-        '<button class="text-btn" id="ms-theme-toggle" type="button"></button>' +
-        "</nav>";
+        '<nav class="site-bar-actions"></nav>';
       document.body.appendChild(bar);
       existing = bar;
       var title = document.title ? document.title.replace(/[·|–—-].*$/, "").trim() : "";
@@ -147,13 +154,6 @@
       if (title && tEl) tEl.textContent = title;
     }
     if (!existing.id) existing.id = "site-bar";
-    
-    var btn = document.getElementById("ms-theme-toggle");
-    if (btn && !btn.dataset.bound) {
-      btn.dataset.bound = "1";
-      btn.addEventListener("click", function () { MSE3D.toggleTheme(); });
-    }
-    syncThemeBtn();
   }
 
   
@@ -188,11 +188,6 @@
   function addLectureLink() {
     var nav=document.querySelector('.site-bar-actions');
     if (!nav) return;
-    if (/\/workbench\.html$/.test(location.pathname)) {
-      var el=document.createElement('a');el.className='text-btn';
-      el.href=rootRel()+'docs/materials-crystallography.html';el.textContent='对应讲义';
-      nav.prepend(el);return;
-    }
     var path=location.pathname.match(/\/models\/(.+\.html)$/);
     if (!path) return;
     var modelPath='models/'+path[1];
@@ -206,10 +201,15 @@
       workspace.href=rootRel()+'index.html?model='+encodeURIComponent(item.id);
       workspace.textContent='工作区';
       nav.prepend(workspace);
-      if(item.doc){
-        var lecture=document.createElement('a');lecture.id='model-lecture-link';
-        lecture.className='text-btn';lecture.href=rootRel()+item.doc;
-        lecture.textContent='对应讲义';nav.prepend(lecture);
+      var title=document.querySelector('.site-bar-title');
+      if(item.doc && title){
+        if(title.tagName==='A') title.href=rootRel()+item.doc;
+        else {
+          var link=document.createElement('a');link.className=title.className;
+          link.textContent=title.textContent;link.href=rootRel()+item.doc;
+          title.replaceWith(link);title=link;
+        }
+        title.title='打开讲义';
       }
     }).catch(function(){});
   }
@@ -219,34 +219,20 @@
     var chapter = match ? Number(match[1]) : (/\/workbench\.html$/.test(location.pathname) ? 2 : null);
     if (!chapter || chapter < 1 || chapter > 12) return;
     var nav = document.querySelector('.site-bar-actions');
-    if (!nav || document.getElementById('model-quiz-link')) return;
+    if (!nav || document.getElementById('model-quiz-link') || nav.querySelector('a[href*="quiz/index.html"]')) return;
     var a = document.createElement('a');
-    a.id='model-quiz-link';a.className='text-btn';a.textContent='本章小测';
+    a.id='model-quiz-link';a.className='text-btn';a.textContent='小测';
     a.href=rootRel()+'quiz/index.html?topic='+chapter;
-    a.setAttribute('aria-label','打开本章练习题与解析');
+    a.setAttribute('aria-label','本章小测');
     nav.insertBefore(a,nav.firstChild);
-  }
-
-  function syncThemeBtn() {
-    var btn = document.getElementById("ms-theme-toggle");
-    if (btn) btn.textContent = document.body.classList.contains("light-theme") ? "暗色" : "亮色";
   }
 
   
   window.addEventListener("error", function (event) {
     var loading = document.getElementById("loading");
     if (!loading || !event.message) return;
-    function esc(s) {
-      return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-    }
-    loading.innerHTML =
-      '<div style="text-align:left;padding:18px;font-size:13px;color:#c47d7d;' +
-      'line-height:1.6;background:var(--surface-0);max-width:560px;margin:0 18px;' +
-      'border:1px solid var(--line);border-radius:4px;overflow:auto;">' +
-      "<b>页面脚本异常</b><br>" + esc(event.message) + "<br><br>" +
-      "<span style='color:var(--muted);font-size:12px'>" + esc(event.error && event.error.stack || "") + "</span>" +
-      "</div>";
+    loading.textContent = "加载失败：" + event.message;
+    loading.style.cssText = "padding:24px;color:var(--muted);font-size:14px;text-align:center";
   });
 
   
@@ -325,6 +311,9 @@
   
   function boot() {
     initTheme();
+    if (typeof _onThemeChange === "function") {
+      try { _onThemeChange(currentTheme); } catch (e) { console.error(e); }
+    }
     applyEmbedMode();
     const inStudio = new URLSearchParams(location.search).get('studio') === '1';
     if (!inStudio) {
@@ -336,12 +325,13 @@
     
     
     if (themeAssetURL && /\/models\//.test(location.pathname)) {
-      window.MLCompactReady = import(new URL('compact-workspace.js', themeAssetURL).href)
+      var compactURL = new URL('compact-workspace.js', themeAssetURL).href;
+      window.MLCompactReady = import(compactURL)
+        .catch(function () {
+          return new Promise(function (resolve) { setTimeout(resolve, 180); }).then(function () { return import(compactURL + (compactURL.indexOf('?') >= 0 ? '&' : '?') + 'retry=1'); });
+        })
         .then(function (module) { return module.mountCompactWorkspace({embedded:inStudio}); })
         .catch(function (error) { console.error('[MaterialsLab layout]', error); });
-    }
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", syncThemeBtn);
     }
   }
 

@@ -1,7 +1,7 @@
 
 export const TRANSPORT_CONSTANTS=Object.freeze({e:1.602176634e-19,kB:1.380649e-23,Nc:2.8e28,D0:1e-6,EmEV:.8,ks0:1e-4,EsEV:.55,Cdl:.2,z:2});
 export const TRANSPORT_DEFAULTS=Object.freeze({temperature:900,dopant:8,thickness:250,voltage:.3,logFrequency:3,electrode:'reference'});
-export const TRANSPORT_BOUNDS=Object.freeze({temperature:[700,1200],dopant:[1,16],thickness:[10,2000],voltage:[-.6,.6],logFrequency:[-2,7]});
+const TRANSPORT_BOUNDS=Object.freeze({temperature:[700,1200],dopant:[1,16],thickness:[10,2000],voltage:[-.6,.6],logFrequency:[-2,7]});
 const finite=(n,fallback)=>Number.isFinite(Number(n))?Number(n):fallback;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const ELECTRODE_FACTORS=Object.freeze({slow:.1,reference:1,fast:10});
@@ -15,7 +15,7 @@ function requireNonNegative(name,value){
  if(!(x>=0))throw new RangeError(`${name} 必须非负（收到 ${x}）。`);
  return x;
 }
-export function sanitizeTransport(input={}){
+function sanitizeTransport(input={}){
  const s={...TRANSPORT_DEFAULTS,...input};
  for(const [key,[lo,hi]] of Object.entries(TRANSPORT_BOUNDS))s[key]=clamp(finite(s[key],TRANSPORT_DEFAULTS[key]),lo,hi);
  if(!['slow','reference','fast'].includes(s.electrode))s.electrode='reference';

@@ -196,7 +196,7 @@ body.light-theme {
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -334,7 +334,7 @@ body.light-theme {
       </div>
       <div class="note" id="t-sysnote" data-pane="2" hidden>晶系：轴正交，只改轴长</div>
       <div id="goal" class="goal"><b id="t-goal-h"></b><span id="t-goal">固定晶轴时，移原点改变截距，不改变晶面取向。立方度量保证所有 [hkl] 均垂直 (hkl)；非立方也有特殊方向。</span></div>
-      <div class="note" id="t-n0">标定三步：① 面过原点就把原点平移到邻近阵点；② 求三轴截距，平行于某轴记 \(\infty\)；③ 取倒数、同乘常数化为互质最小整数，负号写成上划线。</div>
+      <div class="note" id="t-n0">标定顺序：① 面过原点时把原点移到邻近阵点；② 求三轴截距，平行于某轴记 \(\infty\)；③ 取倒数、同乘常数化为互质最小整数，负号写成上划线。</div>
       <div class="note" id="t-n1" hidden>这里画的是简单点阵的面网。体心、面心点阵的带心阵点会在层间插入附加面网（fcc 中平行于 (100) 的真实面网间距是 a/2 而非 a），判断谁最密要按真实面网间距，其一般规律即后续的系统消光。</div>
       <div class="note" id="t-n2" hidden>夹角由两个矢量的实际点乘算出，三个正交晶系都成立；常见的 cos \(\theta\) = (\(h_{1}\)\(h_{2}\)+\(k_{1}\)\(k_{2}\)+\(l_{1}\)\(l_{2}\))/… 只是 a=b=c 时的退化形式。把 b/a 拉离 1，(110) 立刻张开角度，(100) 则永远 0°，所以演示要选 (110)。</div>
     </div>
@@ -348,7 +348,7 @@ import { ArcballControls as OrbitControls } from '../../assets/arcball-controls.
 /* =========================================================================
    米勒指数标定台 · miller_index_lab
    物理口径全部取自第 4.4 / 4.5 节：
-     - 标定三步（原点不过面 → 求截距 → 取倒数化互质）：4.4 节 mylist
+     - 标定顺序（原点不过面 → 求截距 → 取倒数化互质）：4.4 节 mylist
      - 案例 4.5 的七个面与 O A B C D E F G 顶点标号（含原点平移到 A、D）
      - 面间距通式 1/d² = h²/a² + k²/b² + l²/c²（式 eq:d_ortho），
        立方退化为 d = a/√(h²+k²+l²)（式 eq:d_spacing_cubic）
@@ -420,7 +420,7 @@ try {
       't-r1':'截距','t-r2':'倒数','t-r3':'化互质',
       't-l-case':'案例 4.5',
       't-l-case2':'其余案例',
-      't-n0':'标定三步：① 面过原点就把原点平移到邻近阵点；② 求三轴截距，平行于某轴记 ∞；③ 取倒数、同乘常数化为互质最小整数，负号写成上划线。',
+      't-n0':'标定顺序：① 面过原点时把原点移到邻近阵点；② 求三轴截距，平行于某轴记 ∞；③ 取倒数、同乘常数化为互质最小整数，负号写成上划线。',
       't-l-hkl':'(hkl) 面网',
       't-cubnote':'立方晶系退化为 d = a/√(h²+k²+l²)',
       't-n1':'这里画的是简单点阵的面网。体心、面心点阵的带心阵点会在层间插入附加面网（fcc 中平行于 (100) 的真实面网间距是 a/2 而非 a），判断谁最密要按真实面网间距，其一般规律即后续的系统消光。',
@@ -462,8 +462,8 @@ try {
     zh: {
       unitA:' a', unitB:' b', unitC:' c',
       thruOrigin:'面过原点 %O，截距倒数法不适用；把原点移到面外阵点 %H。',
-      thruOrigin2:'面过原点 %O，无法取截距；请把原点移到面外阵点。',
-      degen:'三截距全为 ∞，无确定晶面；请给一轴有限截距。',
+      thruOrigin2:'面过原点 %O，无法取截距；把原点移到面外阵点。',
+      degen:'三截距全为 ∞，无确定晶面；至少一轴取有限截距。',
       mult:'同乘常数 ×%N 后化为互质最小整数 → %P',
       sys:['立方','四方','正交'],
       cubOK:'立方度量：θ = 0°，所有 [hkl] 均平行于 (hkl) 法线。',
@@ -1350,7 +1350,7 @@ try {
     var box = document.createElement('div');
     box.setAttribute('style',
       'text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;' +
-      'background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;');
+      'background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;');
     var b1 = document.createElement('b'); b1.textContent = '💥 启动失败: ';
     var t1 = document.createTextNode(initErr.message || String(initErr));
     var b2 = document.createElement('b'); b2.textContent = '📝 堆栈:';

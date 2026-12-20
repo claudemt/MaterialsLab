@@ -154,7 +154,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
   
 
   <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -1259,9 +1259,9 @@ try {
   if (loadingEl) {
     loadingEl.innerHTML =
       '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-      'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+      'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
       '<b>&#128165; 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-      '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+      '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
       (initErr.stack || "无堆栈") + '</pre></div>';
   }
   console.error("[ttt_cct_cooling_path] 启动失败:", initErr);

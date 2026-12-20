@@ -29,7 +29,7 @@ button#btn-ortho.active span.sub { color:#3a86ff; }
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -350,7 +350,7 @@ import { ScientificRenderer } from '../../assets/scientific-renderer.js';
     } catch (initErr) {
       var loadingEl = document.getElementById("loading");
       if (loadingEl) {
-        loadingEl.innerHTML = '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;"><b>💥 启动失败:</b> ' + (initErr.message || initErr) + '</div>';
+        loadingEl.innerHTML = '<div style="text-align:left;padding:20px;font-size:13px;color:#a84444;line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;"><b>💥 启动失败:</b> ' + (initErr.message || initErr) + '</div>';
       }
       console.error("[orbital_hybrid] 启动失败:", initErr);
     }

@@ -241,7 +241,7 @@ function render(){
  a.forEach((t,i)=>{
   if(!showHydrogen&&t.el==='H')return;
   const p=projected[i],rad=displayStyle==='spacefill'?scale*(VDW[t.el]||1.65)*.76:r*(t.el==='H'?.72:1.12);
-  let h=el('circle',{'data-atom-id':i,cx:p.x,cy:p.y,r:rad,fill:`url(#mol-shade-${t.el})`,stroke:i===tracked?'#f5c579':'#0b1722','stroke-opacity':i===tracked?'1':'.2','stroke-width':i===tracked?2.5:.75});
+  let h=el('circle',{'data-atom-id':i,cx:p.x,cy:p.y,r:rad,fill:`url(#mol-shade-${t.el})`,stroke:i===tracked?'#e39a2d':'#7e9aac','stroke-opacity':i===tracked?'1':'.2','stroke-width':i===tracked?2.5:.75});
   if(showLabels && (a.length<=30||t.el!=='H')){
    h+=el('text',{x:p.x+rad*.75,y:p.y-rad*.5,'font-size':10,'font-weight':700,fill:'var(--text)', 'paint-order':'stroke',stroke:'var(--surface-1)', 'stroke-width':3},`${i+1}`);
   }
@@ -518,6 +518,6 @@ window.MaterialsLabMolecules={
   const groups=[...new Set(molecules.map(x=>x.group))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
   $('mol-group-grid').innerHTML=groups.map(g=>`<button type="button" data-mol-group="${escape(g)}" aria-pressed="false">${groupMarkup(g)}</button>`).join('');
   const hash=decodeURIComponent(location.hash.slice(1));showMol(molecules.some(x=>x.id===hash)?hash:'h2o');readyIfComplete();
- }catch(e){$('mol-error').textContent='分子模型未能加载：'+e.message;rejectMoleculeReady(e);}
+ }catch(e){$('mol-error').textContent='加载失败：'+e.message;rejectMoleculeReady(e);}
 })();
 })();

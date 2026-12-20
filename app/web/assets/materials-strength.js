@@ -4,12 +4,12 @@ const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const fmt=(v,n=3)=>Number.isFinite(v)?Number(v.toPrecision(n)).toString():'—';
 const superscript=v=>String(v).replace(/[0-9-]/g,c=>({'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','-':'⁻'}[c]));
 const scientific=v=>{if(!v)return '0';const p=Math.floor(Math.log10(Math.abs(v)));return fmt(v/10**p)+' × 10'+superscript(p);};
-const paletteOf=p=>({bg:'#0d1720',surface:'#142430',text:'#edf4f7',muted:'#b0c2cd',grid:'#324552',accent:'#61d4e5',accent2:'#a5b8ff',good:'#8bd7ae',warm:'#e9ad6d',line:'#8b9eaa',...p});
+const paletteOf=p=>({bg:'#f4f8fa',surface:'#e5eef3',text:'#172b38',muted:'#526c7c',grid:'#c4d4de',accent:'#087c79',accent2:'#5b6fa8',good:'#286d3c',warm:'#af5f17',line:'#38556a',...p});
 const tx=(x,y,t,c,anchor='start',size=14)=>`<text x="${x}" y="${y}" fill="${c}" text-anchor="${anchor}" font-size="${size}" font-family="inherit">${esc(t)}</text>`;
 const line=(x1,y1,x2,y2,c,dash='',width=1)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${width}"${dash?` stroke-dasharray="${dash}"`:''}/>`;
 const path=points=>points.map((p,i)=>(i?'L':'M')+p.map(x=>x.toFixed(3)).join(',')).join(' ');
 const stroke=(points,c,width=2.4,dash='')=>`<path d="${path(points)}" fill="none" stroke="${c}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"${dash?` stroke-dasharray="${dash}"`:''}/>`;
-const dot=(x,y,c,r=5)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="var(--paper, #10212c)" stroke-width="2"/>`;
+const dot=(x,y,c,r=5)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="var(--paper, #ffffff)" stroke-width="2"/>`;
 function frame(width,height,domain,opts={}){
  const box={x:62,y:48,w:Math.max(100,width-86),h:Math.max(100,height-(opts.bottom??66)-48)};
  const X=v=>box.x+(v-domain.x[0])/(domain.x[1]-domain.x[0])*box.w,Y=v=>box.y+box.h-(v-domain.y[0])/(domain.y[1]-domain.y[0])*box.h;
@@ -114,7 +114,7 @@ function renderTolerance({state:s,data:d,width:w,height:h,palette}){
  return out+'</g>';
 }
 export const strengthStudy={
- id:'strength',title:'组织与强度',defaults:STRENGTH_DEFAULTS,
+ id:'strength',title:'强度与失效',defaults:STRENGTH_DEFAULTS,
  views:[{id:'grains',label:'组织',probeKey:'strain'},{id:'curve',label:'硬化',probeKey:'strain'},{id:'mechanisms',label:'位错',probeKey:'strain'},{id:'tolerance',label:'容限',probeKey:'crackLog'}],
  controls:[
   {key:'d',label:'晶粒尺度',symbol:'d',min:5,max:100,step:1,unit:'μm',primary:true,when:(s,v)=>v!=='mechanisms'},

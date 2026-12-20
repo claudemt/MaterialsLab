@@ -1,6 +1,24 @@
 
-export function createMolecularPlayback({ invalidate, onChange, duration = 1800 }) {
-  let available = false, progress = 0, playing = false, suspended = false;
+export const VDW_RADII = Object.freeze({H:1.20,C:1.70,O:1.52,N:1.55,F:1.47,Cl:1.75,Br:1.85,I:1.98,S:1.80,P:1.80,Fe:1.80,B:1.92,Xe:2.16});
+export const SVG_COLORS = Object.freeze({H:'#f6f7fa',C:'#45566b',O:'#e86965',N:'#5486d6',S:'#e7c75b',F:'#7dbd86',Cl:'#62b778',Br:'#aa6e50',I:'#9165b5',Fe:'#bb8a58',Xe:'#74b8cd',B:'#d9a08d',P:'#cc9b61'});
+
+export function bindPlaybackSuspension(playback,{ onSuspend, onResume } = {}) {
+  let studioSuspended = false;
+  const suspended = () => studioSuspended || document.hidden;
+  const sync = () => {
+    const off = suspended();
+    playback.suspend(off);
+    if (off) onSuspend?.(); else onResume?.();
+  };
+  document.addEventListener('visibilitychange', sync);
+  window.addEventListener('ml:pause', () => { studioSuspended = true; sync(); });
+  window.addEventListener('ml:resume', () => { studioSuspended = false; sync(); });
+  window.addEventListener('pagehide', () => { studioSuspended = true; sync(); });
+  window.addEventListener('pageshow', () => { studioSuspended = false; sync(); });
+  return { get suspended() { return suspended(); } };
+}
+
+export function createMolecularPlayback({ invalidate, onChange, duration = 1800 }) {  let available = false, progress = 0, playing = false, suspended = false;
   let repeat = false, last = null, endpointHold = 0;
   const state = () => ({ available, progress, playing, suspended, repeat });
   const notify = () => onChange?.(state());

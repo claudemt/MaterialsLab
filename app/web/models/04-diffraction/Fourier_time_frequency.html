@@ -103,17 +103,25 @@ canvas#gl-canvas { display: block; width: 100%; height: 100%; outline: 0; border
     }
 .scene-label {
       position: absolute;
-      color: rgba(255, 255, 255, 0.9);
-      font-family: var(--font-serif);
-      font-size: 15px;
+      color: #1f2a37;
+      font-family: var(--font-ui);
+      font-size: 14px;
       font-weight: 700;
+      line-height: 1.3;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
       transform: translate(-50%, -50%);
       pointer-events: none;
-      text-shadow: 0 2px 4px #000;
+      text-shadow: none;
       text-align: center;
+      white-space: nowrap;
+      z-index: 5;
       transition: opacity 0.1s;
     }
-.light-theme .scene-label { color: rgba(30, 30, 50, 0.9); text-shadow: 0 1px 3px rgba(255, 255, 255, 0.6); }
+.light-theme .scene-label { color: #1f2a37; text-shadow: none; }
 .scene-label span { font-size: 12px; font-family: var(--font-ui); font-style: normal; }
 .control-column {
       display: flex;
@@ -167,7 +175,7 @@ canvas#gl-canvas { display: block; width: 100%; height: 100%; outline: 0; border
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -458,10 +466,10 @@ import { ScientificRenderer } from '../../assets/scientific-renderer.js';
       var project = function (el, x, y, z) {
         if (!el) return;
         var p = new THREE.Vector3(x, y, z).project(camera);
-        if (p.z > 1) { el.style.opacity = 0; return; }
+        if (p.z < -1 || p.z > 1 || Math.abs(p.x) > 0.92 || Math.abs(p.y) > 0.92) { el.style.opacity = 0; return; }
         el.style.opacity = 1;
         /* Keep the two-line tag inside the stage so it is never cut at the edge. */
-        var hw = (el.offsetWidth || 90) / 2 + 4, hh = (el.offsetHeight || 34) / 2 + 4;
+        var hw = (el.offsetWidth || 90) / 2 + 14, hh = (el.offsetHeight || 34) / 2 + 14;
         el.style.left = Math.min(w - hw, Math.max(hw, (0.5 * p.x + 0.5) * w)) + "px";
         el.style.top = Math.min(h - hh, Math.max(hh, (-0.5 * p.y + 0.5) * h)) + "px";
       };
@@ -519,9 +527,9 @@ function animate() {
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[Fourier_time_frequency] 启动失败:", initErr);

@@ -35,9 +35,9 @@ input[type=text] {background:rgba(255,255,255,.05);border:1px solid rgba(255,255
 #math-k0-box {margin-top:6px}
 .math-alert {font-size:13px;padding:5px 10px;justify-content:flex-start;text-align:left}
 .math-alert .ratio-tag {font-size:12px}
-.canvas-title {font-size:10px;padding:2px 6px;top:6px;left:6px}
+.canvas-title {font-size:12px;padding:2px 6px;top:6px;left:6px}
 input[type=text],select {padding:8px 10px;font-size:12px}
-.slider-desc {font-size:11px;top:0;left:auto;right:0}
+.slider-desc {font-size:12px;top:0;left:auto;right:0}
 }
 #math-k0-box {margin-top:10px;width:100%}
 .math-alert {display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:nowrap;background:color-mix(in srgb,var(--color-space) 10%,transparent);border:1px solid color-mix(in srgb,var(--color-space) 55%,transparent);color:var(--math-text-color);padding:7px 12px;border-radius:10px;font-family:var(--font-math);font-style:italic;font-weight:700;font-size:15px;letter-spacing:.5px;white-space:nowrap;text-align:center;width:100%;box-sizing:border-box}
@@ -48,8 +48,6 @@ input[type=text],select {padding:8px 10px;font-size:12px}
    and keep the formula card in the control rail. */
 @media (min-width:769px){
   #app-layout {grid-template-rows:max-content max-content max-content!important;align-content:start!important}
-  body.ms-minimal-layout #app-layout:has(> #graph-wrapper) #formula-panel {grid-column:2!important;grid-row:2!important;align-self:start!important;border-left:1px solid var(--panel-border);border-top:4px solid var(--color-space)}
-  body.ms-minimal-layout #app-layout:has(> #graph-wrapper) > #controls-bottom {grid-column:2!important;grid-row:3!important;align-self:start!important;max-height:none!important}
   #graph-wrapper {display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr) minmax(0,1fr)!important;gap:10px!important}
   #graph-wrapper > .canvas-container {width:100%!important;height:100%!important;min-height:0!important}
 }
@@ -65,10 +63,10 @@ input[type=text],select {padding:8px 10px;font-size:12px}
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
-<link rel="stylesheet" href="rail-polish.css" data-rail-polish="1">
+<link rel="stylesheet" href="../../assets/model-rail.css">
 
 
 

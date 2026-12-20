@@ -1,24 +1,20 @@
 
-import {createMolecularPlayback, isIdentityOperation} from './molecular-playback.js';
+import {createMolecularPlayback, isIdentityOperation, bindPlaybackSuspension, VDW_RADII, SVG_COLORS} from './molecular-playback.js';
 (()=>{'use strict';
 const svg=document.getElementById('mol-stage');
 if(!svg)return;
 const NS='http://www.w3.org/2000/svg';
-let current=null,frame=0,sequence=0,draw=null,studioSuspended=false;
+let current=null,frame=0,sequence=0,draw=null;
+const C=SVG_COLORS,VDW=VDW_RADII;
 const playback=createMolecularPlayback({invalidate:schedule,onChange:state=>{
  if(window.__molNoGpu===false)return;
  window.__molPlayback=state;window.dispatchEvent(new CustomEvent('ms:mol-playback',{detail:state}));
 }});
+const suspension=bindPlaybackSuspension(playback,{onSuspend:()=>{cancelAnimationFrame(frame);frame=0;},onResume:schedule});
 function schedule(){
- if(frame||!draw||document.hidden||studioSuspended)return;
- frame=requestAnimationFrame(time=>{frame=0;if(!draw||document.hidden||studioSuspended)return;draw(time);if(playback.active)schedule();});
+ if(frame||!draw||suspension.suspended)return;
+ frame=requestAnimationFrame(time=>{frame=0;if(!draw||suspension.suspended)return;draw(time);if(playback.active)schedule();});
 }
-function syncSuspension(){playback.suspend(studioSuspended||document.hidden);if(studioSuspended||document.hidden){cancelAnimationFrame(frame);frame=0;}else schedule();}
-document.addEventListener('visibilitychange',syncSuspension);
-window.addEventListener('ml:pause',()=>{studioSuspended=true;syncSuspension();});
-window.addEventListener('ml:resume',()=>{studioSuspended=false;syncSuspension();});
-window.addEventListener('pagehide',()=>{studioSuspended=true;syncSuspension();});
-window.addEventListener('pageshow',()=>{studioSuspended=false;syncSuspension();});
 window.addEventListener('ms:mol-control',e=>{
  if(window.__molNoGpu===false)return;
  if(e.detail?.action==='toggle')playback.toggle();
@@ -28,8 +24,6 @@ window.addEventListener('ms:mol-control',e=>{
 window.MolSVG={getActionState:()=>({...playback.state,renderer:'svg',
  atomPositions:[...svg.querySelectorAll('.mol-moving-atom')].map(el=>[Number(el.getAttribute('cx')),Number(el.getAttribute('cy'))]),
  markerPositions:[...svg.querySelectorAll('.mol-action-correspondence-head,.mol-action-probe-head')].map(el=>el.getAttribute('d'))})};
-const C={H:'#f6f7fa',C:'#45566b',O:'#e86965',N:'#5486d6',S:'#e7c75b',F:'#7dbd86',Cl:'#62b778',Br:'#aa6e50',I:'#9165b5',Fe:'#bb8a58',Xe:'#74b8cd',B:'#d9a08d',P:'#cc9b61'};
-const VDW={H:1.20,C:1.70,O:1.52,N:1.55,F:1.47,Cl:1.75,Br:1.85,I:1.98,S:1.80,P:1.80,Fe:1.80,B:1.92,Xe:2.16};
 const mul=(Q,p)=>Q.map(row=>row.reduce((s,x,i)=>s+x*p[i],0));
 const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -60,8 +54,8 @@ const E=(name,attrs={},text)=>{const e=document.createElementNS(NS,name);for(con
 window.addEventListener('ms:mol-interrupt',()=>cancel());
 function cancel(){sequence++;cancelAnimationFrame(frame);frame=0;draw=null;playback.cancel();svg.querySelector('#mol-operation-animation')?.remove();svg.classList.remove('mol-is-animating');const base=svg.querySelector('#mol-static-molecule');if(base)base.style.opacity='';current=null;}
 function guide(layer,m,Q,project,span,det){
- const xyz=[0,0,0],isIdentity=Q.every((r,i)=>r.every((x,j)=>Math.abs(x-(i===j?1:0))<1e-7));
- if(isIdentity)return;
+ const xyz=[0,0,0];
+ if(isIdentityOperation(Q))return;
  if(det<0&&Math.abs(trace(Q)+3)<1e-5){
    const p=project(xyz);layer.append(E('path',{d:`M ${p.x-5} ${p.y} L ${p.x+5} ${p.y} M ${p.x} ${p.y-5} L ${p.x} ${p.y+5}`,class:'mol-action-axis'}));
    layer.append(E('text',{x:p.x+13,y:p.y-12,class:'mol-action-chip'},'反演中心'));return;

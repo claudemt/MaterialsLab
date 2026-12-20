@@ -1,7 +1,7 @@
 
 import * as THREE from 'three';
 import {ArcballControls} from './arcball-controls.js';
-import {createMolecularPlayback, isIdentityOperation} from './molecular-playback.js';
+import {createMolecularPlayback, isIdentityOperation, bindPlaybackSuspension, VDW_RADII} from './molecular-playback.js';
 import {ATOM_STYLE, ELEMENT_COLORS, atomDisplayRadius, atomMaterial, bondMaterial, addStudioLights, configureScientificRenderer} from './atom-visuals.js';
 
 
@@ -9,7 +9,7 @@ const host=document.getElementById('mol-webgl');
 const fallback=document.getElementById('mol-stage');
 let renderer,scene,camera,perspectiveCamera,orthoCamera,orthographic=false,controls,meshGroup,molecule=null,selection={tracked:0,target:0,bond:0,hydrogen:true,labels:false,op:0};
 let atomMeshes=[],bondMeshes=[],raf=0,previousPointer=null,activePointers=new Map(),gestureDragged=false,initialized=false,animation=null,ghost=null,guide=null,displayKey=null,fitPending=false;
-let studioSuspended=false;
+let suspension=null;
 const playback=createMolecularPlayback({invalidate:scheduleRender,onChange:state=>{
  if(!initialized)return;
  window.__molPlayback=state;window.dispatchEvent(new CustomEvent('ms:mol-playback',{detail:state}));
@@ -21,7 +21,6 @@ const elementScale=el=>el==='H'?.64:el==='S'||el==='I'||el==='Xe'?1.12:1;
 const atomR=el=>atomDisplayRadius(bondScale,{elementScale:elementScale(el)});
 function dispose(obj){obj.traverse(child=>{if(child.geometry)child.geometry.dispose();if(child.material){const mats=Array.isArray(child.material)?child.material:[child.material];mats.forEach(x=>{if(x.map)x.map.dispose();x.dispose();});}});}
 function createCylinder(a,b,r,mat,metadata){const d=new THREE.Vector3().subVectors(b,a),geo=new THREE.CylinderGeometry(r,r,d.length(),10),mesh=new THREE.Mesh(geo,mat);mesh.position.copy(a).add(b).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());mesh.userData=metadata;return mesh;}
-const VDW={H:1.20,C:1.70,O:1.52,N:1.55,F:1.47,Cl:1.75,Br:1.85,I:1.98,S:1.80,P:1.80,Fe:1.80,B:1.92,Xe:2.16};
 function build(){
  if(!initialized||!molecule)return;
  stopAction();
@@ -68,12 +67,12 @@ function build(){
  atoms.forEach((atom,i)=>{
    if(!selection.hydrogen&&atom.el==='H')return;
    const material=atomMaterial({color:C[atom.el]||'#9fb1bd'});
-   const atomRadius=selection.style==='spacefill'?(VDW[atom.el]||1.65):atomR(atom.el);
+   const atomRadius=selection.style==='spacefill'?(VDW_RADII[atom.el]||1.65):atomR(atom.el);
    const mesh=new THREE.Mesh(new THREE.SphereGeometry(atomRadius,...ATOM_STYLE.sphereSegments),material);
    mesh.position.copy(positions[i]);mesh.userData={atom:i};meshGroup.add(mesh);atomMeshes.push(mesh);
    if(selection.labels && (atoms.length<90||atom.el!=='H')){
      const label=document.createElement('canvas');label.width=96;label.height=56;
-     const ctx=label.getContext('2d');ctx.fillStyle='#e8f1fa';ctx.font='bold 33px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.strokeStyle='#253340';ctx.lineWidth=4;
+     const ctx=label.getContext('2d');ctx.fillStyle='#142737';ctx.font='bold 33px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.strokeStyle='#ffffff';ctx.lineWidth=4;
      const name=String(i+1);ctx.strokeText(name,48,28);ctx.fillText(name,48,28);
      const tex=new THREE.CanvasTexture(label),spr=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false}));
      spr.position.copy(positions[i]).add(new THREE.Vector3(.26,.27,.32));spr.scale.set(.62,.38,1);spr.renderOrder=11;meshGroup.add(spr);
@@ -375,10 +374,10 @@ function refresh(time=performance.now()){if(!initialized)return;
 }
 
 function scheduleRender(){
- if(!initialized||raf||document.hidden||studioSuspended)return;
+ if(!initialized||raf||document.hidden||suspension?.suspended)return;
  raf=requestAnimationFrame(time=>{
   raf=0;
-  if(!initialized||document.hidden||studioSuspended)return;
+  if(!initialized||document.hidden||suspension?.suspended)return;
   refresh(time);
   if(playback.active)scheduleRender();
  });
@@ -440,11 +439,8 @@ function init(){try{
  controls.addEventListener('change',scheduleRender);
  renderer.domElement.style.touchAction='none';
  renderer.domElement.style.pointerEvents='auto';
- document.addEventListener('visibilitychange',syncSuspension);
- window.addEventListener('ml:pause',()=>{studioSuspended=true;syncSuspension();});
- window.addEventListener('ml:resume',()=>{studioSuspended=false;syncSuspension();resize();});
- window.addEventListener('pagehide',()=>{studioSuspended=true;syncSuspension();});
- window.addEventListener('pageshow',()=>{studioSuspended=false;syncSuspension();});
+ suspension=bindPlaybackSuspension(playback,{onSuspend:()=>{cancelAnimationFrame(raf);raf=0;},onResume:scheduleRender});
+ window.addEventListener('ml:resume',resize);
  controls.touches.ONE=THREE.TOUCH.ROTATE;controls.touches.TWO=THREE.TOUCH.DOLLY_PAN;
  renderer.domElement.setAttribute('aria-label','三维分子模型；拖动旋转，滚轮缩放，右键平移，点击原子或化学键选择');
  renderer.domElement.tabIndex=0;controls.listenToKeyEvents(renderer.domElement);
@@ -490,10 +486,6 @@ function init(){try{
  const latest=window.__molLatest;if(latest)update({detail:latest});
  resize();loop();window.Mol3D={ready:true,reset:fitView,zoom,update,switchProjection,getActionState,setState:setViewState,getState:()=>({projection:orthographic?'orthographic':'perspective',position:camera.position.toArray(),target:controls.target.toArray(),up:camera.up.toArray(),quaternion:camera.quaternion.toArray(),zoom:camera.zoom,frustumHeight:orthoCamera.top-orthoCamera.bottom}),getMetrics:()=>({drawCalls:renderer.info.render.calls,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,atoms:atomMeshes.length,bonds:bondMeshes.length})};
  }catch(err){console.warn('WebGL 不可用：保留 SVG 交互后备视图',err);host.classList.add('unavailable');document.getElementById('mol-projection').hidden=true;window.__molNoGpu=true;window.dispatchEvent(new Event('ms:mol-renderer-ready'));}
-}
-function syncSuspension(){
- playback.suspend(studioSuspended||document.hidden);
- if(studioSuspended||document.hidden){cancelAnimationFrame(raf);raf=0;}else scheduleRender();
 }
 function getActionState(){
  meshGroup?.updateMatrixWorld(true);

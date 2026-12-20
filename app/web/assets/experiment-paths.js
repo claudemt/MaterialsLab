@@ -32,12 +32,12 @@ export const EXPERIMENT_PATHS=[
  path('structural-response','mechanics','构件几何与响应',[model('12-11','圆孔'),model('12-12','弯曲'),model('12-13','屈曲'),model('12-14','扭转')])
 ];
 export const MATERIAL_STUDIES=[
- {id:'characterization',title:'结构与表征',label:'表征'},
- {id:'processing',title:'加工与组织',label:'加工'},
- {id:'strength',title:'组织与强度',label:'力学'},
- {id:'transport',title:'功能与输运',label:'输运'}
+ {id:'characterization',title:'材料表征',label:'表征'},
+ {id:'processing',title:'相变与工艺',label:'加工'},
+ {id:'strength',title:'强度与失效',label:'力学'},
+ {id:'transport',title:'扩散与输运',label:'输运'}
 ];
-export const INTEGRATED_PATHS=[path('materials','structures','材料科学',MATERIAL_STUDIES.map(s=>tool(s.id,s.label)))];
+const INTEGRATED_PATHS=[path('materials','structures','材料科学',MATERIAL_STUDIES.map(s=>tool(s.id,s.label)))];
 export const sameRoute=(a,b)=>a?.type===b?.type&&a?.id===b?.id;
 const preferred={structures:'crystal-diffraction',diffraction:'crystal-diffraction',molecules:'group-action',atlas:'group-action',workbench:'crystal-groups'};
 export function experimentFor(route,preferredID){

@@ -131,10 +131,10 @@
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
-<link rel="stylesheet" href="rail-polish.css" data-rail-polish="1">
+<link rel="stylesheet" href="../../assets/model-rail.css">
 
 
 
@@ -577,9 +577,11 @@
       var w = width, h = height;
       function project(el, x, y) {
         var v = new THREE.Vector3(x, y, 0).project(camera);
+        if (v.z < -1 || v.z > 1 || Math.abs(v.x) > 0.92 || Math.abs(v.y) > 0.92) { el.style.opacity = "0"; return; }
+        el.style.opacity = "1";
         var halfW = (el.offsetWidth || 60) / 2, halfH = (el.offsetHeight || 20) / 2;
-        var px = Math.min(Math.max((0.5 * v.x + 0.5) * w, halfW + 6), w - halfW - 6);
-        var py = Math.min(Math.max((-0.5 * v.y + 0.5) * h, halfH + 6), h - halfH - 6);
+        var px = Math.min(Math.max((0.5 * v.x + 0.5) * w, halfW + 14), w - halfW - 14);
+        var py = Math.min(Math.max((-0.5 * v.y + 0.5) * h, halfH + 14), h - halfH - 14);
         el.style.left = px + "px";
         el.style.top = py + "px";
       }
@@ -590,8 +592,9 @@
         /* Portrait stage: park the signal chip in the top-right corner instead of
            dropping it on top of the reflected wave train. */
         var sigEl = document.getElementById("lbl-signal");
-        sigEl.style.left = (w - 62) + "px";
-        sigEl.style.top = "22px";
+        sigEl.style.opacity = "1";
+        sigEl.style.left = (w - (sigEl.offsetWidth || 110) / 2 - 12) + "px";
+        sigEl.style.top = "26px";
       } else {
         project(document.getElementById("lbl-signal"), state.detX - 3.1, state.detY + 2.2);
       }
@@ -691,9 +694,9 @@
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[bragg] 启动失败:", initErr);

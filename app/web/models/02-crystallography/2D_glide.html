@@ -55,7 +55,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; }
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -319,7 +319,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; }
     } catch (initErr) {
       var loadingEl = document.getElementById("loading");
       if (loadingEl) {
-        loadingEl.innerHTML = '<div style="padding:20px;color:#ff0054;background:#000;width:100%;height:100%;box-sizing:border-box;"><b>💥 启动失败:</b> ' + (initErr.message || initErr) + '</div>';
+        loadingEl.innerHTML = '<div style="padding:20px;color:#ff0054;background:#ffffff;width:100%;height:100%;box-sizing:border-box;"><b>💥 启动失败:</b> ' + (initErr.message || initErr) + '</div>';
       }
       console.error("[2D_glide] 启动失败:", initErr);
     }

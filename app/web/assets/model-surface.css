@@ -1,5 +1,5 @@
 
-:root{--ms-ink:#e6ecea;--ms-muted:#a3b0ae;--ms-panel:#171d20;--ms-border:#313c40;--ms-canvas:#10171b}
+:root,.light-theme{--ms-ink:#172722;--ms-muted:#51645f;--ms-panel:#ffffff;--ms-border:#d5dfda;--ms-canvas:#f5f8f6}
 .light-theme{--ms-ink:#172722;--ms-muted:#51645f;--ms-panel:#ffffff;--ms-border:#d5dfda;--ms-canvas:#f5f8f6}
 body:not(.lab-page):has(#app-layout){font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif}
 body:not(.lab-page):has(#app-layout)::before,body:not(.lab-page):has(#app-layout)::after{box-shadow:none!important;opacity:.18!important}
@@ -17,5 +17,7 @@ body:not(.lab-page):has(#app-layout) :is(#controls-bottom,#controls) .val-displa
 body:not(.lab-page):has(#app-layout) mjx-container[display="true"]{overflow-x:auto;overflow-y:hidden;max-width:100%}
 body:not(.lab-page):has(#app-layout) :is(#graph-wrapper,#canvas-container) canvas{touch-action:none!important;cursor:grab}
 body:not(.lab-page):has(#app-layout) :is(#graph-wrapper,#canvas-container) canvas:active{cursor:grabbing}
-body:not(.lab-page) :is(#status-panel,#controls-bottom,.ms-minimal-status){scrollbar-color:var(--ms-border) transparent;scrollbar-width:thin}
+body:not(.lab-page) :is(#status-panel,#controls-bottom){scrollbar-color:var(--ms-border) transparent;scrollbar-width:thin}
 @media(prefers-reduced-motion:reduce){body:not(.lab-page) :is(#controls-bottom,#controls) button{transition:none!important}}
+/* gesture hints omitted: canvases are direct-manipulation */
+body:not(.lab-page) :is(#hint,.hint-overlay){display:none!important}

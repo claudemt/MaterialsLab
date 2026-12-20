@@ -64,7 +64,7 @@ export function coordinationShell(atoms,preferredLabel=null){
 // by the shortest reduced basis vector (a lattice vector), so the enumeration
 // is complete for sheared bases where the old fixed [-range,range]^3 box
 // missed neighbours such as (-10,1,0).
-export function nearestShell(vecs,_legacyRange=2){
+export function nearestShell(vecs){
   const A=columnsToMatrix(vecs.map(toV3));
   const reduced=reduceLatticeBasis(A).matrix;
   const shortestColumn=Math.min(...[0,1,2].map(j=>Math.hypot(reduced[0][j],reduced[1][j],reduced[2][j])));
@@ -130,7 +130,7 @@ export function voronoiCell(points,maxPlanes=54){
 //    with |g| <= 2R (via the inverse-basis bounds) is therefore exhaustive.
 //  * Every remaining half-space is applied by incremental clipping with
 //    scale-relative tolerances; nothing depends on a fixed neighbour range.
-export function wignerSeitzData(vecs,_legacyNeighborRange=3,maxPlanes=256){
+export function wignerSeitzData(vecs,maxPlanes=256){
   const A=columnsToMatrix(vecs.map(toV3));
   const reduced=reduceLatticeBasis(A).matrix;
   const inverse=inverse3(reduced);

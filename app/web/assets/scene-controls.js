@@ -46,3 +46,15 @@ export function pointerFraction(event,element,left=0,right=1){
   const box=element.getBoundingClientRect();
   return Math.max(0,Math.min(1,((event.clientX-box.left)/Math.max(1,box.width)-left)/(right-left)));
 }
+
+export function bindTabKeys(container,buttons,{signal}={}){
+  container.addEventListener('keydown',event=>{
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+    const items=typeof buttons==='function'?buttons():buttons;
+    const index=items.indexOf(event.target);
+    if(index<0)return;
+    event.preventDefault();
+    const next=event.key==='Home'?0:event.key==='End'?items.length-1:(index+(event.key==='ArrowRight'?1:-1)+items.length)%items.length;
+    items[next].click();items[next].focus();
+  },{signal});
+}

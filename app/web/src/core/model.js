@@ -207,7 +207,7 @@ export function millerFamilyData(state, lattice, h, k, l) {
 export function wignerSeitzCached(vectors) {
   const v3 = vectors.map(toV3);
   const key = JSON.stringify(v3.map(v => v.toArray().map(x => +x.toFixed(8))));
-  if (!wsCache.has(key)) wsCache.set(key, wignerSeitzData(v3, 3));
+  if (!wsCache.has(key)) wsCache.set(key, wignerSeitzData(v3));
   return wsCache.get(key);
 }
 
@@ -216,7 +216,7 @@ export function wignerSeitzCached(vectors) {
 
 
 
-export function structureWignerSeitzCached(lattice, structure) {
+function structureWignerSeitzCached(lattice, structure) {
   const key = `${lattice.id}|${latticeContentKey(lattice)}|${structure.short}|${structureBasisKey(structure)}`;
   if (!structureWsCache.has(key)) {
     const atoms = structureAtoms(lattice, structure, basisOffsetCartesian, 3);

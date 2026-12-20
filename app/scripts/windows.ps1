@@ -76,6 +76,8 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Preparing offline resources failed.' }
         & $Node (Join-Path $PSScriptRoot 'check.mjs')
         if ($LASTEXITCODE -ne 0) { throw 'Source validation failed. See the file and line above.' }
+        New-Item -ItemType Directory -Path $Runtime -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $Runtime '.installed') -Value ('node=' + (& $Node -p 'process.versions.node')) -Encoding UTF8
     } else {
         & $Node (Join-Path $PSScriptRoot 'server.mjs') @args
         exit $LASTEXITCODE

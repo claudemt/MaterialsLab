@@ -75,18 +75,24 @@
 canvas#webgl-canvas { display: block; width: 100%; height: 100%; outline: 0; border-radius: var(--radius-lg); }
 .scene-label {
       position: absolute;
-      color: var(--text-main);
-      font-family: var(--font-serif);
-      font-size: 16px;
+      color: #fff !important;
+      font-family: var(--font-ui);
+      font-size: 15px;
       font-weight: 700;
-      font-style: italic;
+      line-height: 1.3;
+      white-space: nowrap;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
       transform: translate(-50%, -50%);
       pointer-events: none;
-      text-shadow: 0 2px 6px #000;
-      transition: opacity 0.1s, color var(--duration-theme) var(--ease-smooth);
+      text-shadow: none;
+      transition: opacity 0.1s;
       z-index: 5;
     }
-.light-theme .scene-label { text-shadow: 0 0 6px rgba(255, 255, 255, 0.9), 0 0 3px rgba(255, 255, 255, 1); }
+.light-theme .scene-label { color: #fff !important; text-shadow: none; }
 .det-note {
       position: absolute;
       left: 12px;
@@ -97,8 +103,8 @@ canvas#webgl-canvas { display: block; width: 100%; height: 100%; outline: 0; bor
       background: rgba(245, 158, 11, 0.12);
       border: 1px solid rgba(245, 158, 11, 0.5);
       color: #f59e0b;
-      font-size: 11.5px;
-      line-height: 1.4;
+      font-size: 13px;
+      line-height: 1.45;
       pointer-events: none;
       z-index: 6;
       opacity: 0;
@@ -156,28 +162,11 @@ canvas#graph-2d { flex: 1; width: 100%; height: 100%; display: block; }
       }
 .math-alert { font-size: 14px; padding: 5px 8px; }
 .legend-row { flex-direction: row; flex-wrap: wrap; padding-top: 6px; margin-top: 4px; gap: 4px 10px; }
-.hint-overlay { top: 8px; right: 8px; font-size: 9px; }
+.hint-overlay { top: 8px; right: 8px; }
 .slider-group { background: rgba(0, 0, 0, 0.2); padding: 4px 8px; border-radius: var(--radius-sm); gap: 6px; }
 .light-theme .slider-group { background: rgba(0, 0, 0, 0.04); }
-#graph-panel { min-height: 76px; }
-.scene-label { font-size: 13px; }
-}
-/* Desktop rail: two half-width tracks squeezed the value out of its group.
-   Stack d1/d2 and let the track shrink so label, slider and value stay on
-   one readable line inside the 400px rail. */
-@media (min-width: 769px){
-  body.ms-minimal-layout #app-layout #controls-bottom .slider-group { min-width: 0; }
-  body.ms-minimal-layout #app-layout #controls-bottom .ctrl-row:nth-of-type(2) > .slider-group { flex: 1 1 100%; }
-  body.ms-minimal-layout #app-layout #controls-bottom .slider-group input[type="range"] {
-    flex: 1 1 60px !important;
-    width: auto !important;
-    min-width: 0 !important;
-  }
-  body.ms-minimal-layout #app-layout #controls-bottom .slider-group .val-display {
-    flex: 0 0 auto !important;
-    min-width: 44px;
-    text-align: right;
-  }
+#graph-panel { min-height: 150px; }
+.scene-label { font-size: 13.5px; padding: 2px 7px; }
 }
 </style>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
@@ -191,7 +180,7 @@ canvas#graph-2d { flex: 1; width: 100%; height: 100%; display: block; }
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -236,7 +225,7 @@ canvas#graph-2d { flex: 1; width: 100%; height: 100%; display: block; }
       <div id="lbl-beam" class="scene-label" style="color:var(--c-beam);font-size:14px">入射射线</div>
       <div id="lbl-2t1" class="scene-label" style="color:var(--c-d1);font-size:15px">2\(\theta_{1}\)</div>
       <div id="lbl-2t2" class="scene-label" style="color:var(--c-d2);font-size:15px">2\(\theta_{2}\)</div>
-      <div class="hint-overlay" id="t-hint">滑动屏幕可 360° 观察衍射圆锥</div>
+      <div class="hint-overlay" id="t-hint">拖动旋转 · 滚轮 / 双指缩放</div>
       <div class="det-note" id="det-note"></div>
     </div>
 
@@ -292,7 +281,7 @@ function safeSetHTML(id, html) {
         legBeam: "入射 X 射线", legD1: "晶面 1 衍射锥", legD2: "晶面 2 衍射锥",
         lblSample: "多晶粉末样品", lblBeam: "入射射线",
         ctrlSrc: "实验源波长 (λ, Å)", ctrlD: "粉末晶面间距 (d, Å)",
-        graphTitle: "1D 径向衍射图谱提取", hint: "滑动屏幕可 360° 观察衍射圆锥",
+        graphTitle: "1D 径向衍射图谱提取", hint: "拖动旋转 · 滚轮 / 双指缩放",
         anglesTag: "衍射角"
       },
       en: {
@@ -302,7 +291,7 @@ function safeSetHTML(id, html) {
         legBeam: "Incident X-Ray", legD1: "Plane 1 Cone", legD2: "Plane 2 Cone",
         lblSample: "Powder Sample", lblBeam: "Incident Beam",
         ctrlSrc: "Source Wavelength (λ, Å)", ctrlD: "d-Spacing (d, Å)",
-        graphTitle: "1D Radial Diffraction Pattern", hint: "Drag to view cones in 360°",
+        graphTitle: "1D Radial Diffraction Pattern", hint: "Drag to rotate · scroll or pinch to zoom",
         anglesTag: "Diffr. Angle"
       }
     };
@@ -633,7 +622,7 @@ function safeSetHTML(id, html) {
       ctx.stroke();
 
       ctx.fillStyle = c.graphText;
-      ctx.font = "11px sans-serif";
+      ctx.font = "12px sans-serif";
       ctx.textAlign = "right";
       ctx.fillText("2θ", w - 12, 18);
       ctx.textAlign = "left";
@@ -678,30 +667,39 @@ function safeSetHTML(id, html) {
       var w = container.clientWidth, h = container.clientHeight;
       var project = function (v) {
         var p = v.clone().project(camera);
-        return { x: (0.5 * p.x + 0.5) * w, y: (-0.5 * p.y + 0.5) * h, z: p.z };
+        return { x: (0.5 * p.x + 0.5) * w, y: (-0.5 * p.y + 0.5) * h, z: p.z, nx: p.x, ny: p.y };
+      };
+      var inView = function (p) {
+        return p.z >= -1 && p.z <= 1 && Math.abs(p.nx) <= 0.94 && Math.abs(p.ny) <= 0.94;
       };
       /* 标签以中心定位，夹在画布内，避免靠近边缘时被裁掉 */
       var place = function (el, x, y) {
-        var hw = (el.offsetWidth || 60) / 2 + 6, hh = (el.offsetHeight || 20) / 2 + 6;
+        var hw = (el.offsetWidth || 80) / 2 + 14, hh = (el.offsetHeight || 26) / 2 + 14;
         el.style.left = Math.min(w - hw, Math.max(hw, x)) + "px";
         el.style.top = Math.min(h - hh, Math.max(hh, y)) + "px";
       };
 
       var sp = project(new THREE.Vector3(0, 0, 0));
       var lblSample = document.getElementById("lbl-sample");
-      if (lblSample) place(lblSample, sp.x, sp.y + 30);
+      if (lblSample) {
+        if (inView(sp)) { lblSample.style.opacity = 1; place(lblSample, sp.x, sp.y + 34); }
+        else lblSample.style.opacity = 0;
+      }
 
       var bp = project(new THREE.Vector3(-1.7, 0, 0));
       var lblBeam = document.getElementById("lbl-beam");
-      if (lblBeam) place(lblBeam, bp.x - 16, bp.y - 28);
+      if (lblBeam) {
+        if (inView(bp)) { lblBeam.style.opacity = 1; place(lblBeam, bp.x - 18, bp.y - 30); }
+        else lblBeam.style.opacity = 0;
+      }
 
       var p1 = project(intersectionP1);
       var lbl2t1 = document.getElementById("lbl-2t1");
       if (lbl2t1) {
-        if (p1.z <= 1 && cone1.visible) {
+        if (inView(p1) && cone1.visible) {
           /* Offset outwards from the detector centre so the label sits beside the
              ring instead of on top of the cone/ring it annotates. */
-          var o1 = offsetFromDetector(p1, 22);
+          var o1 = offsetFromDetector(p1, 26);
           lbl2t1.style.opacity = 1;
           place(lbl2t1, o1.x, o1.y);
         }
@@ -711,8 +709,8 @@ function safeSetHTML(id, html) {
       var p2 = project(intersectionP2);
       var lbl2t2 = document.getElementById("lbl-2t2");
       if (lbl2t2) {
-        if (p2.z <= 1 && cone2.visible) {
-          var o2 = offsetFromDetector(p2, 22);
+        if (inView(p2) && cone2.visible) {
+          var o2 = offsetFromDetector(p2, 26);
           lbl2t2.style.opacity = 1;
           place(lbl2t2, o2.x, o2.y);
         }
@@ -813,7 +811,7 @@ function animate() {
       MSE3D.onThemeChange = function (theme) {
         currentThemeColors = (theme === "light") ? THEME_COLORS.light : THEME_COLORS.dark;
         window.updatePanelBorder();
-        if (window.updateThreeMaterials) updateThreeMaterials();
+        updateThreeMaterials();
         updateSceneFog();
         updateGeometry();
       };
@@ -832,9 +830,9 @@ function animate() {
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[powder_xrd] 启动失败:", initErr);

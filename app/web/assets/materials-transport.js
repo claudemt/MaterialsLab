@@ -2,7 +2,7 @@ import {TRANSPORT_DEFAULTS, TRANSPORT_CONSTANTS, carrierTransport, computeTransp
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const f=(v,d=3)=>Number.isFinite(v)?Number(v.toPrecision(d)).toString():'—';
-const colors=p=>({bg:'#0d1720',surface:'#152632',text:'#e9f2f5',muted:'#acbec9',grid:'#31434f',accent:'#70d1cf',accent2:'#dfaa70',good:'#a4cc8a',warm:'#e1a27f',line:'#91a8b6',...p});
+const colors=p=>({bg:'#f4f8fa',surface:'#e5eef3',text:'#172b38',muted:'#526c7c',grid:'#c4d4de',accent:'#176d70',accent2:'#a95617',good:'#286d3c',warm:'#af3151',line:'#38556a',...p});
 const text=(x,y,s,attrs='')=>`<text x="${x}" y="${y}" font-size="14" ${attrs}>${esc(s)}</text>`;
 const rect=(x,y,w,h,fill,attrs='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" ${attrs}/>`;
 const line=(x1,y1,x2,y2,color,attrs='')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" ${attrs}/>`;
@@ -20,9 +20,9 @@ function axes(b,xdom,ydom,xt,yt,p,{xLabel='',yLabel='',xFormat=f,yFormat=f}={}){
  return {s,X,Y};
 }
 const clip=(id,b)=>`<defs><clipPath id="${id}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"/></clipPath></defs>`;
-function legend(items,p,x=64,y=20){let s='',left=x;for(const [name,color,dashed] of items){s+=line(left,y-4,left+22,y-4,color,`stroke-width="2.5" ${dashed?'stroke-dasharray="5 4"':''}`)+text(left+28,y,name);left+=Math.max(80,name.length*14+43);}return s;}
+function legend(items,p,x=64,y=20,width=300){const step=Math.min(88,(width-x-12)/items.length);let s='';items.forEach(([name,color,dashed],i)=>{const left=x+i*step;s+=line(left,y-4,left+20,y-4,color,`stroke-width="2.5" ${dashed?'stroke-dasharray="5 4"':''}`)+text(left+25,y,name);});return s;}
 function heatColor(t){
- const stops=[[24,48,71],[39,111,140],[69,173,172],[157,205,142],[244,194,105]],u=clamp(t,0,1)*4,i=Math.min(3,Math.floor(u)),a=u-i;
+ const stops=[[206,228,236],[146,208,217],[92,184,186],[238,206,142],[222,139,98]],u=clamp(t,0,1)*4,i=Math.min(3,Math.floor(u)),a=u-i;
  return 'rgb('+stops[i].map((v,k)=>Math.round(v+(stops[i+1][k]-v)*a)).join(',')+')';
 }
 function conductivityView({state,data,width,height,palette}){
@@ -39,11 +39,11 @@ function conductivityView({state,data,width,height,palette}){
    const T=700+5*k,unit=carrierTransport(T,.01,state.electrode).sigma,x=sigma/unit;
    if(x>=1&&x<=16)pts.push([a.X(T),a.Y(x)]);
   }
-  if(pts.length>1){s+=path(pts,'#eff7fa','stroke-width="1.5" stroke-dasharray="5 4" opacity=".9"');const t=pts[Math.floor(pts.length*.68)];s+=text(t[0]+5,t[1]-7,f(sigma),`fill="#ffffff" stroke="#193442" stroke-width="3" paint-order="stroke"`);}
+  if(pts.length>1){s+=path(pts,'#142737','stroke-width="1.5" stroke-dasharray="5 4" opacity=".85"');const t=pts[Math.floor(pts.length*.68)];s+=text(t[0]+5,t[1]-7,f(sigma),`fill="#142737" stroke="#ffffff" stroke-width="3" paint-order="stroke"`);}
  }
  const X=a.X(state.temperature),Y=a.Y(state.dopant);
- s+=line(b.x,Y,X,Y,'#ffffff','stroke-dasharray="4 4" opacity=".8"')+line(X,Y,X,b.y+b.h,'#ffffff','stroke-dasharray="4 4" opacity=".8"');
- s+=dot(X,Y,p.bg,6,'stroke="#ffffff" stroke-width="2.5" data-transport-probe="conductivity"');
+ s+=line(b.x,Y,X,Y,'#38556a','stroke-dasharray="4 4" opacity=".8"')+line(X,Y,X,b.y+b.h,'#38556a','stroke-dasharray="4 4" opacity=".8"');
+ s+=dot(X,Y,'#ffffff',6,'stroke="'+p.accent+'" stroke-width="2.5" data-transport-probe="conductivity"');
  const lx=b.x+b.w+19,lh=b.h;
  for(let i=0;i<50;i++)s+=rect(lx,b.y+i*lh/50,13,lh/50+.3,heatColor(1-i/49));
  for(let exp=-3;exp<=1;exp++)s+=text(lx+19,b.y+lh*(1-(exp+3)/4)+5,({'-3':'10⁻³','-2':'10⁻²','-1':'10⁻¹','0':'1','1':'10'})[exp]);
@@ -68,7 +68,7 @@ function potentialView({state,data,width,height,palette}){
 function currentView({state,data,width,height,palette}){
  const p=colors(palette),b=box(width,height,25),scale=j=>Math.asinh(j),limit=scale(1e6),jt=[-1e6,-1e4,-1e2,0,1e2,1e4,1e6];
  const a=axes(b,[-.6,.6],[-limit,limit],[-.6,-.3,0,.3,.6],jt.map(scale),p,{xLabel:'V / V',yLabel:'j / A m⁻² · asinh',yFormat:v=>{const j=Math.sinh(v),n=Math.round(Math.log10(Math.abs(j)));return Math.abs(j)<1e-8?'0':(j<0?'−':'')+(n===0?'1':'10'+({2:'²',4:'⁴',6:'⁶'}[n]||n));}});
- const id='transport-iv-clip';let s=a.s+clip(id,b)+legend([['总',p.accent],['体',p.line,true],['界面',p.accent2,true]],p);
+ const id='transport-iv-clip';let s=a.s+clip(id,b)+legend([['总',p.accent],['体',p.line,true],['界面',p.accent2,true]],p,64,20,width);
  s+=`<g clip-path="url(#${id})">`;
  s+=path(data.iv.map(v=>[a.X(v.voltage),a.Y(scale(v.bulkOnly))]),p.line,'stroke-dasharray="5 4" opacity=".8"');
  s+=path(data.iv.map(v=>[a.X(v.voltage),a.Y(scale(v.interfaceOnly))]),p.accent2,'stroke-dasharray="5 4" opacity=".85"');
@@ -79,7 +79,7 @@ function currentView({state,data,width,height,palette}){
 }
 function impedanceView({state,data,width,height,palette}){
  const p=colors(palette),b=box(width,height,65),a=axes(b,[-2,7],[-2,5],[-2,0,2,4,6],[-2,-1,0,1,2,3,4,5],p,{xLabel:'f / Hz',yLabel:'|Z| / Ω cm²',xFormat:v=>({'-2':'10⁻²',0:'1',2:'10²',4:'10⁴',6:'10⁶'})[v],yFormat:v=>({'-2':'10⁻²','-1':'10⁻¹',0:'1',1:'10',2:'10²',3:'10³',4:'10⁴',5:'10⁵'})[v]});
- const P=phase=>b.y-phase/90*b.h,id='transport-bode-clip';let s=a.s+clip(id,b)+legend([['|Z|',p.accent],['arg Z',p.accent2]],p);
+ const P=phase=>b.y-phase/90*b.h,id='transport-bode-clip';let s=a.s+clip(id,b)+legend([['|Z|',p.accent],['arg Z',p.accent2]],p,64,20,width);
  for(const q of [0,-45,-90])s+=text(b.x+b.w+10,P(q)+5,q+'°','fill="'+p.accent2+'"');
  s+=`<g clip-path="url(#${id})">`;
  s+=path(data.bode.map(z=>[a.X(Math.log10(z.frequency)),a.Y(Math.log10(z.magnitude*1e4))]),p.accent,'data-bode-magnitude="true" stroke-width="3"');
@@ -91,7 +91,7 @@ function impedanceView({state,data,width,height,palette}){
 }
 const views={conductivity:conductivityView,potential:potentialView,current:currentView,impedance:impedanceView};
 export const transportStudy={
- id:'transport',title:'功能与输运',
+ id:'transport',title:'扩散与输运',
  views:[{id:'conductivity',label:'缺陷'},{id:'potential',label:'电势'},{id:'current',label:'伏安'},{id:'impedance',label:'阻抗'}],
  defaults:{...TRANSPORT_DEFAULTS},
  controls:[

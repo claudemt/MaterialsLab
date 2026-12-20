@@ -48,7 +48,7 @@ function pointGroupDistinction(g){
  };
  const note=facts[g.hm];
  if(!note)return '';
- return `<section class="catalog-theory-block"><h3>四重群的空间实现</h3><p>${note[0]}：${note[1]}</p><p>三者抽象同构，但极向量、轴向量的表示不能直接互换。<a href="docs/crystallography-point-groups.html">生成元与表示分解</a></p></section>`;
+ return `<section class="catalog-theory-block"><h3>四重群的空间实现</h3><p>${note[0]}：${note[1]}</p><p>三者抽象同构，但极向量、轴向量的表示不能直接互换。<a href="docs/02-crystallography.html">生成元与表示分解</a></p></section>`;
 }
 function detailPointGroup(g){
  const m=g.meta||{};
@@ -143,7 +143,7 @@ export function initCatalog(){
  
  const rawKey=v=>kind==='space'?Number(v):v;
  function renderDetail(){
-   if(selected===null){detail.innerHTML='<p class="catalog-empty">没有匹配条目。试试编号、符号或其他晶系。</p>';return;}
+   if(selected===null){detail.innerHTML='<p class="catalog-empty">没有匹配条目。换编号、符号或晶系。</p>';return;}
    const k=spec(),g=k.find(selected);
    const latticeId=k.bravaisId(g);
    

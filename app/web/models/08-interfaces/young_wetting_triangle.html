@@ -137,10 +137,7 @@ body.light-theme .bal-band { background: rgba(14,116,144,0.16); }
 /* 桌面：标题行只占自身高度，左栏画布吃满剩余高度。
    否则 visual-focus 的 52/48 两行会把画布压成 2:1 固有比例、右栏控件也被截断。 */
 @media (min-width: 769px){
-      body:has(#graph-wrapper).ms-minimal-layout #app-layout { grid-template-rows: max-content minmax(0, 1fr) !important; }
-      body.ms-minimal-layout #app-layout > #left-col { height: 100%; min-height: 0; }
       #left-col > #graph-wrapper { flex: 1 1 auto; min-height: 0; height: auto; }
-      body.ms-minimal-layout #app-layout > #controls-bottom { max-height: 100% !important; }
       /* 常态读数并入右栏（状态面板在统一布局里被隐藏，数值必须留在可见处） */
       #controls-bottom .stage-row { padding-top: 1px; }
       #controls-bottom .stage-name { font-size: 17px; }
@@ -202,7 +199,7 @@ body.light-theme .bal-band { background: rgba(14,116,144,0.16); }
   
 
   <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -341,17 +338,17 @@ body.light-theme .bal-band { background: rgba(14,116,144,0.16); }
           <div class="slider-item">
             <span class="lab sv">\(\gamma\)<sub>SV</sub></span>
             <input type="range" id="sl-sv" min="0" max="2" step="0.005" value="0.55">
-            <span class="val-display"><span id="val-sv">0.550</span> \(J/m^{2}\)<span class="u2" id="val-sv2">550 mN/m</span></span>
+            <span class="val-display"><span id="val-sv">0.550</span> \(J/m^{2}\) <span class="u2" id="val-sv2">550 mN/m</span></span>
           </div>
           <div class="slider-item">
             <span class="lab sl">\(\gamma\)<sub>SL</sub></span>
             <input type="range" id="sl-sl" min="0" max="2" step="0.005" value="0.40">
-            <span class="val-display"><span id="val-sl">0.400</span> \(J/m^{2}\)<span class="u2" id="val-sl2">400 mN/m</span></span>
+            <span class="val-display"><span id="val-sl">0.400</span> \(J/m^{2}\) <span class="u2" id="val-sl2">400 mN/m</span></span>
           </div>
           <div class="slider-item">
             <span class="lab lv">\(\gamma\)<sub>LV</sub></span>
             <input type="range" id="sl-lv" min="0.02" max="0.5" step="0.002" value="0.30">
-            <span class="val-display"><span id="val-lv">0.300</span> \(J/m^{2}\)<span class="u2" id="val-lv2">300 mN/m</span></span>
+            <span class="val-display"><span id="val-lv">0.300</span> \(J/m^{2}\) <span class="u2" id="val-lv2">300 mN/m</span></span>
           </div>
         </div>
 
@@ -375,12 +372,12 @@ body.light-theme .bal-band { background: rgba(14,116,144,0.16); }
           <div class="slider-item" id="row-r" hidden>
             <span class="lab">r</span>
             <input type="range" id="sl-r" min="1" max="4" step="0.02" value="1.8">
-            <span class="val-display"><span id="val-r">1.80</span><span class="u2" id="val-r2">真实/投影面积</span></span>
+            <span class="val-display"><span id="val-r">1.80</span> <span class="u2" id="val-r2">真实/投影面积</span></span>
           </div>
           <div class="slider-item" id="row-fs" hidden>
             <span class="lab">f<sub>s</sub></span>
             <input type="range" id="sl-fs" min="0.02" max="1" step="0.005" value="0.30">
-            <span class="val-display"><span id="val-fs">0.300</span><span class="u2" id="val-fs2">固相接触分数</span></span>
+            <span class="val-display"><span id="val-fs">0.300</span> <span class="u2" id="val-fs2">固相接触分数</span></span>
           </div>
         </div>
 
@@ -407,7 +404,7 @@ body.light-theme .bal-band { background: rgba(14,116,144,0.16); }
           <div class="slider-item">
             <span class="lab gb">\(\gamma\)<sub>gb</sub>/\(\gamma\)<sub>s</sub></span>
             <input type="range" id="sl-ratio1" min="0" max="2" step="0.005" value="0.3333">
-            <span class="val-display"><span id="val-ratio1">0.333</span><span class="u2" id="val-ratio1b">\(\approx 1/3\)</span></span>
+            <span class="val-display"><span id="val-ratio1">0.333</span> <span class="u2" id="val-ratio1b">\(\approx 1/3\)</span></span>
           </div>
         </div>
         <div class="ctrl-section">
@@ -415,7 +412,7 @@ body.light-theme .bal-band { background: rgba(14,116,144,0.16); }
           <div class="slider-item">
             <span class="lab ang">\(\psi\)</span>
             <input type="range" id="sl-psi1" min="0" max="180" step="0.2" value="160.8">
-            <span class="val-display"><span id="val-psi1">160.8</span> °<span class="u2" id="val-psi1b">二面角</span></span>
+            <span class="val-display"><span id="val-psi1">160.8</span> ° <span class="u2" id="val-psi1b">二面角</span></span>
           </div>
         </div>
         <div class="ctrl-section">
@@ -433,7 +430,7 @@ body.light-theme .bal-band { background: rgba(14,116,144,0.16); }
           <div class="slider-item">
             <span class="lab surf">\(\gamma\)<sub>s</sub></span>
             <input type="range" id="sl-gs" min="0.3" max="2" step="0.01" value="1.4">
-            <span class="val-display"><span id="val-gs">1.40</span> \(J/m^{2}\)<span class="u2" id="val-gs2">1400 mN/m</span></span>
+            <span class="val-display"><span id="val-gs">1.40</span> \(J/m^{2}\) <span class="u2" id="val-gs2">1400 mN/m</span></span>
           </div>
         </div>
       </div>
@@ -445,7 +442,7 @@ body.light-theme .bal-band { background: rgba(14,116,144,0.16); }
           <div class="slider-item">
             <span class="lab gb">\(\gamma\)<sub>ss</sub>/\(\gamma\)<sub>sl</sub></span>
             <input type="range" id="sl-ratio2" min="0" max="2" step="0.005" value="1.0">
-            <span class="val-display"><span id="val-ratio2">1.000</span><span class="u2" id="val-ratio2b">\(\ge\) 2 时完全渗入</span></span>
+            <span class="val-display"><span id="val-ratio2">1.000</span> <span class="u2" id="val-ratio2b">\(\ge\) 2 时完全渗入</span></span>
           </div>
         </div>
         <div class="ctrl-section">
@@ -453,7 +450,7 @@ body.light-theme .bal-band { background: rgba(14,116,144,0.16); }
           <div class="slider-item">
             <span class="lab ang">\(\psi\)</span>
             <input type="range" id="sl-psi2" min="0" max="180" step="0.2" value="120">
-            <span class="val-display"><span id="val-psi2">120.0</span> °<span class="u2" id="val-psi2b">二面角</span></span>
+            <span class="val-display"><span id="val-psi2">120.0</span> ° <span class="u2" id="val-psi2b">二面角</span></span>
           </div>
         </div>
         <div class="ctrl-section">
@@ -470,7 +467,7 @@ body.light-theme .bal-band { background: rgba(14,116,144,0.16); }
           <div class="slider-item">
             <span class="lab surf">\(\gamma\)<sub>sl</sub></span>
             <input type="range" id="sl-gsl" min="0.1" max="2" step="0.01" value="0.6">
-            <span class="val-display"><span id="val-gsl">0.60</span> \(J/m^{2}\)<span class="u2" id="val-gsl2">600 mN/m</span></span>
+            <span class="val-display"><span id="val-gsl">0.60</span> \(J/m^{2}\) <span class="u2" id="val-gsl2">600 mN/m</span></span>
           </div>
         </div>
       </div>
@@ -1045,7 +1042,7 @@ body.light-theme .bal-band { background: rgba(14,116,144,0.16); }
       txt(t.cvP1, cx - D, cy, C.text, 12.5, "center", "middle", 600);
       txt(t.cvP2, cx + D, cy, C.text, 12.5, "center", "middle", 600);
       /* 英文「grain boundary」较长，会压住「particle 2」：相撞时下移一行 */
-      ctx.save(); ctx.font = "600 11.5px " + FONT; var gbW = ctx.measureText(t.cvGb).width;
+      ctx.save(); ctx.font = "600 12px " + FONT; var gbW = ctx.measureText(t.cvGb).width;
       ctx.font = "600 12.5px " + FONT; var p2W = ctx.measureText(t.cvP2).width; ctx.restore();
       txt(t.cvGb, cx + 12, (cx + 12 + gbW + 4 > cx + D - p2W / 2) ? cy + 16 : cy, C.gb, 11.5, "left", "middle", 600);
       txt(t.cvLiq, cx, cy - cc - Rp * 0.62, C.liqEdge, 12, "center", "middle");
@@ -1118,8 +1115,8 @@ body.light-theme .bal-band { background: rgba(14,116,144,0.16); }
         if (h > 132) {
           line(ox, oy - 24, hxc, oy - 24, C.angle, 1.6, [5, 3]);
           /* 标注默认在虚线段中点上方；与箭头尖端的「γ_LV」相撞时（如默认 θ = 60°）改放到虚线段左端外侧 */
-          ctx.save(); ctx.font = "700 10.5px " + FONT; var cwid = ctx.measureText("γ_LV cos θ").width;
-          ctx.font = "700 11px " + FONT; var twid = ctx.measureText("γ_LV").width; ctx.restore();
+          ctx.save(); ctx.font = "700 12px " + FONT; var cwid = ctx.measureText("γ_LV cos θ").width;
+          ctx.font = "700 12px " + FONT; var twid = ctx.measureText("γ_LV").width; ctx.restore();
           var cxm = (ox + hxc) / 2, tipX = hxc + 5, tipY = hyc - 8;
           if (cxm + cwid / 2 > tipX && cxm - cwid / 2 < tipX + twid && Math.abs((oy - 33) - tipY) < 12)
             txt("γ_LV cos θ", Math.min(ox, hxc) - 5, oy - 24, C.angle, 10.5, "right", "middle", 700);
@@ -1151,7 +1148,7 @@ body.light-theme .bal-band { background: rgba(14,116,144,0.16); }
         arrow(p2x, p2y, p2x - ux * Lu, p2y + uy * Lu, C.surf, 2.6);
         /* 标注放在各边中点、沿外法线挪到线外（按字宽让位），不压在箭头上 */
         var gcx = (p0x + p1x + p2x) / 3, gcy = (p0y + p1y + p2y) / 3;
-        ctx.save(); ctx.font = "700 11px " + FONT;
+        ctx.save(); ctx.font = "700 12px " + FONT;
         var edgeLab = function (ax, ay, ex, ey, s, col) {
           var dx = ex - ax, dy = ey - ay, L2 = Math.hypot(dx, dy);
           var mx2 = (ax + ex) / 2, my2 = (ay + ey) / 2;
@@ -1514,9 +1511,9 @@ body.light-theme .bal-band { background: rgba(14,116,144,0.16); }
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;' +
-          'background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[young_wetting_triangle] 启动失败:", initErr);

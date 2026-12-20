@@ -6,7 +6,7 @@ const f = n => Number(n.toPrecision(5)).toString();
 const heading = text => '<h3>'+text+'</h3>';
 const columns = (a,b) => '<div class="s-theory-grid"><div>'+a+'</div><div>'+b+'</div></div>';
 function source(crystal) {
-  return '<p class="s-ref">原型坐标与空间群：<a href="'+e(crystal.definition.sourceURL)+'" target="_blank" rel="noopener">AFLOW 晶体原型数据库</a>。当前采用 '+e(crystal.definition.cellDescription)+'；长度计算使用 m，界面以 nm 显示。<a href="docs/materials-crystal-structures.html" target="_blank" rel="noopener">完整推导与相关模型</a></p>';
+  return '<p class="s-ref">原型坐标与空间群：<a href="'+e(crystal.definition.sourceURL)+'" target="_blank" rel="noopener">AFLOW 晶体原型数据库</a>。当前采用 '+e(crystal.definition.cellDescription)+'；长度计算使用 m，界面以 nm 显示。<a href="docs/03-crystal-structures.html">完整推导与相关模型</a></p>';
 }
 
 export function structureDigest(state,crystal,{coord,selectedSite}={}) {
@@ -44,7 +44,7 @@ export function structureDigest(state,crystal,{coord,selectedSite}={}) {
   }
   return '<div class="s-digest">'+body+'</div><details class="s-full-theory"><summary>完整推导</summary>'+structureTheory(state,crystal,{coord,selectedSite})+'</details>';
 }
-export function structureTheory(state,crystal,{coord,selectedSite}={}) {
+function structureTheory(state,crystal,{coord,selectedSite}={}) {
   const m=crystal.definition;
   let a='',b='';
   if(state.mode==='lattice'){

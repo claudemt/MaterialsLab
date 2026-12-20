@@ -130,7 +130,7 @@ canvas#spec-canvas { display: block; width: 100%; height: 100%; outline: 0; curs
   
 
   <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -728,7 +728,7 @@ canvas#spec-canvas { display: block; width: 100%; height: 100%; outline: 0; curs
           ctx.setLineDash([3, 5]); ctx.lineWidth = 2; ctx.strokeStyle = scheme.patch; ctx.stroke();
           ctx.setLineDash([]);
           if (!small) {
-            ctx.fillStyle = scheme.patch; ctx.font = "700 11px " + getFont();
+            ctx.fillStyle = scheme.patch; ctx.font = "700 12px " + getFont();
             ctx.textAlign = "left"; ctx.textBaseline = "middle";
             ctx.fillText(t.onCanvasPatch + " ≈ " + Rp.toFixed(1) + " a", W2Sx(0) + Rp * s + 6, W2Sy(0));
           }
@@ -825,7 +825,7 @@ canvas#spec-canvas { display: block; width: 100%; height: 100%; outline: 0; curs
       ctx.font = "800 15px " + getFont();
       ctx.fillText(lbl, CW - 12, CH - 10);
       if (!mt && near && !small) {
-        ctx.font = "600 11px " + getFont();
+        ctx.font = "600 12px " + getFont();
         ctx.fillStyle = scheme.textMuted;
         ctx.fillText("Σ" + near.e.sigma + " @ " + near.e.th.toFixed(2) + "°  Δ" + near.d.toFixed(2) + "°", CW - 12, CH - 30);
       }
@@ -853,7 +853,7 @@ canvas#spec-canvas { display: block; width: 100%; height: 100%; outline: 0; curs
 
       // 标题：一律用短标题（说明句与「Σ>29」图注在状态面板抽屉 t-specNote 里）
       sctx.save();
-      sctx.fillStyle = scheme.textSub; sctx.font = "700 11px " + getFont();
+      sctx.fillStyle = scheme.textSub; sctx.font = "700 12px " + getFont();
       sctx.textAlign = "left"; sctx.textBaseline = "top";
       sctx.fillText(t.specTitleShort, ml, 6);
       sctx.restore();
@@ -865,7 +865,7 @@ canvas#spec-canvas { display: block; width: 100%; height: 100%; outline: 0; curs
       sctx.fillRect(ml, mt, wLow, H);
       sctx.fillRect(ml + W - wLow, mt, wLow, H);
       if (W > 380) {
-        sctx.fillStyle = scheme.textMuted; sctx.font = "700 10px " + getFont();
+        sctx.fillStyle = scheme.textMuted; sctx.font = "700 12px " + getFont();
         sctx.textAlign = "center"; sctx.textBaseline = "top";
         sctx.fillText(t.specLow, ml + wLow / 2, mt + 3);
       }
@@ -875,7 +875,7 @@ canvas#spec-canvas { display: block; width: 100%; height: 100%; outline: 0; curs
       sctx.save();
       sctx.strokeStyle = scheme.panelLine; sctx.lineWidth = 1;
       sctx.beginPath(); sctx.moveTo(ml, mt + H); sctx.lineTo(ml + W, mt + H); sctx.stroke();
-      sctx.fillStyle = scheme.textMuted; sctx.font = "600 10px " + getFont();
+      sctx.fillStyle = scheme.textMuted; sctx.font = "600 12px " + getFont();
       sctx.textAlign = "center"; sctx.textBaseline = "top";
       var step = (mx === 90) ? 15 : 10;
       for (var tk = 0; tk <= mx + 1e-6; tk += step) {
@@ -910,7 +910,7 @@ canvas#spec-canvas { display: block; width: 100%; height: 100%; outline: 0; curs
         if (wantLabel && x - lastLabelX > 30) {
           lastLabelX = x;
           sctx.save();
-          sctx.fillStyle = scheme.specBar; sctx.font = "800 10.5px " + getFont();
+          sctx.fillStyle = scheme.specBar; sctx.font = "800 12px " + getFont();
           sctx.textAlign = "center"; sctx.textBaseline = "bottom";
           sctx.fillText("Σ" + e.sigma, Math.max(ml + 13, Math.min(ml + W - 13, x)), mt + H - h - 2);
           sctx.restore();
@@ -1263,9 +1263,9 @@ canvas#spec-canvas { display: block; width: 100%; height: 100%; outline: 0; curs
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>&#128165; 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[csl_sigma] 启动失败:", initErr);

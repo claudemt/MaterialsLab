@@ -4,7 +4,7 @@ import {grainMesh} from './materials-strength-core.mjs';
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const fmt=(n,d=3)=>Number.isFinite(n)?Number(n.toPrecision(d)).toString():'—';
-const defaults={bg:'#101a25',surface:'#162533',text:'#eaf2f7',muted:'#aabfce',grid:'#314452',accent:'#72d6d0',accent2:'#e6af79',good:'#94cba0',warm:'#ef8b9a',line:'#b5c8d4'};
+const defaults={bg:'#f4f8fa',surface:'#e5eef3',text:'#172b38',muted:'#526c7c',grid:'#c4d4de',accent:'#087c79',accent2:'#a95617',good:'#286d3c',warm:'#af3151',line:'#38556a'};
 const text=(x,y,value,color,anchor='start',size=14)=>`<text x="${x}" y="${y}" fill="${color}" text-anchor="${anchor}" font-size="${size}">${esc(value)}</text>`;
 const line=(x1,y1,x2,y2,color,dash='',width=1)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${width}" ${dash?`stroke-dasharray="${dash}"`:''}/>`;
 function plotBox(width,height){return {x:64,y:48,w:Math.max(80,width-88),h:Math.max(60,height-108)};}
@@ -116,7 +116,7 @@ function drawGrains(args){
   return out;
 }
 export const processingStudy={
-  id:'processing',title:'热处理',
+  id:'processing',title:'相变与工艺',
   views:[{id:'path',label:'路径'},{id:'microstructure',label:'组织'},{id:'fraction',label:'转变量'},{id:'growth',label:'生长'},{id:'grains',label:'晶粒'}],
   defaults:{...PROCESSING_DEFAULTS},
   controls:[

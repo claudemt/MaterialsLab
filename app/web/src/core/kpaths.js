@@ -1,4 +1,4 @@
-export const KPATHS={
+const KPATHS={
   'cubic-P':{
     variant:'cP2',
     points:{GAMMA:[0,0,0],R:[.5,.5,.5],M:[.5,.5,0],X:[0,.5,0]},

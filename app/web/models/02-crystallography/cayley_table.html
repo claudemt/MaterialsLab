@@ -151,7 +151,7 @@ table.cayley .seph { border-top-width: 3px; border-top-color: var(--text-muted);
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -207,7 +207,7 @@ table.cayley .seph { border-top-width: 3px; border-top-color: var(--text-muted);
           <div class="sec-title" id="t-conv">书写惯例</div>
           <p class="hint" id="t-conv-txt">右侧操作先作用：m·c 先旋转 c，再镜映 m。</p>
         </div>
-        <p class="hint" id="t-hint-n4">\(D_{4}\)（8×8）完整群表，程序不预填任何格子，请逐格点开自检。</p>
+        <p class="hint" id="t-hint-n4">\(D_{4}\)（8×8）完整群表，格子未预填，逐格点开自检。</p>
         <div class="note mode-b hidden">
           <div class="sec-title" id="t-clo">生成元闭包</div>
           <p class="hint" id="t-hint-clo">迭代只填「列 c」与「列 m」两列，全表仍需你自己点开。</p>
@@ -367,7 +367,7 @@ var LANG = {
     hintTbl: "点一格：先列操作，再行操作，得到该格乘积。",
     tabA: "乘法表", tabB: "生成元闭包", tabC: "字串化简",
     speed: "每步时长", reset: "复位三角形", n3: "D₃ 正三角形", n4: "D₄ 正方形",
-    hintN4: "D₄（8×8）完整群表，程序不预填任何格子，请逐格点开自检。",
+    hintN4: "D₄（8×8）完整群表，格子未预填，逐格点开自检。",
     conv: "书写惯例",
     convTxt: "右侧操作先作用：m·c 先旋转 c，再镜映 m。",
     qmc: "m · c", qcm: "c · m",
@@ -386,13 +386,13 @@ var LANG = {
     msgNA: "这一步用不上这条关系。",
     msgNF: "已到标准形，无关系可用。",
     msgDone: "推导结束：标准形 = ",
-    msgLoaded: "已载入，请自己挑第一步。",
-    msgCap: "步数超过 200，已停下——请检查输入。",
+    msgLoaded: "已载入，挑第一步。",
+    msgCap: "步数超过 200，已停止。检查输入。",
     stepPre: "① 先执行 ", stepPost: "② 再执行 ",
     stepReset: "↺ 复位，改按相反顺序",
     stepVer: "验证：从右往左逐字母执行 ",
     same: "相同（这一对可交换）", diff: "不同 → 非阿贝尔群",
-    verifyOK: "落点与标准形一致 ✓", verifyNo: "落点不一致（请检查推导）",
+    verifyOK: "落点与标准形一致 ✓", verifyNo: "落点不一致，检查推导",
     capPre: "第 1 步（右侧先作用）：", capPost: "第 2 步：", capRes: "落定 ⇒ ",
     capIdle: "点表中任一格"
   },
@@ -448,7 +448,7 @@ function T() { return LANG[lang]; }
 var C = {};
 function cssv(n) { return getComputedStyle(document.body).getPropertyValue(n).trim(); }
 function readColors() {
-  C.text = cssv("--text-main") || "#f8fafc";
+  C.text = cssv("--text-main") || "#142737";
   C.sub = cssv("--text-sub") || "#94a3b8";
   C.muted = cssv("--text-muted") || "#64748b";
   C.accent = cssv("--accent") || "#06b6d4";
@@ -564,7 +564,7 @@ function draw() {
   ctx.globalAlpha = 1;
 
   // 位置编号（淡）
-  ctx.font = "600 10px " + FONT_MONO;
+  ctx.font = "600 12px " + FONT_MONO;
   ctx.fillStyle = C.muted;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -602,7 +602,7 @@ function draw() {
     ctx.globalAlpha = 0.35;
     ctx.stroke();
     ctx.globalAlpha = 1;
-    ctx.fillStyle = "#0a0e1a";
+    ctx.fillStyle = "#ffffff";
     ctx.fillText(LAB[k2], px, py + 0.5);
   }
 
@@ -1203,9 +1203,9 @@ try {
   if (loadingEl) {
     loadingEl.innerHTML =
       '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;' +
-      'background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+      'background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
       '<b>&#128165; 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-      '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+      '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
       (initErr.stack || "无堆栈") + '</pre></div>';
   }
   console.error("[cayley_table] 启动失败:", initErr);

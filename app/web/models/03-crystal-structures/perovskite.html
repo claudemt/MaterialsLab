@@ -141,7 +141,7 @@ button#btn-ortho.active span.sub { color: var(--accent); }
 .math-alert { font-size: 13px; padding: 5px 10px; justify-content: flex-start; text-align: left; }
 .math-alert .ratio-tag { font-size: 12px; }
 .ctrl-title { font-size: 12px; border: none; padding-bottom: 0; }
-.slider-marks { font-size: 10px; }
+.slider-marks { font-size: 12px; }
 }
 </style>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
@@ -155,7 +155,7 @@ button#btn-ortho.active span.sub { color: var(--accent); }
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -693,9 +693,9 @@ function animate() {
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[perovskite] 启动失败:", initErr);

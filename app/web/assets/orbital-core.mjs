@@ -4,7 +4,7 @@ export const ORBITALS={
  s:{l:0,label:'s',m:[0]},px:{l:1,label:'pₓ',m:[-1,1]},py:{l:1,label:'pᵧ',m:[-1,1]},pz:{l:1,label:'p_z',m:[0]},
  dxy:{l:2,label:'d_xy',m:[-2,2]},dyz:{l:2,label:'d_yz',m:[-1,1]},dxz:{l:2,label:'d_xz',m:[-1,1]},dx2y2:{l:2,label:'d_x²−y²',m:[-2,2]},dz2:{l:2,label:'d_z²',m:[0]}
 };
-export function laguerre(order,alpha,x){
+function laguerre(order,alpha,x){
  if(order===0)return 1;
  let before=1,current=1+alpha-x;
  for(let k=1;k<order;k++){const next=((2*k+1+alpha-x)*current-(k+alpha)*before)/(k+1);before=current;current=next;}

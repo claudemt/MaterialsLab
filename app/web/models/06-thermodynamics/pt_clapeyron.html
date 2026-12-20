@@ -103,7 +103,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -561,7 +561,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
     var r = ax.r, t = L();
     ctx.save();
     ctx.strokeStyle = C.grid; ctx.lineWidth = 1;
-    ctx.fillStyle = C.subT; ctx.font = "600 10px " + FUI;
+    ctx.fillStyle = C.subT; ctx.font = "600 12px " + FUI;
     var tt = niceTicks(ax.tmin, ax.tmax, r.w > 260 ? 6 : 3);
     ctx.textAlign = "center"; ctx.textBaseline = "top";
     for (var i = 0; i < tt.length; i++) {
@@ -588,14 +588,14 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
     }
     ctx.strokeStyle = C.axis; ctx.lineWidth = 1.4;
     ctx.strokeRect(r.x, r.y, r.w, r.h);
-    ctx.fillStyle = C.subT; ctx.font = "700 10.5px " + FUI;
+    ctx.fillStyle = C.subT; ctx.font = "700 12px " + FUI;
     ctx.textAlign = "center"; ctx.textBaseline = "top";
     ctx.fillText(xlab, r.x + r.w / 2, r.y + r.h + 20);
     ctx.save();
     ctx.translate(r.x - 48, r.y + r.h / 2); ctx.rotate(-Math.PI / 2);
     ctx.textBaseline = "bottom"; ctx.fillText(linMPa ? t.axPlin : ylab, 0, 0);
     ctx.restore();
-    ctx.fillStyle = C.main; ctx.font = "800 11.5px " + FUI;
+    ctx.fillStyle = C.main; ctx.font = "800 12px " + FUI;
     ctx.textAlign = "left"; ctx.textBaseline = "bottom";
     // 单图模式（手机）图题右端让出右上角按钮列的位置
     ctx.fillText(titleTxt, r.x, r.y - 7, single ? Math.max(60, r.w - 24) : r.w);
@@ -700,7 +700,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
     ctx.shadowBlur = 0;
     ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 1.2; ctx.stroke();
     if (label) {
-      ctx.fillStyle = color; ctx.font = "800 10.5px " + FUI;
+      ctx.fillStyle = color; ctx.font = "800 12px " + FUI;
       ctx.textAlign = (x > r.x + r.w * 0.72) ? "right" : "left";
       ctx.textBaseline = up ? "bottom" : "top";
       ctx.fillText(label, x + (ctx.textAlign === "right" ? -8 : 8), y + (up ? -7 : 7));
@@ -782,7 +782,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       ctx.save(); ctx.strokeStyle = C.muted; ctx.globalAlpha = 0.6; ctx.lineWidth = 1; ctx.setLineDash([5, 5]);
       ctx.beginPath(); ctx.moveTo(rMain.x, ya); ctx.lineTo(rMain.x + rMain.w, ya); ctx.stroke();
       ctx.setLineDash([]); ctx.globalAlpha = 1;
-      ctx.fillStyle = C.muted; ctx.font = "700 10px " + FUI; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+      ctx.fillStyle = C.muted; ctx.font = "700 12px " + FUI; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
       ctx.fillText(t.lbAtm, rMain.x + rMain.w - 4, ya - 2);
       ctx.restore();
     }
@@ -804,9 +804,9 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
     ctx.restore();
     // 提示：紧跟图题右侧、左对齐（右对齐会被手机端右上角的返回 / EN / 主题按钮压住）
     ctx.save();
-    ctx.font = "800 11.5px " + FUI;
+    ctx.font = "800 12px " + FUI;
     var hx = rMain.x + Math.min(ctx.measureText(t.tPT).width, rMain.w * 0.5) + 12;
-    ctx.fillStyle = C.muted; ctx.font = "600 10px " + FUI; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+    ctx.fillStyle = C.muted; ctx.font = "600 12px " + FUI; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
     ctx.fillText(t.hint, hx, rMain.y - 7);
     ctx.restore();
     return ax;
@@ -864,7 +864,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
     ctx.save();
     ctx.strokeStyle = C.panel; ctx.lineWidth = 1;
     ctx.strokeRect(r.x, r.y, r.w, r.h);
-    ctx.fillStyle = C.main; ctx.font = "800 11.5px " + FUI; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+    ctx.fillStyle = C.main; ctx.font = "800 12px " + FUI; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
     ctx.fillText(t.tMol, r.x, r.y - 7);
     var box = { x: r.x + 10, y: r.y + 10, w: r.w - 20, h: r.h - 44 };
     var col = k === "s" ? C.melt : k === "l" ? C.vap : k === "sc" ? C.crit : C.mol;
@@ -893,7 +893,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
     ctx.fillText(phaseName(k), r.x + r.w / 2, r.y + r.h - 30);
     var hit = boundaryHit();
     var Pn = hit === "triple" ? 3 : hit ? 2 : 1;
-    ctx.fillStyle = C.subT; ctx.font = "700 11px " + FMONO;
+    ctx.fillStyle = C.subT; ctx.font = "700 12px " + FMONO;
     ctx.fillText("P = " + Pn + "   f = C − P + 2 = " + (3 - Pn), r.x + r.w / 2, r.y + r.h - 14);
     ctx.restore();
   }
@@ -1216,9 +1216,9 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
     if (loadingEl) {
       loadingEl.innerHTML =
         '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;' +
-        'background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+        'background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
         '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-        '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+        '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
         (initErr.stack || "无堆栈") + '</pre></div>';
     }
     console.error("[pt_clapeyron] 启动失败:", initErr);

@@ -52,7 +52,7 @@ function mountCrystal(container,{state,data,palette,onCameraChange}){
  return {update,resize:()=>runtime.resize(),pause:()=>runtime.pause(),resume:()=>runtime.resume(),getState:()=>runtime.getState(),restoreState:s=>runtime.restoreState(s),dispose(){if(disposed)return;disposed=true;runtime.dispose();container.replaceChildren();}};
 }
 export const characterizationStudy={
- id:'characterization',title:'结构与表征',views:[{id:'spectrum',label:'散射'},{id:'crystal',label:'晶粒'},{id:'pairs',label:'原子对'},{id:'components',label:'分量'}],defaults:{...CHARACTERIZATION_DEFAULTS},
+ id:'characterization',title:'材料表征',views:[{id:'spectrum',label:'散射'},{id:'crystal',label:'晶粒'},{id:'pairs',label:'原子对'},{id:'components',label:'分量'}],defaults:{...CHARACTERIZATION_DEFAULTS},
  controls:[
  {key:'cells',label:'晶胞边长数',symbol:'n',min:2,max:7,step:1,integer:true,unit:'',primary:true},
  {key:'u',label:'单坐标位移均方根',symbol:'u',min:0,max:.035,step:.0005,unit:'nm',primary:true},

@@ -179,7 +179,7 @@
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -429,7 +429,7 @@ var LANG = {
     lPre2: "其余预置",
     lView: "视图",
     lTol: "钙钛矿容忍因子",
-    preNote: "CN=4 无预置：ZnS / SiO₂ 的离子半径未收录，请拖滑块或点 CN=4 观察。",
+    preNote: "CN=4 无预置：ZnS / SiO₂ 的离子半径未收录。拖滑块或点 CN=4 观察。",
     cSection: "剖面", cSection2: "回到 3D",
     cCf: "重叠<sub>强行相切</sub>",
     cPoly: "多面体<sub>线框</sub>",
@@ -1237,9 +1237,9 @@ try {
   if (loadingEl) {
     loadingEl.innerHTML =
       '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-      'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+      'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
       '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-      '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+      '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
       (initErr.stack || "无堆栈") + '</pre></div>';
   }
   console.error("[pauling_radius_ratio] 启动失败:", initErr);

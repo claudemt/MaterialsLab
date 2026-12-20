@@ -1,21 +1,21 @@
-
 :root {
-  --ui-bg: #101923;
-  --ui-surface: #1d2b38;
-  --ui-control: #132330;
-  --ui-hover: #2b4152;
-  --ui-selected: #284b55;
-  --ui-text: #f1f5f8;
-  --ui-sub: #c1d0dc;
-  --ui-muted: #a9bdcc;
-  --ui-line: #41586a;
-  --ui-line-strong: #6b879b;
-  --ui-accent: #9cddd9;
-  --ui-warning: #f3c18a;
-  --ui-plot-bg: #132330;
-  --ui-scene-text: #f1f5f8;
-  --ui-scene-sub: #c1d0dc;
-  --ui-shadow: 0 14px 44px #020b1659;
+  color-scheme: light;
+  --ui-bg: #edf2f6;
+  --ui-surface: #ffffff;
+  --ui-control: #f0f5f8;
+  --ui-hover: #e0ebf1;
+  --ui-selected: #d7eeec;
+  --ui-text: #142737;
+  --ui-sub: #344f62;
+  --ui-muted: #4d697b;
+  --ui-line: #b9cbd7;
+  --ui-line-strong: #7e9aac;
+  --ui-accent: #176d70;
+  --ui-warning: #875015;
+  --ui-plot-bg: #f4f8fb;
+  --ui-scene-text: #142737;
+  --ui-scene-sub: #344f62;
+  --ui-shadow: 0 14px 44px #15364c1f;
   --ui-control-h: 36px;
   --ui-panel-radius: 12px;
   --ui-control-radius: 7px;
@@ -51,28 +51,6 @@ body.light-theme {
 }
 
 
-.ui-control {
-  min-width: 0;
-  min-height: var(--ui-control-h);
-  padding: 6px 11px;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-control-radius);
-  color: var(--ui-text);
-  background: var(--ui-control);
-  font: 14px/1.4 var(--ui-font);
-}
-.ui-panel {
-  border: 1px solid var(--ui-line-strong);
-  border-radius: var(--ui-panel-radius);
-  color: var(--ui-text);
-  background: var(--ui-surface);
-  box-shadow: var(--ui-shadow);
-}
-.ui-label { color: var(--ui-sub); font-size: 14px; }
-.ui-value { color: var(--ui-text); font-size: 16px; font-variant-numeric: tabular-nums; }
-.ui-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.ui-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.ui-control:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 3px; }
 
 
 .ui-scene-dock{position:absolute;z-index:3;bottom:14px;left:50%;transform:translateX(-50%);width:min(720px,calc(100% - 28px));padding:11px 16px 9px;border:1px solid var(--ui-line);border-radius:12px;background:var(--ui-surface);box-shadow:0 8px 28px #030b1533;color:var(--ui-text)}
@@ -112,7 +90,7 @@ body.light-theme {
   color: var(--ui-text);
   font: 14px/1.5 var(--ui-font);
 }
-body.light-theme :is(.crystal-lab, .d-workspace) { color-scheme: light; }
+:is(.crystal-lab, .d-workspace) { color-scheme: light; }
 :is(.crystal-lab, .d-workspace) * { box-sizing: border-box; }
 :is(.crystal-lab, .d-workspace) [hidden], .d-workspace .d-hidden { display: none !important; }
 :is(.crystal-lab, .d-workspace) :is(button, select, input) { color: inherit; font: inherit; }
@@ -136,7 +114,7 @@ body.light-theme :is(.crystal-lab, .d-workspace) { color-scheme: light; }
 }
 :is(.crystal-lab, .d-workspace) select {
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%236b879b' stroke-width='1.6'%3E%3Cpath d='m3 4 3 3 3-3'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%237e9aac' stroke-width='1.6'%3E%3Cpath d='m3 4 3 3 3-3'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
   padding-right: 30px;
@@ -198,7 +176,7 @@ body.light-theme :is(.crystal-lab, .d-workspace) { color-scheme: light; }
 }
 :is(.s-readout, .d-stage-readout > div) {
   display: flex; align-items: baseline; gap: 8px; white-space: nowrap;
-  text-shadow: 0 2px 8px #10171d; font-variant-numeric: tabular-nums;
+  text-shadow: none; font-variant-numeric: tabular-nums;
 }
 :is(.s-readout > span, .d-stage-readout span) { font-size: 14px; color: var(--ui-scene-sub); }
 :is(.s-readout strong, .d-stage-readout b) { font-size: 18px; font-weight: 500; color: var(--ui-scene-text); }
@@ -210,7 +188,4 @@ body.light-theme :is(.crystal-lab, .d-workspace) { color-scheme: light; }
 @media (max-width: 760px) {
   :is(.s-menu, .d-menu) { right: 8px; }
   :is(.s-readout strong, .d-stage-readout b) { font-size: 17px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ui-control, .ui-panel { scroll-behavior: auto; transition: none; }
 }

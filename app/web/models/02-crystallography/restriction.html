@@ -88,7 +88,7 @@
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -383,13 +383,13 @@ function safeSetHTML(id, html) { var el = document.getElementById(id); if (el) e
       dirLight.intensity = COLORS.dirInt;
       pointLight.intensity = COLORS.pointInt;
       backLight.intensity = COLORS.backInt;
-      if (mats.grid) { mats.grid.color.setHex(COLORS.grid); mats.grid.opacity = COLORS.gridOpacity; mats.grid.needsUpdate = true; gridLines.forEach(function (l) { l.computeLineDistances(); }); }
+      if (mats.grid) { mats.grid.color.setHex(COLORS.grid); mats.grid.opacity = COLORS.gridOpacity; mats.grid.needsUpdate = true; gridLines.forEach(function (l) { if (l.geometry && l.geometry.attributes && l.geometry.attributes.position) l.computeLineDistances(); }); }
       if (mats.base) { mats.base.color.setHex(COLORS.base); mats.base.needsUpdate = true; }
       if (mats.origin) { mats.origin.color.setHex(COLORS.origin); mats.origin.emissive.setHex(COLORS.originEmissive); mats.origin.needsUpdate = true; }
       if (mats.B) { mats.B.color.setHex(COLORS.B); mats.B.needsUpdate = true; }
       if (mats.C) { mats.C.color.setHex(COLORS.C); mats.C.needsUpdate = true; }
       if (mats.ghostB) { mats.ghostB.color.setHex(COLORS.ghostB); mats.ghostB.opacity = COLORS.ghostOpacity; mats.ghostB.blending = COLORS.ghostBlending; mats.ghostB.needsUpdate = true; }
-      if (mats.lineRowB) { mats.lineRowB.color.setHex(COLORS.lineRowB); mats.lineRowB.opacity = COLORS.lineRowBOpacity; mats.lineRowB.needsUpdate = true; lineRowB.computeLineDistances(); }
+      if (mats.lineRowB) { mats.lineRowB.color.setHex(COLORS.lineRowB); mats.lineRowB.opacity = COLORS.lineRowBOpacity; mats.lineRowB.needsUpdate = true; if (lineRowB.geometry && lineRowB.geometry.attributes && lineRowB.geometry.attributes.position) lineRowB.computeLineDistances(); }
       if (mats.clash) { mats.clash.color.setHex(COLORS.clash); mats.clash.needsUpdate = true; }
     };
 
@@ -447,16 +447,18 @@ function safeSetHTML(id, html) { var el = document.getElementById(id); if (el) e
       var pa = project(atomA.position);
       var pb = project(atomB.position);
       var pc = project(atomC.position);
-      document.getElementById("label-A").style.left = (pa.x - 20) + "px";
-      document.getElementById("label-A").style.top = (pa.y + 20) + "px";
-      document.getElementById("label-B").style.left = (pb.x + 20) + "px";
-      document.getElementById("label-B").style.top = (pb.y - 20) + "px";
-      document.getElementById("label-C").style.left = (pc.x - 25) + "px";
-      document.getElementById("label-C").style.top = (pc.y - 20) + "px";
+      var clampLabel = function (id, x, y) {
+        var el = document.getElementById(id); if (!el) return;
+        var hw = (el.offsetWidth || 30) / 2 + 12, hh = (el.offsetHeight || 24) / 2 + 12;
+        el.style.left = Math.min(w - hw, Math.max(hw, x)) + "px";
+        el.style.top = Math.min(h - hh, Math.max(hh, y)) + "px";
+      };
+      clampLabel("label-A", pa.x - 20, pa.y + 20);
+      clampLabel("label-B", pb.x + 20, pb.y - 20);
+      clampLabel("label-C", pc.x - 25, pc.y - 20);
       if (phase === 4) {
         var cp = project(new THREE.Vector3(clashPointX, atomC.position.y, 0).lerp(atomC.position, 0.5));
-        document.getElementById("label-clash").style.left = cp.x + "px";
-        document.getElementById("label-clash").style.top = (cp.y - 35) + "px";
+        clampLabel("label-clash", cp.x, cp.y - 35);
       }
     }
 
@@ -525,9 +527,9 @@ function safeSetHTML(id, html) { var el = document.getElementById(id); if (el) e
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[restriction] 启动失败:", initErr);

@@ -9,7 +9,7 @@ export const dependencies=path.join(root,'web/deps');
 const versions={three:'0.160.0',mathjax:'3.2.2'};
 const required=['three/three.module.min.js','three/addons/geometries/ConvexGeometry.js','three/addons/renderers/CSS2DRenderer.js','three/LICENSE','mathjax/tex-svg.js','mathjax/input/tex/extensions/boldsymbol.js','mathjax/LICENSE'];
 const installOperations={cp,mkdir,readFile,rename,rm,stat,writeFile};
-export async function lockHash(){return createHash('sha256').update(await readFile(path.join(root,'package-lock.json'))).digest('hex');}
+async function lockHash(){return createHash('sha256').update(await readFile(path.join(root,'package-lock.json'))).digest('hex');}
 
 async function checkRequiredFiles(base,names,ops=installOperations){
   for(const name of names){
@@ -68,7 +68,7 @@ export async function withInstallLock(operation,lockPath=path.join(root,'web/.de
   }
 }
 
-export async function prepareDependencies(){
+async function prepareDependencies(){
   for(const [name,version]of Object.entries(versions)){
     const actual=JSON.parse(await readFile(path.join(root,'node_modules',name,'package.json'),'utf8')).version;
     if(actual!==version)throw new Error(`${name}: expected ${version}, found ${actual}. Run npm ci.`);

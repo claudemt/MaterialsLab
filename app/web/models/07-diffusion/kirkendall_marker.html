@@ -85,7 +85,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
 /* ---------- 右侧控制栏：读数与图例并入同一列，铺满可用高度 ---------- */
 #controls-bottom .readout { margin-top: 2px; padding-top: 9px; border-top: 1px dashed var(--panel-border); }
 #controls-bottom .readout .v { font-family: var(--font-mono); font-size: 12.5px; }
-#controls-bottom .eqline { font-size: 11.5px; line-height: 1.7; color: var(--text-muted); padding: 6px 8px; }
+#controls-bottom .eqline { font-size: 12px; line-height: 1.7; color: var(--text-muted); padding: 6px 8px; }
 #controls-bottom .eqline mjx-container { font-size: 108% !important; }
 #controls-bottom .legend-row { margin-top: 2px; padding-top: 9px; display: flex; flex-wrap: wrap; gap: 7px 14px; border-top: 1px dashed var(--panel-border); }
 #controls-bottom .legend-item { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-sub); white-space: nowrap; }
@@ -97,12 +97,6 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
 #controls-bottom .dot.zone { background: var(--c-zone); }
 #controls-bottom .dot.pore { background: var(--c-pore); }
 #controls-bottom .ctrl-section { width: 100%; }
-@media (min-width: 769px){
-  body.ms-minimal-layout #app-layout:has(> #graph-wrapper):has(> #controls-bottom) > #controls-bottom {
-    align-self: stretch !important;
-    justify-content: space-between;
-  }
-}
 @media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
 .readout { font-size: 12.5px; }
 }
@@ -118,7 +112,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -1141,9 +1135,9 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[kirkendall_marker] 启动失败:", initErr);

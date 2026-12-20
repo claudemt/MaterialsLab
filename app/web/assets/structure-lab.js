@@ -8,11 +8,11 @@ import { STRUCTURES, IDEAL_HEX_RATIO, createCrystal, fractionalToCartesian,
   planeSection, interplanarSpacing, reciprocalVector, interstitialSites, hexPlaneIndices } from './crystal-core.mjs';
 import { structureDigest } from './structure-theory.js';
 import { cellReferencePoints, addComparisonReference, readComparisonReference, referenceLegend } from './comparison-reference.js';
-import { createSceneControls, pointerFraction } from './scene-controls.js';
+import { createSceneControls, pointerFraction, bindTabKeys } from './scene-controls.js';
 
 const SCALE = 1e9; 
 const MODES = { lattice:'晶胞', coordination:'配位', planes:'晶面', interstitials:'间隙', stacking:'堆垛' };
-export const STRUCTURE_PARAMETERS = {
+const STRUCTURE_PARAMETERS = {
   aNm:{symbolTeX:'a',label:'晶格常数',unit:'nm',min:.2,max:.9,step:.005,default:.4,dependsOn:['geometry','distance','reciprocal']},
   repeat:{symbolTeX:'N',label:'晶胞重复',unit:'1',min:1,max:4,step:1,default:1,dependsOn:['display']},
   radius:{symbolTeX:'s',label:'示意球径',unit:'%',min:25,max:100,step:1,default:58,dependsOn:['display']},
@@ -100,6 +100,7 @@ export function mountStructureLab(container, options={}) {
     '<div class="s-canvas" data-role="canvas"></div><div class="s-stage-overlay"><div class="s-legend" data-role="legend"></div><span class="s-phase" data-role="phase"></span></div>',
     '<div class="s-probe-lens" data-role="probe-lens" hidden><svg data-role="probe-plot" viewBox="0 0 280 158" role="slider" tabindex="0" aria-label="邻域半径，拖动查看累积配位数"></svg></div>',
     '<div class="ui-scene-dock"><div class="s-readouts" data-role="readouts" aria-live="polite"></div><div data-role="primary-controls"></div></div></section></div>',
+    '<aside class="s-compare" data-role="compare" aria-label="模式对比"></aside>',
     '<button type="button" class="s-drawer-backdrop" data-action="close-inspector" aria-label="关闭面板" tabindex="-1" hidden></button>',
     '<aside class="s-control" id="'+id('inspector')+'" aria-label="结构参数与数值"><div class="s-inspector-head"><strong data-role="panel-title">参数</strong><button class="s-icon-button s-pin" type="button" data-action="pin" aria-label="固定面板" title="固定面板" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 3h6l-1 7 4 4v2H6v-2l4-4zM12 16v6"/></svg></button><button class="s-drawer-close s-icon-button" type="button" data-action="close-inspector" aria-label="关闭面板">×</button></div>',
     '<div class="s-control-inner" data-pane="parameters" id="'+id('panel-parameters')+'" role="region" aria-label="参数">',
@@ -121,7 +122,7 @@ export function mountStructureLab(container, options={}) {
     '<section data-data-pane="shells" id="'+id('data-pane-shells')+'" aria-label="距离壳层" hidden><div class="s-chart-label" data-role="shell-label"></div><div data-role="shell-chart"></div><details class="s-section"><summary>数值</summary><div data-role="shell-table"></div></details></section>',
     '<section data-data-pane="comparison" id="'+id('data-pane-comparison')+'" aria-label="原型对照" hidden><div data-role="comparison"></div></section>',
     '<section data-data-pane="basis" id="'+id('data-pane-basis')+'" aria-label="原子坐标" hidden><div data-role="basis"></div><button class="s-export" type="button" data-action="export">CSV</button></section></div>',
-    '<section class="s-control-inner s-analysis" data-pane="theory" data-role="analysis" id="'+id('panel-theory')+'" role="region" aria-label="推导" hidden><h2 class="s-sr-only" data-role="theory-title"></h2><div class="s-theory" data-role="theory"></div><div class="s-links"><a href="index.html?tool=diffraction">倒空间</a><a href="docs/materials-crystal-structures.html">完整讲义</a></div></section>',
+    '<section class="s-control-inner s-analysis" data-pane="theory" data-role="analysis" id="'+id('panel-theory')+'" role="region" aria-label="推导" hidden><h2 class="s-sr-only" data-role="theory-title"></h2><div class="s-theory" data-role="theory"></div><div class="s-links"><a href="index.html?tool=diffraction">倒空间</a></div></section>',
     '<div class="s-status" data-role="status" role="status"></div></aside></div>'
   ].join('');
   container.replaceChildren(root);
@@ -163,8 +164,8 @@ export function mountStructureLab(container, options={}) {
   function closeInspector(restoreFocus=true){inspectorOpen=false;syncInspector();runtime.resize();saveState(false);if(restoreFocus)root.querySelector('[data-action="inspector"]').focus({preventScroll:true});}
   compactMedia.addEventListener('change',()=>{syncInspector();runtime.resize();},{signal:abort.signal});
   const orientation=document.createElementNS('http://www.w3.org/2000/svg','svg');
-  orientation.setAttribute('class','s-orientation');orientation.setAttribute('viewBox','0 0 104 104');orientation.setAttribute('aria-label','晶轴视向');
-  orientation.innerHTML='<circle cx="50" cy="54" r="2.2" fill="#879ba9"/>'+['#e19991','#b0ce9b','#93b9e3'].map((color,i)=>'<line data-axis-line="'+i+'" x1="50" y1="54" stroke="'+color+'" stroke-width="1.5"/><circle data-axis-end="'+i+'" r="2.4" fill="'+color+'"/><g data-axis="'+i+'" role="button" tabindex="0" aria-label="沿晶轴 a'+(i+1)+' 观察"><title>沿 a'+(i+1)+' 观察</title><circle class="s-axis-hit" r="16" fill="transparent"/><text fill="'+color+'" font-size="14" text-anchor="middle" dominant-baseline="middle">'+['a₁','a₂','a₃'][i]+'</text></g>').join('');
+  orientation.setAttribute('class','s-orientation');orientation.setAttribute('viewBox','0 0 112 112');orientation.setAttribute('aria-label','晶轴视向');
+  orientation.innerHTML='<circle cx="56" cy="57" r="2.4" fill="#6f8796"/>'+['#c05a52','#3f8057','#3f72b5'].map((color,i)=>'<line data-axis-line="'+i+'" x1="56" y1="57" stroke="'+color+'" stroke-width="1.7"/><circle data-axis-end="'+i+'" r="2.6" fill="'+color+'"/><g data-axis="'+i+'" role="button" tabindex="0" aria-label="沿晶轴 a'+(i+1)+' 观察"><title>沿 a'+(i+1)+' 观察</title><circle class="s-axis-hit" r="15" fill="transparent"/><text fill="'+color+'" font-size="15" font-weight="700" text-anchor="middle" dominant-baseline="middle">'+['a₁','a₂','a₃'][i]+'</text></g>').join('');
   $('canvas').append(orientation);
   function orientFromAxis(event){
     if(event.type==='keydown'&&!['Enter',' '].includes(event.key))return;
@@ -178,15 +179,16 @@ export function mountStructureLab(container, options={}) {
     orientation.toggleAttribute('hidden',!state.axes);
     const inverse=runtime.camera.quaternion.clone().invert(),placed=[];
     crystal.lattice.forEach((a,i)=>{
-      const d=point(a).normalize().applyQuaternion(inverse),x=50+d.x*29,y=54-d.y*29;
-      let lx=50+d.x*42,ly=54-d.y*42;
-      if(Math.hypot(lx-50,ly-54)<14){lx=50+(i-1)*19;ly=53;}
-      for(const q of placed)if(Math.hypot(lx-q[0],ly-q[1])<21)ly+=ly>=q[1]?18:-18;
+      const d=point(a).normalize().applyQuaternion(inverse),x=56+d.x*24,y=57-d.y*24;
+      let lx=56+d.x*37,ly=57-d.y*37;
+      if(Math.hypot(lx-56,ly-57)<13){lx=56+(i-1)*17;ly=58;}
+      for(const q of placed){ if(Math.hypot(lx-q[0],ly-q[1])<20)ly=clamp(ly+(ly>=q[1]?17:-17),17,95); }
+      lx=clamp(lx,17,95);ly=clamp(ly,17,95);
       placed.push([lx,ly]);
       const g=orientation.querySelector('[data-axis="'+i+'"]'),line=orientation.querySelector('[data-axis-line="'+i+'"]'),circle=orientation.querySelector('[data-axis-end="'+i+'"]'),text=g.querySelector('text'),hit=g.querySelector('.s-axis-hit');
       line.setAttribute('x2',x);line.setAttribute('y2',y);line.setAttribute('opacity',String(.65+.35*(d.z+1)/2));
-      circle.setAttribute('cx',x);circle.setAttribute('cy',y);text.setAttribute('x',clamp(lx,9,95));text.setAttribute('y',clamp(ly,10,94));
-      hit.setAttribute('cx',clamp(lx,16,88));hit.setAttribute('cy',clamp(ly,16,88));
+      circle.setAttribute('cx',x);circle.setAttribute('cy',y);text.setAttribute('x',lx);text.setAttribute('y',ly);
+      hit.setAttribute('cx',lx);hit.setAttribute('cy',ly);
     });
   }
   const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
@@ -517,12 +519,12 @@ export function mountStructureLab(container, options={}) {
     const count=probeNeighbors().length,total=reachable.reduce((sum,shell)=>sum+shell.count,0);
     const x=r=>left+(right-left)*r/maxR,y=n=>bottom-(bottom-top)*n/total;
     let n=0,path=`M${left} ${bottom}`,markers='';
-    for(const shell of reachable){const r=shell.distance/coord.distance;path+=`H${x(r)}V${y(n+=shell.count)}`;markers+=`<circle cx="${x(r)}" cy="${y(n)}" r="3.5" fill="${r<=state.probeRadius?'#9cddd9':'#6a8395'}"/>`;}
+    for(const shell of reachable){const r=shell.distance/coord.distance;path+=`H${x(r)}V${y(n+=shell.count)}`;markers+=`<circle cx="${x(r)}" cy="${y(n)}" r="3.5" fill="${r<=state.probeRadius?'#176d70':'#6f8796'}"/>`;}
     path+=`H${right}`;
     const species=[].concat(coord.targetSpecies).join('/'),notation=Object.keys(crystal.species).length>1?`N<tspan baseline-shift="sub" font-size="11">${esc(species)}</tspan>(r)`:'N(r)';
     svg.setAttribute('aria-label',`${coord.element} 中心 → ${species} 邻居；拖动查看累积数；d₁ 为最近 ${species} 距离`);
     svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.setAttribute('aria-valuemin','.1');svg.setAttribute('aria-valuemax',String(maxR));svg.setAttribute('aria-valuenow',String(state.probeRadius));svg.setAttribute('aria-valuetext',`r/d₁ = ${format(state.probeRadius,3)}，N = ${count}`);
-    svg.innerHTML=`<text x="10" y="18" class="s-probe-title">${notation} <tspan class="s-probe-total">${count}</tspan></text><path d="M${left} ${top}V${bottom}H${right}" fill="none" stroke="#516b7c"/><path d="${path}" fill="none" stroke="#9cddd9" stroke-width="2"/>${markers}<line x1="${x(state.probeRadius)}" x2="${x(state.probeRadius)}" y1="${top-5}" y2="${bottom+5}" stroke="#e7bd7e" stroke-width="1.5"/><circle cx="${x(state.probeRadius)}" cy="${y(count)}" r="5" fill="#e7bd7e"/><text x="${left-7}" y="${top+4}" text-anchor="end">${total}</text><text x="${left-7}" y="${bottom+4}" text-anchor="end">0</text><text x="${left}" y="${h-10}">0</text><text x="${x(1)}" y="${h-10}" text-anchor="middle">1</text><text x="${right}" y="${h-10}" text-anchor="end">r/d₁</text>`;
+    svg.innerHTML=`<text x="10" y="18" class="s-probe-title">${notation} <tspan class="s-probe-total">${count}</tspan></text><path d="M${left} ${top}V${bottom}H${right}" fill="none" stroke="#52697a"/><path d="${path}" fill="none" stroke="#176d70" stroke-width="2"/>${markers}<line x1="${x(state.probeRadius)}" x2="${x(state.probeRadius)}" y1="${top-5}" y2="${bottom+5}" stroke="#b07a22" stroke-width="1.5"/><circle cx="${x(state.probeRadius)}" cy="${y(count)}" r="5" fill="#b07a22"/><text x="${left-7}" y="${top+4}" text-anchor="end">${total}</text><text x="${left-7}" y="${bottom+4}" text-anchor="end">0</text><text x="${left}" y="${h-10}">0</text><text x="${x(1)}" y="${h-10}" text-anchor="middle">1</text><text x="${right}" y="${h-10}" text-anchor="end">r/d₁</text>`;
   }
   const probePlot=$('probe-plot');let probePointer=null,probeResizeFrame=0;
   const moveProbe=event=>setParameters({probeRadius:pointerFraction(event,probePlot,32/probePlot.clientWidth,(probePlot.clientWidth-14)/probePlot.clientWidth)*maxProbeRadius()});
@@ -538,15 +540,74 @@ export function mountStructureLab(container, options={}) {
     if(!current.length){plot.replaceChildren();return;}
     const maxR=current.at(-1).distance/crystal.parameters.a*1.1,maxN=Math.max(...current.map(s=>s.count)),width=258,height=100;
     const x=r=>24+(width-37)*r/maxR,y=n=>70-45*n/maxN;
-    let svg='<svg class="s-shell-chart" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="周期距离壳层，横轴距离除以晶格常数，纵轴壳层原子数"><path d="M24 17V70H247" fill="none" stroke="#526775"/><text x="2" y="14">N</text>';
+    let svg='<svg class="s-shell-chart" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="周期距离壳层，横轴距离除以晶格常数，纵轴壳层原子数"><path d="M24 17V70H247" fill="none" stroke="#52697a"/><text x="2" y="14">N</text>';
     for(const shell of current){
       const xx=x(shell.distance/crystal.parameters.a),yy=y(shell.count);
-      svg+='<line x1="'+xx+'" y1="70" x2="'+xx+'" y2="'+yy+'" stroke="#83c4df" stroke-width="2"/><circle cx="'+xx+'" cy="'+yy+'" r="3" fill="#e9b96e"/><text x="'+xx+'" y="'+(yy-6)+'" text-anchor="middle">'+shell.count+'</text>';
+      svg+='<line x1="'+xx+'" y1="70" x2="'+xx+'" y2="'+yy+'" stroke="#3f7d96" stroke-width="2"/><circle cx="'+xx+'" cy="'+yy+'" r="3" fill="#b07a22"/><text x="'+xx+'" y="'+(yy-6)+'" text-anchor="middle">'+shell.count+'</text>';
     }
     for(let i=0;i<4;i++){const r=maxR*i/3;svg+='<text x="'+x(r)+'" y="86" text-anchor="middle">'+format(r,3)+'</text>';}
     svg+='<text x="247" y="99" text-anchor="end">d/a</text></svg>';plot.innerHTML=svg;
     $('shell-label').textContent=state.mode==='interstitials'?'间隙中心':coord.element+'–'+[].concat(coord.targetSpecies).join('/');
     $('shell-table').innerHTML='<table class="s-table"><thead><tr><th>n</th><th>d/a</th><th>N</th></tr></thead><tbody>'+current.map((shell,i)=>'<tr><td>'+(i+1)+'</td><td>'+format(shell.distance/crystal.parameters.a,5)+'</td><td>'+shell.count+'</td></tr>').join('')+'</tbody></table>';
+  }
+  function renderCompare(){
+    const host=$('compare');if(!host)return;
+    const placeholder=text=>'<svg class="s-compare-svg" viewBox="0 0 260 104" role="img" aria-label="'+esc(text)+'"><text x="130" y="56" text-anchor="middle" class="s-compare-label">'+esc(text)+'</text></svg>';
+    const panels={
+      lattice(){
+        const m=crystal.definition,phi=packing,boxX=14,boxY=12,box=80;
+        let svg='<svg class="s-compare-svg" viewBox="0 0 260 104" role="img" aria-label="晶胞二维投影"><rect x="'+boxX+'" y="'+boxY+'" width="'+box+'" height="'+box+'" fill="#f4f8fb" stroke="#52697a"/>';
+        for(const atom of crystal.basis){const px=boxX+clamp(atom.p[0],0,1)*box,py=boxY+(1-clamp(atom.p[1],0,1))*box;svg+='<circle cx="'+px.toFixed(1)+'" cy="'+py.toFixed(1)+'" r="5" fill="'+speciesColor(atom.element)+'" stroke="#ffffff" stroke-width="1.2"/>';}
+        svg+='<text x="'+(boxX+2)+'" y="'+(boxY+box+10)+'" class="s-compare-axis">a</text><text x="'+(boxX+box-2)+'" y="'+(boxY+box+10)+'" class="s-compare-axis" text-anchor="end">b</text>';
+        const rows=[['晶格常数',format(state.aNm,4)+' nm'],['晶胞原子',String(crystal.basis.length)],['参考配位',String(coord.count)],['硬球堆积',phi===null?'未定义':format(phi,4)]];
+        rows.forEach((row,i)=>{const y=24+i*22;svg+='<text x="120" y="'+y+'" class="s-compare-label">'+row[0]+'</text><text x="246" y="'+y+'" class="s-compare-value" text-anchor="end">'+esc(row[1])+'</text>';});
+        return {metric:m.shortName+' · a='+format(state.aNm,4)+' nm · η '+(phi===null?'—':format(phi,3)),svg:svg+'</svg>'};
+      },
+      coordination(){
+        const reachable=shells.filter(shell=>shell.distance<=maxProbeRadius()*coord.distance*(1+1e-8));
+        if(!reachable.length)return {metric:coord.element+' → '+[].concat(coord.targetSpecies).join('/'),svg:placeholder('无邻居数据')};
+        const left=28,right=246,top=18,bottom=78,maxR=maxProbeRadius(),total=reachable.reduce((sum,shell)=>sum+shell.count,0),count=probeNeighbors().length;
+        const x=r=>left+(right-left)*r/maxR,y=n=>bottom-(bottom-top)*n/Math.max(1,total);
+        let n=0,path='M'+left+' '+bottom;
+        for(const shell of reachable){const r=shell.distance/coord.distance;n+=shell.count;path+='H'+x(r).toFixed(1)+'V'+y(n).toFixed(1);}
+        path+='H'+right;
+        const species=[].concat(coord.targetSpecies).join('/');
+        const svg='<svg class="s-compare-svg" viewBox="0 0 260 104" role="img" aria-label="配位累积曲线"><path d="M'+left+' '+top+'V'+bottom+'H'+right+'" fill="none" stroke="#52697a"/><path d="'+path+'" fill="none" stroke="#176d70" stroke-width="2"/><line x1="'+x(state.probeRadius).toFixed(1)+'" x2="'+x(state.probeRadius).toFixed(1)+'" y1="'+(top-4)+'" y2="'+(bottom+4)+'" stroke="#b07a22" stroke-width="1.5"/><circle cx="'+x(state.probeRadius).toFixed(1)+'" cy="'+y(count).toFixed(1)+'" r="4.5" fill="#b07a22"/><text x="'+left+'" y="96">0</text><text x="'+x(1).toFixed(1)+'" y="96" text-anchor="middle">1</text><text x="'+right+'" y="96" text-anchor="end">r/d₁</text><text x="'+right+'" y="13" text-anchor="end">N '+total+'</text></svg>';
+        return {metric:coord.element+' → '+species+' · N='+count,svg};
+      },
+      planes(){
+        const preset=[[1,0,0],[1,1,0],[1,1,1],[2,1,0]],cur=[state.h,state.k,state.l],curKey=cur.join(',');
+        if(!preset.some(p=>p.join(',')===curKey))preset.push(cur);
+        const rows=preset.map(hkl=>({hkl,key:hkl.join(','),d:interplanarSpacing(crystal,hkl)/crystal.parameters.a})),maxD=Math.max(...rows.map(r=>r.d)),top=10,rowH=(104-top)/rows.length,left=54,right=196;
+        let svg='<svg class="s-compare-svg" viewBox="0 0 260 104" role="img" aria-label="低指数晶面间距对照"><text x="256" y="8" text-anchor="end">d/a</text>';
+        rows.forEach((r,i)=>{const y=top+rowH*(i+.55),len=Math.max(2,(right-left)*r.d/maxD),active=r.key===curKey;svg+='<text x="'+(left-6)+'" y="'+(y+4).toFixed(1)+'" text-anchor="end">('+r.hkl.join(' ')+')</text><rect x="'+left+'" y="'+(y-5).toFixed(1)+'" width="'+len.toFixed(1)+'" height="10" rx="4" fill="'+(active?'#0f8f88':'#9fc3d3')+'"/><text x="'+(right+8)+'" y="'+(y+4).toFixed(1)+'" class="s-compare-value">'+format(r.d,3)+'</text>';});
+        svg+='</svg>';
+        return {metric:'('+cur.join(' ')+') · d='+format(interplanarSpacing(crystal,cur)*SCALE,4)+' nm',svg};
+      },
+      interstitials(){
+        const list=[['tetrahedral','四面体'],['octahedral','八面体']].map(([kind,label])=>({kind,label,limit:interstitialSites(crystal,kind)[0]?.radiusRatio??null})).filter(item=>item.limit!==null);
+        if(!list.length)return {metric:'需单元素宿主',svg:placeholder('间隙模式需单元素宿主')};
+        const guest=state.guestRatio,maxV=Math.max(.55,...list.map(item=>item.limit),guest)*1.12,left=58,right=238;
+        let svg='<svg class="s-compare-svg" viewBox="0 0 260 104" role="img" aria-label="四面体与八面体间隙半径比对照">';
+        list.forEach((r,i)=>{const y=26+i*34,len=Math.max(2,(right-left)*r.limit/maxV),on=r.kind===state.siteKind;svg+='<text x="'+(left-6)+'" y="'+(y+4)+'" text-anchor="end">'+r.label+'</text><line x1="'+left+'" x2="'+right+'" y1="'+y+'" y2="'+y+'" stroke="#c6d6e0" stroke-dasharray="2 3"/><rect x="'+left+'" y="'+(y-6)+'" width="'+len.toFixed(1)+'" height="12" rx="5" fill="'+(on?'#b07a22':'#e3c391')+'"/><text x="'+(left+len+6).toFixed(1)+'" y="'+(y+4)+'" class="s-compare-value">'+format(r.limit,3)+'</text>';});
+        const gx=left+(right-left)*Math.min(guest,maxV)/maxV,labelX=clamp(gx,34,226);
+        svg+='<line x1="'+gx.toFixed(1)+'" x2="'+gx.toFixed(1)+'" y1="10" y2="82" stroke="#142737" stroke-width="1.6"/><text x="'+labelX.toFixed(1)+'" y="96" text-anchor="middle">r/R '+format(guest,3)+'</text></svg>';
+        const current=list.find(item=>item.kind===state.siteKind)??list[0];
+        return {metric:current.label+' · r/R ≤ '+format(current.limit,3),svg};
+      },
+      stacking(){
+        if(!['fcc','hcp'].includes(state.structure))return {metric:'fcc / hcp',svg:placeholder('密排层序：fcc 为 ABC，hcp 为 AB')};
+        const layers=state.structure==='fcc'?['A','B','C']:['A','B'],colors={A:'#7dbdd8',B:'#e3b16b',C:'#b2c78e'};
+        let svg='<svg class="s-compare-svg" viewBox="0 0 260 104" role="img" aria-label="密排层堆垛示意">';
+        layers.forEach((name,i)=>{const y=26+i*26,drop=i*10;for(let c=0;c<4;c++){const x=46+drop+c*42;svg+='<circle cx="'+x+'" cy="'+y+'" r="7" fill="'+colors[name]+'" stroke="#ffffff" stroke-width="1.2"/>';}svg+='<text x="'+(28+drop)+'" y="'+(y+4)+'" text-anchor="end" class="s-compare-value">'+name+'</text>';});
+        svg+='<text x="248" y="96" text-anchor="end">'+(state.structure==='fcc'?'ABC · [111]':'AB · [001]')+'</text></svg>';
+        return {metric:(state.structure==='fcc'?'ABC':'AB')+' · n='+state.stackLayer,svg};
+      }
+    };
+    host.innerHTML=Object.keys(MODES).filter(mode=>mode!==state.mode).map(mode=>{
+      const panel=panels[mode]();
+      return '<article class="s-compare-card" data-s-compare-pane="'+mode+'"><button type="button" class="s-compare-head" data-compare-mode="'+mode+'" aria-label="切换到'+MODES[mode]+'模式"><strong>'+MODES[mode]+'</strong><span class="s-compare-metric">'+esc(panel.metric)+'</span></button><div class="s-compare-stage">'+panel.svg+'</div></article>';
+    }).join('');
   }
   function factRows(rows){return rows.map(([a,b])=>'<dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd>').join('');}
   function renderInfo(){
@@ -581,6 +642,7 @@ export function mountStructureLab(container, options={}) {
     const symbols={'最近邻距离':'d₁','严格最近邻':'CN₁','晶胞体积':'V','硬球堆积率':'η','中心 / 配体':'A / B','最近等距壳层':'CN₁','当前配位邻域':'N(r)','邻域半径':'r','面间距':'dₕₖₗ','倒易矢量模':'|G|','截面面积':'A','截面位置 t':'t','每晶胞间隙':'Nᵢ','最近等距邻居':'CN₁','无重叠 r/R 上限':'rₘₐₓ/R','设定 r/R':'r/R'};
     $('readouts').innerHTML=values.map(([label,value,unit])=>'<div class="s-readout" title="'+esc(label)+'" aria-label="'+esc(label+': '+value+' '+unit)+'"><span>'+esc(symbols[label]||label)+'</span><strong>'+esc(value)+(unit?'<small>'+esc(unit)+'</small>':'')+'</strong></div>').join('');
     renderShells();
+    renderCompare();
     $('basis').innerHTML='<table class="s-table"><thead><tr><th>元素</th><th>分数坐标</th></tr></thead><tbody>'+crystal.basis.map(a=>'<tr><td>'+esc(a.element)+'</td><td>'+triple(a.p)+'</td></tr>').join('')+'</tbody></table>';
     if(state.analysis)renderTheory();
     root.dataset.structure=state.structure;root.dataset.mode=state.mode;root.dataset.coordination=String(coord.count);
@@ -662,6 +724,7 @@ export function mountStructureLab(container, options={}) {
     const button=event.target.closest('button');if(!button)return;
     if(button.dataset.panel){showPanel(button.dataset.panel);return;}
     if(button.dataset.radius){setParameters({radius:Number(button.dataset.radius)});return;}
+    if(button.dataset.compareMode){setParameters({mode:button.dataset.compareMode},{immediate:true,push:true});return;}
     if(button.dataset.mode){setParameters({mode:button.dataset.mode},{immediate:true,push:true});return;}
     if(button.dataset.structure){setParameters({structure:button.dataset.structure},{immediate:true,push:true});return;}
     if(button.dataset.plane){const values=button.dataset.plane.split('').map(Number);setParameters({h:values[0],k:values[1],l:values[2]});return;}
@@ -687,12 +750,7 @@ export function mountStructureLab(container, options={}) {
       case 'export':exportCSV();break;
     }
   },{signal:abort.signal});
-  root.querySelector('.s-mode-tabs').addEventListener('keydown',event=>{
-    const buttons=[...root.querySelectorAll('[data-mode]')],index=buttons.indexOf(event.target);
-    if(index<0||!['ArrowRight','ArrowLeft','Home','End'].includes(event.key))return;
-    event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;
-    buttons[next].click();buttons[next].focus();
-  },{signal:abort.signal});
+  bindTabKeys(root.querySelector('.s-mode-tabs'),()=>[...root.querySelectorAll('[data-mode]')],{signal:abort.signal});
   root.addEventListener('keydown',event=>{
     if(event.key!=='Escape')return;
     if(menuOpen){event.preventDefault();menuOpen=false;syncInspector();root.querySelector('[data-action="menu"]').focus({preventScroll:true});}

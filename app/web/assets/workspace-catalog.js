@@ -11,10 +11,16 @@ export const DOMAINS=[
   {id:'mechanics',title:'力学',tools:[],models:sequence('12',16)}
 ];
 export const TOOL_LABELS={
-  characterization:'结构与表征',processing:'加工与组织',strength:'组织与强度',transport:'功能与输运',
-  structures:'晶体结构',diffraction:'倒易与衍射',workbench:'晶胞与空间群',
-  molecules:'分子对称',atlas:'晶体点群',docs:'讲义',quiz:'小测'
+  characterization:'材料表征',processing:'相变与工艺',strength:'强度与失效',transport:'扩散与输运',
+  structures:'晶体结构',diffraction:'晶体衍射',workbench:'晶胞工具',
+  molecules:'分子对称',atlas:'点群',docs:'讲义',quiz:'小测'
 };
+export const MODULE_GROUPS=[
+  {id:'learn',title:'学习',tools:['quiz']},
+  {id:'explore',title:'晶体学',tools:['structures','diffraction','workbench','molecules','atlas']},
+  {id:'materials',title:'材料',tools:['characterization','processing','strength','transport']}
+];
+export const MODULE_ORDER=MODULE_GROUPS.flatMap(group=>group.tools);
 export const MODEL_LABELS={
   '01-01':'Bohr 原子','01-02':'原子轨道','01-03':'杂化轨道','01-04':'VSEPR',
   '01-05':'金属键与电子海','01-06':'离子键与解理','01-07':'金刚石共价网络',

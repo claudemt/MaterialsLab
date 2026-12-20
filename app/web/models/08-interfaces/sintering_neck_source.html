@@ -102,7 +102,7 @@ canvas { display: block; width: 100%; height: 100%; outline: 0; touch-action: pa
 .mech .bar { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: rgba(128,128,128,0.22); overflow: hidden; }
 .mech .bar > i { display: block; height: 100%; width: 0%; border-radius: 2px; background: var(--c-coarse); transition: width 0.15s linear; }
 .path-group.solid .mech .bar > i { background: var(--c-dense); }
-.mech .note { grid-column: 1 / 4; font-size: 9.5px; color: var(--text-muted); line-height: 1.35; }
+.mech .note { grid-column: 1 / 4; font-size: 12px; color: var(--text-muted); line-height: 1.35; }
 .warnbox { font-size: 12px; line-height: 1.5; color: var(--text-muted); border: 1px dashed var(--panel-border); border-radius: var(--radius-sm); padding: 7px 8px; }
 .warnbox b { color: var(--c-coarse); }
 /* 桌面：两块画布在绝对定位的 #graph-wrapper 里纵向排开（此前是未设 flex 的块级堆叠，
@@ -112,7 +112,6 @@ canvas { display: block; width: 100%; height: 100%; outline: 0; touch-action: pa
       #scene-card { flex: 1.45 1 0; min-height: 0; }
       #chart-card { flex: 1 1 0; min-height: 0; }
       #graph-wrapper canvas { height: 100%; }
-      body.ms-minimal-layout #app-layout > #controls-bottom { max-height: 100% !important; }
       /* 状态面板被统一布局隐藏：读数、阶段与图例搬进右栏 */
       #controls-bottom .stage-row { padding-top: 1px; }
       #controls-bottom .stage-name { font-size: 17px; }
@@ -155,7 +154,7 @@ canvas { display: block; width: 100%; height: 100%; outline: 0; touch-action: pa
   
 
   <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -750,7 +749,7 @@ function drawScene() {
   sctx.setLineDash([3, 5]); sctx.strokeStyle = SC.grid; sctx.lineWidth = 1;
   sctx.beginPath(); sctx.moveTo(pad, PY(0)); sctx.lineTo(sceneW - pad, PY(0)); sctx.stroke();
   sctx.restore();
-  sctx.font = "700 10.5px " + FUI;
+  sctx.font = "700 12px " + FUI;
   /* 两个半场的标题：宽屏放左侧空白贴中线，窄屏放上下角，均避开颗粒轮廓 */
   sctx.textAlign = "left";
   if (narrow) {
@@ -822,7 +821,7 @@ function drawScene() {
   sctx.strokeStyle = SC.gb; sctx.lineWidth = 2.6; sctx.lineCap = "round";
   sctx.beginPath(); sctx.moveTo(PX(0), PY(x)); sctx.lineTo(PX(0), PY(-x)); sctx.stroke();
   sctx.restore();
-  sctx.font = "700 10px " + FUI;
+  sctx.font = "700 12px " + FUI;
   sctx.fillStyle = SC.gb; sctx.textAlign = "center"; sctx.textBaseline = "bottom";
   sctx.fillText(t.cvGb, PX(0), PY(x) - 4);
 
@@ -843,10 +842,10 @@ function drawScene() {
     sctx.beginPath(); sctx.moveTo(PX(0) + rho * S * 0.7, PY(x + rho) - rho * S * 0.7);
     sctx.lineTo(PX(0) + 34, PY(x + rho) - 26); sctx.stroke();
     sctx.restore();
-    sctx.font = "700 11px " + FUI;
+    sctx.font = "700 12px " + FUI;
     sctx.fillStyle = SC.neck; sctx.textAlign = "left"; sctx.textBaseline = "bottom";
     sctx.fillText("ρ", PX(0) + 36, PY(x + rho) - 26);
-    sctx.font = "700 10px " + FUI;
+    sctx.font = "700 12px " + FUI;
     sctx.fillStyle = SC.textSub; sctx.textBaseline = "top";
     sctx.fillText(t.cvDrive, PX(0) + 36, PY(x + rho) - 24);
   }
@@ -864,14 +863,14 @@ function drawScene() {
   if (Vs > 1e-9) {
     var gTxt = t.cvGhost.replace("{M}", MAG_THIN);
     sctx.fillStyle = SC.textMuted;
-    sctx.font = "700 10px " + FUI;
+    sctx.font = "700 12px " + FUI;
     if (narrow) {
       /* 手机：底行留给下半场标题，这条放顶行右侧，右端让开右上角的返回 / EN / 主题按钮；与上半场标题相撞就下移一行 */
       var gRight = sceneW - 44;
       var gW = sctx.measureText(gTxt).width;
-      sctx.font = "700 10.5px " + FUI;
+      sctx.font = "700 12px " + FUI;
       var uW = sctx.measureText(t.cvUpper).width;
-      sctx.font = "700 10px " + FUI;
+      sctx.font = "700 12px " + FUI;
       sctx.textAlign = "right"; sctx.textBaseline = "top";
       sctx.fillText(gTxt, gRight, (pad + uW + 10 > gRight - gW) ? 16 : 3);
     } else {
@@ -880,7 +879,7 @@ function drawScene() {
     }
   }
   sctx.textAlign = "center"; sctx.textBaseline = "top";
-  sctx.font = "800 10.5px " + FUI;
+  sctx.font = "800 12px " + FUI;
   if (pinned && Vs > 1e-9) {
     sctx.fillStyle = SC.coarse;
     sctx.fillText("◄ " + t.cvPinned + " ►", PX(0), PY(0) + a * S + 6);
@@ -952,7 +951,7 @@ function drawInset(bx, by, bw, bh, a, h, x, rho, S) {
   sctx.restore();
 
   sctx.save();
-  sctx.font = "700 10px " + FUI;
+  sctx.font = "700 12px " + FUI;
   sctx.textAlign = "center"; sctx.textBaseline = "top";
   /* 标注不贴画布右缘：按实测字宽把中心往左挪，右侧至少留 6px */
   var lx = bx + bw / 2;
@@ -1068,7 +1067,7 @@ function wrapText(ctx, txt, x, y, maxW, lh, dir) {
 }
 function tagFlow(pt, label, col, dy) {
   sctx.save();
-  sctx.font = "800 10px " + FUI;
+  sctx.font = "800 12px " + FUI;
   sctx.fillStyle = col; sctx.textAlign = "center"; sctx.textBaseline = "middle";
   sctx.fillText(label, pt[0], pt[1] + (dy || -9));
   sctx.restore();
@@ -1085,7 +1084,7 @@ function drawRuler(hgt) {
   sctx.save();
   sctx.strokeStyle = SC.axis; sctx.lineWidth = 1.4;
   sctx.beginPath(); sctx.moveTo(x0, y); sctx.lineTo(x1, y); sctx.stroke();
-  sctx.font = "700 10px " + FUI;
+  sctx.font = "700 12px " + FUI;
   sctx.fillStyle = SC.textMuted; sctx.textAlign = "center"; sctx.textBaseline = "top";
   for (var i = 0; i <= 6; i++) {
     var px = x0 + (x1 - x0) * i / 6;
@@ -1103,11 +1102,11 @@ function drawRuler(hgt) {
   sctx.fillStyle = SC.dense;
   sctx.beginPath(); sctx.arc(pxv, y, 5, 0, 2 * Math.PI); sctx.fill();
   sctx.textAlign = "left"; sctx.textBaseline = "bottom";
-  sctx.font = "700 10px " + FUI;
+  sctx.font = "700 12px " + FUI;
   sctx.fillStyle = SC.textSub;
   sctx.fillText(t.cvRuler, x0, y - 12);
   sctx.textAlign = "right"; sctx.textBaseline = "middle";
-  sctx.font = "800 11px " + FUI;
+  sctx.font = "800 12px " + FUI;
   sctx.fillStyle = val < 1e-6 ? SC.coarse : SC.dense;
   sctx.fillText((100 * val).toFixed(2) + "%", x0 - 6, y);
   sctx.restore();
@@ -1147,14 +1146,14 @@ function drawChart() {
   cctx.beginPath(); cctx.moveTo(ml, mt); cctx.lineTo(ml, mt + ph); cctx.lineTo(ml + pw, mt + ph); cctx.stroke();
   cctx.beginPath(); cctx.moveTo(ml + pw, mt); cctx.lineTo(ml + pw, mt + ph); cctx.stroke();
 
-  cctx.font = "700 10px " + fam; cctx.fillStyle = SC.textMuted;
+  cctx.font = "700 12px " + fam; cctx.fillStyle = SC.textMuted;
   cctx.textAlign = "right"; cctx.textBaseline = "middle";
   for (i = 0; i <= 4; i++) cctx.fillText((maxX * (4 - i) / 4).toFixed(2), ml - 5, mt + ph * i / 4);
   cctx.textAlign = "left";
   for (i = 0; i <= 4; i++) cctx.fillText((100 * maxD * (4 - i) / 4).toFixed(1) + "%", ml + pw + 5, mt + ph * i / 4);
   cctx.textAlign = "center"; cctx.textBaseline = "top";
   for (i = 0; i <= 5; i++) cctx.fillText((TAU_MAX * i / 5).toFixed(1), ml + pw * i / 5, mt + ph + 5);
-  cctx.fillStyle = SC.textSub; cctx.font = "700 10px " + fam;
+  cctx.fillStyle = SC.textSub; cctx.font = "700 12px " + fam;
   cctx.fillText(t.chTau, ml + pw / 2, mt + ph + 16);
   cctx.save(); cctx.translate(13, mt + ph / 2); cctx.rotate(-Math.PI / 2);
   cctx.textAlign = "center"; cctx.textBaseline = "middle"; cctx.fillStyle = SC.neck;
@@ -1181,7 +1180,7 @@ function drawChart() {
     poly(hist, "th", YT, SC.textMuted, 1.1, [2, 4], 0.85);
     if (hist.length > 1) {
       var lastp = hist[hist.length - 1];
-      cctx.font = "700 10px " + fam; cctx.fillStyle = SC.textMuted;
+      cctx.font = "700 12px " + fam; cctx.fillStyle = SC.textMuted;
       cctx.textAlign = "right"; cctx.textBaseline = "bottom";
       cctx.fillText(t.chT + " = " + lastp.th.toFixed(2), ml + pw - 4, YT(lastp.th) - 3);
     }
@@ -1190,7 +1189,7 @@ function drawChart() {
   if (ghost) {
     poly(ghost, "xa", YL, SC.ghostLine, 1.4, [4, 4], 0.75);
     poly(ghost, "dl", YR, SC.ghostLine, 1.4, [4, 4], 0.75);
-    cctx.font = "700 10px " + fam; cctx.fillStyle = SC.textMuted;
+    cctx.font = "700 12px " + fam; cctx.fillStyle = SC.textMuted;
     cctx.textAlign = "left"; cctx.textBaseline = "top";
     cctx.fillText(t.chGhost, ml + 5, mt + 3);
   }
@@ -1209,7 +1208,7 @@ function drawChart() {
   }
   /* 「一条涨、一条平」的当场提示 */
   if (cur && cur.xa > 0.05 && cur.dl < 1e-6) {
-    cctx.font = "800 10px " + fam; cctx.fillStyle = SC.coarse;
+    cctx.font = "800 12px " + fam; cctx.fillStyle = SC.coarse;
     cctx.textAlign = "left"; cctx.textBaseline = "bottom";
     cctx.fillText(t.chFlat, ml + 6, mt + ph - 5);
   }
@@ -1460,7 +1459,7 @@ try {
     /* 全部走 textContent，不用 innerHTML 拼字符串 */
     var box = document.createElement("div");
     box.style.cssText = "text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;" +
-      "background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;";
+      "background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;";
     var h1e = document.createElement("b");
     h1e.textContent = "💥 启动失败: ";
     var msg = document.createElement("span");

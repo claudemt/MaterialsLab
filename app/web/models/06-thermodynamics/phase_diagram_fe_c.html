@@ -138,7 +138,7 @@ canvas#render-canvas { position: absolute; left: 0; top: 0; width: 100%; height:
       #t-title-a, #t-title-b, #t-sub { display: none; }
       #t-title-s, #t-sub-s { display: inline; }
       h1 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      p.subtitle { font-size: 9px; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      p.subtitle { font-size: 12px; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       #graph-wrapper { order: 2; height: 590px; border-radius: var(--radius-md); }
       #controls-bottom { order: 3; padding: 10px 12px; gap: 6px; border-radius: var(--radius-md); }
       #status-panel { order: 4; padding: 10px 13px; border-radius: var(--radius-md); border-top: 1px solid var(--panel-border); border-left: 4px solid var(--theme-color); gap: 5px; }
@@ -224,7 +224,7 @@ canvas#render-canvas { position: absolute; left: 0; top: 0; width: 100%; height:
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -5482,7 +5482,7 @@ var FeCMicro = (function () {
       ctx.textAlign = "left"; ctx.fillText(pts.map(function (q) { return phSym(q[0]) + " " + fmtW(q[1]); }).join(" · ") + " %", x0, yb + 11);
       ctx.textBaseline = "alphabetic"; ctx.textAlign = "right";
       // 右上角的说明与左边的标题同一行：放不下全句就只写 f* = 0，再放不下就不写
-      ctx.font = "700 10.5px " + FONT;
+      ctx.font = "700 12px " + FONT;
       if ("letterSpacing" in ctx) ctx.letterSpacing = S.lang === "zh" ? "1.5px" : "0.8px";
       var titleW = ctx.measureText(T_("lever")).width;
       if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
@@ -5611,9 +5611,9 @@ var FeCMicro = (function () {
     var X = function (t) { return gx + t / m.total * gw; }, Y = function (T) { return gy + (m.T0 - T) / (m.T0 - TMIN) * gh; };
     ctx.strokeStyle = p.faint; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(gx, gy - 2); ctx.lineTo(gx, gy + gh); ctx.lineTo(gx + gw, gy + gh); ctx.stroke();
-    ctx.fillStyle = p.sub; ctx.font = "italic 600 11px " + FONT; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+    ctx.fillStyle = p.sub; ctx.font = "italic 600 12px " + FONT; ctx.textBaseline = "middle"; ctx.textAlign = "left";
     ctx.fillText("t", gx + gw - 6, gy + gh + 8);
-    ctx.font = "600 9.5px " + FONT; ctx.textAlign = "right";
+    ctx.font = "600 12px " + FONT; ctx.textAlign = "right";
     ctx.fillText(String(m.T0), gx - 4, gy + 3); ctx.fillText(String(TMIN), gx - 4, gy + gh - 3);
     var tc = coolTimeAt(m, S.T, V.info.invariant ? V.k : 1);
     // 已走过的一段实线，后面的一段淡
@@ -5624,7 +5624,7 @@ var FeCMicro = (function () {
     ctx.save(); ctx.beginPath(); ctx.rect(X(tc), gy - 4, gx + gw - X(tc) + 2, gh + 8); ctx.clip();
     polyline(m.pts, X, Y); ctx.strokeStyle = p.faint; ctx.stroke(); ctx.restore();
     ctx.strokeStyle = LINE_COL[S.theme].iso; ctx.lineWidth = 3;
-    ctx.font = "700 9.5px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+    ctx.font = "700 12px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
     m.plats.forEach(function (pl) {
       ctx.beginPath(); ctx.moveTo(X(pl.t0), Y(pl.T)); ctx.lineTo(X(pl.t1), Y(pl.T)); ctx.stroke();
       ctx.fillStyle = p.iso; ctx.fillText(String(Math.round(pl.T)), (X(pl.t0) + X(pl.t1)) / 2, Y(pl.T) - 3);
@@ -5632,7 +5632,7 @@ var FeCMicro = (function () {
     var cx = X(tc), cy = Y(clamp(S.T, TMIN, m.T0));
     ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(cx, cy, 3.6, 0, 7); ctx.fill();
     ctx.strokeStyle = S.theme === "dark" ? "#0b1020" : "#fff"; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.fillStyle = p.sub; ctx.font = "italic 600 11px " + FONT; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = p.sub; ctx.font = "italic 600 12px " + FONT; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
     if (!compact) ctx.fillText("T", R.x + 4, gy + gh / 2 + 4);
   }
   function polyline(pts, X, Y) { ctx.beginPath(); pts.forEach(function (q, i) { if (i) ctx.lineTo(X(q[0]), Y(q[1])); else ctx.moveTo(X(q[0]), Y(q[1])); }); }

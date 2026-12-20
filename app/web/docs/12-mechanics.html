@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>材料力学与失效 · MaterialsLab</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']]},svg:{fontCache:'global'}};</script>
+  <script async src="../deps/mathjax/tex-svg.js"></script>
+  <link rel="stylesheet" href="../assets/math-ui.css">
+  <script defer src="../assets/math-ui.js"></script>
+  <link rel="stylesheet" href="../assets/model-ui.css">
+</head>
+<body class="page doc-page">
+  <header class="site-bar" id="site-bar">
+    <a class="site-bar-back" href="../docs.html" aria-label="返回讲义" title="返回讲义"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>
+    <span class="site-bar-title">材料力学与失效</span>
+    <span class="site-bar-spacer"></span>
+    <nav class="site-bar-actions">
+        <a class="text-btn" href="../index.html">目录</a>
+      <a class="text-btn" href="../quiz/index.html">小测</a>
+    </nav>
+  </header>
+  <main class="page-shell doc-body">
+<h1 id="sec-overview">材料力学与失效</h1>
+<p class="doc-lead">应力平衡与本构关系决定响应；屈服、裂纹扩展和结构失稳对应不同判据。比较材料各向异性、缺陷尺度与构件几何，区分刚度、强度和韧度。</p>
+<div class="math-display">\[\partial_j\sigma_{ij}+f_i=0,\qquad\sigma_{ij}=C_{ijkl}\varepsilon_{kl}\]</div>
+<nav class="doc-outline" aria-label="本讲目录"><span class="doc-outline-title">本讲目录</span><a href="#sec-12-01">模型目录</a><a href="#sec-12-02">小应变与应力张量</a><a href="#sec-12-03">弹性与屈服的区别</a><a href="#sec-12-04">屈服、断裂与稳定性并非同一种极限</a><a href="#sec-12-05">弹性张量、方向模量和应力主轴</a><a href="#sec-12-09">位错、滑移与材料强化</a><a href="#sec-12-15">断裂、裂纹尖端与疲劳</a><a href="#sec-12-21">蠕变、梁柱、热应力与复合材料</a><a href="#sec-12-28">材料力学综合计算例题</a><a href="#sec-12-35">组织与强度</a><a href="#sec-models">各模型观察要点</a></nav>
+<p>材料力学在原子尺度回答键与晶格为何具有刚度，在介观尺度回答位错和裂纹为何改变强度，在结构尺度回答载荷、几何与边界条件如何共同决定变形与失效。这三个尺度不能用一个经验公式替代。</p>
+<h2 id="sec-12-01">模型目录</h2>
+<div class="doc-table-scroll"><table><thead><tr><th>理论层级</th><th>可交互模型</th><th>主要观测量</th></tr></thead><tbody><tr><td>线弹性</td><td><a href="../models/12-mechanics/elastic_plastic.html">单轴弹塑性</a>、<a href="../models/12-mechanics/poisson.html">泊松效应</a></td><td>应力、应变、屈服点</td></tr><tr><td>晶体各向异性</td><td><a href="../models/12-mechanics/cubic_E.html">立方晶体杨氏模量</a>、<a href="../models/12-mechanics/mohr.html">平面应力莫尔圆</a></td><td>方向模量、主应力</td></tr><tr><td>晶体塑性</td><td><a href="../models/12-mechanics/schmid.html">Schmid 分解剪应力</a>、<a href="../models/12-mechanics/hall_petch.html">Hall–Petch 强化</a></td><td>滑移驱动力、晶粒强化</td></tr><tr><td>断裂</td><td><a href="../models/12-mechanics/griffith.html">Griffith 起裂</a>、<a href="../models/12-mechanics/irwin.html">Irwin 应力强度因子</a></td><td>起裂应力、断裂韧度</td></tr><tr><td>寿命</td><td><a href="../models/12-mechanics/fatigue_paris.html">Paris 疲劳扩展</a>、<a href="../models/12-mechanics/creep.html">稳态蠕变</a></td><td>扩展周次、蠕变速率</td></tr><tr><td>应力集中</td><td><a href="../models/12-mechanics/kirsch.html">圆孔 Kirsch 解</a></td><td>孔缘局域应力</td></tr><tr><td>结构构件</td><td><a href="../models/12-mechanics/beam.html">简支梁弯曲</a>、<a href="../models/12-mechanics/buckling.html">Euler 柱屈曲</a>、<a href="../models/12-mechanics/torsion.html">圆轴扭转</a></td><td>挠度、临界荷载、扭矩</td></tr><tr><td>多相与热载荷</td><td><a href="../models/12-mechanics/composites.html">连续纤维复合材料</a>、<a href="../models/12-mechanics/thermal_stress.html">约束热应力</a></td><td>有效模量、热胀应力</td></tr></tbody></table></div>
+<h2 id="sec-12-02">小应变与应力张量</h2>
+<p>位移场 \(\mathbf u(\mathbf x)\) 的小应变张量为对称位移梯度：</p>
+<div class="math-display">\[\varepsilon_{ij}=\frac12(\partial_i u_j+\partial_j u_i).\]</div>
+<p>应力张量 \(\sigma_{ij}\) 描述作用在法向为 \(n_j\) 的面上的牵引 \(t_i=\sigma_{ij}n_j\)。在无体偶力的经典连续介质中，由角动量平衡得 \(\sigma_{ij}=\sigma_{ji}\)。静态平衡方程为 \(\partial_j\sigma_{ij}+f_i=0\)，它只提供三个方程；封闭问题还需材料本构关系与边界条件。</p>
+<p>各向同性小变形弹性本构是</p>
+<div class="math-display">\[\sigma_{ij}=2\mu\varepsilon_{ij}+\lambda\varepsilon_{kk}\delta_{ij},\]</div>
+<p>其中 \(\mu\) 为剪切模量、\(\lambda\) 为 Lamé 第一常数。对单轴应力状态，\(E=\mu(3\lambda+2\mu)/(\lambda+\mu)\)、\(\nu=\lambda/[2(\lambda+\mu)]\)。在稳定各向同性弹性体中通常取 \(E&gt;0\)、\(-1&lt;\nu&lt;1/2\)。</p>
+<h2 id="sec-12-03">弹性与屈服的区别</h2>
+<p>单轴线弹性段满足 \(\sigma=E\varepsilon\)，加载后卸载会恢复初始长度。屈服以后，材料会产生永久塑性变形；<a href="../models/12-mechanics/elastic_plastic.html">双线性应力–应变</a> 用实验可拟合的切线模量描述一种简化的加工硬化。宏观屈服强度不是原子键被一次性拉断的强度，普通金属的屈服主要由位错运动开始的条件决定。</p>
+<h2 id="sec-12-04">屈服、断裂与稳定性并非同一种极限</h2>
+<ul><li>屈服判据涉及塑性滑移或等效应力，例如 von Mises 应力 \(\sigma_{eq}=\sqrt{3s_{ij}s_{ij}/2}\)；</li><li>断裂判据涉及裂纹尖端驱动力，例如 \(K_I\ge K_{Ic}\) 或 \(G\ge G_c\)；</li><li>稳定性判据涉及结构整体的几何分岔，例如 Euler 柱 \(P\ge P_{cr}\)。</li></ul>
+<p>一根低屈服强度的短粗柱可能先塑性屈服，而一根高强细长柱可能在材料未屈服时先失稳。强度、刚度、韧度是彼此独立的性能指标，不能将“硬材料”直接等同于“韧材料”。</p>
+<p>后续定量推导分别见 <a href="#sec-12-05">弹性张量与应力变换</a>、<a href="#sec-12-09">位错滑移与强化</a>、<a href="#sec-12-15">断裂和疲劳</a>、<a href="#sec-12-21">蠕变与构件稳定性</a>。</p>
+<h2 id="sec-12-05">弹性张量、方向模量和应力主轴</h2>
+<h3 id="sec-12-06">各向同性 Hooke 定律</h3>
+<p>材料小应变能密度可以由二次型写为 \(w=\tfrac12C_{ijkl}\varepsilon_{ij}\varepsilon_{kl}\)。对弹性、无内变量且可逆的材料，刚度张量具有 \(C_{ijkl}=C_{jikl}=C_{ijlk}=C_{klij}\) 对称性，最大有 21 个独立分量。各向同性将其压缩为两个常数：</p>
+<div class="math-display">\[C_{ijkl}=\lambda\delta_{ij}\delta_{kl}
++\mu(\delta_{ik}\delta_{jl}+\delta_{il}\delta_{jk}).\]</div>
+<p>缩并后 \(\sigma_{ij}=\lambda\varepsilon_{kk}\delta_{ij}+2\mu\varepsilon_{ij}\)。对于单轴 \(\sigma_{xx}=\sigma\)、其余外加应力为零，求解可以得到</p>
+<div class="math-display">\[\varepsilon_{xx}=\frac\sigma E,
+\qquad\varepsilon_{yy}=\varepsilon_{zz}=-\nu\frac\sigma E.\]</div>
+<p>体积变化 \(\Delta V/V=(1+\varepsilon_{xx})(1+\varepsilon_{yy})(1+\varepsilon_{zz})-1\) 对小应变展开到一阶给出 \((1-2\nu)\sigma/E\)。<a href="../models/12-mechanics/poisson.html">泊松效应模型</a> 正在数值展示这一步。</p>
+<h3 id="sec-12-07">立方晶体弹性张量</h3>
+<p>立方晶系材料虽然有旋转对称性，却不必各向同性。它的 Voigt 刚度矩阵含三个独立模量：</p>
+<div class="math-display">\[\mathbf C=\begin{pmatrix}
+C_{11}&amp;C_{12}&amp;C_{12}&amp;0&amp;0&amp;0\\
+C_{12}&amp;C_{11}&amp;C_{12}&amp;0&amp;0&amp;0\\
+C_{12}&amp;C_{12}&amp;C_{11}&amp;0&amp;0&amp;0\\
+0&amp;0&amp;0&amp;C_{44}&amp;0&amp;0\\
+0&amp;0&amp;0&amp;0&amp;C_{44}&amp;0\\
+0&amp;0&amp;0&amp;0&amp;0&amp;C_{44}
+\end{pmatrix}.\]</div>
+<p>稳定性要求 \(C_{11}-C_{12}&gt;0\)、\(C_{11}+2C_{12}&gt;0\)、\(C_{44}&gt;0\)。对法向三维块求逆，可得柔度分量</p>
+<div class="math-display">\[s_{11}=\frac{C_{11}+C_{12}}{(C_{11}-C_{12})(C_{11}+2C_{12})},\quad
+s_{12}=-\frac{C_{12}}{(C_{11}-C_{12})(C_{11}+2C_{12})},\quad
+s_{44}=\frac1{C_{44}}.\]</div>
+<p>若拉伸方向单位向量是 \(\hat{\mathbf n}=(n_1,n_2,n_3)\)，从单轴应力 \(\sigma_{ij}=\sigma n_i n_j\) 代入柔度本构、沿 \(\hat{\mathbf n}\) 投影伸长，得方向模量</p>
+<div class="math-display">\[\frac1{E(\hat{\mathbf n})}=s_{11}-2\left(s_{11}-s_{12}-\frac{s_{44}}2\right)
+(n_1^2n_2^2+n_2^2n_3^2+n_3^2n_1^2).\]</div>
+<p>因此 \(E_{100}=1/s_{11}\)，\(E_{110}=[s_{11}-(s_{11}-s_{12}-s_{44}/2)/2]^{-1}\)，\(E_{111}=[s_{11}-2(s_{11}-s_{12}-s_{44}/2)/3]^{-1}\)。交互图只画 \([001]\) 晶面内 \(\hat n=(\cos\theta,\sin\theta,0)\)，完整空间方向公式仍如上。以 <a href="../models/12-mechanics/cubic_E.html">立方弹性各向异性</a> 查看铜单晶的不同方向。</p>
+<h3 id="sec-12-08">平面应力与莫尔圆</h3>
+<p>平面应力张量为 \(\boldsymbol\sigma=\left(\begin{smallmatrix}\sigma_x&amp;\tau_{xy}\\\tau_{xy}&amp;\sigma_y\end{smallmatrix}\right)\)。主应力是张量的本征值，故</p>
+<div class="math-display">\[0=\det(\boldsymbol\sigma-\lambda\mathbf I)
+=(\sigma_x-\lambda)(\sigma_y-\lambda)-\tau_{xy}^2.\]</div>
+<p>将其展开为 \(\lambda^2-(\sigma_x+\sigma_y)\lambda+(\sigma_x\sigma_y-\tau_{xy}^2)=0\)。对二次方程配方：</p>
+<div class="math-display">\[\left[\lambda-\frac{\sigma_x+\sigma_y}2\right]^2
+=\left(\frac{\sigma_x-\sigma_y}2\right)^2+\tau_{xy}^2.\]</div>
+<p>因此圆心 \(\bar\sigma=(\sigma_x+\sigma_y)/2\) 与半径 \(R_\sigma=\sqrt{[(\sigma_x-\sigma_y)/2]^2+\tau_{xy}^2}\) 给出两个主应力 \(\sigma_1=\bar\sigma+R_\sigma\)、\(\sigma_2=\bar\sigma-R_\sigma\)。<strong>最大面内剪应力是半径</strong>，而非圆的直径；莫尔圆上转动 \(2\theta\) 对应物理面转动 \(\theta\)。<a href="../models/12-mechanics/mohr.html">莫尔圆可视化</a> 使用直接的参数化圆而不是把两条应力分量错误视作彼此无关的曲线。</p>
+<h2 id="sec-12-09">位错、滑移与材料强化</h2>
+<h3 id="sec-12-10">为什么晶体的理论剪切强度高于实际屈服应力</h3>
+<p>若整个滑移面上的原子同时跨过势垒，可用周期性层错滑移势简化为 \(\tau=\tau_\mathrm{th}\sin(2\pi x/b)\)；取小位移时晶体剪切模量约为 \(G\sim\tau_\mathrm{th}2\pi d/b\)，得到理论剪切强度为剪切模量的显著分数。实际金属中的位错逐列移动，使得每一步只有局部原子附近跨过能垒，因此宏观屈服远低于同时滑移整个晶面的理想强度。</p>
+<p>位错的 Burgers 矢量 \(\mathbf b\) 是通过 Burgers 回路不闭合量确定的晶格矢量。对于位错线单位切向 \(\boldsymbol\xi\)，\(\mathbf b\parallel\boldsymbol\xi\) 为螺型，\(\mathbf b\perp\boldsymbol\xi\) 为刃型。长程弹性应变能每单位长度按 \(Gb^2\ln(R/r_c)\) 标度，不能把不同位错芯或几何边界统一用一个固定数值系数描述。</p>
+<h3 id="sec-12-11">应力在滑移系上的投影</h3>
+<p>单轴应力张量 \(\boldsymbol\sigma=\sigma\hat{\mathbf l}\otimes\hat{\mathbf l}\)。设滑移面单位法向 \(\hat{\mathbf n}\)、滑移方向 \(\hat{\mathbf s}\)，且 \(\hat{\mathbf n}\cdot\hat{\mathbf s}=0\)。在滑移面上牵引 \(\mathbf t=\boldsymbol\sigma\hat{\mathbf n}\)，沿滑移方向投影得</p>
+<div class="math-display">\[\tau_\mathrm{RSS}=\hat{\mathbf s}\cdot\boldsymbol\sigma\hat{\mathbf n}
+=\sigma(\hat{\mathbf s}\cdot\hat{\mathbf l})(\hat{\mathbf l}\cdot\hat{\mathbf n})
+=\sigma\cos\lambda\cos\phi.\]</div>
+<p>两个方向与同一载荷方向的夹角并非独立。取单位法向 \(\hat{\mathbf n}\)、滑移方向 \(\hat{\mathbf s}\) 和第三正交方向 \(\hat{\mathbf q}=\hat{\mathbf n}\times\hat{\mathbf s}\)，那么</p>
+<div class="math-display">\[(\hat{\mathbf l}\cdot\hat{\mathbf n})^2+(\hat{\mathbf l}\cdot\hat{\mathbf s})^2
++(\hat{\mathbf l}\cdot\hat{\mathbf q})^2=1,\]</div>
+<p>所以 \(\cos^2\phi+\cos^2\lambda\le1\)。这就是 <a href="../models/12-mechanics/schmid.html">Schmid 因子交互</a> 中限制两角组合的几何理由。真实晶体的激活顺序还要与临界分解剪应力比较，不能只看最大因子。</p>
+<h3 id="sec-12-12">位错受力与运动方式</h3>
+<p>一般应力场对位错线单位长度的 Peach–Koehler 力为</p>
+<div class="math-display">\[\mathbf f=(\boldsymbol\sigma\cdot\mathbf b)\times\boldsymbol\xi.\]</div>
+<p>纯螺位错可在含有 \(\mathbf b\) 的不同滑移面之间交滑移；刃位错若要离开原滑移面，则需要吸收或放出点缺陷而发生攀移。位错滑移与扩散攀移对应完全不同的温度和时间尺度，后者在 <a href="#sec-12-21">高温蠕变</a> 中发挥重要作用。</p>
+<h3 id="sec-12-13">晶界与位错塞积：Hall–Petch 经验律</h3>
+<p>晶粒减小时滑移位错的平均无障碍滑移长度通常减小，屈服强度在一定范围内可用</p>
+<div class="math-display">\[\sigma_y=\sigma_0+k_y d^{-1/2}\]</div>
+<p>近似。其量纲检查为 \([k_y]=[\sigma]\sqrt{\mathrm{length}}\)，因此若 \(d\) 用米，\(k_y\) 的单位可用 \(\mathrm{MPa}\sqrt{\mathrm m}\)。例如 \(\sigma_0=100\,\mathrm{MPa}\)、\(k_y=0.5\,\mathrm{MPa}\sqrt{\mathrm m}\)、\(d=20\,\mu\mathrm m\)，则</p>
+<div class="math-display">\[\sigma_y=100+\frac{0.5}{\sqrt{20\times10^{-6}}}
+\approx212\,\mathrm{MPa}.\]</div>
+<p>可在 <a href="../models/12-mechanics/hall_petch.html">Hall–Petch 模型</a> 调节晶粒尺寸。需注意该关系不保证在任意纳米晶粒尺寸下继续成立。</p>
+<h3 id="sec-12-14">固溶强化、析出强化和加工硬化</h3>
+<p>在同一金属基体中，不同强化机制不能用一个没有明确定义的统一参数替代。固溶强化使位错周围的应变场与溶质相互作用；析出强化涉及切过析出相或绕过析出相，转折受颗粒半径、间距与界面性质控制；加工硬化主要来自位错密度上升引发的位错相互阻碍。</p>
+<p>一个常见的位错密度强化标度是 \(\Delta\tau\approx\alpha Gb\sqrt\rho\)，其中 \(\rho\) 为位错线长度/体积、量纲 \(\mathrm m^{-2}\)，\(\alpha\) 是依微结构变化的系数。它与 Hall–Petch 晶界强化的根源不同，实际强度叠加应依据实验及微观机制，不能总是直接线性相加。</p>
+<h2 id="sec-12-15">断裂、裂纹尖端与疲劳</h2>
+<h3 id="sec-12-16">完整材料的强度不等于含裂纹构件的强度</h3>
+<p>材料中的裂纹尖端会显著放大局部应力，控制危险程度的通常不是远场应力 \(\sigma\) 单独一个变量，还包括裂纹尺度 \(a\)、几何修正系数 \(Y\) 和材料的断裂阻力。与简单拉伸屈服不同，脆性断裂在远场应力远低于材料屈服强度时也可能发生。</p>
+<h3 id="sec-12-17">从弹性能释放导出 Griffith 判据</h3>
+<p>无限板中心有总长 \(2a\) 的贯穿裂纹，在平面应力条件下，随裂纹增长的弹性能释放率为 \(G=\pi a\sigma^2/E\)。每产生单位投影裂纹面积需要两片新表面，表面能代价为 \(G_c=2\gamma_s\)。令驱动力达到阻力：</p>
+<div class="math-display">\[\frac{\pi a\sigma_c^2}{E}=2\gamma_s
+\quad\Longrightarrow\quad
+\sigma_c=\sqrt{\frac{2E\gamma_s}{\pi a}}.\]</div>
+<p>若取 \(E=70\,\mathrm{GPa}\)、\(\gamma_s=1\,\mathrm{J/m^2}\)、\(a=0.05\,\mathrm{mm}\)，则 \(\sigma_c\approx29.9\,\mathrm{MPa}\)。当裂纹半长变为四倍时，临界应力减半。对于存在明显塑性耗散、微裂纹桥接和过程区的韧性材料，不能再以 \(2\gamma_s\) 代表全部断裂阻力。<a href="../models/12-mechanics/griffith.html">Griffith 裂纹模型</a> 专门展示这个平方根关系。</p>
+<h3 id="sec-12-18">应力强度因子与能量释放率</h3>
+<p>对于 I 型开裂，裂纹尖端应力的渐近形式含 \(1/\sqrt r\) 奇异因子，通常写成 \(\sigma_{ij}(r,\theta)\sim K_I f_{ij}(\theta)/\sqrt{2\pi r}\)。远场几何与应力幅值决定</p>
+<div class="math-display">\[K_I=Y\sigma\sqrt{\pi a}.\]</div>
+<p>在各向同性线弹性中，能量释放率与应力强度因子的关系是</p>
+<div class="math-display">\[G=\frac{K_I^2}{E'},\qquad E'=\begin{cases}
+E,&amp;\text{平面应力},\\
+E/(1-\nu^2),&amp;\text{平面应变}.
+\end{cases}\]</div>
+<p>因此 \(K_I\ge K_{Ic}\) 是以材料断裂韧度为依据的判据，但只有足够厚、满足规范有效性与小范围屈服等条件时测量的 \(K_{Ic}\) 才可视为平面应变材料常数。交互模型：<a href="../models/12-mechanics/irwin.html">Irwin 应力强度因子</a>。</p>
+<h3 id="sec-12-19">圆孔应力集中与裂纹奇异性不同</h3>
+<p>在无限大板、圆孔自由边界、远场沿 x 单轴拉伸的 Kirsch 解中，孔缘环向应力为</p>
+<div class="math-display">\[\sigma_{\theta\theta}(a,\theta)=\sigma_\infty\bigl[1-2\cos(2\theta)\bigr].\]</div>
+<p>最大值为 \(3\sigma_\infty\)，所以弹性应力集中系数 \(K_t=3\)，与圆孔实际半径无关（在无限板理想模型中）。圆孔仍是有限应力集中；裂纹尖端则具有不适用于孔缘的渐近奇异应力场。对应 <a href="../models/12-mechanics/kirsch.html">Kirsch 孔缘曲线</a>。</p>
+<h3 id="sec-12-20">Paris 疲劳裂纹增长积分</h3>
+<p>在固定循环应力范围、固定应力比以及稳定 Paris 区间内，经验律为</p>
+<div class="math-display">\[\frac{\mathrm da}{\mathrm dN}=C(\Delta K)^m,
+\qquad \Delta K=Y\Delta\sigma\sqrt{\pi a}.\]</div>
+<p>分离变量得到</p>
+<div class="math-display">\[\mathrm dN=\frac{\mathrm da}{C(Y\Delta\sigma\sqrt\pi)^m a^{m/2}}.\]</div>
+<p>对常数 \(m\ne2\)，由 \(a_0\) 积分至 \(a_f\) 得</p>
+<div class="math-display">\[N=\frac{a_f^{1-m/2}-a_0^{1-m/2}}
+{(1-m/2)C(Y\Delta\sigma\sqrt\pi)^m}.\]</div>
+<p>对于 \(m=2\)，有 \(N=\ln(a_f/a_0)/[C(Y\Delta\sigma\sqrt\pi)^2]\)。所谓“计算疲劳寿命”在这里指<strong>给定常幅载荷、模型参数和初始裂纹后的稳定扩展周期数</strong>，不含裂纹萌生寿命、短裂纹效应、超阈值失效之前的快速断裂与真实载荷谱。<a href="../models/12-mechanics/fatigue_paris.html">Paris 扩展模型</a> 提供数值积分；其默认积分终点仅为教学约束，不是设计允许裂纹上限。</p>
+<h2 id="sec-12-21">蠕变、梁柱、热应力与复合材料</h2>
+<h3 id="sec-12-22">高温下不能再只比较瞬时屈服强度</h3>
+<p>高温材料在恒定应力下会随时间继续变形。初生、稳态和加速蠕变通常具有不同的微观控制机制。对给定稳态区，可近似取 Norton–Arrhenius 关系</p>
+<div class="math-display">\[\dot\varepsilon=A\sigma^n\mathrm e^{-Q/(RT)}.\]</div>
+<p>取对数后得到 \(\ln\dot\varepsilon=\ln A+n\ln\sigma-Q/(RT)\)。因此固定温度拟合 \(\ln\dot\varepsilon\) 对 \(\ln\sigma\) 的斜率得到应力指数 \(n\)；固定应力拟合 \(\ln\dot\varepsilon\) 对 \(1/T\) 的斜率得到 \(-Q/R\)。若实验发现两种斜率随区间变化，说明单机制模型可能不充分。<a href="../models/12-mechanics/creep.html">蠕变参数模型</a> 只描述稳态段。</p>
+<h3 id="sec-12-23">简支梁跨中载荷：为什么截面高度重要</h3>
+<p>设一根长度 \(L\)、矩形截面宽 \(b\)、高 \(h\) 的均匀简支梁承受跨中集中力 \(F\)。绕水平中性轴的面积二次矩为</p>
+<div class="math-display">\[I=\int_{-h/2}^{h/2}y^2b\,\mathrm dy=\frac{bh^3}{12}.\]</div>
+<p>最大弯矩在跨中，\(M_{max}=FL/4\)。Euler–Bernoulli 小挠度方程 \(EI y''=M(x)\)，对左右半跨分段积分并施加 \(y(0)=y(L)=0\) 与中点对称条件得到</p>
+<div class="math-display">\[\delta_{max}=\frac{FL^3}{48EI},\qquad
+\sigma_{max}=\frac{M_{max}(h/2)}I=\frac{FLh}{8I}.\]</div>
+<p>注意 \(\delta\propto h^{-3}\)，而 \(\sigma\propto h^{-2}\)：把截面高度增大一倍，挠度降至 \(1/8\)，最大弯曲应力降至 \(1/4\)。公式忽略剪切挠度与几何大变形。交互模型将 \(\delta_{\max}/L&gt;0.05\) 或 \(L/h&lt;10\) 的情形标记为小挠度与细长梁近似的设定显示范围之外，而非继续把外推曲线当作物理预测；这些阈值是可视化警戒标准，不是严格材料屈服判据。模型：<a href="../models/12-mechanics/beam.html">简支梁挠度</a>。</p>
+<h3 id="sec-12-24">Euler 柱屈曲和材料屈服是竞争过程</h3>
+<p>受轴向压力 \(P\) 的细长直杆出现小横向位移 \(y(x)\)。小挠度下弯曲平衡给出 \(EIy''+Py=0\)，设 \(k^2=P/(EI)\)，通解 \(y=A\sin kx+B\cos kx\)。两端铰支时 \(y(0)=y(L)=0\)，因此非零解要求 \(\sin kL=0\)，最低模态 \(kL=\pi\)，故</p>
+<div class="math-display">\[P_{cr}=\frac{\pi^2EI}{L^2}.\]</div>
+<p>矩形截面存在两个正交弯曲主轴，分别具有 \(I_x=bh^3/12\) 和 \(I_y=hb^3/12\)。若两方向的端部约束相同，最低屈曲载荷由较小者决定：</p>
+<div class="math-display">\[I_{\min}=\min(I_x,I_y),\qquad P_{cr}=\frac{\pi^2 E I_{\min}}{(KL)^2}.\]</div>
+<p>如果两个平面具有不同的侧向支承条件，则不能直接取 \(I_{\min}\)，而必须分别比较 \(\pi^2EI_x/(K_xL)^2\) 与 \(\pi^2EI_y/(K_yL)^2\)。若材料先达到 \(P/A=\sigma_y\)，便发生塑性屈服，Euler 线弹性屈曲预测不再是实际临界极限。模型：<a href="../models/12-mechanics/buckling.html">Euler 屈曲</a>。</p>
+<h3 id="sec-12-25">圆轴扭转和剪切模量</h3>
+<p>在均匀实心圆轴扭转下，扭转角沿轴线变化率 \(\mathrm d\varphi/\mathrm dx\) 对应半径 \(r\) 处剪切应变 \(\gamma=r\,\mathrm d\varphi/\mathrm dx\)。线弹性剪应力 \(\tau=G\gamma\)，再由力矩平衡 \(T=\int_A\tau r\,\mathrm dA\) 得</p>
+<div class="math-display">\[T=GJ\frac{\mathrm d\varphi}{\mathrm dx},
+\qquad J=\int_A r^2\,\mathrm dA=\frac{\pi d^4}{32}.\]</div>
+<p>于是恒定扭矩 \(T\) 作用长度 \(L\) 时有 \(\varphi=TL/(GJ)\)，表面最大剪应力 \(\tau_{max}=Td/(2J)\)。这套圆轴专有的极惯性矩公式不能原样推广至开口薄壁或非圆截面。<a href="../models/12-mechanics/torsion.html">圆轴扭转</a> 展示半径对应力的线性分布。</p>
+<h3 id="sec-12-26">复合材料的上、下界</h3>
+<p>连续纤维与基体的体积分数分别为 \(V_f\) 与 \(1-V_f\)。假定界面完全粘结、两相在纵向共享相同应变 \(\varepsilon\)，则平均应力 \(\bar\sigma=V_fE_f\varepsilon+(1-V_f)E_m\varepsilon\)，从而</p>
+<div class="math-display">\[E_V=V_fE_f+(1-V_f)E_m.\]</div>
+<p>若两相串联共享相同应力，则总应变是分数加权平均，得到</p>
+<div class="math-display">\[E_R=\left(\frac{V_f}{E_f}+\frac{1-V_f}{E_m}\right)^{-1}.\]</div>
+<p>在这一维串并联理想化中，两式给出 Voigt 与 Reuss 极限；一般三维材料的上下界需对完整刚度和柔度张量处理，任意横向加载并不精确等于 Reuss 预测。两模量随体积分数变化的方向由 E_f−E_m 决定，名称“纤维”不自动意味着该相更硬。两界之差在任一纯相端点均为零，不能说差距随纤维体积分数始终扩大。模型：<a href="../models/12-mechanics/composites.html">复合材料模量</a>。</p>
+<p>两界之差可直接化为</p>
+<div class="math-display">\[E_V-E_R=\frac{V_f(1-V_f)(E_f-E_m)^2}{(1-V_f)E_f+V_fE_m}\ge0.\]</div>
+<p>因此界面允许扫描完整的 \(0\le V_f\le1\) 以检查纯相极限，不能将其解释为所有体积分数都可按同一种纤维工艺制造。</p>
+<h3 id="sec-12-27">热应变与固定端反作用力</h3>
+<p>一维弹性热应变可写为 \(\varepsilon_{th}=\alpha\Delta T\)。若杆两端可自由移动，则总应变等于热应变，弹性应力为零；若两端完全刚性固定，则总应变为零：</p>
+<div class="math-display">\[0=\varepsilon_{total}=\frac\sigma E+\alpha\Delta T
+\quad\Longrightarrow\quad \sigma=-E\alpha\Delta T.\]</div>
+<p>温升时反作用力表现为压应力，这种约束应力可能导致屈服或高温应力松弛，因此线弹性结果属于初始状态近似。模型：<a href="../models/12-mechanics/thermal_stress.html">约束热应力</a>。</p>
+<h2 id="sec-12-28">材料力学综合计算例题</h2>
+<h3 id="sec-12-29">例一：给定杨氏模量、泊松比与单轴载荷</h3>
+<p>一块各向同性金属试样的初始长度为 \(L_0=100\,\mathrm{mm}\)，横截面积为 \(A=40\,\mathrm{mm^2}\)，杨氏模量为 \(E=200\,\mathrm{GPa}\)，泊松比 \(\nu=0.30\)。施加轴向力 \(F=8.0\,\mathrm{kN}\)，并假定材料保持弹性。求轴向应力、轴向伸长、横向应变及体积应变。</p>
+<p>轴向应力由力除以截面积给出：</p>
+<div class="math-display">\[\begin{aligned}
+\sigma&amp;=\frac FA
+=\frac{8000\,\mathrm N}{40\times10^{-6}\,\mathrm{m^2}}\\
+&amp;=200\,\mathrm{MPa}.
+\end{aligned}\]</div>
+<p>轴向应变为</p>
+<div class="math-display">\[\varepsilon_{xx}=\frac\sigma E=\frac{200\,\mathrm{MPa}}{200\times10^3\,\mathrm{MPa}}=10^{-3}.\]</div>
+<p>于是伸长 \(\Delta L=\varepsilon_{xx}L_0=0.1\,\mathrm{mm}\)，两横向小应变均为 \(-\nu\varepsilon_{xx}=-3\times10^{-4}\)，一阶体积应变为 \((1-2\nu)\varepsilon_{xx}=4\times10^{-4}\)。各应变无量纲，但 \(\Delta L\) 有长度量纲；不能把二者混写。</p>
+<h3 id="sec-12-30">例二：从实际平面应力矩阵求主应力</h3>
+<p>令 \(\boldsymbol\sigma=\begin{pmatrix}160&amp;50\\50&amp;40\end{pmatrix}\,\mathrm{MPa}\)。特征方程为</p>
+<div class="math-display">\[\det\begin{pmatrix}160-\lambda&amp;50\\50&amp;40-\lambda\end{pmatrix}
+=(160-\lambda)(40-\lambda)-2500=0.\]</div>
+<p>展开得到 \(\lambda^2-200\lambda+3900=0\)，配方 \((\lambda-100)^2=6100\)，所以</p>
+<div class="math-display">\[\sigma_{1,2}=100\pm\sqrt{6100}
+\approx178.1\,\mathrm{MPa},\ 21.9\,\mathrm{MPa}.\]</div>
+<p>面内最大剪应力 \(\tau_{max}=\sqrt{6100}\approx78.1\,\mathrm{MPa}\)。在 <a href="../models/12-mechanics/mohr.html">莫尔圆</a> 中用同样的三个输入，可同时验证本征值及应力圆半径。</p>
+<h3 id="sec-12-31">例三：中心裂纹的起裂应力</h3>
+<p>一块理想脆性玻璃板有中心贯穿裂纹总长 \(0.10\,\mathrm{mm}\)，即<strong>半长</strong> \(a=0.05\,\mathrm{mm}=5\times10^{-5}\,\mathrm m\)。取 \(E=70\,\mathrm{GPa}\)、每个新表面的表面能 \(\gamma=1\,\mathrm{J/m^2}\)，平面应力 Griffith 判据给出</p>
+<div class="math-display">\[\sigma_c=\sqrt{\frac{2E\gamma}{\pi a}}
+=\sqrt{\frac{2\times70\times10^9\times1}{\pi\times5\times10^{-5}}}\,\mathrm{Pa}
+\approx29.9\,\mathrm{MPa}.\]</div>
+<p>应力与裂纹半长的平方根成反比，若总裂纹长度增为四倍，临界应力降为一半。不能把题目中的总裂纹长度 \(2a\) 误当作公式中的 \(a\)。本算例是纯表面能的脆性极限，实际材料还需测试断裂韧度。对应 <a href="../models/12-mechanics/griffith.html">Griffith 模型</a>。</p>
+<h3 id="sec-12-32">例四：常幅载荷 Paris 疲劳寿命</h3>
+<p>取 \(\Delta\sigma=80\,\mathrm{MPa}\)，几何因子 \(Y=1\)，Paris 系数 \(C=10^{-12}\,\mathrm{m/cycle}/(\mathrm{MPa}\sqrt{\mathrm m})^3\)，指数 \(m=3\)，初始裂纹半长 \(a_0=0.5\,\mathrm{mm}\)。假定稳定扩展只延续至 \(a_f=5\,\mathrm{mm}\)，其后不再用本方程。</p>
+<p>先代入 \(\Delta K=Y\Delta\sigma\sqrt{\pi a}\) 到 Paris 微分方程：</p>
+<div class="math-display">\[\frac{\mathrm da}{\mathrm dN}=C(\Delta\sigma\sqrt\pi)^3a^{3/2},
+\qquad
+\mathrm dN=\frac{a^{-3/2}\,\mathrm da}{C(\Delta\sigma\sqrt\pi)^3}.\]</div>
+<p>积分可得</p>
+<div class="math-display">\[N=\frac{2(a_0^{-1/2}-a_f^{-1/2})}{C(\Delta\sigma\sqrt\pi)^3}.\]</div>
+<p>长度必须用米，代入 \(a_0=5\times10^{-4}\,\mathrm m\)、\(a_f=5\times10^{-3}\,\mathrm m\) 便有数量级约 \(2.1\times10^7\) 周次。这个周次是理想稳定扩展阶段，不是材料疲劳 S–N 曲线中的总寿命。<a href="../models/12-mechanics/fatigue_paris.html">疲劳模型</a> 可用于改变不同载荷和裂纹初值，进行数量级比较。</p>
+<h3 id="sec-12-33">例五：简支梁的强度与刚度约束</h3>
+<p>一根矩形截面梁，\(L=1.2\,\mathrm m\)，\(b=50\,\mathrm{mm}\)，\(h=70\,\mathrm{mm}\)，\(E=70\,\mathrm{GPa}\)，中点施加 \(F=1500\,\mathrm N\)。面积二次矩为</p>
+<div class="math-display">\[I=\frac{bh^3}{12}
+=\frac{0.05(0.07)^3}{12}\,\mathrm{m^4}
+\approx1.429\times10^{-6}\,\mathrm{m^4}.\]</div>
+<p>最大弯曲应力 \(\sigma_{max}=(FL/4)(h/2)/I\approx11.0\,\mathrm{MPa}\)。最大挠度</p>
+<div class="math-display">\[\delta_{max}=\frac{FL^3}{48EI}
+=\frac{1500(1.2)^3}{48(70\times10^9)(1.429\times10^{-6})}\,\mathrm m
+\approx0.54\,\mathrm{mm}.\]</div>
+<p>若材料的强度允许值很高，也不能因此忽略构件变形限制；强度验算与挠度验算应当分开。<a href="../models/12-mechanics/beam.html">梁挠度交互</a> 中可直接查看 \(h^3\) 敏感性。</p>
+<h3 id="sec-12-34">例六：细长柱是否在屈服前先失稳</h3>
+<p>对两端铰支柱 \(K=1\)，取 \(E=70\,\mathrm{GPa}\)，\(L=2\,\mathrm m\)，矩形截面 \(b=50\,\mathrm{mm}\)、\(h=30\,\mathrm{mm}\)，由于 \(h&lt;b\) 且两方向端部约束相同，弱轴为 \(I_{\min}=bh^3/12=1.125\times10^{-7}\,\mathrm{m^4}\)。Euler 临界载荷</p>
+<div class="math-display">\[P_{cr}=\frac{\pi^2EI}{L^2}\approx19.4\,\mathrm{kN}.\]</div>
+<p>截面积 \(A=0.05\times0.03=1.5\times10^{-3}\,\mathrm{m^2}\)，临界平均压应力约为 \(13\,\mathrm{MPa}\)。若材料屈服强度为 \(200\,\mathrm{MPa}\)，则理想弹性柱可能远在屈服以前发生整体屈曲。若反将截面改为 \(b=30\,\mathrm{mm}\)、\(h=50\,\mathrm{mm}\)，则应改取 \(I_{\min}=hb^3/12\)，仍得到相同临界载荷，而不能误用 \(bh^3/12\)。对于真实结构还须检查初始弯曲、偏心载荷、局部屈曲与制造缺陷。</p>
+<h2 id="sec-12-35">组织与强度</h2>
+<p>同一金属在细化晶粒、预变形与卸载后，其弹性模量、重新开始塑性流动的应力和裂纹容限并不按同一规律变化。本实验把这三个问题放在一个状态中：晶粒尺度决定初始屈服，位错储存与动态回复决定增量硬化，给定断裂韧度再决定裂纹阈值。所用系数构成一组可控的教学材料，不代表某个牌号的标定数据。</p>
+<h3 id="sec-12-36">初始组织</h3>
+<p>记晶粒尺度为 \(d\)，初始屈服应力为 \(\sigma_{y0}\)。在给定晶粒尺度范围内采用经验关系</p>
+<div class="math-display">\[
+\sigma_{y0}(d)=\sigma_0+k d^{-1/2}.
+\]</div>
+<p>这里 \(\sigma_0\) 是给定初始位错状态下的大晶粒极限应力，\(k\) 是晶粒强化系数，单位为 Pa·m\(^{1/2}\)。界面的 \(d\) 以 μm 显示，\(k\) 以 MPa·m\(^{1/2}\) 显示，进入计算时均转换为 SI。这个拟合式不是普适定律；它不自动包含纳米晶中的晶界滑移、温度变化、织构和相变效应。交互范围限定为 5–100 μm。<a href="https://doi.org/10.1088/0370-1301/64/9/303">Hall 的原始研究</a>讨论了晶界与低碳钢屈服的联系。</p>
+<p>模量 \(E\) 和泊松比 \(\nu\) 独立指定，剪切模量为 \(G=E/[2(1+\nu)]\)。因此改变晶粒尺度会改变本实验的初始屈服，却不会任意改变弹性直线斜率。这里固定 \(\nu=0.30\)、Burgers 矢量模长 \(b=0.255\) nm、Taylor 因子 \(M=3.06\)、相互作用系数 \(\alpha=0.30\)，以及初始位错密度 \(\rho_0=10^{12}\) m\(^{-2}\)。这些数值只定义当前教学模型。</p>
+<h3 id="sec-12-37">储存与回复</h3>
+<p>设 \(\varepsilon_p\) 是单轴塑性应变，\(\rho\) 是单位体积中的总位错线长度，单位 m\(^{-2}\)。在温度、加载速率和材料系数固定的条件下，采用 Kocks–Mecking 型状态方程</p>
+<div class="math-display">\[
+\frac{\mathrm d\rho}{\mathrm d\varepsilon_p}
+=k_1\sqrt{\rho}-k_2\rho,
+\qquad \rho(0)=\rho_0.
+\]</div>
+<p>第一项描述储存，第二项描述动态回复。\(k_1\) 的单位为 m\(^{-1}\)，\(k_2\) 无量纲；这里二者均已按宏观塑性应变定义，不能再额外乘一次从剪应变到轴向应变的转换因子。<a href="https://doi.org/10.1016/S0079-6425(02)00003-8">Kocks 与 Mecking</a>讨论了这种状态变量描述与实验硬化规律的联系。</p>
+<p>利用 \(\mathrm d\rho=2\sqrt{\rho}\,\mathrm d\sqrt{\rho}\)，状态方程等价于</p>
+<div class="math-display">\[
+\frac{\mathrm d\sqrt{\rho}}{\mathrm d\varepsilon_p}
+=\frac{k_1-k_2\sqrt{\rho}}2.
+\]</div>
+<p>因此在 \(k_2&gt;0\) 时有闭式解</p>
+<div class="math-display">\[
+\sqrt{\rho(\varepsilon_p)}
+=\frac{k_1}{k_2}
++\left(\sqrt{\rho_0}-\frac{k_1}{k_2}\right)
+\exp\left(-\frac{k_2\varepsilon_p}{2}\right).
+\]</div>
+<p>当 \(k_2=0\) 时，连续极限为 \(\sqrt{\rho}=\sqrt{\rho_0}+k_1\varepsilon_p/2\)。数值实现用 <code>expm1</code> 保留小应变增量，并显式处理无回复极限。储存系数固定为 \(k_1=2.8\times10^8\) m\(^{-1}\)；因此改变 \(k_2\) 会改变真实的饱和密度 \((k_1/k_2)^2\)，并未同时偷偷调整储存项。</p>
+<p>“位错”视图在同一绝对坐标中绘出储存项、回复项和净增量。更强的回复会降低给定塑性应变下的位错密度及硬化率；不能把“位错增加”简单等同于恒定斜率的线性硬化。</p>
+<h3 id="sec-12-38">加载与卸载</h3>
+<p>Taylor 型位错阻力按 \(\sqrt{\rho}\) 变化。由于初始位错贡献已经包含在 \(\sigma_0\) 中，本实验只加入相对于初态的增量：</p>
+<div class="math-display">\[
+\sigma_f(\varepsilon_p,d)
+=\sigma_{y0}(d)+M\alpha G b
+\left[\sqrt{\rho(\varepsilon_p)}-\sqrt{\rho_0}\right].
+\]</div>
+<p>这是一种明确的组合本构假设，未从晶粒边界与位错的相互作用中导出。它把初始晶粒尺度效应与后续储存硬化分开，避免重复计算初始位错项；若有具体材料数据，仍需同时校准这两个部分。</p>
+<p>在单调拉伸、小应变分解下，\(\varepsilon=\varepsilon_e+\varepsilon_p\)、\(\varepsilon_e=\sigma/E\)。尚未屈服时 \(\sigma=E\varepsilon\)、\(\varepsilon_p=0\)。屈服后求解</p>
+<div class="math-display">\[
+\varepsilon
+=\varepsilon_p+\frac{\sigma_f(\varepsilon_p,d)}E.
+\]</div>
+<p>给定控件范围内，\(k_1-k_2\sqrt{\rho}&gt;0\)，因而右边严格递增，塑性应变解唯一。图线采用这一方程的单调反解，未在屈服点直接拼接任意斜率。塑性硬化模量和总应变切线分别为</p>
+<div class="math-display">\[
+H=\frac{\mathrm d\sigma_f}{\mathrm d\varepsilon_p}
+=\frac{M\alpha Gb}{2}\left(k_1-k_2\sqrt{\rho}\right),
+\qquad
+\frac{\mathrm d\sigma}{\mathrm d\varepsilon}
+=\frac{EH}{E+H}.
+\]</div>
+<p>从当前状态按斜率 \(E\) 卸载到零应力，剩余应变恰为当前的 \(\varepsilon_p\)。图中的卸载虚线和应变分量条对应同一状态。主控“预应变”表示此前单调加载达到的总应变，范围为 0–8%；本构图属于均匀、无裂纹的基线，不推算颈缩、损伤或断裂后响应。</p>
+<h3 id="sec-12-39">裂纹容限</h3>
+<p>“容限”视图从预变形状态卸载，再考虑含中心裂纹试样的再加载。把预变形后的当前流动应力 \(\sigma_y=\sigma_f(\varepsilon_p,d)\) 作为重新开始塑性流动的基准。对无限板、中心贯穿裂纹半长 \(a\)、远场拉应力 \(\sigma\)，线弹性应力强度因子为</p>
+<div class="math-display">\[
+K_I=\sigma\sqrt{\pi a},
+\qquad
+\sigma_K(a)=\frac{K_{Ic}}{\sqrt{\pi a}}.
+\]</div>
+<p>\(K_{Ic}\) 是给定的平面应变断裂韧度，单位 Pa·m\(^{1/2}\)，其变化独立于本实验的强化参数。这里几何修正系数取 1；有限宽度、表面裂纹、残余应力与环境作用均需另行建模。</p>
+<p>两个阈值的交点满足</p>
+<div class="math-display">\[
+a_* =\frac1\pi\left(\frac{K_{Ic}}{\sigma_y}\right)^2.
+\]</div>
+<p>因此在保持 \(K_{Ic}\) 不变的条件下，将流动应力提高一倍会把这个交叉裂纹尺度降到四分之一。这个条件性结论说明强度和缺陷容限不能互相替代；它不意味着真实材料的韧度一定在强化时保持不变。</p>
+<p>为了显示线弹性估计的自洽范围，采用平面应变的 Irwin 塑性区尺度</p>
+<div class="math-display">\[
+r_p=\frac1{6\pi}\left(\frac{K_I}{\sigma_y}\right)^2.
+\]</div>
+<p>图中在断裂阈值处计算 \(r_p/a\)，并把 \(r_p/a&gt;0.1\) 的区域加斜纹、把该区域内的裂纹阈值画成虚线。0.1 是本实验用于观察尺度分离的判别值，不是认证标准。满足这一比值也仍需检查厚度、剩余韧带和载荷条件；<a href="https://www.afgrow.net/applications/DTDHandbook/sections/page2_2_4.aspx">AFGROW 损伤容限手册</a>明确要求塑性区相对裂纹及结构几何足够小。若先发生大范围屈服，当前视图不继续预测最终延性断裂载荷。</p>
+<h3 id="sec-12-40">与热处理和基础模型交接</h3>
+<p>热处理的“晶粒”页可交接正常长大模型算出的 \(d\)，从零预应变开始观察同一尺度的力学后果。交接只改变可对应的组织变量；\(\sigma_0,k,E,K_{Ic}\) 等仍是这里独立给定的材料常数。要把热处理和拉伸解释为同一实际材料的连续试验，还需要同时标定晶界迁移与力学参数，并检查退火对析出、固溶和初始位错状态的影响。</p>
+<p>“晶粒强化”交接 \((d,\sigma_0,k)\) 至基础 Hall–Petch 模型，目标得到的屈服应力严格等于这里的初始 \(\sigma_{y0}\)。即便当前已经发生塑性变形，也不把 Taylor 硬化增量并入一个新的 \(\sigma_0\)。基础模型可以沿相同的三参数映射返回本工作区；若目标 5–100 μm 等参数域不包含原值，交接停止而不裁剪数值。</p>
+<p>“容限”页还可把当前裂纹半长 \(a\)、给定 \(K_{Ic}\) 和再加载流动阈值 \(\sigma_y\) 送至 Irwin 模型，几何系数取同一 \(Y=1\)。米到毫米、Pa 到 MPa 的换算均在边界处完成；因此对方的 \(K_I/K_{Ic}\) 恰等于这里的 \(\sigma_y/\sigma_K(a)\)。这只是指定远场应力下的线弹性阈值比较，不能替代小塑性区和试样尺寸检查。反方向不能仅凭 \(a,K_{Ic},\sigma\) 唯一恢复晶粒、位错密度或预应变，因而没有虚构这种逆映射。</p>
+<h3 id="sec-12-41">图形与复现</h3>
+<p>组织图是确定性 Voronoi 二维示意，种子间距由 \(d\) 控制；同一视口中保持固定的物理观察范围和标尺。拉伸与横向收缩分别使用 \(\varepsilon\) 和 \(-\nu\varepsilon_e-\varepsilon_p/2\)。短线数量只编码位错密度趋势，不能按屏幕上的线段计数反推真实位错密度；数值 \(\rho\) 始终由状态方程计算。</p>
+<p>应力图轴不会随 \(d\)、预应变或裂纹长度重新归一化。图内拖动直接改变相应物理参数，容限图采用裂纹半长的对数坐标。数值检验独立积分原始 \(\rho\) 方程与应变控制加载方程，另检验 Voronoi 面积分割、弹性极限、卸载残余应变和裂纹尺度关系。</p>
+<p>相关基础包括 <a href="../models/12-mechanics/schmid.html">Schmid 因子</a>、<a href="../models/05-defects/thompson_tetrahedron.html">位错反应</a>、<a href="../models/08-interfaces/read_shockley_wall.html">晶界</a>和 <a href="../models/12-mechanics/fatigue_paris.html">Paris 裂纹扩展</a>。这些几何、晶体塑性与循环损伤模型各有独立适用条件，不能从当前标量硬化关系自动推出。</p>
+<h2 id="sec-models">各模型观察要点</h2>
+<p><a href="../models/12-mechanics/elastic_plastic.html">单轴弹塑性应力–应变</a>：单轴应变分解为弹性和塑性部分；卸载斜率由E决定，零应力截距是残余塑性应变。</p>
+<p><a href="../models/12-mechanics/poisson.html">泊松比与体积应变</a>：单轴小应变弹性中，横向应变为−νε，体积应变为(1−2ν)ε。</p>
+<p><a href="../models/12-mechanics/cubic_E.html">立方晶体弹性各向异性</a>：立方晶体的方向模量由C11、C12、C44共同决定；晶体对称性不等同于各向同性。</p>
+<p><a href="../models/12-mechanics/mohr.html">平面应力莫尔圆</a>：Mohr 圆表示平面应力分量随截面转动的变化，圆上角度是物理转角的两倍。</p>
+<p><a href="../models/12-mechanics/schmid.html">Schmid 分解剪应力</a>：正交的滑移方向和滑移面法向限定可达姿态，分解剪应力为σcosφcosλ。</p>
+<p><a href="../models/12-mechanics/hall_petch.html">Hall–Petch 晶粒强化</a>：在适用的晶粒范围内，Hall–Petch关系用d的逆平方根拟合初始屈服应力。</p>
+<p><a href="../models/12-mechanics/griffith.html">Griffith 脆性裂纹起裂</a>：Griffith 模型通过弹性能释放与新生表面能比较给出理想脆性起裂条件。</p>
+<p><a href="../models/12-mechanics/irwin.html">断裂韧度与裂纹安全裕度</a>：KI随远场拉应力和裂纹半长平方根增大；与KIc比较前须检查小范围屈服及几何条件。</p>
+<p><a href="../models/12-mechanics/fatigue_paris.html">Paris 疲劳裂纹扩展</a>：Paris 关系描述适用扩展区间内da/dN与ΔK的幂律；累计周次还依赖初始缺陷和终止条件。</p>
+<p><a href="../models/12-mechanics/creep.html">稳态蠕变温度与应力</a>：Norton–Arrhenius关系描述给定机制区间的稳态蠕变率，不包含初生、加速及破断阶段。</p>
+<p><a href="../models/12-mechanics/kirsch.html">圆孔应力集中</a>：Kirsch 解给出无限板圆孔周围的线弹性应力场；单轴拉伸下孔缘最大环向应力为3σ∞。</p>
+<p><a href="../models/12-mechanics/beam.html">简支梁跨中载荷挠度</a>：简支梁跨中载荷的挠度按FL³/(EI)变化，截面高度通过I∝h³显著改变刚度。</p>
+<p><a href="../models/12-mechanics/buckling.html">Euler 细长柱屈曲</a>：Euler 屈曲由最弱弯曲方向和有效长度决定；若先屈服，线弹性临界载荷不再适用。</p>
+<p><a href="../models/12-mechanics/torsion.html">实心圆轴扭转</a>：实心圆轴满足τ=Tr/J、φ=TL/(GJ)，其中J=πd⁴/32。</p>
+<p><a href="../models/12-mechanics/composites.html">连续纤维复合材料模量</a>：一维等应变与等应力极限给出Voigt和Reuss模量；随组分比例的变化方向取决于两相刚度差。</p>
+<p><a href="../models/12-mechanics/thermal_stress.html">热膨胀与全约束热应力</a>：均匀杆全约束时σ=−EαΔT；自由热膨胀不产生这一约束应力。</p>
+  </main>
+  <script src="../assets/theme.js"></script>
+</body>
+</html>

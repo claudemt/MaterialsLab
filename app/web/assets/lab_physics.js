@@ -529,7 +529,7 @@
         xs = range(p.a0, p.a0+0.01); ys = [xs.map(() => Number.NaN)];
         S('断裂判据', '初始裂纹已达临界条件');
         warning = '初始裂纹已达到 K_Ic，Paris 稳定扩展不适用。';
-        note = '请减小初始裂纹或提高 K_Ic。';
+        note = '减小初始裂纹或提高 K_Ic。';
         xLabel = '裂纹半长度 a (mm)'; yLabel = '累计周次 N';
         domain = {x:[p.a0, p.a0+0.01], y:[0,1]};
         metrics.push({name:'临界裂纹半长度',value:fnum(af*1e3),unit:'mm'});

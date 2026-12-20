@@ -93,7 +93,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
   <script src="../../assets/regular-solution-core.js"></script>
@@ -465,7 +465,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       var xts = [0, 0.2, 0.4, 0.6, 0.8, 1];
       xts.forEach(function (xv) {
         ctx.beginPath(); ctx.moveTo(px(xv), plot.y); ctx.lineTo(px(xv), plot.y + plot.h); ctx.stroke();
-        ctx.font = "600 11px -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+        ctx.font = "600 12px -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
         ctx.fillStyle = scheme.textSub;
         ctx.fillText(xv.toFixed(1), px(xv), plot.y + plot.h + 6);
       });
@@ -475,7 +475,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       niceTicks(view.ymin, view.ymax, 5).forEach(function (yv) {
         ctx.beginPath(); ctx.moveTo(plot.x, py(yv)); ctx.lineTo(plot.x + plot.w, py(yv)); ctx.stroke();
         if (muAy !== null && Math.abs(py(yv) - muAy) < 12) return;
-        ctx.font = "600 11px -apple-system, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+        ctx.font = "600 12px -apple-system, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
         ctx.fillStyle = scheme.textSub;
         var lbl = Math.abs(yv) >= 100 ? yv.toFixed(0) : (Math.abs(yv) >= 10 ? yv.toFixed(1) : yv.toFixed(2));
         ctx.fillText(lbl, plot.x - 7, py(yv));
@@ -565,20 +565,20 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       ctx.strokeStyle = scheme.gridline;
       [0, 0.2, 0.4, 0.6, 0.8, 1].forEach(function (xv) {
         ctx.beginPath(); ctx.moveTo(txPx(xv), P.y); ctx.lineTo(txPx(xv), P.y + P.h); ctx.stroke();
-        ctx.font = "600 11px -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+        ctx.font = "600 12px -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
         ctx.fillStyle = scheme.textSub;
         ctx.fillText(xv.toFixed(1), txPx(xv), P.y + P.h + 6);
       });
       niceTicks(TX_TMIN, TX_TMAX, 5).forEach(function (Tv) {
         ctx.beginPath(); ctx.moveTo(P.x, txPy(Tv)); ctx.lineTo(P.x + P.w, txPy(Tv)); ctx.stroke();
-        ctx.font = "600 11px -apple-system, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+        ctx.font = "600 12px -apple-system, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
         ctx.fillStyle = scheme.textSub;
         ctx.fillText(Math.round(Tv), P.x - 7, txPy(Tv));
       });
       ctx.font = "700 13px -apple-system, sans-serif";
       ctx.fillStyle = scheme.textMain; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
       ctx.fillText("x_B", P.x + P.w / 2, P.y + P.h + 30);
-      ctx.font = "600 11px -apple-system, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "top";
+      ctx.font = "600 12px -apple-system, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "top";
       ctx.fillStyle = scheme.textSub;
       ctx.fillText("T (K)", P.x + P.w - 2, P.y + 2);
       ctx.restore();
@@ -657,7 +657,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
         ctx.beginPath(); ctx.moveTo(P.x, hover.cy); ctx.lineTo(P.x + P.w, hover.cy); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(hover.cx, P.y); ctx.lineTo(hover.cx, P.y + P.h); ctx.stroke();
         ctx.setLineDash([]);
-        ctx.font = "600 11px -apple-system, sans-serif";
+        ctx.font = "600 12px -apple-system, sans-serif";
         ctx.fillStyle = scheme.textMain;
         ctx.textAlign = "right"; ctx.textBaseline = "bottom";
         ctx.fillText("T ≈ " + Math.round(hvT) + " K", P.x + P.w - 6, hover.cy - 6);
@@ -920,9 +920,9 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[regular_solution_Gx] 启动失败:", initErr);

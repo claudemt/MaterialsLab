@@ -67,7 +67,7 @@ profiles('vacancy_equilibrium',[R('slider-t','T'),R('slider-dh','ΔH_f'),{kind:'
 profiles('kroger_vink_builder',[{...R('slider-dens','n','#val-dens'),labelSource:'#dens-sym'}]);
 profiles('csl_sigma',[R('slider-th','θ'),A('#chip-square,#chip-hex','点阵')]);
 profiles('young_wetting_triangle',[A('#tab-0,#tab-1,#tab-2','界面',['接触角','热蚀沟','二面角']),{kind:'range-set',items:[R('sl-sv','γ_SV'),R('sl-ratio1','γ_GB/γ_S'),R('sl-ratio2','γ_SS/γ_SL')]}]);
-profiles('read_shockley_wall',[R('slider-th','θ')]);
+profiles('read_shockley_wall',[R('slider-th','θ'),R('slider-a','A'),A('[data-view]','视图',['联动','晶界','能量'])]);
 profiles('sintering_neck_source',[R('slider-T','T'),A('#chip-play','烧结')]);
 profiles('phase_diagram_peritectic phase_diagram_binary phase_diagram_compound phase_diagram_peritectoid phase_diagram_isomorphous phase_diagram_monotectic phase_diagram_eutectoid phase_diagram_fe_c',[R('slider-c','c'),R('slider-t','T')]);
 profiles('regular_solution_Gx',[R('slider-t','T'),R('slider-x','x')]);
@@ -491,7 +491,7 @@ function makeLab(root) {
   const groups={parameters:[],data:[],theory:[]};
   for(const node of [...controls.children]){
     if(node.matches('.lab-metrics'))groups.data.push(node);
-    else if(node.matches('.lab-effects,.lab-relation,.lab-lecture-link'))groups.theory.push(node);
+    else if(node.matches('.lab-effects,.lab-relation'))groups.theory.push(node);
     else if(node.matches('.lab-panel-head')){
       const reset=node.querySelector('#lab-reset');if(reset)groups.parameters.push(reset);
       node.hidden=true;

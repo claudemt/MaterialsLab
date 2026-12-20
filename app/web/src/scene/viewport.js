@@ -57,7 +57,7 @@ export class Viewport3D {
     this.resizeObserver.observe(element);
     this.notice = document.createElement('div');
     this.notice.setAttribute('role','status');
-    this.notice.style.cssText='position:absolute;left:12px;bottom:12px;right:12px;padding:9px 12px;background:#192c38;color:#d4e5ef;border:1px solid #527080;z-index:5;font:14px/1.5 system-ui;display:none';
+    this.notice.style.cssText='position:absolute;left:12px;bottom:12px;right:12px;padding:9px 12px;background:#ffffffed;color:#142737;border:1px solid #b9cbd7;z-index:5;font:14px/1.5 system-ui;display:none';
     element.append(this.notice);
     this.renderer.domElement.addEventListener('webglcontextlost', event => {
       event.preventDefault();this.contextLost=true;this.pause();

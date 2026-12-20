@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>几何晶体学基础 · MaterialsLab</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']]},svg:{fontCache:'global'}};</script>
+  <script async src="../deps/mathjax/tex-svg.js"></script>
+  <link rel="stylesheet" href="../assets/math-ui.css">
+  <script defer src="../assets/math-ui.js"></script>
+  <link rel="stylesheet" href="../assets/model-ui.css">
+</head>
+<body class="page doc-page">
+  <header class="site-bar" id="site-bar">
+    <a class="site-bar-back" href="../docs.html" aria-label="返回讲义" title="返回讲义"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>
+    <span class="site-bar-title">几何晶体学基础</span>
+    <span class="site-bar-spacer"></span>
+    <nav class="site-bar-actions">
+        <a class="text-btn" href="../index.html">目录</a>
+      <a class="text-btn" href="../quiz/index.html">小测</a>
+    </nav>
+  </header>
+  <main class="page-shell doc-body">
+<h1 id="sec-overview">几何晶体学基础</h1>
+<p class="doc-lead">点阵描述平移周期，基元描述每个平移胞中的物理内容。矩阵、群运算与对偶基矢把晶体对称、晶面指数和倒易空间放在同一坐标体系中。</p>
+<div class="math-display">\[\mathbf r=A(\mathbf n+\mathbf u),\qquad A^{\mathsf T}B=2\pi I\]</div>
+<nav class="doc-outline" aria-label="本讲目录"><span class="doc-outline-title">本讲目录</span><a href="#sec-02-01">核心物理</a><a href="#sec-models">各模型观察要点</a><a href="#sec-02-02">小结</a><a href="#sec-02-03">晶体学符号与坐标约定</a><a href="#sec-02-10">点群的生成、同构与表示</a><a href="#sec-02-16">分子点群与晶体点群</a><a href="#sec-02-37">晶体点群与张量表示专题</a><a href="#sec-02-48">空间群、螺旋轴与衍射消光</a></nav>
+<h2 id="sec-02-01">核心物理</h2>
+<p>晶体 = 点阵 + 基元。点阵是平移群 \(\mathbf R=n_1\mathbf a_1+n_2\mathbf a_2+n_3\mathbf a_3\)，基元是附在每个格点上的原子团。所有对称操作写成 Seitz 形式 \(\{R\mid \mathbf t\}:\mathbf r'=R\mathbf r+\mathbf t\)，其中 \(R\) 为正交矩阵（点操作），\(\mathbf t\) 为平移。纯点操作 \(\mathbf t=0\) 给出点群，含分数平移的螺旋轴/滑移面给出空间群。</p>
+<p>平移对称性对旋转阶数施加严格限制。设 \(n\) 重旋转轴作用于格矢 \(a\)，其矩阵在格矢基下必须取整数迹：</p>
+<div class="math-display">\[2\cos\frac{2\pi}{n}\in\mathbb Z\quad\Longrightarrow\quad n=1,2,3,4,6.\]</div>
+<p>这就是晶体学限制定理：五重、七重旋转与周期平移不相容，准晶之所以反常正因为它放弃了严格平移周期。</p>
+<p>三维按基矢夹角与长度比划分为 7 个晶系，再在每个晶系内按中心化方式枚举，共得 14 种 Bravais 点阵；把点操作与分数平移组合，得到 32 个点群与 230 个空间群。晶面间距的统一母式为</p>
+<div class="math-display">\[\frac{1}{d_{hkl}^2}=\mathbf h^{\mathsf T}g^{-1}\mathbf h,\qquad g=A^{\mathsf T}A,\]</div>
+<p>立方系退化为 \(d_{hkl}=a/\sqrt{h^2+k^2+l^2}\)。极射赤面投影把球面方向压到平面，是用一张图记录晶向、晶面与点群对称的标准工具。</p>
+<h2 id="sec-models">各模型观察要点</h2>
+<p><a href="../models/02-crystallography/translation.html">晶体的平移对称性</a>：观察选定基矢后所有格点等价，周期晶体具有离散平移对称性。非晶缺少这种长程周期，而准晶虽不具严格平移周期，仍可表现出长程有序和尖锐布拉格峰。</p>
+<p><a href="../models/02-crystallography/matrix_symmetry.html">对称操作的矩阵化</a>：把镜面、反演、旋转写成正交矩阵 \(R^{\mathsf T}R=I\)，乘积即复合操作，群运算落到矩阵乘法。</p>
+<p><a href="../models/02-crystallography/4mm.html">4mm 对称操作</a>：依次施加 \(C_4\) 与两个镜面，看八个对称面把平面切成八份，这是四方晶系点群的生成元。</p>
+<p><a href="../models/02-crystallography/graphene.html">二维复式点阵：石墨烯</a>：蜂窝格不是 Bravais 点阵而是三角点阵加两点基元，关键是分清点阵与基元。</p>
+<p><a href="../models/02-crystallography/tessellate.html">正多边形镶嵌</a>：试正三、四、六、七边形铺满平面，只有 \(n=3,4,6\) 成功，直观复现限制定理。</p>
+<p><a href="../models/02-crystallography/2D_point_group.html">二维点群</a>：枚举 10 个二维点群，看旋转轴与镜面组合如何被"闭包"约束住数目。</p>
+<p><a href="../models/02-crystallography/restriction.html">晶体学限制定理</a>：调旋转角并检测 \(2\cos\theta\) 是否整数，五重轴一旦出现就找不到能与它共处的平移格矢。</p>
+<p><a href="../models/02-crystallography/2D_crystal_systems_symmetry.html">二维晶系与对称性</a>：区分四个二维晶系（斜、矩形、正方、六角）与五类二维布拉维点阵；有心矩形是独立点阵类型，不是第五个晶系。</p>
+<p><a href="../models/02-crystallography/2D_centering.html">二维布拉维点阵</a>：在矩形胞加心后能否约化为更小原胞，是判断"新点阵"是否独立的判据。</p>
+<p><a href="../index.html?tool=workbench">旋转与平移对称性耦合</a>：螺旋旋转转完一圈需配合分数平移才能回到等价位置，纯点操作不够用了。</p>
+<p><a href="../models/02-crystallography/2D_glide.html">二维滑移</a>：镜面后紧跟半格平移，镜像单元错位拼接，这是 nonsymmorphic 操作的最简原型。</p>
+<p><a href="../models/02-crystallography/symmetry_operations.html">立方/四方/正交对称</a>：切换晶系，看主轴方向的二阶轴、镜面数随对称性降低而锐减。</p>
+<p><a href="../models/02-crystallography/3D_crystal_system.html">三维晶系</a>：从三斜到立方逐步抬高对称性，记下每级晶系对 \(a,b,c,\alpha,\beta,\gamma\) 的约束。 任意指定的三角也未必能围成三维晶胞。晶胞体积满足</p>
+<div class="math-display">\[V=abc\sqrt{1-\cos^2\alpha-\cos^2\beta-\cos^2\gamma
++2\cos\alpha\cos\beta\cos\gamma},\]</div>
+<p>因而根号内必须严格为正。若 Gram 矩阵不正定，就不存在对应的非退化三维晶胞；不能通过人为指定极小的第三基矢高度来继续计算体积或倒格矢。页面判定的“晶系”仅用于说明给定胞参数所呈现的度量特征；确定整个点阵真正的最高对称晶系还须检验其全部晶格自同构。</p>
+<p><a href="../models/02-crystallography/base_face_center.html">底心到面心点阵</a>：底心 \(C\) 与面心 \(F\) 不是同一种中心化点阵；面心立方惯用胞含四个格点，当然可以改用体积为惯用胞四分之一的原胞。</p>
+<p><a href="../models/02-crystallography/3D_Bravais_lattice.html">三维布拉维点阵</a>：逐一点开 14 种惯用胞，数每胞格点数与原胞体积比，P/C/I/F 分别为 1/2/2/4。</p>
+<p><a href="../index.html?tool=atlas">三维点群</a>：32 个晶体学点群按晶系排布，立方系包含 \(m\bar3m\)；三斜晶系有 \(1\) 与 \(\bar1\) 两种点群。</p>
+<p><a href="../models/02-crystallography/sc-planes.html">立方晶面与面间距</a>：拖动 \(hkl\)，看 \(1/d^2\propto h^2+k^2+l^2\)，低指数面间距大、衍射先出现。</p>
+<p><a href="../models/02-crystallography/stereographic_projection.html">极射赤面投影几何</a>：把球面极点沿投影极弦压到赤道面，南北半球分用实空/圆心符号区分。</p>
+<p><a href="../models/02-crystallography/plane_group_17.html">17 种平面群的生成与识别</a>：把二维点操作与格矢平移、滑移反射组合并作群闭包，得到 17 种平面群；平面群中没有三维螺旋轴。</p>
+<p><a href="../models/02-crystallography/cayley_table.html">凯莱表与生成元闭包</a>：两个生成元反复相乘填满整张表，读对角线与逆元列，即看到群的乘法结构。</p>
+<h2 id="sec-02-02">小结</h2>
+<div class="doc-table-scroll"><table><thead><tr><th>晶系</th><th>轴特征</th><th>独立 Bravais 点阵</th></tr></thead><tbody><tr><td>三斜</td><td>一般轴长与轴角，不要求互不相等</td><td>P</td></tr><tr><td>单斜</td><td>一个 \(90°\) 以外夹角</td><td>P, C</td></tr><tr><td>正交</td><td>三轴垂直且不等</td><td>P, C, I, F</td></tr><tr><td>四方</td><td>\(a=b\ne c\)，三个轴互相垂直</td><td>P, I</td></tr><tr><td>三方</td><td>菱面体</td><td>R</td></tr><tr><td>六方</td><td>\(120°\) 六重轴</td><td>P</td></tr><tr><td>立方</td><td>等边垂直，四重/三重轴并存</td><td>P, I, F</td></tr></tbody></table></div>
+<div class="doc-table-scroll"><table><thead><tr><th>概念</th><th>数学对象</th></tr></thead><tbody><tr><td>点阵</td><td>平移群，3 个基矢</td></tr><tr><td>点群</td><td>固定一点的正交操作群</td></tr><tr><td>空间群</td><td>点操作 + 分数平移（螺旋/滑移）</td></tr><tr><td>晶系</td><td>基矢度量 \(g=A^{\mathsf T}A\) 的对称等级</td></tr></tbody></table></div>
+<h2 id="sec-02-03">晶体学符号与坐标约定</h2>
+<p>本站所有三维模型与晶体学工作台共用同一套记号，避免不同教材写法混用。本文固定这些约定。</p>
+<h3 id="sec-02-04">基矢、原胞与惯用胞</h3>
+<p>取三条不共面的基矢 \(\mathbf a_1,\mathbf a_2,\mathbf a_3\)，按列排成矩阵 \(A=[\mathbf a_1\;\mathbf a_2\;\mathbf a_3]\)。Bravais 点阵即全部整数平移</p>
+<div class="math-display">\[\mathbf R_{\mathbf n}=n_1\mathbf a_1+n_2\mathbf a_2+n_3\mathbf a_3,\qquad \mathbf n\in\mathbb Z^3.\]</div>
+<p>实际晶体在每个格点上放置一组基元 \(\{\boldsymbol\tau_\alpha\}\)，原子位置为 \(\mathbf r_{\mathbf n\alpha}=\mathbf R_{\mathbf n}+\boldsymbol\tau_\alpha\)。原胞只含一个格点；惯用胞故意取大，以便把晶系对称性完整摆出来。</p>
+<h3 id="sec-02-05">分数坐标</h3>
+<p>若某点的分数坐标为 \(\mathbf x=(x_1,x_2,x_3)\)，则其笛卡尔位置是 \(\mathbf r=A\mathbf x\)。空间群操作、基元位置都优先写成分数坐标——平移分量往往是 \(1/2,1/3,1/4\) 这类有理数，一目了然。注意：分数坐标之间不能直接做欧氏点积，长度要走度量张量 \(g=A^TA\)，即 \(|\mathbf r|^2=\mathbf x^Tg\mathbf x\)。</p>
+<h3 id="sec-02-06">Miller 指数与晶向</h3>
+<p>晶面 \((hkl)\) 按惯用胞定义：它在三条晶轴上的分数截距为 \(1/h,1/k,1/l\)，取倒数并化整即得指数；某指数为 0，表示晶面平行于该轴。晶向写作 \([uvw]\)，对应矢量 \(u\mathbf a_1+v\mathbf a_2+w\mathbf a_3\)。</p>
+<blockquote><p>\((hkl)\) 的法向属于倒空间，\([hkl]\) 属于实空间；只有在立方晶系里二者才恰好平行。</p></blockquote>
+<p>六方晶系用四指数 Miller–Bravais 记号：\((hkil)\) 中 \(i=-(h+k)\)；对应晶向 \([uvtw]\) 中 \(t=-(u+v)\)。例如基面记作 \((0001)\)，柱面族记作 \(\{10\bar 10\}\)。</p>
+<h3 id="sec-02-07">倒格记号</h3>
+<p>倒格基矢满足对偶关系 \(\mathbf a_i\cdot\mathbf b_j=2\pi\delta_{ij}\)，倒格矢 \(\mathbf G=h\mathbf b_1+k\mathbf b_2+l\mathbf b_3\)。定义与推导见 <a href="04-diffraction.html#sec-04-03">晶格与倒格</a>。</p>
+<h3 id="sec-02-08">点群与空间群记号</h3>
+<p>点群采用 Hermann–Mauguin 记号：数字 \(n\) 表示 \(n\) 次旋转轴，上划线表示反演旋转，\(m\) 表示镜面。例如正方晶系 \(4/mmm\)、立方晶系 \(m\bar 3m\)，分别描述各自的对称程度。</p>
+<p>空间群符号首字母给出点阵中心化：\(P\) 简单、\(I\) 体心、\(F\) 面心、\(C\) 底心、\(R\) 菱方；其后各位依次标出标准方向上的旋转轴或螺旋轴、镜面或滑移面。读法见 <a href="#sec-02-48">230 空间群分类</a>。</p>
+<h3 id="sec-02-09">工作台中的符号与颜色</h3>
+<ul><li><strong>冷灰蓝</strong>：实空间的晶胞、格点与原子基元——你看到的结构本身。</li><li><strong>矿物黄</strong>：倒格矢、第一布里渊区与高对称点 \(\Gamma,X,L,K\)——动量空间。</li><li><strong>低饱和红</strong>：旋转轴、镜面等对称元素——对称性，不参与几何尺寸。</li></ul>
+<p>在左侧 inspector 中选中符号，右侧 theory 抽屉会给出对应的坐标与公式。相关页面：<a href="04-diffraction.html#sec-04-11">第一布里渊区与 k 路径</a>、<a href="../guide.html">使用说明</a>、<a href="../workbench.html">晶体学工作台</a>。</p>
+<h2 id="sec-02-10">点群的生成、同构与表示</h2>
+<p>这里研究的是能够保持周期晶格的 <strong>32 种晶体学点群</strong>。孤立分子的点群不受周期晶格旋转限制；参见<a href="#sec-02-16">分子点群专题</a>及<a href="../molecules/index.html">三维分子例子</a>。</p>
+<p>空间中的点群是正交矩阵群 \(G\subset O(3)\)。其正旋转子群是 \(G^+=G\cap SO(3)\)。抽象群同构只保持乘法，不保证旋转、镜面与反演在两种空间实现中具有相同意义。对任意正交变换 \(Q\)，极向量与轴向量分别按 \(Q\) 与 \((\det Q)Q\) 变换。</p>
+<h3 id="sec-02-11">四重对称群</h3>
+<div class="doc-table-scroll"><table><thead><tr><th>点群（或 Hermann–Mauguin 符号）</th><th>主轴操作</th><th>非主轴生成元</th><th>\(G^+\)</th><th>镜面</th><th>手性</th></tr></thead><tbody><tr><td>\(D_4\) 或 \(422\)</td><td>\(C_{4z}\)</td><td>\(C_{2x}\)</td><td>\(D_4\)</td><td>无</td><td>是</td></tr><tr><td>\(C_{4v}\) 或 \(4mm\)</td><td>\(C_{4z}\)</td><td>\(\sigma_{xz}\)</td><td>\(C_4\)</td><td>竖直</td><td>否</td></tr><tr><td>\(D_{2d}\) 或 \(\bar42m\)</td><td>\(S_{4z}\)</td><td>\(C_{2x}\)</td><td>\(D_2\)</td><td>对角</td><td>否</td></tr></tbody></table></div>
+<p>取列向量坐标，令</p>
+<div class="math-display">\[R=C_{4z}=\begin{pmatrix}0&amp;-1&amp;0\\1&amp;0&amp;0\\0&amp;0&amp;1\end{pmatrix},\qquad
+H=\sigma_h=\begin{pmatrix}1&amp;0&amp;0\\0&amp;1&amp;0\\0&amp;0&amp;-1\end{pmatrix},\qquad
+X=C_{2x}=\begin{pmatrix}1&amp;0&amp;0\\0&amp;-1&amp;0\\0&amp;0&amp;-1\end{pmatrix}.\]</div>
+<p>则三种群均可写成由 \(r,s\) 生成的集合</p>
+<div class="math-display">\[D_4=\langle R,X\rangle,\qquad
+C_{4v}=\langle R,XH\rangle,\qquad
+D_{2d}=\langle RH,X\rangle.\]</div>
+<p>因为 \(R^4=I\)、\(X^2=(XH)^2=I\)、\(XRX=R^{-1}\)，且 \(H\) 与 \(R,X\) 交换，三个群都满足</p>
+<div class="math-display">\[r^4=s^2=I,\qquad srs=r^{-1}.\]</div>
+<p>故作为抽象群它们均与阶为 \(8\) 的二面体群同构。空间差异可由 \(\det R=+1\)、\(\det(RH)=-1\) 和 \(\det(XH)=-1\) 立即识别。群的抽象特征标表可相同，但 \(z\) 分量的不可约表示在 \(D_4,C_{4v},D_{2d}\) 中依次是 \(A_2,A_1,B_2\)，所以光学选择定则不能只凭群同构判定。</p>
+<h3 id="sec-02-12">正规子群与半直积</h3>
+<p>设 \(N\triangleleft G\)，\(H\le G\)，并满足 \(N\cap H=\{e\}\) 与 \(NH=G\)。则 \(G\cong N\rtimes_\varphi H\)，其中 \(\varphi(h)(n)=hnh^{-1}\)。对应乘法为</p>
+<div class="math-display">\[(n_1,h_1)(n_2,h_2)=(n_1\varphi(h_1)(n_2),h_1h_2).\]</div>
+<p>若只知道 \(N\triangleleft G\) 与 \(G/N\cong H\)，尚不能推出半直积；还必须找到这样的补子群 \(H\)。例如 \(C_4\) 的二阶正规子群 \(C_2\) 不具有一个与之交平凡的二阶补子群。</p>
+<p>四面体正旋转群中，三个二重旋转与单位元构成 \(D_2\cong C_2\times C_2\)。三重旋转循环置换这三个非单位元，于是</p>
+<div class="math-display">\[T\cong (C_2\times C_2)\rtimes C_3\cong A_4,
+\qquad T_d\cong T\rtimes C_s.\]</div>
+<p>在 \(T_d\) 的最后一个分解中，二阶补子群可由任意一个镜面反射生成；该作用并非平凡，故不是直积。类似地 \(D_{nh}=D_n\times C_s\)，其中水平镜面 \(\sigma_h\) 与 \(D_n\) 的纯旋转对易。</p>
+<h3 id="sec-02-13">不正轴与竖直镜面</h3>
+<p>采用 Schoenflies 约定 \(S_m=C_m\sigma_h\)，其中旋转和水平镜面交换。若 \(m=2n+1\) 为奇数，则</p>
+<div class="math-display">\[S_m^m=(C_m\sigma_h)^m=C_m^m\sigma_h^m=\sigma_h,\qquad
+S_m^{m+1}=C_m.\]</div>
+<p>因此 \(\langle S_m\rangle\) 包含 \(C_m\) 与 \(\sigma_h\)；反过来其生成元本身等于两者之积，所以</p>
+<div class="math-display">\[\langle S_{2n+1}\rangle
+=\langle C_{2n+1},\sigma_h\rangle
+=C_{(2n+1)h}.\]</div>
+<p>对 \(D_{nh}=\langle C_n,C_2',\sigma_h\rangle\)，取与主轴垂直的二重轴为 \(x\) 轴，则</p>
+<div class="math-display">\[\sigma_hC_{2x}
+=\operatorname{diag}(1,1,-1)\operatorname{diag}(1,-1,-1)
+=\operatorname{diag}(1,-1,1)=\sigma_{xz}.\]</div>
+<p>这个镜面含主轴 \(z\)，因此是竖直镜面。相反，\(C_{nh}=\{C_n^a\sigma_h^b\}\) 中的行列式为负的元素必须含一次 \(\sigma_h\)，它们全都将 \(\hat{\mathbf z}\) 变为 \(-\hat{\mathbf z}\)，不可能是保持主轴方向不变的竖直镜面。后一结论对全部 \(n\ge2\) 成立，并不局限于奇数。</p>
+<h3 id="sec-02-14">特征标与不可约分解</h3>
+<p>对有限群 \(G\)，令 \(\chi_\Gamma\) 是一组基函数所张成表示的特征标。不可约表示 \(\alpha\) 的重数为</p>
+<div class="math-display">\[m_\alpha=\frac1{|G|}\sum_{C\subset G}|C|\,\chi_\Gamma(C)\,\overline{\chi_\alpha(C)}.\]</div>
+<p>只有在先确定每个共轭类的真实空间操作后，才能计算 \(\chi_\Gamma\)。对三维极向量表示，\(\chi_{\rm pol}(Q)=\operatorname{tr}Q\)；对轴向量表示，\(\chi_{\rm ax}(Q)=(\det Q)\operatorname{tr}Q\)。给定群作用 \(U(g)\) 时，不可约组分的等变投影算符为</p>
+<div class="math-display">\[P_\alpha=\frac{d_\alpha}{|G|}\sum_{g\in G}\overline{\chi_\alpha(g)}U(g),
+\qquad P_\alpha^2=P_\alpha.\]</div>
+<p>对于二维或更高维不可约表示，该投影算符提取的是整个 \(\alpha\)-等型分量；若要单独构造一套伙伴函数，还需使用矩阵元投影算符。红外活性取决于极向量分量，拉曼活性取决于对称二阶张量分量。相关空间操作可在 <a href="../workbench.html">晶体学工作台</a> 的对称图层中查看。</p>
+<h3 id="sec-02-15">完整群元与矩阵数据</h3>
+<p><a href="../atlas/index.html">交互式 32 晶体点群表示图谱</a> 将群元、共轭类、单值复不可约特征标、极向量／轴向量／对称二次基以及表示直积放在同一个群的界面。矩阵数据保存在 <code>web/data/pointgroups.json</code>；当前对称测试核对群乘积与矩阵乘法的一致性。各群的矩阵、物理基和表示直积可在图谱中按需展开；理论推导见<a href="#sec-02-37">晶体点群与张量表示</a>。</p>
+<p>从第一性原理展开表示理论及其在晶体物理中的用法，可继续阅读<a href="#sec-02-37">晶体点群与张量表示专题</a>。</p>
+<h2 id="sec-02-16">分子点群与晶体点群</h2>
+<p>一组原子在三维空间中怎样排列，首先决定了哪些正交变换能够把它们映回原来的构型。对孤立分子，原子核的集合通常是有限的，不需要遵守周期平移；对晶体，同样的点群操作还必须保持一个三维周期点阵。<strong>这一区别，而不是简单的命名差异，才是分子点群和晶体学点群的分界。</strong></p>
+<p><a href="../molecules/index.html">分子三维对称实验</a>给出 55 个基础对称性教学构型和 91 个不同化学身份的计算构象，并依据实际几何计算相应点群操作；<a href="../atlas/index.html">32 晶体点群图谱</a>给出群元、特征标、不可约表示及极向量和轴向量的区别。两套可视化共享同一套正交矩阵约定：向量为列向量，先作用的变换写在矩阵乘积右侧。</p>
+<h3 id="sec-02-17">真实化学身份与三维几何的不同层次</h3>
+<p>说一个分子“真实”，至少要区分它的<strong>化学身份、立体异构体、构象以及测量环境</strong>。分子式只能约束原子数；化学键连接区分结构异构体；带有 <code>@</code>、<code>@@</code> 和 <code>/</code>、<code>\</code> 标记的异构 SMILES 才能进一步约束绝对手性和双键构型；而三维坐标还依赖于所选构象和物理环境。不同来源不能混同。</p>
+<p>本实验室中有三类独立标注的数据：一类利用 NIST CCCBDB 或已发表衍射数据中的键长和键角重建<strong>参考值约束几何</strong>，但不是直接导入完整实验坐标；第二类是专门为群论准备的<strong>理想化对称构型</strong>；第三类从真实化学结构的异构 SMILES 出发，用距离几何 ETKDGv3 生成候选三维构象、再用 MMFF94s 力场局域极小化，得到<strong>计算构象</strong>。第三类储存完整带氢的 SDF 文件、化学键级、InChIKey、能量、随机种子和计算软件版本，可以独立复算。PubChem 自身所提供的许多三维构象同样是计算模型，而不代表某一次衍射实验的坐标。</p>
+<p>为理解这些差异，可以在图谱中比较：</p>
+<ul><li><strong>\(\alpha\)- 与 \(\beta\)-D-葡萄糖</strong>：分子式和连接骨架一样，但异头碳的构型不同；不可通过三维刚性转动叠合。蔗糖还需要准确的两糖环连接方式和全部立体中心，不能仅凭 <code>C₁₂H₂₂O₁₁</code> 构造。</li><li><strong>L- 与 D-丙氨酸</strong>：互为镜像的完整分子，具有相同的键长统计性质，但不能在保持手性的正旋转下互相重合。手性标签必须在计算构象前固定，不能在画图时随意镜像替换。</li><li><strong>胆固醇、青霉素 G、生物素</strong>：多个稠合环及立体中心使分子具有复杂的三维骨架；仅看二维连接并不足以确定一个确定的立体异构体。网页中展示的是已声明手性的一个力场计算构象，不是晶体学测得的原子位置。</li><li><strong>咖啡因、辣椒素与姜黄素</strong>：杂环平面、柔性碳链或互变异构体对静态几何有不同影响。选择一种低能构象不意味着体系不存在其他热占据构象，也不能把其几何点群直接解释成温度相关光谱中唯一的有效对称群。</li></ul>
+<p><strong>化学键连接、键级与共振不能混为一谈。</strong> 几何点群首先由核位置确定，但正确的分子图还必须说明成键类型。乙烯的 C=C、乙炔的 C≡C 和二氧化碳的两个 C=O，在三维结构图里不能画成普通单键。苯的六条环内 C—C 键在理想平衡几何下等价，不能任意挑三条画双键而仍宣称显示了整个 \(D_{6h}\) 的不变成键结构；图谱用离域键型表示。硝酸根、碳酸根和臭氧同样以共振示意绘图，\(4/3\)、\(3/2\) 等标注仅是共振平均的化学图示，不应理解为精确可观测的局域整数或分数键级。</p>
+<p>环丁二烯是检验结构与群论是否一致的好例子。取四个碳原子依次位于 \((a,b,0),(-a,b,0),(-a,-b,0),(a,-b,0)\)，相邻边长交替为 \(2a,2b\)。当 \(a=b\) 时是正方形，几何点群可达 \(D_{4h}\)；当 \(a\neq b\) 时才是真正的矩形，对应 \(D_{2h}\)，而且一对短边与一对长边能够分别对应简化的双键与单键。此前把四个顶点放到 \((\pm a,0),(0,\pm b)\) 会生成四边等长的菱形，<strong>不能</strong>演示所要求的键长交替。这里矩形结构仍属于示意模型，不构成对自由环丁二烯平衡势能面的量子化学计算。</p>
+<p>\(\mathrm{C_{60}}\) 的几何包含 60 条五元环—六元环共边与 30 条六元环—六元环共边，分别约为 1.458 Å 与 1.401 Å（气相电子衍射的热平均键长）；因此绘图中两种边的标识不能混同。Hedberg 等人的实验论文提供了具体测量依据。二茂铁的两个 \(\eta^5\)-环戊二烯基则以离域 \(\pi\) 系统与铁配位，图中的 Fe···C 连线是<strong>配位几何示意</strong>，而不是十条独立、局域化的普通共价单键。</p>
+<p>对于柔性分子，严格的点群作用于<strong>指定的核构型</strong>。如果扭转改变了核坐标，即使分子化学式、键连接和绝对构型均保持不变，该单个构型的点群也可能改变。许多一般构象只具有恒等操作，即几何点群为 \(C_1\)，这并不意味着基于简化哈密顿量的振动、电子或平均结构必定没有更强的对称性。计算构象的相对 MMFF 能量也不是标准自由能，不能据此给出室温下的平衡占比。</p>
+<h3 id="sec-02-18">从复杂分子到构象对称性</h3>
+<p>核酸碱基、稠环芳香物、手性氨基酸和可旋转的药物侧链提供了三种不同的对称性来源，必须分开讨论。首先，<strong>连接图的自同构</strong>只是允许同种原子和相同化学键的标号重新排列，不保证存在一项三维正交变换实现这次重排。其次，一组具体的核位置决定<strong>几何点群</strong>。最后，分子的量子哈密顿量及其在构象坐标上的运动可能具有比某一个冻结构型更复杂的对称性。最典型的情况是转动内旋子：即使某一扭转角的单构象只有 \(C_1\)，其隧穿态也可能通过离散置换或反演重新组合。</p>
+<p>这三层区别可直接在三维实例中比较。例如尿嘧啶与胸腺嘧啶只相差甲基取代，化学连接与某一几何镜面都需要重新检验；马来酸与富马酸是 \(Z/E\) 几何异构体，不能仅靠固定的 C—C 单键旋转互变；L-异亮氨酸具有两个手性中心，而普通 L-氨基酸大多只有一个。其标准立体构型为 \((2S,3S)\)，L-苏氨酸为 \((2S,3R)\)。这些 CIP 标记源于局域取代基优先序而不是把 L/D 与 R/S 机械等同；例如 L-半胱氨酸通常是 \((R)\) 构型。</p>
+<p>尤其要区分<em>化学身份的 InChIKey</em>与<em>由任一三维构象推断的临时手性</em>。若输入的 SMILES 未指定某个手性中心，那么用距离几何生成一个三维构象后必然会选择某一空间朝向，但它不能自动补成原化学物种的绝对构型。正确做法是在嵌入坐标<strong>之前</strong>由结构图确定异构 SMILES 和 InChIKey；生成后的 SDF 保存的是一种候选三维坐标，不等价于对未指定的对映体作实验鉴定。本项目对酮洛芬与华法林的未指定立体中心据此作出区分。</p>
+<p>有限群的数值识别也必须独立于事先填写的 Schoenflies 标签。设去除平移后的核坐标组成矩阵 \(X\)，考虑保持核种类与键集合的候选置换 \(P\)，只在满足三维等距条件时才可找到 \(Q\)：</p>
+<div class="math-display">\[XX^{\mathsf T}=PXX^{\mathsf T}P^{\mathsf T},\qquad
+ Q\boldsymbol r_a=\boldsymbol r_{\pi(a)}.\]</div>
+<p>实际枚举先寻找两个或三个线性独立的坐标矢量构造候选 \(Q\)，再独立检查所有原子、键和 \(Q^{\mathsf T}Q=I\)。对严格平面构型必须显式保留法向反射的两种可能性；把原子置换群误当成空间点群，会错误地丢失固定全部核位置的镜面操作。精确数值演算采用容差并记录必要的亚埃级投影校正。这里的“严格”指在明确给定坐标及精度容差内的代数闭合，<strong>不代表力场预测已达到实验精度</strong>。</p>
+<p>对于一个有 \(N\) 个核的非线性刚性构型，其振动空间的维数为 \(3N-6\)，其对称子空间（即全对称振动的数目）为</p>
+<div class="math-display">\[n_{\mathrm{sym}}=\frac1{|G|}\sum_{g\in G}
+ \bigl[N_{\mathrm{fix}}(g)\operatorname{tr}Q_g
+ -(1+\det Q_g)\operatorname{tr}Q_g\bigr].\]</div>
+<p>右边必为非负整数。如果是负数、非整数，或在单位元处没有得到 \(3N-6\)，就说明至少一项数据、原子置换或向量表示有错。对线性分子，则应扣除三个平移和两个而非三个转动自由度，得到 \(3N-5\)。这两种情况不能混在一个通用有限群公式中机械求和。</p>
+<p>用于展示的键长、键角与二面角分别为两个点的距离、夹角和相邻两个平面的有向夹角。单个二面角并不能唯一指定整个分子构象；柔性分子需要扫描多个扭转自由度以及温度相关的构象系综。如果要与实验结构比较，应进一步注明测量方法、晶相、温度、空间群、氢原子位置处理和不确定度。RCSB PDB 的 CCD 也区分计算得到的 ideal 坐标与在实验结构中观察到的 model 坐标；不应把它们混用。</p>
+<h3 id="sec-02-19">从原子坐标定义对称操作</h3>
+<p>设分子由核位置和核种类组成：</p>
+<div class="math-display">\[\mathcal M=\{(Z_a,\boldsymbol r_a)\mid a=1,\ldots,N\}.\]</div>
+<p>选择合适的分子中心作原点。正交矩阵 \(Q\in O(3)\) 是该构型的对称操作，当且仅当存在保持核种类的置换 \(\pi_Q\)，使得</p>
+<div class="math-display">\[Q\boldsymbol r_a=\boldsymbol r_{\pi_Q(a)},\qquad
+Z_{\pi_Q(a)}=Z_a,\qquad Q^{\mathsf T}Q=I_3.\]</div>
+<p>必要时还要考虑化学键或由电子结构确定的其他物理属性；在本项目的离散分子模型中，我们进一步检查了化学键关联也由 \(\pi_Q\) 保持。所有这类变换组成分子的几何点群 \(G_{\mathcal M}\)。对任意 \(Q_1,Q_2\in G_{\mathcal M}\)，先做 \(Q_2\) 再做 \(Q_1\) 得到</p>
+<div class="math-display">\[Q_1Q_2\boldsymbol r_a
+=Q_1\boldsymbol r_{\pi_{Q_2}(a)}
+=\boldsymbol r_{\pi_{Q_1}(\pi_{Q_2}(a))},
+\qquad \pi_{Q_1Q_2}=\pi_{Q_1}\circ\pi_{Q_2}.\]</div>
+<p>因此乘法封闭。单位矩阵、逆矩阵和结合律来自 \(O(3)\)。在展示页里选择一个 \(Q\)，可以看到它的矩阵以及一个核 \(a\) 如何映到 \(\pi_Q(a)\)。<strong>注意：分子转动到一个对称等价构型以后，所有未标号的原子位置均与原图重合，故仅凭两张分子图片可能完全看不出操作发生了什么。</strong>正因为如此，图中高亮的是原子置换，而不是把镜面反射伪装成连续的刚体转动。</p>
+<p>有一个容易忽略的细节：映射 \(Q\mapsto\pi_Q\) 未必忠实。例如三角平面 \(\mathrm{BF_{3}}\) 的分子平面镜像 \(\sigma_h\) 固定全部四个原子，所以 \(\pi_{\sigma_h}=\pi_E\)；但三维矩阵 \(\sigma_h\neq I_3\)，二者对面外位移的作用相反。因此本项目<strong>以三维矩阵而不是原子置换表枚举整个群</strong>。</p>
+<h3 id="sec-02-20">旋转、镜面与反旋转</h3>
+<p>绕 \(z\) 轴转动角度 \(\theta\) 的矩阵为</p>
+<div class="math-display">\[C_z(\theta)=\begin{pmatrix}
+\cos\theta&amp;-\sin\theta&amp;0\\
+\sin\theta&amp;\cos\theta&amp;0\\
+0&amp;0&amp;1
+\end{pmatrix},\qquad \det C_z(\theta)=1.\]</div>
+<p>对法向量为单位向量 \(\boldsymbol n\) 的平面作镜像，可由法向分量变号直接得到</p>
+<div class="math-display">\[\boldsymbol r'=\boldsymbol r-2(\boldsymbol n\cdot\boldsymbol r)\boldsymbol n,
+\qquad \sigma_{\boldsymbol n}=I_3-2\boldsymbol n\boldsymbol n^{\mathsf T},
+\qquad \det\sigma_{\boldsymbol n}=-1.\]</div>
+<p>中心反演为 \(i=-I_3\)，在三维空间中 \(\det i=-1\)；施恩弗利斯符号 \(S_n\) 表示绕轴旋转 \(2\pi/n\) 后在垂直于该轴的平面反射：</p>
+<div class="math-display">\[S_n=\sigma_h C_z(2\pi/n),\qquad \det S_n=-1.\]</div>
+<p>例如丙二烯 \(\mathrm{H_{2}C}\)=C=\(\mathrm{CH_{2}}\) 的两个末端 \(\mathrm{CH_{2}}\) 平面相互垂直，\(S_4\) 把两端互换；但是 \(C_4\) 本身并不是它的对称操作。这一例子说明<strong>把反旋转误看成正旋转，会判错点群</strong>。晶体学国际符号里的旋转反演 \(\bar n\) 采用 \(iC_n\)，并不按定义等于 \(S_n\)；二者需要依据矩阵和群元集合比较。</p>
+<h3 id="sec-02-21">分子点群如何分类</h3>
+<p>从最简单的转轴开始。一条 \(C_n\) 轴本身给出 \(\langle C_n\rangle\cong\mathbb Z_n\)，有 \(n\) 个操作。若额外具有包含主轴的镜面，构成 \(C_{nv}\)；若镜面垂直于主轴，得到 \(C_{nh}\)。如果存在 \(n\) 条垂直于主轴的 \(C_2\) 轴，则属于二面体型 \(D_n\)，再按是否有横向镜面 \(\sigma_h\) 或对角镜面 \(\sigma_d\) 区分 \(D_{nh}\)、\(D_{nd}\)。</p>
+<p>不能仅凭点群的阶数辨认空间对称性。\(D_4\)、\(C_{4v}\) 和 \(D_{2d}\) 同构为抽象的八阶二面体群，但嵌入 \(O(3)\) 的方式不同：它们分别包含正旋转、竖直镜面、反旋转等不同类型操作。光学跃迁与材料张量依赖这些<strong>具体三维表示</strong>，因此不能把三个群的物理表简单互换。</p>
+<p>典型分子可以直接从几何结构辨认：</p>
+<div class="doc-table-scroll"><table><thead><tr><th>典型构型</th><th>代表分子</th><th>点群</th><th>关键判据</th></tr></thead><tbody><tr><td>一般四面体四种取代基</td><td>CHFClBr</td><td>\(C_1\)</td><td>只含恒等元</td></tr><tr><td>弯曲异核三原子</td><td>HOCl</td><td>\(C_s\)</td><td>分子平面是唯一镜面</td></tr><tr><td>扭转双端基</td><td>\(\mathrm{H_{2}O_{2}}\)（扭转）</td><td>\(C_2\)</td><td>保留交换两端的二重轴</td></tr><tr><td>弯曲对称三原子</td><td>\(\mathrm{H_{2}O}\)</td><td>\(C_{2v}\)</td><td>一根 \(C_2\) 轴、两镜面</td></tr><tr><td>三角锥</td><td>\(\mathrm{NH_{3}}\)</td><td>\(C_{3v}\)</td><td>一根 \(C_3\) 轴、三竖直镜面</td></tr><tr><td>平面正三角形</td><td>\(\mathrm{BF_{3}}\)</td><td>\(D_{3h}\)</td><td>\(C_3\)、水平镜面、横向二重轴</td></tr><tr><td>平面矩形型</td><td>\(\mathrm{C_{2}H_{4}}\)</td><td>\(D_{2h}\)</td><td>三根正交二重轴与反演</td></tr><tr><td>垂直双端基</td><td>丙二烯</td><td>\(D_{2d}\)</td><td>\(S_4\) 而非 \(C_4\)</td></tr><tr><td>正四面体</td><td>\(\mathrm{CH_{4}}\)</td><td>\(T_d\)</td><td>24 个操作，无反演</td></tr><tr><td>正八面体</td><td>\(\mathrm{SF_{6}}\)</td><td>\(O_h\)</td><td>48 个操作，含反演</td></tr><tr><td>平面正六边形</td><td>苯</td><td>\(D_{6h}\)</td><td>六重主轴与反演</td></tr><tr><td>双五角锥</td><td>\(\mathrm{IF_{7}}\)（理想化）</td><td>\(D_{5h}\)</td><td>五重主轴与水平镜面</td></tr><tr><td>五角双环错位</td><td>二茂铁（交错式）</td><td>\(D_{5d}\)</td><td>五重主轴与反演</td></tr><tr><td>截角二十面体</td><td>\(\mathrm{C_{60}}\)（理想化）</td><td>\(I_h\)</td><td>五重轴，120 个操作</td></tr><tr><td>异核直线</td><td>HCN</td><td>\(C_{\infty v}\)</td><td>绕轴连续转动，无反演</td></tr><tr><td>对称直线</td><td>\(\mathrm{CO_{2}}\)</td><td>\(D_{\infty h}\)</td><td>连续转动与反演</td></tr></tbody></table></div>
+<p>还可以比较同一化学式的不同构象。交错乙烷的理想点群为 \(D_{3d}\)，重叠乙烷为 \(D_{3h}\)。即使不改变原子的种类与化学键，绕 C—C 键改变扭转角也可以改变群。这说明<em>点群是具体构型的性质，不单是分子式的性质</em>。同样，真实分子的热涨落、非刚性运动、晶体环境或结构畸变都可能降低瞬时对称性；表中的判定针对指定理想核构型。</p>
+<h3 id="sec-02-22">为什么晶体没有五重旋转轴</h3>
+<p>考虑三维晶格 \(\Lambda=\{m_1\boldsymbol a_1+m_2\boldsymbol a_2+m_3\boldsymbol a_3\mid m_i\in\mathbb Z\}\)，它的点对称 \(Q\) 必须满足 \(Q\Lambda=\Lambda\)。在晶格基矢下，\(Q\) 被表示为整数矩阵 \(A\in GL(3,\mathbb Z)\)，故 \(\operatorname{tr}A\in\mathbb Z\)。基变换不改变迹，因此一个三维正旋转 \(C_n\) 满足</p>
+<div class="math-display">\[\operatorname{tr}A=\operatorname{tr}C_n
+=1+2\cos\left(\frac{2\pi}{n}\right)\in\mathbb Z.\]</div>
+<p>由于余弦在 \([-1,1]\) 内，\(2\cos(2\pi/n)\) 只能等于 \(-2,-1,0,1,2\)，于是允许的旋转阶为</p>
+<div class="math-display">\[\boxed{n\in\{1,2,3,4,6\}}.\]</div>
+<p>这就是周期晶体的<strong>晶体学旋转限制</strong>。例如五重轴对应</p>
+<div class="math-display">\[2\cos(2\pi/5)=\frac{\sqrt 5-1}{2}\notin\mathbb Z,\]</div>
+<p>与晶格整数矩阵的迹相矛盾。所以五角双锥分子 \(\mathrm{IF_{7}}\)、理想交错二茂铁和 \(\mathrm{C_{60}}\) 可以具有五重旋转轴，<strong>但三维周期点阵不能</strong>。不过非周期的准晶可以表现出五重或二十面体衍射对称性：上面的证明只针对严格三维周期晶格，并非排斥所有长程有序结构。</p>
+<p>对三维周期晶体作完整分类，可以得到 32 种晶体学点群（点类）及 230 种空间群。这里 32 的结论还需要进一步按照正交群的有限子群类型、允许的旋转阶和等价的空间实现分类，不能只从迹公式的五个整数值直接数出 32。</p>
+<h3 id="sec-02-23">从原子位移到振动表示</h3>
+<p>为求光谱选择定则，首先构造一个表示，而不是直接查表。设 \(N\) 个核在平衡位置 \(\boldsymbol r_a\) 附近有位移 \(\boldsymbol u_a\)，总位移空间维数为 \(3N\)。空间操作 \(Q\) 同时旋转位移矢量，并置换核：</p>
+<div class="math-display">\[\bigl[D_{3N}(Q)\boldsymbol u\bigr]_{\pi_Q(a)}=Q\boldsymbol u_a.\]</div>
+<p>表示矩阵由 \(N\times N\) 个 \(3\times3\) 块构成。其迹仅来自<strong>在置换下留在原处的核</strong>，每个这样的块贡献 \(\operatorname{tr}Q\)，于是</p>
+<div class="math-display">\[\boxed{\chi_{3N}(Q)=N_{\mathrm{fix}}(Q)\operatorname{tr}Q}.\]</div>
+<p>这是一条可以直接从三维可视化原子映射中计算的公式。<a href="../molecules/index.html">三维分子实验</a>在操作矩阵下方实时显示固定核数、\(\chi_{3N}\) 和减去刚体自由度后的 \(\chi_{\mathrm{vib}}\)。整体刚体平移作为极向量表示，刚体转动作为轴向量表示：</p>
+<div class="math-display">\[D_{\mathrm{trans}}(Q)=Q,\qquad
+D_{\mathrm{rot}}(Q)=(\det Q)Q.\]</div>
+<p>对于非线性分子，减去三个平移与三个转动自由度，就得到 \(3N-6\) 维的振动表示</p>
+<div class="math-display">\[\boxed{\chi_{\mathrm{vib}}(Q)
+=\chi_{3N}(Q)-\operatorname{tr}Q-(\det Q)\operatorname{tr}Q.}\]</div>
+<p>上式不可不加修改地套用线性分子：线性分子只有两个独立的整体转动，故振动自由度为 \(3N-5\)。在简并振动与连续旋转群的表示理论中，也需要相应处理二维 \(\Pi\) 型表示。</p>
+<h4 id="sec-02-24">水的完整算例</h4>
+<p>取水分子的 \(C_2\) 主轴沿 \(z\)，分子位于 \(xz\) 平面，群元顺序为 \(E,C_2(z),\sigma(xz),\sigma(yz)\)。水中两个 H 在 \(C_2\) 与 \(\sigma(yz)\) 下交换，在 \(\sigma(xz)\) 下固定。三维空间表示的特征标为</p>
+<div class="math-display">\[\chi_{\mathrm{polar}}=(3,-1,1,1),\qquad
+\chi_{\mathrm{axial}}=(3,-1,-1,-1).\]</div>
+<p>固定原子数依次为 \((3,1,3,1)\)，所以</p>
+<div class="math-display">\[\chi_{3N}=(3\cdot3,\,1\cdot(-1),\,3\cdot1,\,1\cdot1)=(9,-1,3,1).\]</div>
+<p>逐分量减去整体平移与转动，可得</p>
+<div class="math-display">\[\chi_{\mathrm{vib}}=(9,-1,3,1)-(3,-1,1,1)-(3,-1,-1,-1)
+=(3,1,3,1).\]</div>
+<p>从 \(C_{2v}\) 特征标表中，在上述轴约定下 \(A_1\) 的特征标为 \((1,1,1,1)\)，\(B_1\) 为 \((1,-1,1,-1)\)。由内积</p>
+<div class="math-display">\[n_\alpha=\frac{1}{|G|}\sum_{g\in G}\chi_{\mathrm{vib}}(g)\overline{\chi_\alpha(g)}\]</div>
+<p>计算得到</p>
+<div class="math-display">\[\boxed{\Gamma_{\mathrm{vib}}(\mathrm{H_2O})=2A_1\oplus B_1}.\]</div>
+<p>两个 \(A_1\) 模分别对应对称伸缩和弯曲；\(B_1\) 对应反对称伸缩。这里的 \(B_1\) 取决于我们把分子放在 \(xz\) 平面。如果教材把分子放在 \(yz\) 平面，则相同的物理反对称伸缩可能记作 \(B_2\)，两者不是物理矛盾，而是坐标约定不同。</p>
+<h4 id="sec-02-25">氨的算例</h4>
+<p>氨为非线性四原子分子，主轴取 \(z\)，\(C_{3v}\) 的三个共轭类为 \(E,2C_3,3\sigma_v\)。恒等元固定四个原子，\(C_3\) 仅固定 N 且三维矩阵迹为零，镜面固定 N 和一个 H 且三维矩阵迹为 1。因此</p>
+<div class="math-display">\[\chi_{3N}=(12,0,2),\qquad
+\chi_{\mathrm{trans}}=(3,0,1),\qquad
+\chi_{\mathrm{rot}}=(3,0,-1).\]</div>
+<p>可得 \(\chi_{\mathrm{vib}}=(6,0,2)\)。由于 \(C_{3v}\) 的 \(A_1\) 特征标为 \((1,1,1)\)，二维表示 \(E\) 为 \((2,-1,0)\)，按类大小 \((1,2,3)\) 求内积，</p>
+<div class="math-display">\[n_{A_1}=\frac{6+0+6}{6}=2,\qquad
+n_E=\frac{12+0+0}{6}=2,\]</div>
+<p>于是</p>
+<div class="math-display">\[\boxed{\Gamma_{\mathrm{vib}}(\mathrm{NH_3})=2A_1\oplus2E,\qquad 2+2\times2=6=3N-6}.\]</div>
+<p>这个例子还显示，只有知道点群和分子实际核位置、并计算原子置换，才能得到真实的振动表示；单知道“\(\mathrm{NH_{3}}\) 属于 \(C_{3v}\)”不等于已经得到了全部振动模式。</p>
+<h3 id="sec-02-26">光学跃迁与 IR / Raman 选择定则</h3>
+<p>考虑电子态或振动态 \(|i\rangle,|f\rangle\) 与算符 \(O\)。若其不可约表示分别为 \(\Gamma_i,\Gamma_f,\Gamma_O\)，允许不为零的矩阵元必须满足</p>
+<div class="math-display">\[\Gamma_f^*\otimes\Gamma_O\otimes\Gamma_i\ \text{含平凡表示}.\]</div>
+<p>对于电偶极算符 \(\boldsymbol\mu\)，\(\Gamma_O\) 为极向量表示；磁偶极是轴向量表示；拉曼张量是一类对称二阶极张量，其表示为 \(\operatorname{Sym}^2\Gamma_{\mathrm{polar}}\)。因此正常振动在电偶极近似下的红外活性要求其不可约表示出现在 \((x,y,z)\) 中，而一阶拉曼活性要求其出现在 \((x^2,y^2,z^2,xy,xz,yz)\) 中。</p>
+<p>以水为例，\(z\) 属于 \(A_1\)，\(x\) 属于 \(B_1\)，所以两个 \(A_1\) 和一个 \(B_1\) 基频模式都在对称性上红外允许；这些模也在二阶张量基中出现，因而一阶拉曼允许。<strong>允许只表示群论不禁止，不能据此断定实验强度必非零。</strong></p>
+<p>对具有反演中心的分子，极向量在反演下为奇（\(u\)），极化率张量为偶（\(g\)），所以在电偶极红外和普通一阶拉曼近似下，同一正常模不能同时满足两者的宇称要求。这是中心对称分子的 <em>互斥规则</em>。实际强度仍可受非谐、振电耦合及更高多极效应影响。</p>
+<p>把相同思路用于晶体时，还必须区分 \(\Gamma\) 点晶格振动、晶体因子群、位点群和带有波矢的声子；孤立分子振动式不能不加修改地当作晶体所有声子的特征标。</p>
+<h3 id="sec-02-27">模型条件</h3>
+<p>本项目包含文献约束几何和理想化教学几何，<strong>不是实验晶体结构文件，也不是量子化学优化结果</strong>。所有展示的矩阵经过正交性检验，每项操作的原子类型及键连接映射经过检验，有限群用精确三维矩阵生成检验群阶；但并未代替真实分子的势能面分析。标注的有限操作按钮只提供代表生成元和重要操作，<strong>不是声称逐个列出每个有限点群的全部群元</strong>。坐标精度也不应解读为实验测量精度。</p>
+<h3 id="sec-02-28">对称性与真实分子几何：为什么必须分别验证</h3>
+<p>点群只取决于是否存在精确的正交矩阵，把相同核种类的坐标集合映到自身；它不决定键长。例如下面两组三角锥 \(\mathrm{NH_{3}}\) 的参数，只要三条 N—H 键等长、H 原子处于等高正三角形，都会有 \(C_{3v}\) 对称性；但是角度和尺度不同，对应的实际分子几何并不相同。因此模型的验收分两部分：<strong>先检验对称群及原子置换，再独立核对键长、键角与构象。</strong></p>
+<p>令核坐标采用埃为单位，键 \(a-b\) 的长度以及夹角 \(a-c-b\) 定义为</p>
+<div class="math-display">\[d_{ab}=\left|\boldsymbol r_a-\boldsymbol r_b\right|,\qquad
+\cos\theta_{acb}=\frac{(\boldsymbol r_a-\boldsymbol r_c)\cdot(\boldsymbol r_b-\boldsymbol r_c)}{d_{ac}d_{bc}}.\]</div>
+<p>对 <strong>\(\mathrm{H_{2}O}\)</strong>，选 O 为原点、\(z\) 为角平分线、分子位于 \(xz\) 平面，取实验平衡值 \(d_{OH}=0.958\,\mathrm{\mathring A}\)、\(\theta_{HOH}=104.4776^\circ\)，则两氢坐标可直接构造为</p>
+<div class="math-display">\[\boldsymbol r_{H\pm}=\left(\pm d_{OH}\sin\frac{\theta_{HOH}}2,0,-d_{OH}\cos\frac{\theta_{HOH}}2\right).\]</div>
+<p>对 <strong>\(\mathrm{NH_{3}}\)</strong>，三条 N—H 键等长为 \(r\)，氢围成正三角形；设氢核的径向距离为 \(\rho\)、高度为 \(h\)，则</p>
+<div class="math-display">\[r^2=\rho^2+h^2,\qquad
+r^2\cos\theta_{HNH}=h^2-\frac{\rho^2}{2},\]</div>
+<p>因而</p>
+<div class="math-display">\[\boxed{h^2=\frac{r^2(1+2\cos\theta_{HNH})}{3}},\qquad
+\boxed{\rho^2=r^2-h^2}.\]</div>
+<p>代入 NIST 参考值 \(r=1.012\,\mathrm{\mathring A}\)、\(\theta_{HNH}=106.67^\circ\)，得到 \(\rho\simeq0.938\,\mathrm{\mathring A}\)、\(|h|\simeq0.382\,\mathrm{\mathring A}\)。这一构造不涉及分子能量最小化；只是把文献几何参数转换为保持对称性的笛卡尔坐标。</p>
+<p><strong>\(\mathrm{C_{60}}\)</strong> 还说明对称群不能决定所有键长。截角正二十面体的两类边分别连接 5–6 面和 6–6 面。设原二十面体边长为 \(L\)，从每个顶点沿其出射边截去比例 \(t\)，则相应两类边长为</p>
+<div class="math-display">\[d_{5:6}=tL,\qquad d_{6:6}=(1-2t)L.\]</div>
+<p>因此只需令 \(t=d_{5:6}/(d_{6:6}+2d_{5:6})\)，再以实验距离固定 \(L\)，既保留完整 \(I_h\) 对称性，又允许两类键长不同。网页内的 60 条 5–6 键为 1.458 Å，30 条 6–6 键为 1.401 Å，采用的是气相电子衍射的<strong>热平均距离</strong>，不是在宣称全部坐标为零温度量子化学优化结果。</p>
+<h4 id="sec-02-29">分子族的比较，而不是孤立识别符号</h4>
+<div class="doc-table-scroll"><table><thead><tr><th>比较对象</th><th>构型变化</th><th>点群变化</th><th>直接检验的结构事实</th></tr></thead><tbody><tr><td>\(\mathrm{SO_{2}}\) → \(\mathrm{SO_{3}}\)</td><td>弯曲三原子 → 平面三角形</td><td>\(C_{2v}\to D_{3h}\)</td><td>是否有三重转轴与水平镜面</td></tr><tr><td>HCl → \(\mathrm{N_{2}}\)</td><td>异核直线 → 同核直线</td><td>\(C_{\infty v}\to D_{\infty h}\)</td><td>同核分子存在中心反演</td></tr><tr><td>顺式 → 反式二氯乙烯</td><td>双键两端取代基相对关系</td><td>\(C_{2v}\to C_{2h}\)</td><td>反式有反演，顺式无反演</td></tr><tr><td>重叠 → 交错乙烷</td><td>绕 C—C 键扭转 60°</td><td>\(D_{3h}\to D_{3d}\)</td><td>水平镜面与反演互换</td></tr><tr><td>重叠 → 交错二茂铁</td><td>两 Cp 环相对扭转 36°</td><td>\(D_{5h}\to D_{5d}\)</td><td>五重轴保持，其余元素改变</td></tr><tr><td>苯 → 氯苯 → 对二氯苯</td><td>氢被氯替代</td><td>\(D_{6h}\to C_{2v}\to D_{2h}\)</td><td>原子的种类也必须在对称操作下守恒</td></tr><tr><td>甲烷 → \(\mathrm{P_{4}}\) → 立方烷</td><td>完全不同的成键图</td><td>\(T_d,T_d,O_h\)</td><td>同一点群不等于同一化学结构</td></tr></tbody></table></div>
+<p>这些例子还区分<strong>核构型的点群</strong>与电子结构、动力学的对称性。乙烷和二茂铁的理想构象标注并不意味着它们在所有温度、溶剂和晶相中只出现对应的一个静态构型。离散分子呈现某个 Schoenflies 点群，不自动意味着分子晶体具有相同的空间群或位点对称性。</p>
+<h3 id="sec-02-30">反旋转也受到晶格限制</h3>
+<p>旋转限制的常见写法 \(1+2\cos(2\pi/n)\in\mathbb Z\) 适用于正旋转。如果 \(Q=\sigma_h C_z(2\pi/n)\) 为<strong>反旋转</strong>，其三维迹则是</p>
+<div class="math-display">\[\operatorname{tr}Q=2\cos\frac{2\pi}{n}-1.\]</div>
+<p>虽然 \(S_8^2=C_4\) 本身是晶格允许的四重旋转，但对单次 \(S_8\)，有</p>
+<div class="math-display">\[\operatorname{tr}S_8=\sqrt 2-1\notin\mathbb Z.\]</div>
+<p>所以冠式 \(\mathrm{S_{8}}\) 的 \(D_{4d}\) <strong>不是晶体学点群</strong>，即使它不包含五重轴。这一例子提醒我们：判断晶格是否支持一个正交变换，应考察完整三维矩阵在晶格基底下是否可能为整数矩阵，而不是仅检查它的某个幂。也要区分五重轴禁戒和准晶情形；前述所有结论针对普通三维周期晶格。</p>
+<h3 id="sec-02-31">模型的适用范围</h3>
+<p>网页按每个分子给出“参考值约束几何”或“理想化对称构型”，可选择任何一条键查看长度和一个代表键角。<strong>参考值约束几何</strong>意味着取自文献的若干键长、键角已用于构造坐标，并不意味着网页已从数据库直接下载了整个实验 SDF 结构。<strong>理想化对称构型</strong>意味着群元矩阵、核种类和化学键在该理想构型下已经逐一验证，但全部数值不能作为未经说明的实验观测值引用。</p>
+<p>仅对页面中明确标出的 NIST 与衍射条目进行了定量参数约束。无法从外部核查的专门分子或构象保持“理想化”标注，不能用核构型的完美对称性冒充实测几何精度。</p>
+<h3 id="sec-02-32">完整核构型对称群与独立审计</h3>
+<p>提供几项群元，并不能证明所标注的点群就是一个分子的<strong>全部对称性</strong>。设核质心（几何中心）为</p>
+<div class="math-display">\[\bar{\boldsymbol r}=\frac1N\sum_{a=1}^N\boldsymbol r_a,\qquad
+\boldsymbol x_a=\boldsymbol r_a-\bar{\boldsymbol r}.\]</div>
+<p>任何保持核集合的有限正交对称操作都必须保持这个中心。因此，以中心化的核坐标为输入，寻找满足</p>
+<div class="math-display">\[Q\boldsymbol x_a=\boldsymbol x_{\pi(a)},\qquad
+Q^{\mathsf T}Q=I_3\]</div>
+<p>的全部矩阵。可先选择线性独立的参考核向量作为基底。若核构型跨越三维，则三个参考向量组成列矩阵 \(A\)，相同核种类的三个候选目标向量组成 \(B\)，要求它们的 Gram 矩阵相同，且</p>
+<div class="math-display">\[A^{\mathsf T}A=B^{\mathsf T}B,\qquad Q=BA^{-1}.\]</div>
+<p>这样产生的 \(Q\) 必须再映射<strong>全部核</strong>并保持键连接，才可接受。对平面核构型，只用两个基内向量，再分别检验平面法向保持及反向两种可能；这一步不可省略，因为分子平面镜像可以固定每一个原子而仍不等于单位矩阵。线性核构型的法向正交变换有连续自由度，不能用离散穷举去宣称“列举全部群元”。</p>
+<p>以上方法独立于网页展示的群生成元，因而同时能排查两种错误：一是给定对称操作根本不成立，二是实际群比标注的群更大。例如，对理想平面 \(\mathrm{NH_{3}}\)，完整群是 \(D_{3h}\)；若仍沿用正常三角锥的 \(C_{3v}\)，单纯检查 \(C_3\) 与 \(\sigma_v\) 不会发现遗漏的 \(\sigma_h\)。</p>
+<h3 id="sec-02-33">群平均与全对称正常模</h3>
+<p>在非线性分子中，去掉三个平移、三个转动之后，\(3N-6\) 维振动表示的特征标为</p>
+<div class="math-display">\[\chi_{\mathrm{vib}}(g)=N_{\mathrm{fix}}(g)\operatorname{tr}Q_g-
+\operatorname{tr}Q_g-(\det Q_g)\operatorname{tr}Q_g.\]</div>
+<p>有限群 \(G\) 的平凡表示对应每个群元特征标为一。由不可约特征标正交性，全对称正常坐标出现的次数为</p>
+<div class="math-display">\[\boxed{n_{\mathrm{tot}}=\frac1{|G|}\sum_{g\in G}\chi_{\mathrm{vib}}(g)}.\]</div>
+<p>这一数目必须是非负整数，因而可作为独立于几何参数的强制审计条件。再计算</p>
+<div class="math-display">\[\frac1{|G|}\sum_{g\in G}|\chi_{\mathrm{vib}}(g)|^2
+=\sum_{\lambda}m_\lambda^2\in\mathbb Z_{\geqslant0},\]</div>
+<p>其中 \(m_\lambda\) 是完整振动表示在不等价不可约表示 \(\lambda\) 中的重数。这一整数检验并不能单独求出全部不可约分解，但能发现不自洽的群数据、固定核计数或刚体自由度扣除。</p>
+<p>以水为例（主轴 \(z\)、分子位于 \(xz\) 平面），</p>
+<div class="math-display">\[\Gamma_{\mathrm{vib}}=2A_1\oplus B_1,\qquad
+n_{\mathrm{tot}}=2,\qquad 3N-6=3.\]</div>
+<p>正常氨满足 \(\Gamma_{\mathrm{vib}}=2A_1\oplus2E\)，因此有 6 个振动自由度，其中 2 个全对称的一维模和 2 组二重简并模。平面强制氨虽同样有四个原子，却属于 \(D_{3h}\)，<strong>不能沿用正常氨的振动不可约表示</strong>。</p>
+<p>全对称模具有对称性允许的 Raman 极化率耦合，但光谱强度还取决于真实电子结构及极化率导数，不能由群阶或这个整数直接推出。IR 活性需检查正常坐标与极向量 \(x,y,z\) 所属表示；Raman 活性则检查对称二阶张量 \(x_i x_j\) 所属表示。对于线性分子，只有两个独立刚体转动，应使用 \(3N-5\) 而不是 \(3N-6\)；并且必须考虑 \(\Sigma,\Pi,\Delta\) 等连续群表示及弯曲模的二重简并。</p>
+<h3 id="sec-02-34">从完整群平均到红外与拉曼耦合</h3>
+<p>对一个<strong>非线性、具有有限几何点群</strong>的指定核构型，前面已经得到了其位移空间的特征标 \(\chi_{\mathrm{vib}}(g)\)。现在继续询问：一个振动位移能否与外加电场或光的极化率响应在群论意义下耦合？这里必须区别两层问题：一是对称性是否允许某个线性耦合常数；二是求出真实正常模、跃迁频率与光谱强度。后者还需要力常数矩阵及电子结构，单靠点群无法完成。</p>
+<p>令 \(V=\mathbb R^3\) 为极向量表示，\(D_V(g)=Q_g\)。电偶极导数可视为振动表示与极向量表示之间的线性映射。使这一映射在所有群元作用下不变的独立实参数个数，等于</p>
+<div class="math-display">\[N_{\mathrm{IR}}^{\mathrm{inv}}
+=\dim\operatorname{Hom}_G(V_{\mathrm{vib}},V)
+=\frac{1}{|G|}\sum_{g\in G}\chi_{\mathrm{vib}}(g)\operatorname{tr}Q_g.\]</div>
+<p>这是表示的内积公式；这里的两个表示都是实正交表示，所以不需要在内积中另写复共轭。对拉曼过程，极化率 \(\alpha_{ij}=\alpha_{ji}\) 属于六维对称二阶极张量 \(\operatorname{Sym}^2V\)。设 \(Q\) 的三个复特征值为 \(\lambda_1,\lambda_2,\lambda_3\)，它在对称平方空间中的特征值为所有 \(\lambda_i\lambda_j\)（\(i\leqslant j\)），因此</p>
+<div class="math-display">\[\begin{aligned}
+\chi_{\mathrm{Sym}^2V}(g)
+&amp;=\sum_{i\leqslant j}\lambda_i\lambda_j\\
+&amp;=\frac12\left[\left(\sum_i\lambda_i\right)^2+\sum_i\lambda_i^2\right]\\
+&amp;=\frac12\left[(\operatorname{tr}Q_g)^2+\operatorname{tr}(Q_g^2)\right].
+\end{aligned}\]</div>
+<p>于是独立的一阶拉曼极化率导数系数的数目是</p>
+<div class="math-display">\[\boxed{
+N_{\mathrm{Raman}}^{\mathrm{inv}}
+=\frac1{|G|}\sum_{g\in G}\chi_{\mathrm{vib}}(g)
+\frac{(\operatorname{tr}Q_g)^2+\operatorname{tr}(Q_g^2)}{2}.}\]</div>
+<p>两者都是非负整数，在构建数据时须通过整性检验。取水分子的轴为 \(z\)，令核平面为 \(xz\)，可写出</p>
+<div class="math-display">\[\begin{aligned}
+\Gamma_{\mathrm{vib}}&amp;=2A_1\oplus B_1,\\
+\Gamma_{V}&amp;=A_1\oplus B_1\oplus B_2,\\
+\operatorname{Sym}^2\Gamma_V&amp;=3A_1\oplus A_2\oplus B_1\oplus B_2.
+\end{aligned}\]</div>
+<p>逐项计算表示的内积，得到 \(N_{\mathrm{IR}}^{\mathrm{inv}}=2+1=3\)、\(N_{\mathrm{Raman}}^{\mathrm{inv}}=2\times3+1=7\)。这说明水的三个正常坐标各自可以产生电偶极导数，同时全部三个模式都有拉曼对称性许可；但 <strong>7 并不是拉曼谱峰有 7 条</strong>，而是这几个正常坐标及极化率六个独立分量之间总共存在 7 个不受对称性禁止的独立线性系数。</p>
+<p>同理，对 \(C_{3v}\) 的正常氨，\(\Gamma_{\mathrm{vib}}=2A_1\oplus2E\)，结果为 4 个电偶极耦合不变量和 8 个极化率耦合不变量；对 \(T_d\) 甲烷，\(\Gamma_{\mathrm{vib}}=A_1\oplus E\oplus 2T_2\)，分别得到 2 和 4。页面的折叠区展示这些<strong>完整群</strong>的整数核验量，防止用户把所选的单个代表操作错当作整张光谱选择定则。对于线性分子的连续群 \(C_{\infty v},D_{\infty h}\)，本网页不以有限群离散求和替代连续群积分，也不为其伪造同类结果。</p>
+<h3 id="sec-02-35">几何对称破缺与构象</h3>
+<p>加入一个小畸变 \(\boldsymbol u_a\) 时，新的核坐标为 \(\boldsymbol r_a+\varepsilon\boldsymbol u_a\)。原群元 \(g\) 仍然保持这一构型的条件是</p>
+<div class="math-display">\[\boldsymbol u_{\pi_g(a)}=Q_g\boldsymbol u_a
+\qquad(a=1,\ldots,N).\]</div>
+<p>于是畸变后的点群是原点群中使该畸变方向不变的稳定子群。它不必对所有微扰都保持相同的群阶：对称的集体位移不降低对称性，一般随机位移则通常降为 \(C_1\)。这是理解从 \(D_{3h}\) 平面氨到 \(C_{3v}\) 三角锥氨，以及环丁二烯正方形 \(D_{4h}\) 模型到矩形 \(D_{2h}\) 模型的统一办法。</p>
+<p>水与臭氧的实际弯曲构型均属于 \(C_{2v}\)，但把两端原子强制放到直线两侧会提高核构型点群：相同两端核的 H–O–H 理想直线成为 \(D_{\infty h}\)，而异核线性 N–N–O 仍为 \(C_{\infty v}\)。这类强制线性或平面构型是几何对称性对照，不应被称为稳定平衡构型或实验几何。</p>
+<h3 id="sec-02-36">结构数据的精度</h3>
+<p>数据源采取两级：<strong>参考值约束</strong>表示采用公开键长或键角重建坐标，但不代表直接读取实验三维结构；<strong>理想化对称构型</strong>表示只声明所列的点群、元素类型和键连关系，而不声明真实平衡能量、精密化学键长或振动频率。带电离子同样有核构型点群，但实际溶剂与晶体位点对称可降低它。</p>
+<p>新增来源约束的气相结构包括臭氧 \(\mathrm{O}_3\)（O—O 1.278 Å，116.8°）、一氧化二氮 \(\mathrm{N}_2\mathrm O\)（N—N 1.128 Å，N—O 1.184 Å）、二氟化氙 \(\mathrm{XeF}_2\)（Xe—F 1.974 Å）和二硫化碳 \(\mathrm{CS}_2\)（C—S 1.554 Å）。可核查的数据页依次为 NIST \(\mathrm{O_{3}}\)、NIST \(\mathrm{N_{2}O}\)、NIST \(\mathrm{XeF_{2}}\) 和 NIST \(\mathrm{CS_{2}}\)。这些来源值可能对应不同的结构定义与测量条件；比较时应区分 \(r_e\) 与 \(r_0\)。</p>
+<h2 id="sec-02-37">晶体点群与张量表示专题</h2>
+<p>在晶体中，所谓“对称性”首先是一个关于物理对象的陈述，而不是关于符号的陈述：一次操作若把所有带物种标签的原子位置映回原来的集合，才可能是该晶体的对称操作。用一组矩阵表示这些操作以后，群论的计算可以从空间坐标推到轨道、振动、应力与光学跃迁。下文保持列向量约定，讨论<strong>单值复表示</strong>；对半整数自旋与自旋轨道耦合导致的双群表示，须另外处理。</p>
+<p>若想比较晶体与分子点群，可先阅读<a href="#sec-02-16">分子点群与晶体点群</a>，并在<a href="../molecules/index.html">三维分子对称实验</a>中观察非晶体学五重轴。若想在阅读时随时查看 32 个群的完整群元和矩阵，可打开<a href="../atlas/index.html">交互式点群表示图谱</a>，并结合<a href="#sec-02-10">晶体点群</a>讲义核对生成元、投影与记号。</p>
+<h3 id="sec-02-38">从几何对称到有限群</h3>
+<p>取正交笛卡尔坐标，点群是有限子群 \(G\subset O(3)\)，每个元素由实正交矩阵 \(Q(g)\) 实现。定义</p>
+<div class="math-display">\[Q(g)^TQ(g)=I_3,\qquad Q(gh)=Q(g)Q(h),\qquad \det Q(g)=\pm1.\]</div>
+<p>正旋转群 \(G^+=G\cap SO(3)\) 是正规子群。当存在反演、镜面或旋转反演时，\(G/G^+\cong C_2\)；这个事实只给出商群，<strong>不能直接推出</strong> \(G\cong G^+\times C_2\)。必须进一步检查是否存在补子群，以及其对 \(G^+\) 的共轭作用。一个空间群的操作另需带平移，写成 \(\{Q\mid \boldsymbol\tau\}\)；切勿把所有空间群都简化为点群和点阵的直积。</p>
+<p>由生成元求群并不需要先画完整群图。例如令</p>
+<div class="math-display">\[R=\begin{pmatrix}0&amp;-1&amp;0\\1&amp;0&amp;0\\0&amp;0&amp;1\end{pmatrix},\qquad
+H=\begin{pmatrix}1&amp;0&amp;0\\0&amp;-1&amp;0\\0&amp;0&amp;1\end{pmatrix}.\]</div>
+<p>直接相乘得到 \(R^4=H^2=I\) 及 \(HRH=R^{-1}\)。于是生成的群 \(C_{4v}=\langle R,H\rangle\) 包含 \(R^j\) 与 \(R^jH\) 两类群元，各有四个，并满足</p>
+<div class="math-display">\[G=\{I,R,R^2,R^3,H,RH,R^2H,R^3H\},\qquad |G|=8.\]</div>
+<p>这一步的作用不只是数出阶数。等式 \(HRH=R^{-1}\) 让所有任意长的字都可以化成一个标准形式；检查八个三维矩阵互不相同，才证明这八个标准形式确实构成八阶群。若生成元不是空间的忠实表示，单靠关系式至多确定一个商群，不能由形式数量直接断定阶数。</p>
+<h3 id="sec-02-39">从群元到共轭类</h3>
+<p>给定 \(g\in G\)，其共轭类和中心化子分别是</p>
+<div class="math-display">\[[g]=\{hgh^{-1}:h\in G\},\qquad C_G(g)=\{h\in G:hg=gh\}.\]</div>
+<p>映射 \(h\mapsto hgh^{-1}\) 的纤维恰为中心化子的陪集，因此</p>
+<div class="math-display">\[|[g]|=\frac{|G|}{|C_G(g)|}.\]</div>
+<p>对于刚才的 \(C_{4v}\)，利用 \(HR^jH=R^{-j}\) 及 \(R^a(R^jH)R^{-a}=R^{j+2a}H\)，可得五个共轭类：</p>
+<div class="math-display">\[\{I\},\quad \{R^2\},\quad \{R,R^3\},\quad
+\{H,R^2H\},\quad \{RH,R^3H\}.\]</div>
+<p>它们的大小依次为 \(1,1,2,2,2\)，和为八。群的共轭类决定特征标表的列数；不能把共轭类里有两个元素误写成特征标乘以二。</p>
+<h3 id="sec-02-40">从矩阵到复不可约特征标</h3>
+<p>表示是满足 \(D(gh)=D(g)D(h)\) 的矩阵映射。任意有限维复表示都可通过群平均内积变成酉表示；Maschke 定理又保证表示分解为不可约直和。设 \(D_\alpha\) 是一组两两不等价的复不可约表示，定义 \(\chi_\alpha(g)=\operatorname{tr}D_\alpha(g)\)。由迹的循环不变性，\(\chi_\alpha\) 在一个共轭类上恒定。Schur 引理与群平均得到行正交关系</p>
+<div class="math-display">\[\frac{1}{|G|}\sum_{g\in G}\chi_\alpha(g)\overline{\chi_\beta(g)}
+=\frac1{|G|}\sum_C|C|\chi_\alpha(C)\overline{\chi_\beta(C)}
+=\delta_{\alpha\beta}.\]</div>
+<p>若 \(D\) 的特征标为 \(\chi_D\)，则它可分解为 \(D=\bigoplus_\alpha m_\alpha D_\alpha\)。对两边取迹，\(\chi_D=\sum_\alpha m_\alpha\chi_\alpha\)。把它与 \(\overline{\chi_\beta}\) 相乘并按群平均，立即得到<strong>不靠猜测的重数公式</strong></p>
+<div class="math-display">\[\boxed{m_\beta=\frac1{|G|}\sum_C|C|\chi_D(C)\overline{\chi_\beta(C)}}.\]</div>
+<p>这里允许复特征标，故共轭符号不能省。另一方面，正则表示的分解 \(\mathbb C[G]=\bigoplus_\alpha d_\alpha D_\alpha\) 给出 \(\sum_\alpha d_\alpha^2=|G|\)；复不可约表示个数等于共轭类个数。将这三条关系联合使用，就能检验一张特征标表有没有缺行、漏列或错误的重数。</p>
+<p>对于 \(C_{4v}\)，在一维表示中写 \(D(R)=a\)、\(D(H)=b\)。由生成关系得到 \(a^4=b^2=1\) 和 \(a=a^{-1}\)，故 \(a,b=\pm1\)，共有四个互不等价的一维表示。另取 \(xy\) 平面上的二维几何作用</p>
+<div class="math-display">\[D_E(R)=\begin{pmatrix}0&amp;-1\\1&amp;0\end{pmatrix},\qquad
+D_E(H)=\begin{pmatrix}1&amp;0\\0&amp;-1\end{pmatrix}.\]</div>
+<p>它的特征标依前述五类为 \((2,-2,0,0,0)\)。维数平方和 \(4\times1^2+2^2=8\)，恰为群阶，故已完备。五个共轭类的事实又独立确认存在恰好五个不可约表示。现在读者已经能够从实际三维操作矩阵出发，而不是靠背诵，复原这个常见点群的完整特征标表。</p>
+<h3 id="sec-02-41">从空间操作到物理张量</h3>
+<p>“一个抽象群有相同的特征标表”并不意味着它们具有相同的几何作用。若 \(Q\) 的行列式为 \(\pm1\)，极向量、轴向量分别满足</p>
+<div class="math-display">\[\mathbf v'=Q\mathbf v,\qquad
+\boldsymbol\omega'=(\det Q)Q\boldsymbol\omega.\]</div>
+<p>后一个公式可直接由叉积推出：\((Q\mathbf a)\times(Q\mathbf b)=(\det Q)Q(\mathbf a\times\mathbf b)\)。取反演 \(Q=-I_3\)，则 \(\mathbf v'=-\mathbf v\)，却有 \(\boldsymbol\omega'=\boldsymbol\omega\)，所以极向量和轴向量的反演宇称不同。三维极向量与轴向量的特征标于是分别是</p>
+<div class="math-display">\[\chi_{\mathrm{polar}}(g)=\operatorname{tr}Q(g),\qquad
+\chi_{\mathrm{axial}}(g)=(\det Q(g))\operatorname{tr}Q(g).\]</div>
+<p>对于对称二阶张量 \(T=T^T\)，操作规律是 \(T'=QTQ^T\)。把它在基 \((x^2,y^2,z^2,2yz,2zx,2xy)\) 上展开，得到六维表示 \(\operatorname{Sym}^2Q\)。如果 \(Q\) 的复特征值是 \(\lambda_1,\lambda_2,\lambda_3\)，此表示的特征值是 \(\lambda_i\lambda_j\)（\(i\le j\)）。因此</p>
+<div class="math-display">\[\chi_{\operatorname{Sym}^2Q}(g)
+=\sum_{i\le j}\lambda_i\lambda_j
+=\frac{(\operatorname{tr}Q(g))^2+\operatorname{tr}(Q(g)^2)}2.\]</div>
+<p>这个恒等式非常实用：无需先写出整个六阶矩阵，便能用三阶空间矩阵计算对称二次基的特征标，再通过正交重数公式将应变、电极化率或惯性张量分解成不可约表示。网页图谱仍保留完整六阶矩阵，方便逐项检查基的变换。</p>
+<p>以 \(C_{4v}\) 为例，\(z\) 在所有八个群元下不变，因此它属于 \(A_1\)；\((x,y)\) 属于 \(E\)，所以 \(\Gamma_{\rm polar}=A_1\oplus E\)。角动量的 \(R_z\) 在竖直镜面下变号，故属于 \(A_2\)，而 \((R_x,R_y)\) 属于 \(E\)，所以 \(\Gamma_{\rm axial}=A_2\oplus E\)。二阶基的分解进一步给出</p>
+<div class="math-display">\[\Gamma_{\rm quadratic}=2A_1\oplus B_1\oplus B_2\oplus E.\]</div>
+<p>对应的基可以取 \(x^2+y^2,z^2\)（两个 \(A_1\)），\(x^2-y^2\)（\(B_1\)），\(xy\)（\(B_2\)），\((xz,yz)\)（\(E\)）。检查维数 \(2+1+1+2=6\) 正好闭合。这里 \(xy\) 与 \(2xy\) 仅差归一化，不改变所归属的不可约表示。</p>
+<h3 id="sec-02-42">从表示直积到物理选择定则</h3>
+<p>如果两个对象分别按 \(D_\alpha\)、\(D_\beta\) 变换，它们的张量积按 \(D_\alpha(g)\otimes D_\beta(g)\) 变换；矩阵迹的乘法性质给出</p>
+<div class="math-display">\[\chi_{\alpha\otimes\beta}(g)=\chi_\alpha(g)\chi_\beta(g).\]</div>
+<p>代入正交重数公式，得到所有直积分解 \(D_\alpha\otimes D_\beta=\bigoplus_\gamma N_{\alpha\beta}^{\ \gamma}D_\gamma\)。网页允许任选两行特征标即刻计算这些整数 \(N_{\alpha\beta}^{\ \gamma}\)，因此不需要为每一对表示单独记一套乘法表。</p>
+<p>现在考虑跃迁矩阵元 \(\langle f|\hat O|i\rangle\)。如果哈密顿量具有点群 \(G\) 对称性，初态、末态和算符分别属于 \(\Gamma_i,\Gamma_f,\Gamma_O\)，<strong>群论的必要条件</strong>是</p>
+<div class="math-display">\[\Gamma_f^*\otimes\Gamma_O\otimes\Gamma_i
+\quad\text{含有平凡表示}\quad A_1.\]</div>
+<p>对电偶极跃迁，\(\Gamma_O\) 是极向量表示；对磁偶极跃迁，\(\Gamma_O\) 是轴向量表示。这解释了为什么不能因为 \(D_4\)、\(C_{4v}\)、\(D_{2d}\) 抽象同构便直接照搬偏振选择定则：即便特征标表的行、列可以重标，它们的空间操作 \(Q(g)\) 和实际物理基函数仍然不同。群论只判定是否“可能非零”，并不保证矩阵元的数值大小，也不能代替动力学的计算。</p>
+<p>对 Bloch 态，还需引入波矢 \(\mathbf k\) 的 little group。某个点操作只有满足 \(Q\mathbf k=\mathbf k+\mathbf G\)（\(\mathbf G\) 为倒格矢）才保留同一个 Bloch 波矢类。在非共形空间群的布里渊区边界，操作的分数平移还产生 \(e^{-i\mathbf k\cdot\boldsymbol\tau}\) 相位，可能需要投影表示；仅用 32 个点群的普通特征标表不足以确定全部能带简并。若涉及自旋半整数，还必须改用双群表示。</p>
+<h3 id="sec-02-43">群元乘法、中心化子和群的非交换性</h3>
+<p>仅列出一个群的所有矩阵，还不能理解不同操作的组合关系。采用主动变换和列向量，先对一个空间点作用 \(h\)，再作用 \(g\)，则最终坐标是 \(Q(g)Q(h)\mathbf r\)。这决定了乘法次序，不允许为了显示方便任意交换两矩阵。若 \(Q(g)Q(h)\ne Q(h)Q(g)\)，群是非交换的；但这并不意味着任意两个非单位群元都不交换。</p>
+<p>把同一个元素 \(g\) 与所有群元逐一相乘，就能直接求其中心化子 \(C_G(g)\)。这是一个子群，因为若 \(a,b\) 均与 \(g\) 交换，则 \(ab^{-1}\) 也与 \(g\) 交换。对任意 \(g\)，共轭作用在 \(G\) 上的轨道—稳定子公式给出</p>
+<div class="math-display">\[|[g]|=\frac{|G|}{|C_G(g)|}.\]</div>
+<p>在 \(C_{4v}=\langle R,H\rangle\) 中，以四分之一转动 \(R\) 为例。满足 \(HR=R^{-1}H\)，所以 \(R\) 不与 \(H\) 交换。与 \(R\) 交换的恰是四个旋转 \(I,R,R^2,R^3\)，因此 \(|C_G(R)|=4\)，而其共轭类 \([R]=\{R,R^3\}\) 大小为 \(8/4=2\)。对中心元 \(R^2\)，任意群元均与之交换，故 \(|[R^2]|=1\)。同样的方法也可以定义群元的阶：\(\operatorname{ord}(g)\) 是使 \(g^n=e\) 成立的最小正整数 \(n\)。</p>
+<p>在交互图谱中，乘积、逆元、元素阶与中心化子均由所选群的正交矩阵乘积计算，而不是由一个预设的口头规则推断。对于相同的抽象群，这些代数性质不依赖坐标选择；对于极向量与轴向量之别，则必须重新使用相应的空间表示。</p>
+<h3 id="sec-02-44">复表示与真实位移的关系</h3>
+<p>即使几何矩阵 \(Q(g)\) 的元素全为实数，复不可约表示的特征标也未必为实数。这不是物理位移变成复数，而是把一个实向量空间复化后可以使用更方便的一维复本征基。以 \(C_3=\langle R\mid R^3=e\rangle\) 为例，令 \(\omega=\mathrm e^{2\pi i/3}\)，则三个复一维不可约表示为</p>
+<div class="math-display">\[\chi_0(R)=1,\qquad\chi_+(R)=\omega,\qquad\chi_-(R)=\omega^2=\overline{\omega}.\]</div>
+<p>垂直于三重轴的实平面上的二维旋转作用是</p>
+<div class="math-display">\[Q_{xy}(R)=\begin{pmatrix}-\tfrac12&amp;-\tfrac{\sqrt3}{2}\\
+\tfrac{\sqrt3}{2}&amp;-\tfrac12\end{pmatrix},\qquad
+\operatorname{tr}Q_{xy}(R)=-1=\omega+\omega^2.\]</div>
+<p>因此复化后的平面表示分解为 \(\chi_+\oplus\chi_-\)，但它们共同对应同一个二维实平面；不能把一对共轭的一维复表示当成两个彼此独立的一维实位移模式。一般地，若一个物理实表示的复特征标满足 \(\chi(g)\in\mathbb R\)，则共轭不可约表示出现的重数相等。实表示的进一步分类还须区分实型、复型与四元数型，而不是只按特征标是否实来判断。</p>
+<h3 id="sec-02-45">纽曼原理与不变物性张量</h3>
+<p>晶体点群的直接材料学用途，是约束宏观线性响应的独立参数。设电极化 \(\mathbf P=\varepsilon_0\boldsymbol\chi_e\mathbf E\)。忽略耗散和磁光效应、且只考虑对称的实静态介电极化率时，\(\boldsymbol\chi_e\) 是对称二阶极张量。晶体对称性要求对所有 \(g\in G\)，</p>
+<div class="math-display">\[Q(g)\boldsymbol\chi_e Q(g)^T=\boldsymbol\chi_e.\]</div>
+<p>这是纽曼原理在二阶物性上的表达：物性张量至少具有晶体点群的对称性。把矩阵作用定义为 \(\rho(g)T=Q(g)TQ(g)^T\)，则平均算符</p>
+<div class="math-display">\[\mathcal P_G(T)=\frac1{|G|}\sum_{g\in G}Q(g)TQ(g)^T\]</div>
+<p>满足 \(\mathcal P_G^2=\mathcal P_G\)，并且其像空间恰好是所有不变对称张量。证明并不需要假设群交换：对任意 \(h\in G\)，左乘重排 \(g\mapsto hg\) 立即给出 \(\rho(h)\mathcal P_G(T)=\mathcal P_G(T)\)；反之若 \(T\) 对所有操作不变，则 \(\mathcal P_G(T)=T\)。由于 \(\mathcal P_G\) 是投影，\(\operatorname{rank}\mathcal P_G=\operatorname{tr}\mathcal P_G\)，又由表示的迹公式可得</p>
+<div class="math-display">\[\boxed{\dim\mathrm{Fix}_G(\operatorname{Sym}^2\mathbb R^3)
+=\frac{1}{|G|}\sum_{g\in G}\chi_{\operatorname{Sym}^2Q}(g)
+=m_{\mathrm{triv}}.}\]</div>
+<p>这就是图谱展示的“不变对称二次型维数”。它比只记住“立方晶体各向同性”等口号严格得多。例如对 \(C_{4v}\)，先由四重轴约束 \(T_{xx}=T_{yy}\)、\(T_{xy}=T_{xz}=T_{yz}=0\)，得到</p>
+<div class="math-display">\[T_{C_{4v}}=\begin{pmatrix}a&amp;0&amp;0\\0&amp;a&amp;0\\0&amp;0&amp;b\end{pmatrix}.\]</div>
+<p>这有两个独立参数，恰与 \(\operatorname{Sym}^2Q=2A_1\oplus B_1\oplus B_2\oplus E\) 的平凡表示重数一致。对于 \(O_h\)，不同坐标轴之间的立方旋转还迫使 \(a=b\)，所以 \(T_{O_h}=a I_3\)，只剩一个参数；对于仅含反演的 \(C_i\)，\(Q(i)=-I_3\) 对二阶极张量没有附加约束，全部六个对称独立分量仍然允许。这些结论只对所述二阶对称极张量成立：四阶弹性张量仍可在立方晶体中拥有三个独立弹性常数，不能误说立方对称使所有物性都完全各向同性。</p>
+<h3 id="sec-02-46">具体选择定则与对称性零元</h3>
+<p>在实际光谱学中，特征标正交性可以将“跃迁被禁止”变成可验算的整数结论。设初末态分别变换为 \(\Gamma_i,\Gamma_f\)，而外场耦合算符按 \(\Gamma_O\) 变换，则</p>
+<div class="math-display">\[\begin{aligned}
+\Gamma_f^*\otimes\Gamma_O\otimes\Gamma_i
+&amp;\supset\Gamma_{\mathrm{triv}}\\
+\Longleftrightarrow\quad
+m_{fi,O}&amp;=\frac1{|G|}\sum_{C}|C|\,\overline{\chi_f(C)}\chi_O(C)\chi_i(C)&gt;0.
+\end{aligned}\]</div>
+<p>如果该重数为零，且对称性假设确实成立，矩阵元必为零。若大于零，群论只证明“未被这种对称性禁止”，不保证所有偏振几何、量子数或具体动力学条件下均有非零矩阵元。</p>
+<p>以 \(C_{4v}\) 为例，初态取 \(A_1\)。极向量 \(\Gamma_{E1}=A_1\oplus E\)，轴向量 \(\Gamma_{M1}=A_2\oplus E\)，对称二次基 \(\Gamma_{\mathrm{sym}^2}=2A_1\oplus B_1\oplus B_2\oplus E\)。因此从 \(A_1\) 出发，末态为 \(A_2\) 时，电偶极重数为零，磁偶极重数为一；末态为 \(B_1\) 时，电偶极重数为零，而对称二次张量重数为一。这里所有重数均是由公式得出的非负整数，而不是根据表示名称的外观猜测。</p>
+<p>对一阶红外活性声子，\(\Gamma_O\) 取极向量表示；对通常的非共振一阶拉曼活性讨论，相关变换性质来自极化率的对称二阶张量。中心对称晶体中，前者具有奇宇称，后者具有偶宇称，故在这些近似下出现著名的互斥规律；实际晶体中的非谐效应、缺陷、表面、共振过程及多声子散射都可能超出这种最基本的选择定则。网页中的“对称二次张量”选项表示该张量<strong>整体</strong>的对称允许性，并不等于已指定的单一入射/出射光偏振分量。</p>
+<h3 id="sec-02-47">如何独立验算每一个点群</h3>
+<p>给定某点群的完整操作矩阵列表，先检验每个矩阵的正交性及乘法闭包，再构造共轭类，按类对各不可约表示矩阵求迹。对特征标表同时检查行正交、\(\sum d_\alpha^2=|G|\) 和每种物理基的维数守恒。与经验性识别群符号不同，这条链条完全由具体矩阵决定。</p>
+<p><a href="../atlas/index.html">交互式 32 点群表示图谱</a> 中的 332 个群元采用独立的精确矩阵数据。本地数据位于 <code>web/data/pointgroups.json</code>，包含操作矩阵、乘法表、共轭类、特征标及物理基分解。在工程根目录运行 <code>node --test tests/symmetry.test.mjs</code>，可核对全部群元的矩阵乘积与乘法表一致性，以及分子操作的原子置换；特征标正交性与物理基分解的独立验算仍按上面的步骤进行。数据对应单值复不可约表示和该讲义约定的空间轴设置；不同晶体学 setting 的基变换，必须另外显式进行。</p>
+<h2 id="sec-02-48">空间群、螺旋轴与衍射消光</h2>
+<p>点群只研究保持某个空间点不动的正交变换，然而晶体的对称还包括无限平移。空间群将这两种性质放在同一组群元中，它的意义也不只是给晶体贴上 1–230 的编号：空间群既约束了可能的晶体结构，也决定衍射峰的系统消光和能带在某些波矢处的表示。</p>
+<h3 id="sec-02-49">从晶格到空间群</h3>
+<p>设 Bravais 晶格为 \(L=\{n_1\mathbf a_1+n_2\mathbf a_2+n_3\mathbf a_3:n_i\in\mathbb Z\}\)，其平移群为 \(T=\{\{I\mid\mathbf R\}:\mathbf R\in L\}\)。采用主动坐标变换，Seitz 元素定义为</p>
+<div class="math-display">\[\{Q\mid\boldsymbol\tau\}\mathbf r=Q\mathbf r+\boldsymbol\tau,
+\qquad Q^TQ=I_3.\]</div>
+<p>对同一个位置先施行 \(\{S\mid\mathbf u\}\)、再施行 \(\{Q\mid\boldsymbol\tau\}\)，直接代入可得</p>
+<div class="math-display">\[\begin{aligned}
+\{Q\mid\boldsymbol\tau\}\{S\mid\mathbf u\}\mathbf r
+&amp;=Q(S\mathbf r+\mathbf u)+\boldsymbol\tau\\
+&amp;=QS\mathbf r+\boldsymbol\tau+Q\mathbf u.
+\end{aligned}\]</div>
+<p>因此空间群乘法及逆元分别为</p>
+<div class="math-display">\[\boxed{\{Q\mid\boldsymbol\tau\}\{S\mid\mathbf u\}
+=\{QS\mid\boldsymbol\tau+Q\mathbf u\}},
+\qquad
+\{Q\mid\boldsymbol\tau\}^{-1}
+=\{Q^{-1}\mid-Q^{-1}\boldsymbol\tau\}.\]</div>
+<p>由于 \(\{Q\mid\boldsymbol\tau\}\{I\mid\mathbf R\}\{Q\mid\boldsymbol\tau\}^{-1}=\{I\mid Q\mathbf R\}\)，有 \(T\triangleleft G\)，而晶体点群 \(P=G/T\) 是一个有限群。等式 \(G/T\cong P\) 并不自动保证空间群是 \(T\rtimes P\)：是否能选取乘法一致、没有本质分数平移的点群截面，是另一项需要核对的事实。</p>
+<p>原胞基矢组成矩阵 \(A=(\mathbf a_1,\mathbf a_2,\mathbf a_3)\)，若 \(Q\) 保持晶格，则存在整数矩阵 \(M\in GL(3,\mathbb Z)\)，使得 \(QA=AM\)。这就是晶体对称性将实空间的正交作用与格点整数结构联系起来的必要条件。所有晶体由 7 个晶系、14 种 Bravais 点阵、32 种晶体点群与 230 个三维空间群共同构成标准分类，但这些集合不是逐层的一一对应关系。</p>
+<h3 id="sec-02-50">从旋转轴到螺旋轴</h3>
+<p>取一条沿 \(z\) 方向、周期为 \(c\) 的二重螺旋轴</p>
+<div class="math-display">\[S=\left\{C_{2z}\,\middle|\,\frac{c}{2}\hat{\mathbf z}\right\}.\]</div>
+<p>因为旋转不改变轴向平移，故</p>
+<div class="math-display">\[S^2=\left\{C_{2z}^2\,\middle|\,
+\frac{c}{2}\hat{\mathbf z}+C_{2z}\frac{c}{2}\hat{\mathbf z}\right\}
+=\{I\mid c\hat{\mathbf z}\}.\]</div>
+<p>所以 \(S\) 不是点群中一个阶为二的元素，而是满足 \(S^2=T_{c\hat z}\) 的空间群元；只有取商群 \(G/T\) 后，它的像才是二阶的。一般 \(n_m\) 螺旋轴表示每次绕轴转 \(2\pi/n\)，并沿轴平移 \(m/n\) 个周期。</p>
+<p>滑移面也用相同方式定义。例如 \(g=\{m_y\mid(c/2)\hat{\mathbf z}\}\)，其中 \(m_y:(x,y,z)\mapsto(x,-y,z)\)。因为滑移平移平行于反射面，\(g^2=\{I\mid c\hat{\mathbf z}\}\)。这解释了为什么简单地把滑移面中的分数平移删除，就会改变原本的群乘法。</p>
+<p>所谓 <em>symmorphic</em>（共形）空间群，是能够选取原点，使一个点群子群与平移子群组成半直积 \(T\rtimes P\) 的空间群。例如 \(Pm\bar3m\) 属于此类；\(P2_1/c\) 不能这样分解，是非共形空间群。分类的关键不是符号里是否偶然出现分数坐标，而是这些分数平移能否通过选取原点及平移代表元一致地消除。</p>
+<h3 id="sec-02-51">由对称操作导出衍射消光</h3>
+<p>晶体单位胞的运动学结构因子写为</p>
+<div class="math-display">\[F_{hkl}=\sum_{j\in\mathrm{cell}}f_j
+\exp\!\left[2\pi i(hx_j+ky_j+lz_j)\right],\]</div>
+<p>其中 \((x_j,y_j,z_j)\) 为分数坐标，\(f_j\) 是该实验条件下的原子散射因子。若所有散射原子受二重螺旋轴 \(2_1\parallel z\) 成对联系，\((x,y,z)\) 与 \((-x,-y,z+\tfrac12)\) 对 \(00l\) 反射的贡献相加，得到</p>
+<div class="math-display">\[\begin{aligned}
+F_{00l}^{(\mathrm{pair})}
+&amp;=f\left[e^{2\pi ilz}+e^{2\pi il(z+1/2)}\right]\\
+&amp;=f e^{2\pi ilz}(1+(-1)^l).
+\end{aligned}\]</div>
+<p>因此 \(l\) 为奇数时 \(F_{00l}=0\)，只允许 \(00(2n)\)。这个结论与具体原子在轨道中的坐标无关，是由对称性强制的<em>系统消光</em>；偶数反射虽然对称性允许，也可能因其他结构因子抵消而无峰。</p>
+<p>对刚才的 \(c\) 滑移面 \(g=\{m_y\mid(c/2)\hat z\}\)，取 \(h0l\) 反射。原子对 \((x,y,z)\) 与 \((x,-y,z+\tfrac12)\) 产生的结构因子包含相同的因子 \(1+(-1)^l\)，因而 \(h0l\) 中 \(l\) 为奇数的反射消光。对于其他指数，不可将此条件机械地延伸到所有 \(hkl\)。此外，有限晶粒、缺陷、多重散射等会影响实验强度；这里推导的是理想晶体的运动学结构因子。</p>
+<h3 id="sec-02-52">从空间操作到 Bloch 态的小群</h3>
+<p>设 Bloch 态满足 \(\psi_{\mathbf k}(\mathbf r+\mathbf R)=e^{i\mathbf k\cdot\mathbf R}\psi_{\mathbf k}(\mathbf r)\)。其波矢在晶体点群下变换为 \(Q\mathbf k\)；仅当</p>
+<div class="math-display">\[Q\mathbf k=\mathbf k+\mathbf G,\qquad \mathbf G\in L^*,\]</div>
+<p>该操作才将态映入同一个波矢等价类。满足这一条件的操作及相应平移构成 \(\mathbf k\) 的 little group。平移作用 \((\hat T_{\boldsymbol\tau}\psi)(\mathbf r)=\psi(\mathbf r-\boldsymbol\tau)\) 给 Bloch 态产生相位，特别当 \(\boldsymbol\tau\in L\) 时为 \(e^{-i\mathbf k\cdot\boldsymbol\tau}\)。</p>
+<p>若为每一个点群元素选定一个空间群代表元 \(\{Q\mid\boldsymbol\tau_Q\}\)，那么两个代表元的乘积与所选 \(QS\) 代表元一般相差一个晶格平移 \(\mathbf R_{Q,S}\)，因为</p>
+<div class="math-display">\[\boldsymbol\tau_Q+Q\boldsymbol\tau_S-
+\boldsymbol\tau_{QS}=\mathbf R_{Q,S}\in L.\]</div>
+<p>相应的 Bloch 表示便带有额外的因子 \(e^{-i\mathbf k\cdot\mathbf R_{Q,S}}\)。在布里渊区边界，这些因子可影响不可约表示和受对称性保护的简并。普通 32 点群的特征标表只适用于不带这类因子的常规点群表示；若进一步涉及自旋半整数和时间反演，还要考虑双群及反幺正对称。</p>
+<p>空间群确定的是可能的对称关系，不会仅凭编号给出某个化合物的晶格常数、具体 Wyckoff 占据或能带。对角动量、极向量和对称张量的进一步群论推导，可转到<a href="../atlas/index.html">点群表示图谱</a>及<a href="#sec-02-37">晶体点群与张量表示专题</a>。</p>
+  </main>
+  <script src="../assets/theme.js"></script>
+</body>
+</html>

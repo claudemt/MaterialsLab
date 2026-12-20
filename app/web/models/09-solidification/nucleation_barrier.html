@@ -110,7 +110,7 @@ canvas#render-canvas.grabbing { cursor: grabbing; }
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -711,7 +711,7 @@ canvas#render-canvas.grabbing { cursor: grabbing; }
 
       // 标题（「θ 变、球半径不变」由页脚 cvNote 与抽屉公式带交代，标题只写名字）
       if (!inset) {
-        ctx.fillStyle = s.textMain; ctx.font = "11.5px " + F_UI;
+        ctx.fillStyle = s.textMain; ctx.font = "12px " + F_UI;
         ctx.textAlign = "center"; ctx.textBaseline = "top";
         ctx.fillText(t.cvTitleS, cx, R.y + 7);
       }
@@ -789,7 +789,7 @@ canvas#render-canvas.grabbing { cursor: grabbing; }
 
       // 标签
       if (!inset) {
-        ctx.font = "11px " + F_UI; ctx.textBaseline = "middle";
+        ctx.font = "12px " + F_UI; ctx.textBaseline = "middle";
         ctx.fillStyle = s.textSub; ctx.textAlign = "left";
         ctx.fillText(t.cvL, R.x + 10, R.y + titleH + 14);
         ctx.fillStyle = s.subLine; ctx.textAlign = "left";
@@ -799,18 +799,18 @@ canvas#render-canvas.grabbing { cursor: grabbing; }
         ctx.fillText(t.cvA, cx, Math.max(R.y + titleH + 12, (capTopY + ySub) / 2));
         // 页脚读数
         ctx.textAlign = "center"; ctx.textBaseline = "top";
-        ctx.fillStyle = s.textMain; ctx.font = "11.5px " + F_MONO;
+        ctx.fillStyle = s.textMain; ctx.font = "12px " + F_MONO;
         ctx.fillText("θ = " + thetaDeg + "°　f(θ) = " + (P.f < 0.01 ? P.f.toExponential(2) : P.f.toFixed(3)),
           cx, R.y + R.h - footH + 5);
-        ctx.fillStyle = s.saved; ctx.font = "10.5px " + F_UI;
+        ctx.fillStyle = s.saved; ctx.font = "12px " + F_UI;
         ctx.fillText(t.cvSaved + "：" + ((1 + ct) / 2 * 100).toFixed(1) + " %", cx, R.y + R.h - footH + 21);
-        ctx.fillStyle = s.textDim; ctx.font = "10px " + F_UI;
+        ctx.fillStyle = s.textDim; ctx.font = "12px " + F_UI;
         ctx.fillText(t.cvNote, cx, R.y + R.h - footH + 36);
       } else {
         ctx.textAlign = "center"; ctx.textBaseline = "top";
-        ctx.fillStyle = s.textMain; ctx.font = "10px " + F_MONO;
+        ctx.fillStyle = s.textMain; ctx.font = "12px " + F_MONO;
         ctx.fillText("θ=" + thetaDeg + "° f=" + (P.f < 0.01 ? P.f.toExponential(1) : P.f.toFixed(3)), cx, R.y + R.h - 13);
-        ctx.fillStyle = s.textDim; ctx.font = "10px " + F_UI;
+        ctx.fillStyle = s.textDim; ctx.font = "12px " + F_UI;
         ctx.textAlign = "left"; ctx.textBaseline = "top";
         ctx.fillText(t.cvTitleS, R.x + 5, R.y + 3);
       }
@@ -953,7 +953,7 @@ canvas#render-canvas.grabbing { cursor: grabbing; }
         rctx.moveTo(RX(0.82), rPlot.y); rctx.lineTo(RX(0.82), rPlot.y + rPlot.h); rctx.stroke();
         rctx.setLineDash([]);
         // 特恩布尔三组实测最大过冷度
-        rctx.font = "10px " + F_UI;
+        rctx.font = "12px " + F_UI;
         rctx.textAlign = "center"; rctx.textBaseline = "top";
         for (i = 0; i < TURNBULL.length; i++) {
           var d = TURNBULL[i], xr = 1 - d.x;
@@ -1060,7 +1060,7 @@ canvas#render-canvas.grabbing { cursor: grabbing; }
       var items = [[s.het, t.rtProd], [s.surf, t.rtTh], [s.vol, t.rtKin]];
       if (show.cmp) items.push([s.total, t.rtHomo]);
       if (show.turn) items.push([s.saved, t.rtTurn]);
-      rctx.font = "10px " + F_UI;
+      rctx.font = "12px " + F_UI;
       rctx.textAlign = "left"; rctx.textBaseline = "middle";
       var legW = 0;
       for (i = 0; i < items.length; i++) legW = Math.max(legW, rctx.measureText(items[i][1]).width);
@@ -1378,9 +1378,9 @@ canvas#render-canvas.grabbing { cursor: grabbing; }
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[nucleation_barrier] 启动失败:", initErr);

@@ -205,7 +205,7 @@ function groupShells(neighbors, tolerance = 1e-7) {
   }
   return shells;
 }
-export function neighborShellsAt(crystal, centerFractional, options = {}) {
+function neighborShellsAt(crystal, centerFractional, options = {}) {
   vector3(centerFractional, 'center');
   const maxShells = options.maxShells ?? 4;
   if (!Number.isInteger(maxShells) || maxShells < 1 || maxShells > 100) throw new RangeError('maxShells must be an integer from 1 to 100');
@@ -294,7 +294,7 @@ export function buildPeriodicBonds(crystal, supercell, options = {}) {
   }
   return result;
 }
-export function equalSpherePacking(crystal) {
+function equalSpherePacking(crystal) {
   if (new Set(crystal.basis.map(a => a.element)).size !== 1) return null;
   const minimumDistance = Math.min(...crystal.basis.map(a => neighborShells(crystal, a.index, { maxShells: 1 })[0].distance));
   const radius = minimumDistance / 2;
@@ -379,11 +379,6 @@ export function threeDirectionIndices(uvtw) {
   return reduceIndices([uvtw[0] - uvtw[2], uvtw[1] - uvtw[2], uvtw[3]]);
 }
 
-export const RADIUS_RATIO_LIMITS = {
-  tetrahedral: { coordination: 4, ratio: Math.sqrt(3 / 2) - 1, symbolTeX: '\\sqrt{3/2}-1', label: '正四面体空隙' },
-  octahedral: { coordination: 6, ratio: Math.sqrt(2) - 1, symbolTeX: '\\sqrt{2}-1', label: '正八面体空隙' },
-  cubic: { coordination: 8, ratio: Math.sqrt(3) - 1, symbolTeX: '\\sqrt{3}-1', label: '立方空隙' }
-};
 export function interstitialSites(crystal, kind = 'tetrahedral') {
   if (!['tetrahedral', 'octahedral'].includes(kind)) throw new RangeError('Unknown interstitial site type');
   if (!['fcc', 'bcc', 'hcp'].includes(crystal.id)) return [];

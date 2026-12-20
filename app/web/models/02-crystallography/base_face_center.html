@@ -80,6 +80,23 @@
       margin-top: 4px;
     }
 .math-alert sub { font-style: normal; font-size: 0.65em; margin-left: 1px; }
+.math-lbl {
+      position: absolute;
+      font-family: var(--font-ui);
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: var(--math-lbl-bg);
+      border: 1px solid var(--math-lbl-border);
+      color: var(--text-main, #e5edf5);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 5;
+    }
 .light-theme .math-lbl { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); }
 .math-lbl sub { font-style: normal; font-size: 0.7em; }
 #lbl-ta { color: var(--lbl-tA-color); }
@@ -90,13 +107,19 @@
 .face-lbl {
       position: absolute;
       font-family: var(--font-ui);
-      font-size: 13px;
+      font-size: 15px;
       font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(10, 15, 25, 0.74);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       transform: translate(-50%, -50%);
       pointer-events: none;
       z-index: 4;
-      text-shadow: var(--face-shadow);
-      opacity: 0.85;
+      text-shadow: none;
+      opacity: 0.95;
       letter-spacing: 0.5px;
       transition: text-shadow var(--duration-theme) var(--ease-smooth), color var(--duration-theme) var(--ease-smooth);
     }
@@ -114,8 +137,8 @@
       }
 .math-alert-box { align-items: stretch; margin-top: 4px; }
 .math-alert { font-size: 15px; padding: 4px 8px; text-align: left; }
-.math-lbl { font-size: 13px; padding: 3px 6px; }
-.face-lbl { font-size: 12px; }
+.math-lbl { font-size: 13px; padding: 3px 7px; }
+.face-lbl { font-size: 14px; padding: 2px 7px; }
 }
 </style>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
@@ -129,7 +152,7 @@
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -535,13 +558,19 @@ var COLOR_SCHEMES = {
       setOpacity(arrowShift, opacities.shift);
       setOpacity(mCbot, opacities.cBot);
       setOpacity(arrowC, opacities.tC);
+      var lw = container.clientWidth, lh = container.clientHeight;
       htmlLabels.forEach(function (label) {
         var p = label.pos.clone().applyMatrix4(latticeGroup.matrixWorld).project(activeCamera);
-        if (p.z > 1) { label.el.style.opacity = "0"; return; }
-        label.el.style.left = ((0.5 * p.x + 0.5) * container.clientWidth) + "px";
-        label.el.style.top = ((-0.5 * p.y + 0.5) * container.clientHeight) + "px";
-        if (label.key === "always") label.el.style.opacity = "0.85";
-        else label.el.style.opacity = opacities[label.key] > 0.05 ? opacities[label.key] : "0";
+        var key = label.key;
+        var visible = p.z >= -1 && p.z <= 1 && Math.abs(p.x) <= 0.92 && Math.abs(p.y) <= 0.92 &&
+          (key === "always" || opacities[key] > 0.05);
+        if (!visible) { label.el.style.opacity = "0"; return; }
+        var hw = (label.el.offsetWidth || 40) / 2 + 14, hh = (label.el.offsetHeight || 26) / 2 + 14;
+        var px = Math.min(lw - hw, Math.max(hw, (0.5 * p.x + 0.5) * lw));
+        var py = Math.min(lh - hh, Math.max(hh, (-0.5 * p.y + 0.5) * lh));
+        label.el.style.left = px + "px";
+        label.el.style.top = py + "px";
+        label.el.style.opacity = key === "always" ? "0.9" : opacities[key];
       });
       var moving = Object.keys(opacities).some(function(k){return Math.abs(target[k]-opacities[k])>0.006;});
       var cameraChanged = controls.update();
@@ -588,9 +617,9 @@ var COLOR_SCHEMES = {
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[base_face_center] 启动失败:", initErr);

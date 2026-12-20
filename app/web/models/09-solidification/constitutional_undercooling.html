@@ -78,7 +78,7 @@
 .crit-unit-all { flex: 0 0 100%; text-align: center; }
 .crit-lab { font-size: 12px; font-weight: 700; color: var(--text-muted); line-height: 1.25; letter-spacing: .3px; }
 .crit-val { font-family: var(--font-mono); font-size: 13.5px; font-weight: 800; color: var(--text-main); word-break: break-all; }
-.crit-unit { font-size: 9.5px; color: var(--text-muted); }
+.crit-unit { font-size: 12px; color: var(--text-muted); }
 .crit-sign { flex: 0 0 auto; align-self: center; font-family: var(--font-serif); font-size: 26px; font-weight: 900; color: var(--semantic-c); padding: 0 2px; }
 .crit-sign.planar { color: var(--semantic-a); }
 .readout { display: grid; grid-template-columns: auto 1fr; column-gap: 9px; row-gap: 3px; font-size: 12.5px; color: var(--text-sub); line-height: 1.45; }
@@ -128,7 +128,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -1466,9 +1466,9 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[constitutional_undercooling] 启动失败:", initErr);

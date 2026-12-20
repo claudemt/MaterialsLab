@@ -44,18 +44,18 @@
       z-index: 10;
     }
 .status-text { font-size: 22px; color: var(--c-orange); font-weight: 800; font-family: var(--font-mono); }
-.hud-title { font-size: 12px; color: #64b5f6; margin-bottom: 8px; font-weight: 700; letter-spacing: 1px; }
-.hud-math { font-size: 16px; color: var(--text-main); border-top: 1px dashed rgba(255,255,255,0.2); padding-top: 8px; text-align: center; margin-top: 6px; }
+.hud-title { font-size: 12px; color: #1f6fb2; margin-bottom: 8px; font-weight: 700; letter-spacing: 1px; }
+.hud-math { font-size: 16px; color: var(--text-main); border-top: 1px dashed rgba(20,39,55,0.2); padding-top: 8px; text-align: center; margin-top: 6px; }
 /* CSS2D 标签 */
     .latex { font-family: var(--font-serif); font-style: italic; }
 .latex b { font-style: italic; font-weight: 900; }
 .latex sub, .latex sup { font-style: normal; font-weight: 400; font-size: 0.7em; }
-.tag-b1 { color: #64b5f6; font-size: 18px; text-shadow: 0 2px 5px #000; pointer-events: none; }
-.tag-b23 { color: #90caf9; font-size: 17px; text-shadow: 0 2px 5px #000; pointer-events: none; }
+.tag-b1 { color: #1f6fb2; font-size: 18px; text-shadow: 0 1px 3px rgba(255,255,255,0.9); pointer-events: none; }
+.tag-b23 { color: #2c7fb8; font-size: 17px; text-shadow: 0 1px 3px rgba(255,255,255,0.9); pointer-events: none; }
 .tag-sf { background: rgba(255,170,0,0.2); border: 1px solid var(--c-orange); color: #ffd54f; padding: 4px 10px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 700; pointer-events: none; }
-.tag-fel { color: var(--c-red); font-size: 16px; text-shadow: 0 2px 5px #000; pointer-events: none; }
-.tag-fgamma { color: #ffca28; font-size: 16px; text-shadow: 0 2px 5px #000; pointer-events: none; }
-.tag-width { color: var(--text-main); font-size: 14px; background: rgba(0,0,0,0.6); padding: 4px 10px; border-radius: var(--radius-sm); pointer-events: none; border: 1px solid rgba(255,255,255,0.15); }
+.tag-fel { color: var(--c-red); font-size: 16px; text-shadow: 0 1px 3px rgba(255,255,255,0.9); pointer-events: none; }
+.tag-fgamma { color: #b07a22; font-size: 16px; text-shadow: 0 1px 3px rgba(255,255,255,0.9); pointer-events: none; }
+.tag-width { color: var(--text-main); font-size: 14px; background: rgba(255,255,255,0.86); padding: 4px 10px; border-radius: var(--radius-sm); pointer-events: none; border: 1px solid rgba(20,39,55,0.18); }
 @media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) calc(max(8px, env(safe-area-inset-bottom)) + 12px) max(8px, env(safe-area-inset-left)); overflow: hidden; }
 .status-text { font-size: 18px; margin-top: 2px; }
 .hud-panel { display: none; }
@@ -90,6 +90,11 @@
       line-height: 1.55 !important;
       text-align: left !important;
     }
+@media (max-width: 768px) {
+  .tag-b1, .tag-b23, .tag-fel, .tag-fgamma { font-size: 14px !important; }
+  .tag-width { font-size: 12px !important; padding: 3px 7px !important; }
+  .tag-sf { font-size: 11.5px !important; padding: 3px 7px !important; }
+}
 </style>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../../assets/theme.css">
@@ -114,10 +119,9 @@
   
 
   <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
-<link rel="stylesheet" href="defects-polish.css" data-defects-polish="1">
 
 
 
@@ -504,9 +508,9 @@ function animate() {
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[extended_dislocation] 启动失败:", initErr);

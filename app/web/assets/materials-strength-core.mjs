@@ -7,8 +7,8 @@ export function strengthState(input={}){
  const s={}; for(const [k,v] of Object.entries(STRENGTH_DEFAULTS)){const n=Number(input[k]??v);s[k]=clamp(Number.isFinite(n)?n:v,...limits[k]);}return s;
 }
 export function initialYield(s){return (s.sigma0+s.kHP/Math.sqrt(s.d*1e-6))*1e6;}
-export function shearModulus(s){return s.E*1e9/(2*(1+STRENGTH_CONSTANTS.nu));}
-export function taylorCoefficient(s){const {M,alpha,b}=STRENGTH_CONSTANTS;return M*alpha*shearModulus(s)*b;}
+function shearModulus(s){return s.E*1e9/(2*(1+STRENGTH_CONSTANTS.nu));}
+function taylorCoefficient(s){const {M,alpha,b}=STRENGTH_CONSTANTS;return M*alpha*shearModulus(s)*b;}
 
 
 export const STORAGE=14*Math.sqrt(STRENGTH_CONSTANTS.rhoSaturation);

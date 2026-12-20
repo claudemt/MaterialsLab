@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>固态相变与热处理 · MaterialsLab</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']]},svg:{fontCache:'global'}};</script>
+  <script async src="../deps/mathjax/tex-svg.js"></script>
+  <link rel="stylesheet" href="../assets/math-ui.css">
+  <script defer src="../assets/math-ui.js"></script>
+  <link rel="stylesheet" href="../assets/model-ui.css">
+</head>
+<body class="page doc-page">
+  <header class="site-bar" id="site-bar">
+    <a class="site-bar-back" href="../docs.html" aria-label="返回讲义" title="返回讲义"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>
+    <span class="site-bar-title">固态相变与热处理</span>
+    <span class="site-bar-spacer"></span>
+    <nav class="site-bar-actions">
+        <a class="text-btn" href="../index.html">目录</a>
+      <a class="text-btn" href="../quiz/index.html">小测</a>
+    </nav>
+  </header>
+  <main class="page-shell doc-body">
+<h1 id="sec-overview">固态相变与热处理</h1>
+<p class="doc-lead">自由能决定稳定相，守恒条件和运动机制决定转变路径。形核、调幅分解与无扩散的晶格变形各有不同的动力学；热处理路径必须与具体材料参数配合。</p>
+<div class="math-display">\[\partial_t c=\nabla\cdot[M\nabla(f^{\prime}(c)-2\kappa\nabla^2c)]\]</div>
+<nav class="doc-outline" aria-label="本讲目录"><span class="doc-outline-title">本讲目录</span><a href="#sec-10-01">核心物理</a><a href="#sec-models">各模型观察要点</a><a href="#sec-10-06">小结</a><a href="#sec-10-07">跨模块关联</a><a href="#sec-10-08">热历程与组织</a></nav>
+<p>相图确定给定约束下的平衡状态；微观组织还取决于到达该状态的路径。这里先从自由能的局部稳定性出发，再分别讨论守恒成分场、晶格对应和非守恒序参量。采用 SI 制；浓度 \(c\) 和序参量 \(\eta\) 均取无量纲，涉及具体材料的系数需由实验或独立计算给定。</p>
+<h2 id="sec-10-01">核心物理</h2>
+<h3 id="sec-10-02">稳定性、亚稳态与转变速率</h3>
+<p>对二元、无弹性约束的均匀固溶体，固定温度下以 \(f(c,T)\) 表示单位体积自由能。在两相共存区，公切线给出平衡两相成分，即双节线（binodal）。双节线与失稳线（spinodal）之间，均匀态满足 \(f''(c)&gt;0\)，小涨落会衰减，但有限幅度的富集可能越过形核势垒。进入 \(f''(c)&lt;0\) 的区间后，某些小幅成分涨落能降低自由能，无需先形成一个超过临界尺寸的孤立晶核。失稳线满足 \(f''(c)=0\)；这一区分见 <a href="https://goldbook.iupac.org/terms/view/ST07274">IUPAC 的 spinodal 定义</a>。</p>
+<p>公切线的两端之外，均匀态可为稳定单相；不能把那里一概称为形核区。弹性相干应变、多组元耦合或外场会修改稳定性判据，标量 \(f''\) 判据只适用于这里给定的自由能模型。</p>
+<p>热力学驱动力不决定唯一的速率。扩散、界面迁移及形核都可能成为控制步骤。在平面扩散控制、扩散系数近似恒定且边界成分固定的生长问题中，扩散长度的尺度为 \(\ell\sim\sqrt{Dt}\)；这不是所有扩散型相变的普遍生长律，更不是片层间距对时间的普遍关系。</p>
+<h3 id="sec-10-03">守恒动力学与调幅分解的波长</h3>
+<p>成分场 \(c(\mathbf r,t)\) 的演化必须保持总体成分。取长波长梯度展开的自由能泛函</p>
+<div class="math-display">\[\mathcal F[c]=\int_V\left[f(c,T)+\kappa|\nabla c|^2\right]\,\mathrm dV,
+\qquad \kappa&gt;0.\]</div>
+<p>\(\kappa\) 的单位为 \(\mathrm{J\,m^{-1}}\)，它惩罚过陡的成分梯度。变分导数为 \(\mu_c=\delta\mathcal F/\delta c=f'(c)-2\kappa\nabla^2c\)，单位为 \(\mathrm{J\,m^{-3}}\)。若需要每个格点的化学势，应再除以恒定格点数密度；下面把这一换算吸收到迁移率 \(M\) 中。由局部守恒和耗散通量 \(\mathbf J_c=-M\nabla\mu_c\) 得到 Cahn–Hilliard 模型：</p>
+<div class="math-display">\[\partial_t c=\nabla\cdot\left[M\nabla\big(f'(c)-2\kappa\nabla^2c\big)\right],
+\qquad M\geq0.\]</div>
+<p>在固定温度、周期边界或满足 \(\mathbf n\cdot\nabla c=\mathbf n\cdot\mathbf J_c=0\) 的封闭边界下，\(\int_Vc\,\mathrm dV\) 不变，且</p>
+<div class="math-display">\[\frac{\mathrm d\mathcal F}{\mathrm dt}=-\int_V M|\nabla\mu_c|^2\,\mathrm dV\leq0.\]</div>
+<p>这是连续、确定性方程的守恒与耗散恒等式；它们为数值验证提供条件，但不自动证明某个离散算法能量单调或无条件稳定。这里的梯度能约定为 \(\kappa|\nabla c|^2\)，故化学势中的系数是 \(2\kappa\)；若采用 \((\kappa_{1/2}/2)|\nabla c|^2\) 的记法，必须令 \(\kappa_{1/2}=2\kappa\) 才表示同一模型。</p>
+<p>本页采用周期网格、五点 Laplacian 和前向 Euler 显式步进，\(f'(c)\) 在 \([0.004,0.996]\) 内查表并在两端之外保持端值。步长按该表全域曲率及四阶项估计；若一次更新可能越过 \(0&lt;c&lt;1\)，统一缩小整个更新与累计时间，而非逐格截断浓度。初始扰动、种核及可选的零均值人工扰动都保持总体成分；人工扰动仅保证总量守恒，不是满足局部涨落耗散关系的热噪声。种核所需溶质超过基体可供量时，统一降低种核幅度。出现非有限更新或无法接受的步长时暂停并提示，不再静默重置场。</p>
+<p>已对默认及两个边界参数在扰动开/关下各检查 500 步，并检查稀成分的大种核；这些有限步检查没有证明全参数域、长时间或网格收敛。模型忽略流动、弹性耦合及校准的热噪声；梯度展开要求主要变化尺度大于原子间距。 守恒序参量方程的另一种实现可参照 <a href="https://pages.nist.gov/fipy/en/latest/generated/examples.cahnHilliard.mesh2D.html">NIST FiPy 的 Cahn–Hilliard 示例</a>。</p>
+<p>令 \(c=c_0+\delta c\)，对均匀初态作小幅线性化，并取 \(M\) 为常数。对扰动 \(\delta c\propto\exp(\omega t+\mathrm i\mathbf q\cdot\mathbf r)\)，得到</p>
+<div class="math-display">\[\partial_t\delta c=M\left[f''(c_0)\nabla^2\delta c-2\kappa\nabla^4\delta c\right],
+\qquad \omega(q)=-Mq^2\left[f''(c_0)+2\kappa q^2\right].\]</div>
+<p>在 \(f''(c_0)&lt;0\) 时，\(0&lt;q^2&lt;-f''(c_0)/(2\kappa)\) 的模增长，最快模满足</p>
+<div class="math-display">\[q_*^2=-\frac{f''(c_0)}{4\kappa},\qquad \lambda_*=\frac{2\pi}{q_*}.\]</div>
+<p>长波端受守恒动力学的 \(q^2\) 因子限制，短波端受梯度能抑制。\(q=0\) 模不增长正是总体成分守恒的结果。\(\lambda_*\) 描述早期线性阶段；后续振幅饱和、形成弥散界面和粗化，不能沿用此式预测全部时程。非线性方程中的 \(f'(c)\) 也不能普遍改写成 \(f''c\)。</p>
+<h3 id="sec-10-04">无扩散晶格对应与 Bain 应变</h3>
+<p>马氏体的“无扩散”指转变不要求长程成分再分配，原子以协同位移改变点阵对应；它不意味着所有马氏体的形核与界面推进都没有热激活。某些钢在给定条件下可近似为非热激活型（athermal），相分数主要随 \(M_s\) 以下的过冷度变化；其他体系存在明显时间依赖或等温转变。\(M_s\) 是给定成分、组织与实验条件下的转变开始温度，不能代替一套动力学方程。</p>
+<p>Bain 对应给出 fcc 到 bcc/bct 的一种均匀晶格伸缩。取母相正交方向 \([110]_\gamma,[\bar110]_\gamma,[001]_\gamma\)，fcc 可用横向边长 \(a_\gamma/\sqrt2\)、纵向边长 \(a_\gamma\) 的体心正方胞表示。若产物 bct 的晶格常数为 \(a_\alpha,c_\alpha\)，该基底中的伸缩张量是</p>
+<div class="math-display">\[\mathbf U_{\rm Bain}=\operatorname{diag}\left(
+\frac{\sqrt2a_\alpha}{a_\gamma},
+\frac{\sqrt2a_\alpha}{a_\gamma},
+\frac{c_\alpha}{a_\gamma}\right).\]</div>
+<p>选择不同母相立方轴作为特殊轴给出不同 Bain 变体。\(\det\mathbf U_{\rm Bain}\) 是体积比，不必等于 1。均匀 Bain 伸缩本身并不完整描述实际马氏体的惯习面与形状应变；还需考虑刚体转动、滑移或孪生等晶格不变变形及相容条件。相关几何与实验背景见 <a href="https://www.phase-trans.msm.cam.ac.uk/2002/martensite.html">Bhadeshia 的马氏体资料</a>。</p>
+<h3 id="sec-10-05">序参量、亚稳分支与回线</h3>
+<p>对一个具有 \(\eta\mapsto-\eta\) 对称性的均匀系统，最低阶稳定的平均场模型可写为</p>
+<div class="math-display">\[g(\eta,T,h)=g_0+A(T-T_c)\eta^2+B\eta^4-h\eta,
+\qquad A,B&gt;0.\]</div>
+<p>这里 \(g\) 是自由能密度，\(h\) 是与 \(\eta\) 共轭的场。平衡要求选全局极小值；驻点还需满足 \(\partial_\eta g=0\) 及局部稳定条件 \(\partial_\eta^2g&gt;0\)。在 \(h=0\) 时，\(T&gt;T_c\) 的极小值为 \(\eta=0\)，而 \(T&lt;T_c\) 时为</p>
+<div class="math-display">\[\eta_\pm=\pm\sqrt{\frac{-A(T-T_c)}{2B}}.\]</div>
+<p>这给出零场连续相变的平均场结果。临界涨落显著时，临界指数及适用范围需要超越均匀平均场处理。</p>
+<p>低温扫场时，如果系统沿局部极小值滞留至失稳或激活逃逸，就会出现路径依赖的回线；回线宽度由势垒、扫场速度、噪声和空间成核等共同决定。平衡态始终取全局极小值，不产生这种有限宽度的滞后。低温穿过 \(h=0\) 的平衡序参量跳变与零场沿温度扫描的连续相变，也应区分。不能只凭回线宽度判定温度驱动相变的级数；描述零场一级转变的一种 Landau 扩展是取负四次项并加入正六次项。稳定、亚稳与失稳分支的关系可对照 <a href="https://www.damtp.cam.ac.uk/user/tong/sft/sfthtml/S1.html">Tong 的 Landau 理论讲义</a>。</p>
+<h2 id="sec-models">各模型观察要点</h2>
+<p><a href="../models/10-transformations/ttt_cct_cooling_path.html">TTT 冷却路径工作台</a> 用来比较温度轨迹与转变时间尺度。TTT 是等温保持条件下的开始/终了时间，CCT 对应连续冷却历史，二者不能仅靠叠加一条冷却曲线互相替代。若采用 Scheil 型近似，开始判据为 \(\int_0^{t_s}\mathrm dt/\tau_s[T(t)]\simeq1\)，前提是各温区的孕育进程可近似累加；开始之后还需要独立的转变量模型。</p>
+<p><a href="../models/10-transformations/bain_strain_variants.html">贝茵应变与马氏体变体</a> 的价值在于比较三个主伸缩与变体取向。检查体积比，并区分均匀晶格对应、原子位移与宏观惯习面相容；画面中的连续插值不是实际界面推进的原子动力学轨迹。</p>
+<p><a href="../models/10-transformations/spinodal_vs_nucleation.html">调幅分解与形核对照</a> 应比较同一守恒平均成分下，小扰动是否增长以及哪些波数先增长。调幅早期连续起伏，后期同样会形成弥散界面；不能用“有无界面”作为两种机制的定义。</p>
+<p><a href="../models/10-transformations/landau_order_parameter.html">朗道序参量与回线</a> 应同时观察驻点、局部曲率和全局自由能。只跟踪最近的局部极小值会给出亚稳路径；每步重新选择全局极小值给出平衡路径。两种操作回答不同的问题。</p>
+<p><a href="../models/10-transformations/steel_four_routes.html">钢的冷却与回火路径</a> 比较热历史对扩散、马氏体转变和回火析出的作用。炉冷、空冷、油淬及淬火后回火不能分别唯一对应某一组织：最终相分数还取决于钢种、奥氏体化状态、尺寸与实际温度历程。</p>
+<p>连续冷却穿过多个转变温区时，应逐段累积各相转变量并满足总相分数守恒。第一次达到转变门槛的温度不能决定全部后续产物；示意 TTT 曲线的鼻尖也不是珠光体与贝氏体的普适分界。本项目现有冷却路径模型采用近似动力学，适合比较路径，不能直接预测特定钢件的热处理组织与性能。</p>
+<h2 id="sec-10-06">小结</h2>
+<div class="doc-table-scroll"><table><thead><tr><th>描述对象</th><th>控制条件或方程</th><th>能推出的结论</th><th>适用边界</th></tr></thead><tbody><tr><td>均匀成分稳定性</td><td>\(f''(c_0)&lt;0\)</td><td>长波成分涨落具有失稳方向</td><td>二元、无额外弹性耦合的给定自由能</td></tr><tr><td>调幅早期增长</td><td>\(\omega=-Mq^2(f''+2\kappa q^2)\)</td><td>增长波段与最快初始波长</td><td>常迁移率、小幅扰动、连续介质</td></tr><tr><td>Bain 对应</td><td>\(\mathbf U_{\rm Bain}\)</td><td>晶格主伸缩与几何变体</td><td>不单独给出惯习面和真实速率</td></tr><tr><td>Landau 平衡</td><td>全局极小值</td><td>指定自由能模型的平衡序参量</td><td>平均场；滞后需额外动力学</td></tr><tr><td>连续冷却累积</td><td>\(\int\mathrm dt/\tau_s(T)\simeq1\)</td><td>近似孕育完成时刻</td><td>可加性近似；不直接给出各相分数</td></tr></tbody></table></div>
+<h2 id="sec-10-07">跨模块关联</h2>
+<p>形核势垒与界面能见 <a href="09-solidification.html#sec-09-01">凝固与形核</a>，驱动力与公切线见 <a href="06-thermodynamics.html#sec-06-01">热力学与相平衡</a>，迁移率的温度依赖见 <a href="07-diffusion.html#sec-07-01">扩散与传质</a>。晶格几何的改变可在 <a href="../index.html?tool=structures">晶体结构工作区</a> 中检查；结构改变如何进入散射相位，则由 <a href="../index.html?tool=diffraction">倒易空间与衍射</a> 连接到可观测量。</p>
+<h2 id="sec-10-08">热历程与组织</h2>
+<h3 id="sec-10-09">温度与生长</h3>
+<p>同一个终温可以对应不同的组织，因为晶体在降温途中也会生长。这里研究一个已含随机形核点的亚稳母相 α：各个 β 核从初始时刻开始，以共同的、随温度变化的法向速度向外生长。模型忽略成分分配、弹性约束和再形核，采用外部给定的均匀温度；它用于连接热历程、转变量与空间形貌，参数不对应某个实际钢种。</p>
+<p>设温度为 \(T\)，平衡转变温度为 \(T_m\)，摩尔转变焓为 \(\Delta H_m&gt;0\)，气体常数为 \(R_g\)。在热容差可以忽略时，母相与产物的摩尔自由能差为</p>
+<div class="math-display">\[
+\Delta\mu(T)=\Delta H_m(1-T/T_m).
+\]</div>
+<p>\(\Delta\mu&gt;0\) 表示生成 β 降低自由能，单位为 J/mol。若前向界面跃迁率带有迁移势垒 \(Q\)，反向与前向率之比由详细平衡给出 \(\exp[-\Delta\mu/(R_gT)]\)。因此选择法向速度模型</p>
+<div class="math-display">\[
+v(T)=v_0\exp\!\left(-\frac{Q}{R_gT}\right)
+\left[1-\exp\!\left(-\frac{\Delta\mu(T)}{R_gT}\right)\right],
+\qquad 0&lt;T&lt;T_m.
+\]</div>
+<p>\(v_0\) 的单位为 m/s，\(Q\) 为 J/mol。接近平衡温度时，方括号随驱动力一起趋于零；深度过冷时，迁移的 Arrhenius 因子抑制速度，因而 \(v(T)\) 可出现最大值。这一速度结构与 Wilson–Frenkel 型模型一致；它并不保证适用于所有界面粗糙度、纯金属或合金的实际生长机制。<a href="https://www.nature.com/articles/s41467-020-16892-4">原子尺度研究</a>给出了跃迁势垒与驱动力两部分的讨论。</p>
+<p>本实验只包含降温与保温，且初温低于 \(T_m\)。\(T\ge T_m\) 时将前向生长速度置零；这不是反向熔化模型。</p>
+<h3 id="sec-10-10">从历程到转变量</h3>
+<p>令 \(q&gt;0\) 为冷却速率，\(T_i\) 为初温，\(T_h\) 为保温温度。有限冷速的保温程序是</p>
+<div class="math-display">\[
+T(t)=\max(T_h,T_i-qt).
+\]</div>
+<p>连续冷却程序将下限换为指定终温 \(T_f\)。每个晶核的扩展生长距离为</p>
+<div class="math-display">\[
+\ell(t)=\int_0^t v[T(s)]\,\mathrm ds.
+\]</div>
+<p>\(\ell\) 的单位为 m，图中以 \(R\) 标记。若降温在 \(t_r=(T_i-T_h)/q\) 完成，则</p>
+<div class="math-display">\[
+\ell(t)=\frac1q\int_{T(t)}^{T_i}v(T)\,\mathrm dT
++\max(0,t-t_r)\,v(T_h).
+\]</div>
+<p>第一项保留了降温途中的生长。用最终温度的速度乘以全部时间，会漏掉这部分历史；连续冷却到生长几乎冻结的低温后，组织仍保留此前已经完成的转变。</p>
+<p>设初始形核点服从三维均匀 Poisson 分布，数密度为 \(N_0\)，单位 m⁻³。一个空间点尚未转变，当且仅当其半径 \(\ell(t)\) 的球域内没有形核点。Poisson 空域概率因此给出</p>
+<div class="math-display">\[
+Y(t)=\frac{4\pi}{3}N_0\ell(t)^3,
+\qquad
+1-X_\infty(t)=e^{-Y(t)},
+\qquad
+X_\infty(t)=1-e^{-Y(t)}.
+\]</div>
+<p>\(Y\) 是允许各晶核相互穿过时的扩展体积分数，可大于 1；\(X_\infty\) 是无限均匀体系的平均实际转变体积分数，始终处于 \([0,1]\)。交叠部分通过空域概率自动扣除。该模型中的 \(R\) 是扩展生长距离，碰并后不能继续把它解释为独立晶粒的实际半径。随机形核与扩展体积的框架见 <a href="https://doi.org/10.1063/1.1750380">Avrami 的原始论文</a>。</p>
+<p>对恒温瞬时到达的特例，\(\ell=vt\)，从而</p>
+<div class="math-display">\[
+X_\infty(t)=1-\exp\!\left[-\frac{4\pi}{3}N_0v^3t^3\right].
+\]</div>
+<p>这里的 Avrami 指数为 3，来源于预存形核点和三维等速球形生长。持续形核、扩散控制、各向异性或不同相同时竞争，都会改变模型；不能只替换一个指数就认为包含了这些机制。<a href="https://arxiv.org/abs/0811.1428">非等温动力学研究</a>专门讨论了形核与生长激活能不同所带来的推广问题。</p>
+<h3 id="sec-10-11">TTT 与路径</h3>
+<p>给定转变量 \(0&lt;f&lt;1\)，达到它所需的扩展半径与等温时间分别为</p>
+<div class="math-display">\[
+\ell_f=\left[\frac{-3\ln(1-f)}{4\pi N_0}\right]^{1/3},
+\qquad
+ t_f(T)=\ell_f/v(T).
+\]</div>
+<p>“路径”图中的 10%、50%、90% 线就是此模型的等温转变线，横轴为对数时间，纵轴为 K。它们的鼻部对应生长较快的温度区间。叠加的 \(T(t)\) 使用同一物理温度与时间轴；当前转变量仍由完整积分 \(\ell(t)\) 求得。冷却路径与某条 TTT 线相交，并不直接表示该时刻的实际转变量已达到该线的等温百分比。</p>
+<p>“转变量”图显示真实热历程的 \(X_\infty(t)\)；保温程序还显示瞬时到达 \(T_h\) 的恒温参照。两条曲线的差别来自有限冷却段的历史，而不是临时重归一化。播放沿对数时间游标推进，物理时间始终由控件以秒显示；屏幕播放速度不等于匀速实验时钟。</p>
+<h3 id="sec-10-12">有限截面</h3>
+<p>“组织”图显示边长 80 μm 的周期三维样本在给定 \(z\) 处的截面。形核点位置使用固定随机种子；调整 \(N_0\) 时采用同一个高密度 Poisson 点集的独立抽稀，所以已存在形核点不会重新移动。</p>
+<p>某个形核点到截面的最短周期距离为 \(d_z\)。若 \(R&gt;d_z\)，它在截面中贡献半径</p>
+<div class="math-display">\[
+r_\perp=\sqrt{R^2-d_z^2}
+\]</div>
+<p>的圆盘。图形绘制这些圆盘的并集，保持实际微米尺度。灰色为母相 α，彩色为产物 β；圆盘相互重叠不会重复增加相分数。二维颜色区域没有被当作颗粒数、晶粒取向或各自的真实晶界。</p>
+<p>底栏的 \(X_\infty\) 是解析三维平均体积分数；\(A_\beta/A\) 是当前有限截面的面积分数，以 80×80 个固定采样点估计。有限样本涨落、截面位置和空间采样会使它们不同；两者在统计意义下相关，但不能逐帧强行设为相等。修改 \(z\) 只改变所观察的截面，不改变解析转变量或热历程。</p>
+<h3 id="sec-10-13">单相退火与晶粒尺度</h3>
+<p>“晶粒”页使用与前四页相同的温度历程，但初态改为已经形成的单相、等轴多晶。此时相分数保持为 1，组织演化由晶界面积的减少驱动。它不是把相变页达到某个任意转变量阈值之后的扩展球径改称晶粒尺寸；前四页描述母相被产物占据的过程，本页描述单相内部的正常晶粒长大。</p>
+<p>晶界能为每单位面积的 \(\gamma\)，曲率压力的尺度为 \(P_\gamma\sim\gamma/d\)。若晶界速度等于迁移率与驱动压力的乘积，且归一化粒径分布、平均形状和晶界能在长大过程中保持不变，则平均尺度满足</p>
+<div class="math-display">\[
+\frac{\mathrm dd}{\mathrm dt}=\frac{K(T)}{2d},\qquad
+K(T)=K_0\exp\!\left(-\frac{Q_g}{R_gT}\right),\qquad
+\frac{\mathrm d(d^2)}{\mathrm dt}=K(T).
+\]</div>
+<p>\(d\) 是用米表示的特征晶粒直径，\(K\) 的单位为 m²/s；几何因子、曲率平均和半径到直径的约定均已包含在 \(K\) 中。不能直接把某个以半径定义的文献系数代入而不换算。曲率驱动、迁移率与正常长大抛物律的联系见 <a href="https://www.mdpi.com/1996-1944/2/3/1252">Veshchunov 的模型推导</a>。</p>
+<p>对退火前的尺度 \(d_0\)，同一热历程给出</p>
+<div class="math-display">\[
+d(t)^2=d_0^2+\int_0^tK[T(s)]\,\mathrm ds
+=d_0^2+\frac1q\int_{T(t)}^{T_i}K(T)\,\mathrm dT
++\max(0,t-t_r)K(T_h).
+\]</div>
+<p>连续冷却时将保温下限 \(T_h\) 换为 \(T_f\)。温度积分采用复合 Simpson 求积，已经完成降温后的恒温部分解析累加。因而保温段的 \(d^2\) 以常速增加，而 \(d\) 的增加速率逐渐降低；降至低温后，迁移率小但已发生的长大不会被抹去。默认参数下，约 22.39 s 的热历程把 10 μm 初态变为约 16.57 μm。</p>
+<p>固定体积内，自相似粒群的晶粒数密度正比于 \(d^{-3}\)，单个晶粒的界面面积正比于 \(d^2\)，故单位体积晶界面积的比值为</p>
+<div class="math-display">\[
+\frac{S_v(t)}{S_v(0)}=\frac{d_0}{d(t)}.
+\]</div>
+<p>该比值无需任意指定一个绝对形状系数，但依赖自相似假设。图中的二维 Voronoi 组织只编码计算得到的尺度；100 μm 观察窗口与 20 μm 标尺固定，右图的晶粒尺度轴固定为 5–2000 μm。多边形不是逐条晶界运动的数值解，也未被用于反推三维晶界面积。正常长大模型忽略第二相钉扎、溶质拖曳、异常长大、再结晶和孔隙作用。</p>
+<p>这里固定 \(K_0=10^{-4}\,\mathrm{m^2/s}\)，抽屉中的 \(Q_g\) 为 100–180 kJ/mol，\(d_0\) 为 5–60 μm；默认 \(Q_g=120\) kJ/mol。它们用于形成可观察的时间尺度，不是任何材料的实验标定。相变迁移势垒 \(Q\) 与预存形核点密度 \(N_0\) 不参与本页计算；不同初态应使用各自适用的参数。</p>
+<h3 id="sec-10-14">从热历程到力学</h3>
+<p>“关联”中的“组织强度”把本页的 \(d\) 从米换成 μm，交给力学工作区的晶粒尺度，并从零预应变开始。对方仍采用自己的 \(\sigma_0,k,E\) 和断裂韧度，因此这是在明确本构假设下比较同一组织尺度的后果；它不会凭热处理历史推断未知材料常数。</p>
+<p>当前力学模型的晶粒尺度域为 5–100 μm。退火结果超过这一范围时，关联入口显示不可用及适用范围，保留真实的计算结果，不把粗晶静默压回 100 μm。相变页的扩展距离 \(R\)、形核点平均间距和表征页的纳米有限尺寸均不进入这条交接。</p>
+<h3 id="sec-10-15">参数与边界</h3>
+<div class="doc-table-scroll"><table><thead><tr><th>参数</th><th>数值或范围</th><th>含义</th></tr></thead><tbody><tr><td>\(T_i\)</td><td>1100 K</td><td>预存形核点开始生长的初温</td></tr><tr><td>\(T_m\)</td><td>1200 K</td><td>模型体系的平衡温度</td></tr><tr><td>\(T_f\)</td><td>300 K</td><td>连续冷却终温</td></tr><tr><td>\(T_h\)</td><td>350–1090 K</td><td>保温温度</td></tr><tr><td>\(q\)</td><td>1–500 K/s</td><td>空间均匀、恒定冷速</td></tr><tr><td>\(t\)</td><td>0.01–1000 s</td><td>自热历程开始计时</td></tr><tr><td>\(N_0\)</td><td>\(10^{13}\)–\(10^{14.7}\) m⁻³</td><td>初始随机形核点密度</td></tr><tr><td>\(Q\)</td><td>65–100 kJ/mol</td><td>迁移势垒，计算时换为 J/mol</td></tr><tr><td>\(\Delta H_m\)</td><td>20 kJ/mol</td><td>取常数的摩尔转变焓</td></tr><tr><td>\(v_0\)</td><td>0.1 m/s</td><td>速度前因子</td></tr></tbody></table></div>
+<p>这些数值用于构造一个具有可观察时间与长度尺度的模型体系。它不预测具体钢种的珠光体、贝氏体或马氏体比例，不计算硬度，也没有用介质名称替代样品内部的真实冷却历史。要对材料和工艺作定量预测，必须补充相应的成分依赖热力学、形核率、界面动力学、热传导及经过标定的材料参数。</p>
+<h3 id="sec-10-16">凝固中的溶质守恒</h3>
+<p>热历程模型把界面速度视为已知函数，并忽略溶质分配。<a href="../models/11-crystal-chemistry/scheil.html">非平衡凝固</a>补上另一条限制：当界面局部平衡、液相完全混匀、固相不扩散，且分配系数 \(k=C_s/C_l\) 为常数时，增量质量守恒为</p>
+<div class="math-display">\[
+\mathrm d[(1-f_s)C_l]=-C_s\,\mathrm df_s,
+\qquad
+(1-f_s)\mathrm dC_l=(1-k)C_l\,\mathrm df_s.
+\]</div>
+<p>由初值 \(C_l(0)=C_0\) 得</p>
+<div class="math-display">\[
+C_l=C_0(1-f_s)^{k-1},\qquad C_s=kC_l,
+\qquad
+\overline C_s=\frac{C_0[1-(1-f_s)^k]}{f_s}.
+\]</div>
+<p>这里采用 wt.% 浓度，\(f_s\) 因而是质量分数；\(C_s\) 为当前新生固相的组成，\(\overline C_s\) 为累计固相平均组成。两者不能互换。\(f_s=0\) 时平均值取极限 \(kC_0\)。<a href="https://www.ctcms.nist.gov/~kattner/solidifc/intro.html">NIST 的固化模型说明</a>把全平衡与 Scheil 路径作为不同扩散极限，并明确实际过程需要固相回扩散等动力学信息。</p>
+<p>在 \(0&lt;k&lt;1\) 时，要求液相组成不超过 100 wt.% 给出绝对上界</p>
+<div class="math-display">\[
+f_s\le f_{s,\max}=1-\left(\frac{C_0}{100}\right)^{1/(1-k)}.
+\]</div>
+<p>超过上界后图线留空、相组成读数停止显示；并不把数学上越界的结果裁成一个假想的 100% 终态。这个上界不是实际材料的预测凝固终点：共晶、有限溶解度和变化的分配系数通常要求更早更具体的相平衡判断。<a href="https://www.ctcms.nist.gov/~kattner/solidifc/scheil.html">NIST 的 Scheil 实现</a>将液固界面平衡随温度步进，并说明共晶平衡处的处理。\(k=1\) 时 \(C_l=C_s=\overline C_s=C_0\)，不存在偏析或末期发散。</p>
+<h3 id="sec-10-17">从边界层到成分过冷</h3>
+<p>完全混匀的液相不能同时提供空间浓度边界层。<a href="../models/09-solidification/constitutional_undercooling.html">成分过冷</a>采用另一组边界条件：一维稳态平面界面以速度 \(v\) 前进，远场液相组成为 \(C_0\)，液相扩散系数为 \(D_l\)，分配系数 \(k&lt;1\)。在恒密度、稀溶液近似下，界面前方有</p>
+<div class="math-display">\[
+C_l(x)=C_0\left[1+\frac{1-k}{k}e^{-x/\delta}\right],
+\qquad \delta=\frac{D_l}{v}.
+\]</div>
+<p>令 \(A=|m_l|C_0(1-k)/k\)，\(m_l\) 是以相同浓度单位定义的液相线斜率。液相线和实际温度相对界面温度的增量分别为 \(A(1-e^{-x/\delta})\) 与 \(Gx\)。因此存在局部成分过冷的条件为</p>
+<div class="math-display">\[
+\rho=\frac{Av}{D_lG}&gt;1.
+\]</div>
+<p>当 \(\rho&gt;1\)，最大过冷的位置为 \(x_m=\delta\ln\rho\)，大小为</p>
+<div class="math-display">\[
+\Delta T_{\max}=A\left[1-\frac{1+\ln\rho}{\rho}\right].
+\]</div>
+<p>过冷区右端满足 \(u=\rho(1-e^{-u})\)、\(x_c=\delta u\)，由二分法计算。G–v 图只展示 \(\rho=1\) 这一条可由模型推出的边界，不再由任意长度阈值指定胞状、枝晶或等轴晶。完整界面稳定性还需要毛细作用、界面动力学及扰动波长；<a href="https://www.sciencedirect.com/science/article/pii/S092150930101783X">关于平面界面稳定性的原始研究</a>明确写出这些附加项。</p>
+<p>三个视图共享同一大画布。浓度图拖动设定 \(\delta\) 从而改变 \(v\)；温度图拖动设定 \(G\)；G–v 图直接选定工况。空间尺度在调参时保持不变，仅在选择预设或明确适配视野时调整。这里显示边界层和局部过冷，不将示意图当成已经求解的组织形貌。</p>
+  </main>
+  <script src="../assets/theme.js"></script>
+</body>
+</html>

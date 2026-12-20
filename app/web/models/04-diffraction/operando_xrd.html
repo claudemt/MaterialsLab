@@ -97,7 +97,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -696,7 +696,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
       }
       ctx.strokeStyle = COL.panel; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.stroke();
-      ctx.fillStyle = COL.sub; ctx.font = "700 10px " + FS;
+      ctx.fillStyle = COL.sub; ctx.font = "700 12px " + FS;
       ctx.textAlign = "center"; ctx.textBaseline = "top";
       ctx.fillText(s > 0.25 ? L.insMix : L.insTwo, cx, by + S - 2);
     } else {
@@ -716,7 +716,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
         ctx.beginPath(); ctx.moveTo(cx - half, yy); ctx.lineTo(cx + half, yy); ctx.stroke();
       }
       ctx.globalAlpha = 1;
-      ctx.fillStyle = COL.sub; ctx.font = "700 10px " + FS;
+      ctx.fillStyle = COL.sub; ctx.font = "700 12px " + FS;
       ctx.textAlign = "center"; ctx.textBaseline = "top";
       ctx.fillText(L.insSS, cx, by + S - 2);
     }
@@ -741,7 +741,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
 
     // 顶部提示（画布只留轴名、谱线与峰标；探针说明在控件区 #s-probe）
     ctx.save();
-    ctx.font = "700 11px " + FS; ctx.fillStyle = COL.muted;
+    ctx.font = "700 12px " + FS; ctx.fillStyle = COL.muted;
     ctx.textAlign = "left"; ctx.textBaseline = "top";
     // The legend is controlled by the phase traces, not repeated as canvas prose.
     ctx.restore();
@@ -1030,9 +1030,9 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
     if (loadingEl) {
       loadingEl.innerHTML =
         '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-        'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+        'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
         '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-        '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+        '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
         (initErr.stack || "无堆栈") + '</pre></div>';
     }
     console.error("[operando_xrd] 启动失败:", initErr);

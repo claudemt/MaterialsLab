@@ -99,11 +99,6 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
 #controls-bottom .readout { padding-top: 9px; border-top: 1px dashed var(--panel-border); }
 #controls-bottom .big-card { padding: 8px 9px; }
 #controls-bottom .bc-v { font-size: 18px; }
-@media (min-width: 769px){
-  body.ms-minimal-layout #app-layout:has(> #graph-wrapper):has(> #controls-bottom) > #controls-bottom {
-    align-self: stretch !important; justify-content: space-between; gap: 9px !important;
-  }
-}
 @media (max-width: 768px){#app-layout { display: flex; flex-direction: column; gap: 8px; touch-action: pan-y; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
 .stage-name { font-size: 16px; }
 .bc-v { font-size: 17px; }
@@ -120,7 +115,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -292,7 +287,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       goal: "升温不改变造空位的代价 ΔH_v，只放大熵的权重，把 G(n) 极小点推向更大的 n。",
       desc: "固定坐标直接比较温度与形成焓。化学势的零点与阿伦尼乌斯图、浓度导轨取自同一个有界平衡分数 c*=w/(1+w)。焓熵分量图仅在展开后显示。",
       noteW: "W 若取 A=1，熔点处只有 ~10⁻⁵，与「熔点处 ≈10⁻⁴」的规律不符；此处取 ΔS_v/k_B≈2.1（A≈8）以还原该规律，可用滑块改回 0 自行对比。",
-      noteSi: "Si 是共价晶体：ΔH_v=3.6 eV 使它在熔点也只有 ~10⁻¹¹。它是「熔点处 ≈10⁻⁴」这条规律的<b>反例</b>，请勿用它去验证该规律。",
+      noteSi: "Si 是共价晶体：ΔH_v=3.6 eV 使它在熔点也只有 ~10⁻¹¹。它是「熔点处 ≈10⁻⁴」这条规律的<b>反例</b>，不要用它验证这条规律。",
       noteCu: "1273 K 时 C_v=2.7×10⁻⁴，293 K 时 3.3×10⁻¹⁶，相差十二个数量级；300 K 与 1300 K 之比正体现这一跨度。",
       noteAl: "Al 键合较弱、ΔH_v 小，阿伦尼乌斯直线比 Cu 平缓；熔点处仍落在 10⁻⁴ 量级。",
       interNA: "不可比",
@@ -1285,9 +1280,9 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
     if (loadingEl) {
       loadingEl.innerHTML =
         '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-        'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+        'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
         '<b>&#128165; 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-        '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+        '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
         (initErr.stack || "无堆栈") + '</pre></div>';
     }
     console.error("[vacancy_equilibrium] 启动失败:", initErr);

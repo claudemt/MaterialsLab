@@ -12,7 +12,6 @@
 // scaled cell classifies the same way. Angle tolerance is in degrees.
 
 export const METRIC_DEFAULTS = Object.freeze({ lengthTolerance: 0.015, angleTolerance: 1.5 });
-export const METRIC_SYSTEMS = Object.freeze(['invalid', 'triclinic', 'monoclinic', 'orthorhombic', 'tetragonal', 'hexagonal', 'trigonal', 'cubic']);
 
 export function metricDeterminant(alpha, beta, gamma) {
   const d = Math.PI / 180, ca = Math.cos(alpha * d), cb = Math.cos(beta * d), cg = Math.cos(gamma * d);

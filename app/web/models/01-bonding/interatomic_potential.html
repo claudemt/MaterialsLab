@@ -56,7 +56,7 @@
 .goal { font-size: 12px; line-height: 1.55; color: var(--text-sub); background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); padding: 8px 10px; }
 .formula-strip { font-family: var(--font-mono); font-size: 12.5px; line-height: 1.7; color: var(--text-sub); word-break: break-word; }
 .src-note { font-size: 12px; color: var(--text-muted); }
-.badge { display: inline-block; font-size: 9.5px; font-weight: 800; line-height: 1.3; padding: 1px 6px; margin-left: 5px; border-radius: 99px; border: 1px solid var(--panel-border); color: var(--text-muted); vertical-align: middle; white-space: nowrap; }
+.badge { display: inline-block; font-size: 12px; font-weight: 800; line-height: 1.3; padding: 1px 6px; margin-left: 5px; border-radius: 99px; border: 1px solid var(--panel-border); color: var(--text-muted); vertical-align: middle; white-space: nowrap; }
 .stage-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .stage-name { font-size: 18px; font-weight: 900; color: var(--text-main); }
 .stage-badge { font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--panel-border); white-space: nowrap; }
@@ -108,7 +108,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
   
 
   <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -577,7 +577,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
 
       // 刻度文字
       ctx.fillStyle = scheme.textSub;
-      ctx.font = "11px " + FONT_MONO;
+      ctx.font = "12px " + FONT_MONO;
       ctx.textAlign = "right"; ctx.textBaseline = "middle";
       for (v = Math.ceil(yr[0] / sy) * sy; v <= yr[1] + 1e-9; v += sy) {
         py = (kind === "E") ? yPixE(p, v) : yPixF(p, v);
@@ -591,14 +591,14 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
       }
 
       // 轴名 + 图题
-      ctx.font = "bold 11.5px " + FONT_UI;
+      ctx.font = "bold 12px " + FONT_UI;
       ctx.fillStyle = scheme.textMain;
       ctx.textAlign = "left"; ctx.textBaseline = "bottom";
       var ttl = kind === "E" ? t.titleE : t.titleF;
       ctx.fillText(ttl, p.x + 4, p.y - 5);
       var ttlW = ctx.measureText(ttl).width;
       ctx.fillStyle = scheme.textSub;
-      ctx.font = "11px " + FONT_UI;
+      ctx.font = "12px " + FONT_UI;
       if (window.innerWidth <= 768) {
         // 手机端画布全宽、紧贴页眉：右上角「返回 / EN / 主题」按钮列会压住右对齐的纵轴名，所以紧跟图题左对齐
         ctx.textAlign = "left";
@@ -790,7 +790,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
       }
       // 横轴名
       ctx.save();
-      ctx.fillStyle = scheme.textSub; ctx.font = "11.5px " + FONT_UI;
+      ctx.fillStyle = scheme.textSub; ctx.font = "12px " + FONT_UI;
       ctx.textAlign = "center"; ctx.textBaseline = "top";
       ctx.fillText(t.axR, p.x + p.w / 2, p.y + p.h + 21);
       ctx.restore();
@@ -1088,9 +1088,9 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; to
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>&#128165; 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[interatomic_potential] 启动失败:", initErr);

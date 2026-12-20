@@ -35,11 +35,12 @@ if (Test-Path -LiteralPath $Stage) { Remove-Item -LiteralPath $Stage -Recurse -F
 [IO.Directory]::CreateDirectory($Stage) | Out-Null
 
 $Rc = @($Root, $Stage, '/E', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/XJ')
-foreach ($Name in @('runtime', 'content', 'output', '.git')) { $Rc += '/XD'; $Rc += (Join-Path $Root $Name) }
+foreach ($Name in @('runtime', 'content', 'output', '.git', '.shareagent')) { $Rc += '/XD'; $Rc += (Join-Path $Root $Name) }
 foreach ($Name in @('node_modules', '__pycache__', '.pytest_cache', '.venv', '.runtime', '.deps-*', 'deps.backup-*')) { $Rc += '/XD'; $Rc += $Name }
 $Rc += '/XD'; $Rc += (Join-Path $Root 'app\dist')
 $Rc += '/XF'
 $Rc += @('*.log', '*.pyc', '*.pyo', '.DS_Store', '*.tmp', '*.bak', '*~', '*.env', '.env', 'local.env')
+$Rc += '/XF'; $Rc += (Join-Path $Root 'AGENTS.md')
 
 $Extra = Join-Path $AppDir 'build\release-exclude.txt'
 if (Test-Path -LiteralPath $Extra) {

@@ -112,7 +112,7 @@
 #madelung-wrap svg { width: 100%; max-width: 240px; height: auto; display: block; }
 .md-cell { fill: rgba(128,128,128,0.10); stroke: var(--panel-border); stroke-width: 1; }
 .md-cell.on { fill: var(--accent-soft); stroke: var(--theme-color); stroke-width: 2; }
-.md-txt { fill: var(--text-sub); font-family: "Times New Roman", serif; font-size: 10px; font-weight: 700; text-anchor: middle; }
+.md-txt { fill: var(--text-sub); font-family: "Times New Roman", serif; font-size: 12px; font-weight: 700; text-anchor: middle; }
 .md-txt.on { fill: var(--text-main); }
 .md-arrow { stroke: var(--c-d); stroke-width: 1.4; opacity: .75; fill: none; }
 .md-head { fill: var(--c-d); opacity: .75; }
@@ -153,10 +153,10 @@ body.show-anom .lg.lg-anom { display: flex; }
     .chart { width: 100%; height: auto; display: block; }
 .ax { stroke: var(--panel-border); stroke-width: 1; }
 /* 图宽 300 单位、实际约 340px 宽：9 单位 ≈ 10px */
-    .ax-t { fill: var(--text-muted); font-family: "SF Mono", "Courier New", monospace; font-size: 9px; }
-.ch-t { fill: var(--text-sub); font-family: -apple-system, "Segoe UI", Arial, sans-serif; font-size: 9.5px; font-weight: 700; }
+    .ax-t { fill: var(--text-muted); font-family: "SF Mono", "Courier New", monospace; font-size: 12px; }
+.ch-t { fill: var(--text-sub); font-family: -apple-system, "Segoe UI", Arial, sans-serif; font-size: 12px; font-weight: 700; }
 .dband { fill: rgba(148,163,184,0.16); }
-.dband-t { fill: var(--text-muted); font-family: -apple-system, "Segoe UI", Arial, sans-serif; font-size: 9px; text-anchor: middle; }
+.dband-t { fill: var(--text-muted); font-family: -apple-system, "Segoe UI", Arial, sans-serif; font-size: 12px; text-anchor: middle; }
 .curve { fill: none; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
 .curve.c0 { stroke: var(--c-s); }
 .curve.c1 { stroke: var(--c-p); }
@@ -247,7 +247,7 @@ body.show-anom .lg.lg-anom { display: flex; }
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -1013,9 +1013,9 @@ body.show-anom .lg.lg-anom { display: flex; }
     if (loadingEl) {
       loadingEl.innerHTML =
         '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-        'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+        'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
         '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-        '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+        '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
         (initErr.stack || "无堆栈") + '</pre></div>';
     }
     console.error("[electron_configuration] 启动失败:", initErr);

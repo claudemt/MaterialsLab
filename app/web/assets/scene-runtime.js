@@ -53,7 +53,7 @@ export function createSceneRuntime(host, options = {}) {
   const status = document.createElement('div');
   status.className = 'ml-viewport-status';
   status.setAttribute('role', 'status');
-  status.style.cssText = 'position:absolute;left:12px;right:12px;bottom:12px;padding:10px 12px;background:#1d2934;color:#edf4fa;border:1px solid #526777;font:14px/1.5 system-ui;display:none;z-index:4;';
+  status.style.cssText = 'position:absolute;left:12px;right:12px;bottom:12px;padding:10px 12px;background:#ffffffed;color:#142737;border:1px solid #b9cbd7;font:14px/1.5 system-ui;display:none;z-index:4;';
   host.append(status);
   if (options.lights !== false) addStudioLights(scene);
   function configureControls(target = new THREE.Vector3()) {

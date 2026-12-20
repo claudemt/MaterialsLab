@@ -9223,7 +9223,7 @@
     ],
     "ans": 2,
     "exp": "由 \\(k=2D_e a^2\\) 得 \\(2\\times4\\times2^2=32\\,\\mathrm{eV/\\AA^2}\\)。转换 \\(1\\,\\mathrm{eV/\\AA^2}=1.602176634\\times10^{-19}\\,\\mathrm J/(10^{-10}\\,\\mathrm m)^2=16.0218\\,\\mathrm{N/m}\\)，故 \\(k\\approx512.7\\,\\mathrm{N/m}\\)。这是单键局域曲率，不能直接当作晶体的宏观杨氏模量。",
-    "ref": "materials-bonding.html"
+    "ref": "01-bonding.html"
   },
   {
     "id": "A0002",
@@ -9243,7 +9243,7 @@
     ],
     "ans": 1,
     "exp": "经验公式 \\(P_{\\mathrm{ion}}=1-\\exp[-(\\Delta\\chi)^2/4]\\) 以电负性差拟合键极性，未包含具体轨道、配位和电荷分区定义。将 70% 直接解释为转移 0.7 个电子，混淆了经验键极性与电子密度分区。",
-    "ref": "materials-bonding.html"
+    "ref": "01-bonding.html"
   },
   {
     "id": "A0003",
@@ -9263,7 +9263,7 @@
     ],
     "ans": 1,
     "exp": "三个群均可取满足 \\(r^4=s^2=e\\)、\\(srs^{-1}=r^{-1}\\) 的生成元，因此都抽象同构于八阶二面体群。空间实现不同：\\(D_4\\) 仅含正旋转、\\(C_{4v}\\) 含竖直镜面、\\(D_{2d}\\) 有四次旋转反映（按晶体学约定为 \\(\\bar4\\)）。同构不代表手性或镜面性质相同。",
-    "ref": "crystallography-point-groups.html"
+    "ref": "02-crystallography.html"
   },
   {
     "id": "A0004",
@@ -9283,7 +9283,7 @@
     ],
     "ans": 0,
     "exp": "令水平反射为 \\(\\sigma_h:(x,y,z)\\mapsto(x,y,-z)\\)，取水平二重轴 \\(C_{2x}:(x,y,z)\\mapsto(x,-y,-z)\\)，则 \\(\\sigma_hC_{2x}:(x,y,z)\\mapsto(x,-y,z)=\\sigma_{xz}\\)。乘积是一面包含主轴的竖直镜面；故 \\(D_{nh}\\) 包含竖直镜面。",
-    "ref": "crystallography-point-groups.html"
+    "ref": "02-crystallography.html"
   },
   {
     "id": "A0005",
@@ -9303,7 +9303,7 @@
     ],
     "ans": 1,
     "exp": "\\(C_3\\) 是绕主轴的旋转，\\(\\sigma_h\\) 与之对易，所以任意群元形如 \\(C_3^k\\sigma_h^\\epsilon\\)。含镜面的非平凡群元 \\(C_3^k\\sigma_h\\) 的线性部分只有 \\(k=0\\) 才是反射，且镜面为水平面；\\(k\\ne0\\) 是旋转反映，不是竖直镜面。",
-    "ref": "crystallography-point-groups.html"
+    "ref": "02-crystallography.html"
   },
   {
     "id": "A0006",
@@ -9323,7 +9323,7 @@
     ],
     "ans": 3,
     "exp": "\\(4/mmm\\) 可写为 \\(D_{4h}\\cong D_4\\times C_i\\)。\\(D_4\\) 由四阶旋转与水平二重轴生成，具有 8 个群元；加入与全部旋转对易、原群不含的反演操作后群阶翻倍：\\(|D_{4h}|=8\\times2=16\\)。",
-    "ref": "crystallography-point-groups.html"
+    "ref": "02-crystallography.html"
   },
   {
     "id": "A0007",
@@ -9343,7 +9343,7 @@
     ],
     "ans": 1,
     "exp": "面心立方沿一个面的对角线存在角点—面心—角点的连续接触，长度为 \\(a\\sqrt2\\)，跨越四个半径，即 \\(4r=a\\sqrt2\\)，所以 \\(r=a/(2\\sqrt2)\\)。由每个常规晶胞 4 个原子，可继续得到堆积率 \\(\\pi/(3\\sqrt2)\\approx0.7405\\)。",
-    "ref": "materials-crystal-structures.html"
+    "ref": "03-crystal-structures.html"
   },
   {
     "id": "A0008",
@@ -9363,7 +9363,7 @@
     ],
     "ans": 2,
     "exp": "氯离子构成面心立方点阵：角点 \\(8\\times1/8=1\\) 个、面心 \\(6\\times1/2=3\\) 个，合计 4 个 Cl。Na 占据全部八面体空隙：棱心 \\(12\\times1/4=3\\) 个、体心 1 个，合计 4 个 Na。故 \\(Z=4\\)，不是将全部可见球数相加。",
-    "ref": "materials-crystal-structures.html"
+    "ref": "03-crystal-structures.html"
   },
   {
     "id": "A0009",
@@ -9383,7 +9383,7 @@
     ],
     "ans": 1,
     "exp": "设四个等半径阴离子在正方形顶点相互接触，边长 \\(2r_-\\)，方心至顶点距离为 \\(\\sqrt2r_-\\)。中心阳离子恰接触阴离子时 \\(r_++r_-=\\sqrt2r_-\\)，故 \\(r_+/r_-=\\sqrt2-1\\approx0.414\\)。该条件是刚球几何界限，不等价于热力学稳定性的充分条件。",
-    "ref": "materials-crystal-chemistry.html"
+    "ref": "11-crystal-chemistry.html"
   },
   {
     "id": "A0010",
@@ -9403,7 +9403,7 @@
     ],
     "ans": 2,
     "exp": "布拉格关系 \\(2d\\sin\\theta=n\\lambda\\)，取 \\(n=1\\) 得 \\(\\sin\\theta=0.154/(2\\times0.200)=0.385\\)，所以 \\(\\theta\\approx22.64^\\circ\\)。粉末衍射仪通常报告散射角 \\(2\\theta\\approx45.3^\\circ\\)，不可将布拉格角与仪器读数混淆。",
-    "ref": "materials-diffraction.html"
+    "ref": "04-diffraction.html"
   },
   {
     "id": "A0011",
@@ -9423,7 +9423,7 @@
     ],
     "ans": 2,
     "exp": "四个基点可取 \\((0,0,0),(0,1/2,1/2),(1/2,0,1/2),(1/2,1/2,0)\\)，结构因子为 \\(F=f[1+(-1)^{k+l}+(-1)^{h+l}+(-1)^{h+k}]\\)。只有 \\(h,k,l\\) 全奇或全偶时四项同号，故 (111) 允许，其他三个奇偶混合反射消光。",
-    "ref": "materials-diffraction.html"
+    "ref": "04-diffraction.html"
   },
   {
     "id": "A0012",
@@ -9443,7 +9443,7 @@
     ],
     "ans": 1,
     "exp": "立方晶系的面间距公式为 \\(d_{hkl}=a/\\sqrt{h^2+k^2+l^2}\\)。代入 \\((200)\\) 得 \\(d_{200}=0.40/\\sqrt4=0.20\\,\\mathrm{nm}\\)。该几何面间距并不意味着任意晶体结构的 (200) 都必有非零衍射强度，还需检查结构因子。",
-    "ref": "materials-diffraction.html"
+    "ref": "04-diffraction.html"
   },
   {
     "id": "A0013",
@@ -9463,7 +9463,7 @@
     ],
     "ans": 1,
     "exp": "方向指数 \\([110]\\) 表示晶格坐标矢量 \\(a(1,1,0)\\)，乘 \\(1/2\\) 后长度为 \\(|\\mathbf b|=\\tfrac a2\\sqrt{1^2+1^2+0^2}=a/\\sqrt2\\)。在面心立方中该矢量是允许的最短完全位错 Burgers 矢量之一。",
-    "ref": "materials-defects.html"
+    "ref": "05-defects.html"
   },
   {
     "id": "A0014",
@@ -9483,7 +9483,7 @@
     ],
     "ans": 1,
     "exp": "直接代入 SI 单位：\\(Gb/L=(26\\times10^9\\,\\mathrm{Pa})(0.25\\times10^{-9}\\,\\mathrm m)/(10^{-6}\\,\\mathrm m)=6.5\\times10^6\\,\\mathrm{Pa}\\)。得 \\(6.5\\,\\mathrm{MPa}\\)。真实 Frank–Read 位错源还含线张力、几何因子及位错芯修正，因此这里只是数量级估计。",
-    "ref": "materials-defects.html"
+    "ref": "05-defects.html"
   },
   {
     "id": "A0015",
@@ -9503,7 +9503,7 @@
     ],
     "ans": 1,
     "exp": "二阶导数为 \\(G=RT/[x(1-x)]-2\\Omega\\)。临界点满足 \\(x_c=1/2\\)、\\(G(1/2,T_c)=0\\)，于是 \\(4RT_c=2\\Omega\\)，\\(T_c=\\Omega/(2R)=12000/(2\\times8.314)\\approx722\\,\\mathrm K\\)。需同时满足临界点的高阶稳定性条件。",
-    "ref": "materials-thermodynamics.html"
+    "ref": "06-thermodynamics.html"
   },
   {
     "id": "A0016",
@@ -9523,7 +9523,7 @@
     ],
     "ans": 2,
     "exp": "设两相摩尔分数 \\(f_\\alpha+f_\\beta=1\\)，总溶质守恒为 \\(0.4=0.2f_\\alpha+0.8(1-f_\\alpha)\\)。移项得 \\(0.6f_\\alpha=0.4\\)，故 \\(f_\\alpha=2/3\\)。这正是杠杆定律；比例取反是常见错误。",
-    "ref": "materials-thermodynamics.html"
+    "ref": "06-thermodynamics.html"
   },
   {
     "id": "A0017",
@@ -9543,7 +9543,7 @@
     ],
     "ans": 0,
     "exp": "在共存曲线上两相的化学势相等。对 \\(d\\mu=-s\\,dT+v\\,dp\\) 作差得 \\(\\Delta v\\,dp=\\Delta s\\,dT\\)，故 \\(dp/dT=\\Delta s/\\Delta v\\)。利用可逆相变潜热 \\(\\Delta h=T\\Delta s\\)，得 \\(dp/dT=\\Delta h/(T\\Delta v)\\)。潜热与体积变化应采用同一摩尔基准。",
-    "ref": "materials-thermodynamics.html"
+    "ref": "06-thermodynamics.html"
   },
   {
     "id": "A0018",
@@ -9563,7 +9563,7 @@
     ],
     "ans": 1,
     "exp": "一维 Fick 扩散基本解为高斯分布，方差 \\(\\langle x^2\\rangle=2Dt\\)。代入得到 \\(2Dt=7.2\\times10^{-11}\\,\\mathrm{m^2}\\)，平方根为 \\(8.49\\times10^{-6}\\,\\mathrm m=8.49\\,\\mu\\mathrm m\\)。这不是所有原子运动到达的统一前沿。",
-    "ref": "materials-diffusion.html"
+    "ref": "07-diffusion.html"
   },
   {
     "id": "A0019",
@@ -9583,7 +9583,7 @@
     ],
     "ans": 2,
     "exp": "消去前因子得 \\(\\ln[D(1000)/D(800)]=(Q/R)(1/800-1/1000)\\)。代入 \\(Q=80000\\,\\mathrm{J/mol}\\)，指数约为 \\(80000/8.314\\times0.00025=2.406\\)，故倍数为 \\(e^{2.406}\\approx11.1\\)。必须使用开尔文温度。",
-    "ref": "materials-diffusion.html"
+    "ref": "07-diffusion.html"
   },
   {
     "id": "A0020",
@@ -9603,7 +9603,7 @@
     ],
     "ans": 0,
     "exp": "标记固定于晶格参考框架。若两种原子相对晶格的本征扩散通量不等，则为保持占位与空位收支，晶格参考面会相对实验室坐标移动，这就是 Kirkendall 效应。该现象本身不说明电荷积累或质量守恒失效。",
-    "ref": "materials-diffusion.html"
+    "ref": "07-diffusion.html"
   },
   {
     "id": "A0021",
@@ -9623,7 +9623,7 @@
     ],
     "ans": 2,
     "exp": "稀空位模型 \\(c_v\\simeq\\exp[-E_f/(k_BT)]\\)。以 \\(k_B=8.6173\\times10^{-5}\\,\\mathrm{eV/K}\\)，指数为 \\(-1/(0.08617)=-11.60\\)。故 \\(c_v\\simeq9.1\\times10^{-6}\\)，最接近 \\(10^{-5}\\)。非零形成熵会再乘一个前因子。",
-    "ref": "materials-diffusion.html"
+    "ref": "07-diffusion.html"
   },
   {
     "id": "A0022",
@@ -9643,7 +9643,7 @@
     ],
     "ans": 2,
     "exp": "Young 方程 \\(\\gamma_{SV}-\\gamma_{SL}=\\gamma_{LV}\\cos\\theta\\)。代入得 \\(\\cos\\theta=(0.8-0.5)/0.6=0.5\\)，因此 \\(\\theta=60^\\circ\\)。适用条件是理想平整、化学均匀的三相平衡接触线；若存在粗糙度和滞后，测量值不一定满足此式。",
-    "ref": "materials-interfaces.html"
+    "ref": "08-interfaces.html"
   },
   {
     "id": "A0023",
@@ -9663,7 +9663,7 @@
     ],
     "ans": 2,
     "exp": "Dupré 关系为 \\(W_{ad}=\\gamma_{SV}+\\gamma_{LV}-\\gamma_{SL}\\)。用 Young 方程消去固体两界面能差，可得 \\(W_{ad}=\\gamma_{LV}(1+\\cos\\theta)\\)。代入 \\(0.6(1+0.5)=0.90\\,\\mathrm{J/m^2}\\)。接触角小通常对应较强润湿，但也不能直接推断实际剥离韧性。",
-    "ref": "materials-interfaces.html"
+    "ref": "08-interfaces.html"
   },
   {
     "id": "A0024",
@@ -9683,7 +9683,7 @@
     ],
     "ans": 1,
     "exp": "由位错间距 \\(D\\simeq b/\\theta\\) 的小角度几何近似推导时，\\(\\theta\\) 是无量纲弧度。形式 \\(\\ln\\theta\\) 严格应理解为对某个无量纲比值取对数，常数 \\(B\\) 吸收参考尺度。把数值 5° 直接当 5 代入会造成严重错误；应先换算为 \\(5\\pi/180\\) 弧度。",
-    "ref": "materials-interfaces.html"
+    "ref": "08-interfaces.html"
   },
   {
     "id": "A0025",
@@ -9703,7 +9703,7 @@
     ],
     "ans": 1,
     "exp": "\\(|\\cos\\theta|\\le1\\) 是存在有限平衡接触角的必要条件。若 \\(\\gamma_{SV}-\\gamma_{SL}>\\gamma_{LV}\\)，液膜铺展使原先的三相接触线条件不再是部分润湿平衡，理想极限对应 \\(\\theta=0\\)。数值上截断到 1 只是在绘图中表示边界。",
-    "ref": "materials-interfaces.html"
+    "ref": "08-interfaces.html"
   },
   {
     "id": "A0026",
@@ -9723,7 +9723,7 @@
     ],
     "ans": 2,
     "exp": "对半径求导：\\(d\\Delta G/dr=8\\pi r\\gamma-4\\pi r^2\\Delta g_v=4\\pi r(2\\gamma-r\\Delta g_v)\\)。非零驻点为 \\(r^*=2\\gamma/\\Delta g_v=0.4/(2.0\\times10^8)\\,\\mathrm m=2.0\\,\\mathrm{nm}\\)。此驻点为成核自由能的极大值，不是稳定平衡半径。",
-    "ref": "materials-solidification.html"
+    "ref": "09-solidification.html"
   },
   {
     "id": "A0027",
@@ -9743,7 +9743,7 @@
     ],
     "ans": 3,
     "exp": "将 \\(r^*=2\\gamma/\\Delta g_v\\) 代回自由能，得到 \\(\\Delta G^*=16\\pi\\gamma^3/(3\\Delta g_v^2)\\)。代入 SI 单位得 \\(3.35\\times10^{-18}\\,\\mathrm J\\)，除以 \\(1.60218\\times10^{-19}\\,\\mathrm{J/eV}\\)，约 \\(20.9\\,\\mathrm{eV}\\)。势垒是整个晶核的自由能，而非每个原子势垒。",
-    "ref": "materials-solidification.html"
+    "ref": "09-solidification.html"
   },
   {
     "id": "A0028",
@@ -9763,7 +9763,7 @@
     ],
     "ans": 1,
     "exp": "因 \\(\\cos60^\\circ=1/2\\)，代入 \\(f=(2+1/2)(1-1/2)^2/4=(5/2)(1/4)/4=5/32\\approx0.156\\)。在相同球形核驱动力和接触角假设下，\\(\\Delta G^*_{het}=f\\,\\Delta G^*_{hom}\\)。实际基底化学、晶格失配与应变能还会改变化核路径。",
-    "ref": "materials-solidification.html"
+    "ref": "09-solidification.html"
   },
   {
     "id": "A0029",
@@ -9783,7 +9783,7 @@
     ],
     "ans": 0,
     "exp": "熔点处固液两相化学势相等。近熔点对两相自由能差作温度一阶展开，\\(\\Delta g\\simeq\\Delta s_{fus}(T_m-T)\\)。利用 \\(L_v=T_m\\Delta s_{fus}\\)（均取单位体积）得 \\(\\Delta g_v\\simeq L_v\\Delta T/T_m\\)。只适用于小过冷区，且单位必须一致。",
-    "ref": "materials-solidification.html"
+    "ref": "09-solidification.html"
   },
   {
     "id": "A0030",
@@ -9803,7 +9803,7 @@
     ],
     "ans": 2,
     "exp": "代入 \\(kC_0=1\\,\\mathrm{wt.\\%}\\)、\\(1-f_s=0.25\\)、\\(k-1=-0.5\\)，得 \\(C_s=1\\times(0.25)^{-1/2}=2.0\\,\\mathrm{wt.\\%}\\)。Scheil 模型假定固相无回扩散、液相完全混合且界面局部平衡，不能任意延至最后一滴液体。",
-    "ref": "materials-transformations.html"
+    "ref": "10-transformations.html"
   },
   {
     "id": "A0031",
@@ -9823,7 +9823,7 @@
     ],
     "ans": 2,
     "exp": "局部界面分配满足 \\(C_s=kC_l\\)，且 \\(C_l=C_0(1-f_s)^{k-1}\\)。代入 \\(2\\times(0.25)^{-1/2}=4.0\\,\\mathrm{wt.\\%}\\)。固相为 \\(kC_l=2.0\\,\\mathrm{wt.\\%}\\)，不可把两者颠倒。",
-    "ref": "materials-transformations.html"
+    "ref": "10-transformations.html"
   },
   {
     "id": "A0032",
@@ -9843,7 +9843,7 @@
     ],
     "ans": 1,
     "exp": "计算 \\((kt)^n=(0.5)^2=0.25\\)，故 \\(X=1-e^{-0.25}\\approx1-0.7788=0.2212\\)。Avrami 指数反映核化和增长的理想化时间结构，单凭 \\(n\\) 不能唯一确认具体微观机制。",
-    "ref": "materials-transformations.html"
+    "ref": "10-transformations.html"
   },
   {
     "id": "A0033",
@@ -9863,7 +9863,7 @@
     ],
     "ans": 0,
     "exp": "定压相律为 \\(F=C-P+1\\)。对二元体系 \\(C=2\\)、三相共存 \\(P=3\\)，得 \\(F=2-3+1=0\\)。因此在给定压强下三相不变反应的平衡温度与相组成由体系决定，而整体合金成分可以改变三相比例。",
-    "ref": "materials-transformations.html"
+    "ref": "10-transformations.html"
   },
   {
     "id": "A0034",
@@ -9883,7 +9883,7 @@
     ],
     "ans": 1,
     "exp": "每个 \\(\\mathrm Y_{Zr}^{\\prime}\\) 提供一个有效负电荷，两个受主替位由一个 \\(V_O^{\\bullet\\bullet}\\) 补偿，因此每个阳离子对应 \\(x/2=0.04\\) 个氧空位。完整氧位每阳离子有 2 个，所以占全部氧位的分数为 \\((x/2)/2=x/4=0.02=2\\%\\)。",
-    "ref": "materials-chemical-examples.html"
+    "ref": "11-crystal-chemistry.html"
   },
   {
     "id": "A0035",
@@ -9903,7 +9903,7 @@
     ],
     "ans": 1,
     "exp": "\\(E=E^\\circ-(RT/nF)\\ln Q\\)，因此 \\(\\Delta E=-(RT/F)\\ln10\\)。将 \\(R=8.314\\,\\mathrm{J/(mol\\,K)}\\)、\\(T=298\\,\\mathrm K\\)、\\(F=96485\\,\\mathrm{C/mol}\\) 代入，得 \\(\\Delta E\\approx-0.0592\\,\\mathrm V\\)。电子数 \\(n\\) 增大时每十倍变化幅度按 \\(1/n\\) 减小。",
-    "ref": "materials-electrochemistry.html"
+    "ref": "11-crystal-chemistry.html"
   },
   {
     "id": "A0036",
@@ -9923,7 +9923,7 @@
     ],
     "ans": 2,
     "exp": "用无量纲乘积 \\(Kp=(2\\,\\mathrm{bar^{-1}})(0.5\\,\\mathrm{bar})=1\\)，所以 \\(\\theta=1/(1+1)=1/2\\)。该等温式假定吸附位点独立、等能，且每个位点至多容纳一个粒子；真实表面相互作用可造成偏差。",
-    "ref": "materials-crystal-chemistry.html"
+    "ref": "11-crystal-chemistry.html"
   },
   {
     "id": "A0037",
@@ -9943,7 +9943,7 @@
     ],
     "ans": 1,
     "exp": "代入得 \\(E_{LS}-E_{HS}=2(P-1.5P)=-P<0\\)，所以低自旋态能量比高自旋态低 \\(P\\)。这个结论仅在该简化晶场与配对能模型内成立；实际过渡金属配合物需同时考虑电子关联、共价混成和结构弛豫。",
-    "ref": "materials-crystal-chemistry.html"
+    "ref": "11-crystal-chemistry.html"
   },
   {
     "id": "A0038",
@@ -9963,7 +9963,7 @@
     ],
     "ans": 2,
     "exp": "每条键的经验键价 \\(s=e^{(1.75-2.15)/0.37}=e^{-1.081}\\approx0.339\\)。六配位相加得 \\(V=6s\\approx2.03\\)，最接近 2.04。\\(R_0\\) 和 \\(B\\) 应取相应离子对的经验参数，不可跨材料任意混用。",
-    "ref": "materials-crystal-chemistry.html"
+    "ref": "11-crystal-chemistry.html"
   },
   {
     "id": "A0039",
@@ -9983,7 +9983,7 @@
     ],
     "ans": 2,
     "exp": "主应力由矩阵特征方程 \\(\\det(\\mathbf\\sigma-\\lambda I)=0\\) 得 \\(\\sigma_{1,2}=(\\sigma_x+\\sigma_y)/2\\pm\\sqrt{[(\\sigma_x-\\sigma_y)/2]^2+\\tau_{xy}^2}\\)。代入中心 \\(30\\,\\mathrm{MPa}\\)、半径 \\(\\sqrt{50^2+30^2}=58.31\\,\\mathrm{MPa}\\)，故 \\(\\sigma_1\\approx88.31\\,\\mathrm{MPa}\\)。",
-    "ref": "materials-elasticity.html"
+    "ref": "12-mechanics.html"
   },
   {
     "id": "A0040",
@@ -10003,7 +10003,7 @@
     ],
     "ans": 1,
     "exp": "截面惯性矩 \\(I=bh^3/12=(0.04)(0.08)^3/12=1.7067\\times10^{-6}\\,\\mathrm{m^4}\\)。Euler–Bernoulli 简支梁跨中挠度 \\(\\delta=FL^3/(48EI)\\)。代入 \\(1000\\times2^3/[48\\times(200\\times10^9)\\times1.7067\\times10^{-6}]=4.88\\times10^{-4}\\,\\mathrm m\\)，约 0.49 mm。",
-    "ref": "materials-creep-structures.html"
+    "ref": "12-mechanics.html"
   },
   {
     "id": "A0041",
@@ -10023,7 +10023,7 @@
     ],
     "ans": 1,
     "exp": "采用 SI：\\(2E\\gamma/(\\pi a)=2(200\\times10^9)(1)/(\\pi\\times10^{-3})\\,\\mathrm{Pa^2}\\)。开平方得约 \\(1.13\\times10^7\\,\\mathrm{Pa}=11.3\\,\\mathrm{MPa}\\)。公式假设无限大脆性板、线弹性和平面应力；韧性材料必须考虑额外断裂耗散。",
-    "ref": "materials-fracture.html"
+    "ref": "12-mechanics.html"
   },
   {
     "id": "A0042",
@@ -10043,7 +10043,7 @@
     ],
     "ans": 2,
     "exp": "将晶粒尺寸换为米：\\(d=25\\times10^{-6}\\,\\mathrm m\\)，\\(\\sqrt d=5\\times10^{-3}\\,\\mathrm{\\sqrt m}\\)。因此 \\(kd^{-1/2}=0.5/(5\\times10^{-3})=100\\,\\mathrm{MPa}\\)，加上 \\(\\sigma_0=100\\,\\mathrm{MPa}\\)，得 200 MPa。经验规律只适用于已标定晶粒尺寸范围。",
-    "ref": "materials-plasticity.html"
+    "ref": "12-mechanics.html"
   },
   {
     "id": "A0043",
@@ -10063,7 +10063,7 @@
     ],
     "ans": 2,
     "exp": "两端铰支柱的有效长度为 \\(L\\)，线弹性屈曲临界载荷 \\(P_{cr}=\\pi^2 EI/L^2\\)。代入 \\(\\pi^2(200\\times10^9)(10^{-6})/2^2=4.93\\times10^5\\,\\mathrm N\\)，即约 493 kN。该公式需细长柱、理想直线、居中加载且未先发生材料屈服。",
-    "ref": "materials-creep-structures.html"
+    "ref": "12-mechanics.html"
   },
   {
     "id": "A0044",
@@ -10083,7 +10083,7 @@
     ],
     "ans": 1,
     "exp": "分解剪应力 \\(\\tau=\\sigma\\cos\\phi\\cos\\lambda\\)。代入 \\(\\cos45^\\circ\\cos45^\\circ=1/2\\)，得 \\(\\tau=100\\times0.5=50\\,\\mathrm{MPa}\\)。两方向须互相垂直，此处 \\(\\cos^2\\phi+\\cos^2\\lambda=1\\) 刚好满足几何约束。",
-    "ref": "materials-plasticity.html"
+    "ref": "12-mechanics.html"
   },
   {
     "id": "A0045",
@@ -10103,7 +10103,7 @@
     ],
     "ans": 1,
     "exp": "最近邻位于同一面的一条半对角线上。面对角线长 \\(\\sqrt{a^2+a^2}=a\\sqrt2\\)，其一半为 \\(a/\\sqrt2\\)。这里使用的是立方常规晶胞，不是原胞。",
-    "ref": "materials-crystal-structures.html"
+    "ref": "03-crystal-structures.html"
   },
   {
     "id": "A0046",
@@ -10123,7 +10123,7 @@
     ],
     "ans": 1,
     "exp": "体对角线方向的接触关系为 \\(4r=\\sqrt3a\\)。常规晶胞共有 \\(8\\times1/8+1=2\\) 个原子，因此 \\(\\eta=2(4\\pi r^3/3)/a^3=\\sqrt3\\pi/8\\approx0.680\\)。",
-    "ref": "materials-crystal-structures.html"
+    "ref": "03-crystal-structures.html"
   },
   {
     "id": "A0047",
@@ -10143,7 +10143,7 @@
     ],
     "ans": 1,
     "exp": "三颗底层接触球中心构成边长 \\(a\\) 的等边三角形，三角形中心到顶点距离 \\(a/\\sqrt3\\)。上层球中心与三顶点距离均为 \\(a\\)，层距 \\(h=\\sqrt{a^2-a^2/3}=a\\sqrt{2/3}\\)，两个层距构成 \\(c=2h\\)，即 \\(c/a=\\sqrt{8/3}\\)。此式对应理想等径球堆积，实际材料未必满足。",
-    "ref": "materials-crystal-structures.html"
+    "ref": "03-crystal-structures.html"
   },
   {
     "id": "A0048",
@@ -10163,7 +10163,7 @@
     ],
     "ans": 0,
     "exp": "Cs 和 Cl 占据角点与体心两种不同原子位置，体心平移 \\((a/2,a/2,a/2)\\) 会交换元素，不是晶体的平移对称。布拉维格子因此是简单立方，原胞包含一个 Cs 和一个 Cl，即一个化学式单位。",
-    "ref": "materials-crystal-structures.html"
+    "ref": "03-crystal-structures.html"
   },
   {
     "id": "A0049",
@@ -10183,7 +10183,7 @@
     ],
     "ans": 2,
     "exp": "Cl 的面心立方点阵在常规晶胞内贡献 \\(8/8+6/2=4\\) 个离子；Na 占满全部八面体空隙，数目也是 4，因此包含 4 个 NaCl 化学式单位。",
-    "ref": "materials-crystal-structures.html"
+    "ref": "03-crystal-structures.html"
   },
   {
     "id": "A0050",
@@ -10203,7 +10203,7 @@
     ],
     "ans": 0,
     "exp": "金刚石是面心立方点阵加两个原子组成的基元；常规晶胞有四个点阵点，故原子数为 \\(4\\times2=8\\)。四面体键合使最近邻配位数为 4，而非面心立方密堆积的 12。",
-    "ref": "materials-crystal-structures.html"
+    "ref": "03-crystal-structures.html"
   },
   {
     "id": "A0051",
@@ -10223,7 +10223,7 @@
     ],
     "ans": 2,
     "exp": "独立无偏跃迁 \\(N\\) 次给出 \\(\\langle r^2\\rangle=Na^2\\)。泊松跳跃的平均次数为 \\(\\langle N\\rangle=\\Gamma t\\)，而三维扩散定义为 \\(\\langle r^2\\rangle=6Dt\\)，因此 \\(D=\\Gamma a^2/6\\)。\\(\\Gamma\\) 必须是六个方向合计的总跳跃率。",
-    "ref": "materials-diffusion.html"
+    "ref": "07-diffusion.html"
   },
   {
     "id": "A0052",
@@ -10243,7 +10243,7 @@
     ],
     "ans": 1,
     "exp": "扩散方程 \\(\\partial_t c=D\\partial_x^2c\\) 的基本解为 \\(c(x,t)=(4\\pi Dt)^{-1/2}\\exp[-x^2/(4Dt)]\\)。与高斯分布 \\(\\exp[-x^2/(2\\sigma^2)]\\) 比较得方差 \\(\\sigma^2=2Dt\\)。",
-    "ref": "materials-diffusion.html"
+    "ref": "07-diffusion.html"
   },
   {
     "id": "A0053",
@@ -10263,7 +10263,7 @@
     ],
     "ans": 0,
     "exp": "相似变量 \\(\\eta=x/(2\\sqrt{Dt})\\) 将扩散方程化为 \\(f^{\\prime\\prime}+2\\eta f^\\prime=0\\)。积分得 \\(f=A+B\\mathrm{erf}(\\eta)\\)，用 \\(f(0)=1\\) 和 \\(f(\\infty)=0\\) 得 \\(f=\\mathrm{erfc}(\\eta)\\)。该解要求半无限域、恒表面浓度且 \\(D\\) 与浓度无关。",
-    "ref": "materials-diffusion.html"
+    "ref": "07-diffusion.html"
   },
   {
     "id": "A0054",
@@ -10283,7 +10283,7 @@
     ],
     "ans": 0,
     "exp": "分别取对数：\\(\\ln D_i=\\ln D_0-Q/(RT_i)\\)，相减得 \\(\\ln(D_2/D_1)=(Q/R)(1/T_1-1/T_2)>0\\)。\\(T\\) 必须使用开尔文，\\(Q/R\\) 的量纲为温度。",
-    "ref": "materials-diffusion.html"
+    "ref": "07-diffusion.html"
   },
   {
     "id": "A0055",
@@ -10303,7 +10303,7 @@
     ],
     "ans": 0,
     "exp": "连续性方程 \\(\\partial_tc=-\\partial_xJ=\\partial_x(D\\partial_xc)\\)；仅当 \\(D\\) 不随位置或浓度变化时，才能写成 \\(\\partial_tc=D\\partial_x^2c\\)。若 \\(D=D(c)\\)，不得从导数中提出 \\(D\\)。",
-    "ref": "materials-diffusion.html"
+    "ref": "07-diffusion.html"
   },
   {
     "id": "A0056",
@@ -10323,7 +10323,7 @@
     ],
     "ans": 0,
     "exp": "Kirkendall 标记跟随晶格参考系；若两种原子本征通量不抵消，空位通量用于满足格点守恒，标记面相对实验室坐标移动。不能由此推出总质量不守恒，需区分实验室、晶格和摩尔平均参考系。",
-    "ref": "materials-diffusion.html"
+    "ref": "07-diffusion.html"
   },
   {
     "id": "A0057",
@@ -10343,7 +10343,7 @@
     ],
     "ans": 1,
     "exp": "沿固体表面切向的张力平衡为 \\(\\gamma_{SV}-\\gamma_{SL}=\\gamma_{LV}\\cos\\theta\\)。代入得 \\(\\cos\\theta=(0.80-0.50)/0.60=0.5\\)，故 \\(\\theta=60^\\circ\\)。方程针对理想平滑、化学均匀且达到平衡的接触线。",
-    "ref": "materials-chem-thermodynamics.html"
+    "ref": "06-thermodynamics.html"
   },
   {
     "id": "A0058",
@@ -10363,7 +10363,7 @@
     ],
     "ans": 0,
     "exp": "对于对称倾转晶界，几何关系为 \\(2\\sin(\\theta/2)=b/d\\)。小角度 \\(\\sin(\\theta/2)\\simeq\\theta/2\\)，于是 \\(\\theta\\simeq b/d\\)（弧度）。大角度晶界不能继续用稀疏位错阵列近似。",
-    "ref": "materials-interfaces.html"
+    "ref": "08-interfaces.html"
   },
   {
     "id": "A0059",
@@ -10383,7 +10383,7 @@
     ],
     "ans": 0,
     "exp": "对给定两晶体取向的共格重合位置点阵，\\(\\Sigma=V_{\\mathrm{CSL}}/V_{\\mathrm{lattice}}\\)；在同类型点阵下等价于重合点约占所有点阵点的 \\(1/\\Sigma\\)。较小 \\(\\Sigma\\) 并不单独决定晶界能，还依赖晶界面取向和原子弛豫。",
-    "ref": "materials-interfaces.html"
+    "ref": "08-interfaces.html"
   },
   {
     "id": "A0060",
@@ -10403,7 +10403,7 @@
     ],
     "ans": 0,
     "exp": "Young 关系要求 \\(\\cos\\theta=(\\gamma_{SV}-\\gamma_{SL})/\\gamma_{LV}>1\\)，没有有限角的实数解。在理想热力学模型下对应完全润湿趋势，应改用铺展系数 \\(S=\\gamma_{SV}-\\gamma_{SL}-\\gamma_{LV}>0\\) 讨论液膜扩展。",
-    "ref": "materials-chem-thermodynamics.html"
+    "ref": "06-thermodynamics.html"
   },
   {
     "id": "A0061",
@@ -10423,7 +10423,7 @@
     ],
     "ans": 0,
     "exp": "对半径 \\(r\\) 的球，平均曲率和 \\(1/R_1+1/R_2=2/r\\)。Gibbs–Thomson 关系在各向同性小曲率、局域平衡近似下给出 \\(\\Delta\\mu=\\gamma\\Omega(1/R_1+1/R_2)=2\\gamma\\Omega/r\\)，量纲为焦耳每原子。",
-    "ref": "materials-interfaces.html"
+    "ref": "08-interfaces.html"
   },
   {
     "id": "A0062",
@@ -10443,7 +10443,7 @@
     ],
     "ans": 0,
     "exp": "在固定温度下，\\(\\mathrm d\\gamma=-\\Gamma\\mathrm d\\mu\\)。正表面超额和正 \\(\\mathrm d\\mu\\) 给出负 \\(\\mathrm d\\gamma\\)，即吸附有降低界面自由能的趋势。若 \\(\\Gamma\\) 或温度变化，必须采用完整微分关系。",
-    "ref": "materials-interfaces.html"
+    "ref": "08-interfaces.html"
   },
   {
     "id": "A0063",
@@ -10463,7 +10463,7 @@
     ],
     "ans": 0,
     "exp": "对 \\(r\\) 求导得 \\(\\Delta G\\prime=8\\pi r\\gamma+4\\pi r^2\\Delta g_v=4\\pi r(2\\gamma+r\\Delta g_v)\\)。非零驻点 \\(r^*=-2\\gamma/\\Delta g_v=2\\gamma/|\\Delta g_v|\\)。能垒是驻点极大值，非稳定最小值。",
-    "ref": "materials-chem-thermodynamics.html"
+    "ref": "06-thermodynamics.html"
   },
   {
     "id": "A0064",
@@ -10483,7 +10483,7 @@
     ],
     "ans": 2,
     "exp": "将 \\(r^*=2\\gamma/|\\Delta g_v|\\) 代入球核自由能得 \\(\\Delta G^*=16\\pi\\gamma^3/(3\\Delta g_v^2)\\)。其他参数不变时势垒与 \\(\\gamma^3\\) 成正比，因此 \\((2\\gamma)^3/\\gamma^3=8\\)。",
-    "ref": "materials-chem-thermodynamics.html"
+    "ref": "06-thermodynamics.html"
   },
   {
     "id": "A0065",
@@ -10503,7 +10503,7 @@
     ],
     "ans": 0,
     "exp": "液体充分混合而固相无反扩散时，液体质量守恒 \\(\\mathrm d[(1-f_s)C_L]=-kC_L\\mathrm df_s\\)。整理 \\((1-f_s)\\mathrm dC_L=(1-k)C_L\\mathrm df_s\\)，积分得 \\(C_L=C_0(1-f_s)^{k-1}\\)，故新凝固固相 \\(C_S=kC_L\\)。此式不能用于固相强反扩散或非恒定 \\(k\\)。",
-    "ref": "materials-chem-thermodynamics.html"
+    "ref": "06-thermodynamics.html"
   },
   {
     "id": "A0066",
@@ -10523,7 +10523,7 @@
     ],
     "ans": 0,
     "exp": "质量和组分守恒给出 \\(f_\\alpha+f_\\beta=1\\) 与 \\(C_0=f_\\alpha C_\\alpha+f_\\beta C_\\beta\\)。消去 \\(f_\\alpha\\) 得 \\(f_\\beta=(C_0-C_\\alpha)/(C_\\beta-C_\\alpha)\\)。这是达到两相平衡后的杠杆法则，与 Scheil 非平衡偏析近似不同。",
-    "ref": "materials-thermodynamics.html"
+    "ref": "06-thermodynamics.html"
   },
   {
     "id": "A0067",
@@ -10543,7 +10543,7 @@
     ],
     "ans": 0,
     "exp": "界面局域平衡给出 \\(C_S=kC_L\\)。代入数值为 \\(0.4\\times5\\,\\mathrm{at.\\%}=2\\,\\mathrm{at.\\%}\\)。这不是整体固相平均浓度，凝固过程中 \\(C_L\\) 通常随剩余液相体积分数变化。",
-    "ref": "materials-solidification.html"
+    "ref": "09-solidification.html"
   },
   {
     "id": "A0068",
@@ -10563,7 +10563,7 @@
     ],
     "ans": 0,
     "exp": "界面排溶使液体前方的局部浓度 \\(C_L(x)\\) 不均匀，因液相线斜率 \\(m\\)，局部平衡凝固温度为 \\(T_L[C_L(x)]\\)。若实际温度 \\(T(x)<T_L[C_L(x)]\\)，前方液体发生成分过冷，平界面可能失稳。需同时考虑温度场、溶质扩散与界面动力学。",
-    "ref": "materials-solidification.html"
+    "ref": "09-solidification.html"
   },
   {
     "id": "A0069",
@@ -10583,7 +10583,7 @@
     ],
     "ans": 0,
     "exp": "平衡要求 \\(\\partial f/\\partial\\eta=a(T-T_c)\\eta+b\\eta^3=0\\)，非零分支有 \\(\\eta^2=-a(T-T_c)/b\\)。二阶导数 \\(a(T-T_c)+3b\\eta^2=2a(T_c-T)>0\\)，故此分支稳定，而 \\(\\eta=0\\) 在 \\(T<T_c\\) 失稳。",
-    "ref": "materials-transformations.html"
+    "ref": "10-transformations.html"
   },
   {
     "id": "A0070",
@@ -10603,7 +10603,7 @@
     ],
     "ans": 0,
     "exp": "对均匀成分 \\(c_0\\) 作守恒的微扰 \\(c=c_0+\\delta c\\)，自由能二阶项为 \\(\\tfrac12g\\prime\\prime(c_0)(\\delta c)^2\\)，积分的一阶项因组分守恒消失。若 \\(g\\prime\\prime<0\\)，足够长波的微小起伏可降低自由能；有限波长还受梯度能惩罚。",
-    "ref": "materials-transformations.html"
+    "ref": "10-transformations.html"
   },
   {
     "id": "A0071",
@@ -10623,7 +10623,7 @@
     ],
     "ans": 0,
     "exp": "求二阶导数：\\(g\\prime\\prime=RT[1/c+1/(1-c)]-2\\Omega=RT/[c(1-c)]-2\\Omega\\)。在 \\(c=1/2\\) 得 \\(g\\prime\\prime=4RT-2\\Omega\\)，临界条件 \\(g\\prime\\prime=0\\) 给出 \\(T_c=\\Omega/(2R)\\)，并要求 \\(\\Omega>0\\)。",
-    "ref": "materials-thermodynamics.html"
+    "ref": "06-thermodynamics.html"
   },
   {
     "id": "A0072",
@@ -10643,7 +10643,7 @@
     ],
     "ans": 0,
     "exp": "等温转变图的动力学数据是在快速到达目标温度后近似恒温测得；连续冷却过程中温度不断改变，不同温度区间的形核、长大速率相互叠加，曲线位置不能通过简单平移直接互换。",
-    "ref": "materials-transformations.html"
+    "ref": "10-transformations.html"
   },
   {
     "id": "A0073",
@@ -10663,7 +10663,7 @@
     ],
     "ans": 0,
     "exp": "小过冷度下新相体自由能差的绝对值 \\(|\\Delta g_v|\\) 较小，球核势垒 \\(\\Delta G^*\\propto\\gamma^3/(\\Delta g_v)^2\\) 很大，形核率受到 \\(\\exp[-\\Delta G^*/(k_BT)]\\) 抑制。极深过冷又可能因扩散迟缓限制长大，所以转变速度常在中间温区较高。",
-    "ref": "materials-transformations.html"
+    "ref": "10-transformations.html"
   },
   {
     "id": "A0074",
@@ -10683,7 +10683,7 @@
     ],
     "ans": 0,
     "exp": "马氏体转变涉及晶格协同位移及形变（可包含 Bain 畸变与不变平面应变的形状应变），相对扩散型析出无需长程溶质重新分配。实际相变仍受形核、缺陷、应力和温度影响，并非“瞬时无能垒”。",
-    "ref": "materials-transformations.html"
+    "ref": "10-transformations.html"
   },
   {
     "id": "A0075",
@@ -10703,7 +10703,7 @@
     ],
     "ans": 0,
     "exp": "每个 \\(Y_{Zr}^{\\prime}\\) 相对晶格带一个负有效电荷，两个合计 \\(-2\\)；一个 \\(V_O^{\\bullet\\bullet}\\) 带 \\(+2\\) 的有效电荷。电中性要求 \\(2Y_{Zr}^{\\prime}+V_O^{\\bullet\\bullet}\\)，故一个氧空位补偿两个受主。",
-    "ref": "materials-chemical-examples.html"
+    "ref": "11-crystal-chemistry.html"
   },
   {
     "id": "A0076",
@@ -10723,7 +10723,7 @@
     ],
     "ans": 1,
     "exp": "代入得 \\(t=(1.4+1.4)/[\\sqrt2(0.6+1.4)]=2.8/(2\\sqrt2)\\approx0.990\\)。\\(t\\) 是理想硬球堆积几何指标，无法单独证明结构稳定性。",
-    "ref": "materials-crystal-chemistry.html"
+    "ref": "11-crystal-chemistry.html"
   },
   {
     "id": "A0077",
@@ -10743,7 +10743,7 @@
     ],
     "ans": 2,
     "exp": "线弹性 Euler–Bernoulli 梁中 \\(\\delta\\propto L^3\\)。令 \\(L\\to2L\\)，有 \\(\\delta_{new}/\\delta_{old}=(2L)^3/L^3=8\\)。前提是同样的支承、集中力和截面，并保持小挠度梁假设有效。",
-    "ref": "materials-creep-structures.html"
+    "ref": "12-mechanics.html"
   },
   {
     "id": "A0078",
@@ -10763,6 +10763,6 @@
     ],
     "ans": 2,
     "exp": "在纵向等应变、相界面完美结合的 Voigt 近似下 \\(E_\\parallel=V_fE_f+(1-V_f)E_m=0.5(200)+0.5(4)=102\\,\\mathrm{GPa}\\)。横向加载通常不服从此等应变线性混合式。",
-    "ref": "materials-creep-structures.html"
+    "ref": "12-mechanics.html"
   }
 ]

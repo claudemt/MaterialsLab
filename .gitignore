@@ -15,3 +15,7 @@ __pycache__/
 node_modules/
 *.log
 .DS_Store
+
+# ShareAgent (local only)
+AGENTS.md
+.shareagent/

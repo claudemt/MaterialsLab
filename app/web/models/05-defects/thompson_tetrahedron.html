@@ -145,7 +145,7 @@
       user-select: none; -webkit-tap-highlight-color: transparent; text-align: center;
       transition: all var(--duration-hover) var(--ease-smooth); padding: 4px 2px;
     }
-.tabbtn small { font-size: 9px; font-weight: 500; opacity: .7; margin-top: 1px; }
+.tabbtn small { font-size: 12px; font-weight: 500; opacity: .78; margin-top: 1px; }
 .tabbtn:hover { background: var(--btn-hover-bg); border-color: var(--accent); }
 .tabbtn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .mgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -169,7 +169,7 @@
       font-family: var(--font-serif); font-size: 16px; font-weight: 700; color: var(--text-main);
       background: var(--chip-bg); padding: 4px;
     }
-.slot small { font-family: var(--font-ui); font-size: 9px; font-weight: 600; color: var(--text-muted); letter-spacing: 1px; }
+.slot small { font-family: var(--font-ui); font-size: 12px; font-weight: 600; color: var(--text-muted); letter-spacing: 1px; }
 .slot.armed { border-style: solid; border-color: var(--accent); }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .hidden { display: none !important; }
@@ -207,10 +207,9 @@
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
-<link rel="stylesheet" href="defects-polish.css" data-defects-polish="1">
 
 
 
@@ -473,10 +472,10 @@ var LANG = {
     status: '矢量解析',
     goal: '位错反应＝两支箭头首尾相连：记号加法即指数加法；b² 降则自发，可动与否看折痕（两滑移面交线）。',
     loading: '引擎启动中...',
-    hint1: ' · 滚轮缩放 · 点标记看身份',
+    hint1: '拖动旋转 · 滚轮缩放 · 点标记看身份',
     hint2: '点两个标记成矢量，再点两个做反应',
     hint3: '沿 [111] 俯视 · 拖「展开度」摊平',
-    hintM: '·双指缩放',
+    hintM: '单指旋转 · 双指缩放 · 点标记看身份',
     ptKind: '身份', ptFace: '关联面', ptRole: '编码什么',
     ptHint: '点标记，或用下方按钮',
     kindVert: '顶点（大写字母）', kindCen: '面心（希腊字母）',
@@ -488,7 +487,7 @@ var LANG = {
     planeNone: '无 ⇒ 不可滑移，只能攀移',
     planeOne: '仅 ', planeTwo: '两面 ⇒ 可交滑移',
     noteFrank: '弗兰克不全位错的 b 垂直于其惯态 {111} 面，落不进任何密排面，故为固定（sessile）位错，只能靠吸放空位攀移。',
-    noteStair: '注意：单看 b 也许能落进某个 {111} 面，但产物能否滑移还要看位错线方向 ξ——滑移面必须同时含 b 与 ξ。请在下方反应栏看完整判据。',
+    noteStair: '注意：单看 b 也许能落进某个 {111} 面，但产物能否滑移还要看位错线方向 ξ——滑移面必须同时含 b 与 ξ。完整判据见下方反应栏。',
     notePerf: '全位错的 b 同时落在两个 {111} 面内，这正是交滑移得以发生的几何前提。',
     noteShock: '肖克利不全位错的 b 落在唯一一个 {111} 面内，被禁锢在该面上滑移。',
     rxH: '反应（首尾相连）',
@@ -524,7 +523,7 @@ var LANG = {
     hint1: 'Drag to rotate · scroll to zoom · tap a marker',
     hint2: 'Tap two markers for a vector, two more to react',
     hint3: 'View along [111] · drag "Unfold" to flatten',
-    hintM: 'Drag · pinch to zoom',
+    hintM: 'Drag · pinch to zoom · tap a marker',
     ptKind: 'Identity', ptFace: 'Face', ptRole: 'Encodes',
     ptHint: 'Tap a marker, or use the buttons below',
     kindVert: 'Vertex (capital letter)', kindCen: 'Face centre (Greek letter)',
@@ -620,7 +619,12 @@ readColors();
 function faceColor(k) { return COL[k]; }
 
 /* ---- 标签精灵（canvas 纹理；ctx.font 必须写死字体栈，canvas 不解析 CSS 变量） ---- */
-var LABEL_FONT = 'bold 84px "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif';
+var LABEL_FONT = 'bold 96px "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif';
+/* 画布被 model-surface 固定为浅色，标签统一用高对比深色 + 白描边 */
+var LABEL_COL = {
+  d: '#0e7490', a: '#c2410c', b: '#15803d', c: '#a16207',
+  perfect: '#334155', shockley: '#047857', frank: '#7e22ce', stair: '#b91c1c'
+};
 var labelReg = [];
 function paintLabel(cv, text, color) {
   var g = cv.getContext('2d');
@@ -629,15 +633,15 @@ function paintLabel(cv, text, color) {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.lineJoin = 'round';
-  g.lineWidth = 12;
-  g.strokeStyle = COL.bg;
+  g.lineWidth = 14;
+  g.strokeStyle = '#ffffff';
   g.strokeText(text, 64, 66);
   g.fillStyle = color;
   g.fillText(text, 64, 66);
 }
 function makeLabel(text, colorKey, size) {
   var cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
-  paintLabel(cv, text, COL[colorKey] || colorKey);
+  paintLabel(cv, text, LABEL_COL[colorKey] || COL[colorKey] || colorKey);
   var tex = new THREE.CanvasTexture(cv);
   var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
   var s = size || 0.66;
@@ -649,7 +653,7 @@ function makeLabel(text, colorKey, size) {
 function refreshLabels() {
   for (var i = 0; i < labelReg.length; i++) {
     var e = labelReg[i];
-    paintLabel(e.cv, e.text, COL[e.key] || e.key);
+    paintLabel(e.cv, e.text, LABEL_COL[e.key] || COL[e.key] || e.key);
     e.tex.needsUpdate = true;
   }
 }
@@ -746,7 +750,7 @@ for (var mi = 0; mi < allKeys.length; mi++) {
   hm.position.copy(vpos(k));
   hm.userData.key = k;
   hitMeshes.push(hm); solidGroup.add(hm);
-  var lb = makeLabel(k, ck, VERTS.indexOf(k) >= 0 ? 0.72 : 0.6);
+  var lb = makeLabel(k, ck, VERTS.indexOf(k) >= 0 ? 0.82 : 0.7);
   lb.position.copy(vpos(k));
   var outward = vpos(k).clone().sub(CENTROID).normalize().multiplyScalar(LABEL_OUT);
   lb.position.add(outward);
@@ -811,7 +815,7 @@ function buildNetFace(faceKey, sharedEdge, apex) {
   var mc = new THREE.Mesh(markerGeoC, new THREE.MeshBasicMaterial({ color: COL[faceKey] }));
   mc.userData.netcol = faceKey;
   mc.position.copy(loc(vpos(cen))); g.add(mc);
-  var lc = makeLabel(cen, faceKey, 0.6);
+  var lc = makeLabel(cen, faceKey, 0.7);
   lc.position.copy(loc(vpos(cen))).add(new THREE.Vector3(0, 0, 0));
   var offC = vpos(cen).clone().sub(vpos(apex)).normalize().multiplyScalar(0.38);
   lc.position.add(offC); g.add(lc);
@@ -819,7 +823,7 @@ function buildNetFace(faceKey, sharedEdge, apex) {
   var md = new THREE.Mesh(markerGeoV, new THREE.MeshBasicMaterial({ color: COL.perfect }));
   md.userData.netcol = 'perfect';
   md.position.copy(loc(vpos(apex))); g.add(md);
-  var ld = makeLabel(apex, 'perfect', 0.68);
+  var ld = makeLabel(apex, 'perfect', 0.76);
   var offD = vpos(apex).clone().sub(vpos(cen)).normalize().multiplyScalar(0.44);
   ld.position.copy(loc(vpos(apex))).add(offD); g.add(ld);
 
@@ -853,14 +857,14 @@ function tagNetColor(obj, key) {
     var mv = new THREE.Mesh(markerGeoV, new THREE.MeshBasicMaterial({ color: COL.perfect }));
     mv.userData.netcol = 'perfect';
     mv.position.copy(vpos(FACE_V.d[j])); g.add(mv);
-    var lv = makeLabel(FACE_V.d[j], 'perfect', 0.72);
+    var lv = makeLabel(FACE_V.d[j], 'perfect', 0.82);
     lv.position.copy(vpos(FACE_V.d[j])).add(vpos(FACE_V.d[j]).clone().sub(vpos('δ')).normalize().multiplyScalar(0.44));
     g.add(lv);
   }
   var mc = new THREE.Mesh(markerGeoC, new THREE.MeshBasicMaterial({ color: COL.d }));
   mc.userData.netcol = 'd';
   mc.position.copy(vpos('δ')); g.add(mc);
-  var lc = makeLabel('δ', 'd', 0.6);
+  var lc = makeLabel('δ', 'd', 0.7);
   lc.position.copy(vpos('δ')).add(new THREE.Vector3(0, 0.34, 0)); g.add(lc);
   netGroup.add(g);
 })();
@@ -1435,9 +1439,9 @@ setTimeout(function () {
   if (loadingEl) {
     loadingEl.innerHTML =
       '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-      'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+      'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
       '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-      '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+      '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
       (initErr.stack || '无堆栈') + '</pre></div>';
   }
   console.error('[thompson_tetrahedron] 启动失败:', initErr);

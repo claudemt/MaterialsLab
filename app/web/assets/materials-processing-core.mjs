@@ -41,7 +41,7 @@ export function thermalTemperature(time,input={}){
 }
 
 
-export function integrateVelocity(lower,upper,activationKJ=80,panels=128){
+function integrateVelocity(lower,upper,activationKJ=80,panels=128){
   if(!(upper>lower))return 0;
   const n=Math.max(2,2*Math.ceil(panels/2)), h=(upper-lower)/n;
   let sum=growthVelocity(lower,activationKJ)+growthVelocity(upper,activationKJ);

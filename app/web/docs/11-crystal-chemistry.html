@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>晶体化学与电化学 · MaterialsLab</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']]},svg:{fontCache:'global'}};</script>
+  <script async src="../deps/mathjax/tex-svg.js"></script>
+  <link rel="stylesheet" href="../assets/math-ui.css">
+  <script defer src="../assets/math-ui.js"></script>
+  <link rel="stylesheet" href="../assets/model-ui.css">
+</head>
+<body class="page doc-page">
+  <header class="site-bar" id="site-bar">
+    <a class="site-bar-back" href="../docs.html" aria-label="返回讲义" title="返回讲义"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>
+    <span class="site-bar-title">晶体化学与电化学</span>
+    <span class="site-bar-spacer"></span>
+    <nav class="site-bar-actions">
+        <a class="text-btn" href="../index.html">目录</a>
+      <a class="text-btn" href="../quiz/index.html">小测</a>
+    </nav>
+  </header>
+  <main class="page-shell doc-body">
+<h1 id="sec-overview">晶体化学与电化学</h1>
+<p class="doc-lead">局域配位、晶格能和缺陷反应连接结构与化学稳定性。电极反应、离子迁移及吸附模型进一步把化学势差转化为可测的电势、电流和覆盖度。</p>
+<div class="math-display">\[\widetilde\mu_i=\mu_i+z_iF\phi\]</div>
+<nav class="doc-outline" aria-label="本讲目录"><span class="doc-outline-title">本讲目录</span><a href="#sec-11-01">离子性与电负性差</a><a href="#sec-11-02">由接触几何推出半径比阈值</a><a href="#sec-11-03">Madelung 求和与 Born–Landé 能量</a><a href="#sec-11-04">化学键势能与弹性刚度</a><a href="#sec-11-05">键价和与局域配位判断</a><a href="#sec-11-06">八面体晶场与自旋态</a><a href="#sec-11-07">电化学、腐蚀与离子输运</a><a href="#sec-11-12">典型无机材料：从化学式到可计算性质</a><a href="#sec-11-24">混合、成核、润湿与凝固</a><a href="#sec-11-30">从缺陷到器件输运</a><a href="#sec-models">各模型观察要点</a></nav>
+<p>晶体结构既受到几何堆积限制，也受到电子结构和自由能的决定。<strong>几何能够排除不可能的配位方式，却一般不足以单独证明某结构稳定。</strong> 将配位、静电能和局域电子态分开计算，再比较它们的适用条件，可以减少“凭半径比猜晶体”的错误。</p>
+<p>可调参模型：<a href="../models/11-crystal-chemistry/ionicity.html">电负性与离子性</a>、<a href="../models/11-crystal-chemistry/radius_ratio.html">离子半径比</a>、<a href="../models/11-crystal-chemistry/born_lande.html">Born–Landé 晶格能</a>、<a href="../models/11-crystal-chemistry/morse.html">Morse 化学键势</a>、<a href="../models/11-crystal-chemistry/bond_valence.html">键价和</a>、<a href="../models/11-crystal-chemistry/cfse_d6.html">八面体 \(d^6\) 晶场</a>、<a href="../models/11-crystal-chemistry/perovskite_tolerance.html">钙钛矿容忍因子</a>、<a href="../models/11-crystal-chemistry/ysz_doping.html">氧化物受主掺杂</a>、<a href="../models/11-crystal-chemistry/ellingham.html">Ellingham 平衡氧分压</a>、<a href="../models/11-crystal-chemistry/langmuir_adsorption.html">Langmuir 吸附</a>。</p>
+<h2 id="sec-11-01">离子性与电负性差</h2>
+<p>Pauling 电负性差 \(\Delta\chi=|\chi_A-\chi_B|\) 常用于定性比较化学键极性。常用经验离子性指标为</p>
+<div class="math-display">\[P_{\mathrm{ion}}=\left[1-\exp\left(-\frac{(\Delta\chi)^2}{4}\right)\right]\times100\%.\]</div>
+<p>对于 Na 与 Cl，取 \(\chi_{\mathrm{Na}}=0.93\)、\(\chi_{\mathrm{Cl}}=3.16\)，则 \(\Delta\chi=2.23\)，从而 \(P_{\mathrm{ion}}\approx71.2\%\)。这不是 Bader 电荷、Born 有效电荷或离子形式价数；真实电子密度仍由多电子波函数和成键环境确定。</p>
+<h2 id="sec-11-02">由接触几何推出半径比阈值</h2>
+<p>将阴离子近似为半径 \(r_-\) 的不可压缩硬球。若中心阳离子半径为 \(r_+\)，必须同时接触多面体各顶点才能维持该配位。令最近邻阴离子之间先接触，计算顶点到多面体中心的距离 \(R\)，于是</p>
+<div class="math-display">\[r_++r_-=R,\qquad \frac{r_+}{r_-}=\frac{R}{r_-}-1.\]</div>
+<p>正四面体边长为 \(2r_-\)，外接球半径为 \(R=\sqrt6(2r_-)/4\)，故</p>
+<div class="math-display">\[\left(\frac{r_+}{r_-}\right)_{\rm tet}=\sqrt{\frac32}-1\approx0.225.\]</div>
+<p>正八面体中相邻顶点间距为 \(2r_-\)，外接球半径为 \(R=\sqrt2r_-\)，因此</p>
+<div class="math-display">\[\left(\frac{r_+}{r_-}\right)_{\rm oct}=\sqrt2-1\approx0.414.\]</div>
+<p>立方体中边长 \(2r_-\)，体对角线的一半为 \(R=\sqrt3r_-\)，于是</p>
+<div class="math-display">\[\left(\frac{r_+}{r_-}\right)_{\rm cube}=\sqrt3-1\approx0.732.\]</div>
+<p>这三个临界值是<strong>理想接触几何下限</strong>，并不是各结构的普适稳定区间。实际 Shannon 半径随氧化态和配位数变化；结构的最终选择还取决于晶格能、极化、共价性、压力及温度。</p>
+<h2 id="sec-11-03">Madelung 求和与 Born–Landé 能量</h2>
+<p>对于简单离子晶体，每个离子与无限多个正、负离子的相互作用要用条件收敛的带电晶格求和处理。将静电能写成 Madelung 常数 \(M\) 与最近邻离子间距 \(r\) 的乘积，可得每摩尔化学式单位的势能近似</p>
+<div class="math-display">\[U(r)=-\frac{N_AM|z_+z_-|e^2}{4\pi\varepsilon_0r}+\frac{N_AB}{r^n}.\]</div>
+<p>令 \(A=N_AM|z_+z_-|e^2/(4\pi\varepsilon_0)\)。势能极小值处满足</p>
+<div class="math-display">\[\frac{\mathrm dU}{\mathrm dr}=\frac{A}{r^2}-\frac{nN_AB}{r^{n+1}}=0
+\quad\Longrightarrow\quad
+N_AB=\frac{A r_0^{n-1}}{n}.\]</div>
+<p>将这一关系代回原式，而不是单独拟合排斥项的绝对系数：</p>
+<div class="math-display">\[U(r_0)=-\frac{A}{r_0}+\frac{A}{nr_0}
+=-\frac{N_AM|z_+z_-|e^2}{4\pi\varepsilon_0r_0}\left(1-\frac1n\right).\]</div>
+<p>NaCl 取 \(M\approx1.74756\)、\(r_0\approx0.282\,\mathrm{nm}\)、\(n\approx9\)，计算所得晶格形成能约为 \(-7.5\times10^2\,\mathrm{kJ\,mol^{-1}}\)。这是特定符号约定下<strong>离子从无限远处形成固体</strong>的负值，晶格拆散能取正。此模型不包括离子极化、振动自由能和电子云重新分布。</p>
+<h2 id="sec-11-04">化学键势能与弹性刚度</h2>
+<p>Morse 势给出不对称的单键能量曲线：</p>
+<div class="math-display">\[U(r)=D_e\bigl(1-\mathrm e^{-a(r-r_e)}\bigr)^2-D_e.\]</div>
+<p>设 \(x=r-r_e\)，泰勒展开 \(\mathrm e^{-ax}=1-ax+\tfrac12a^2x^2+O(x^3)\)，于是</p>
+<div class="math-display">\[U(r_e+x)=-D_e+D_ea^2x^2+O(x^3)
+=-D_e+\frac12(2D_ea^2)x^2+O(x^3).\]</div>
+<p>故键的局域弹簧常数 \(k=2D_ea^2\)。从单键常数到晶体的三维刚度张量，仍需考虑晶格几何、单位体积键数和非中心力贡献。可以在 <a href="../models/12-mechanics/cubic_E.html">各向异性弹性模型</a> 中比较局域成键与宏观方向模量的区别。</p>
+<h2 id="sec-11-05">键价和与局域配位判断</h2>
+<p>经验键价模型把键长 \(R_{ij}\) 转换成局域价数 \(s_{ij}\)：</p>
+<div class="math-display">\[s_{ij}=\exp\left(\frac{R_0-R_{ij}}{B}\right),\qquad V_i=\sum_j s_{ij}.\]</div>
+<p>若中心离子有六个等长配位键，则 \(V_i=6\exp[(R_0-R)/B]\)。以 \(R_0=1.75\,\mathrm{\AA}\)、\(B=0.37\,\mathrm{\AA}\)、\(R=2.15\,\mathrm{\AA}\) 代入得 \(V_i\approx2.04\)。经验参数必须与指定离子对、价态相匹配，否则该值没有化学鉴定意义。</p>
+<h2 id="sec-11-06">八面体晶场与自旋态</h2>
+<p>六个配体沿坐标轴方向靠近中心离子，\(d_{x^2-y^2}\) 与 \(d_{z^2}\) 轨道受静电排斥较强而形成高能 \(e_g\) 二重态，另外三个组成 \(t_{2g}\) 三重态。相对五轨道重心，单个 \(t_{2g}\) 电子能量为 \(-0.4\Delta_o\)，单个 \(e_g\) 电子为 \(+0.6\Delta_o\)。</p>
+<p>对 \(d^6\) 体系，高自旋排布 \(t_{2g}^4e_g^2\) 对应晶场能 \(-0.4\Delta_o\) 且一对成对电子，低自旋 \(t_{2g}^6\) 晶场能 \(-2.4\Delta_o\) 且三对成对电子。因此在同一简化配对能 \(P\) 下，</p>
+<div class="math-display">\[E_{\rm LS}-E_{\rm HS}=-2\Delta_o+2P.\]</div>
+<p>低自旋相对有利的简化条件为 \(\Delta_o&gt;P\)。真实材料的电子相关、共价杂化与晶格弛豫都可能改变交叉位置，不能把这条判据用于所有过渡金属化合物。</p>
+<h2 id="sec-11-07">电化学、腐蚀与离子输运</h2>
+<p>化学反应可能同时受<strong>热力学反应方向、界面电子转移动力学、溶液输运与固体缺陷扩散</strong>四种不同约束。平衡电极电势回答“反应是否有驱动力”，电流密度回答“反应能多快发生”，两者不是同一个物理量。</p>
+<p>相关交互：<a href="../models/11-crystal-chemistry/nernst.html">Nernst 电势</a>、<a href="../models/11-crystal-chemistry/butler_volmer.html">Butler–Volmer 界面动力学</a>、<a href="../models/11-crystal-chemistry/ion_transport.html">理想离子电导</a>、<a href="../models/11-crystal-chemistry/diffusivity.html">扩散系数</a>、<a href="../models/11-crystal-chemistry/vacancies.html">空位热激活</a>、<a href="../models/11-crystal-chemistry/ellingham.html">Ellingham 氧分压</a>、<a href="../models/11-crystal-chemistry/langmuir_adsorption.html">表面吸附</a>。</p>
+<h3 id="sec-11-08">电势来自 Gibbs 自由能</h3>
+<p>以还原反应 \(\mathrm{Ox}+ne^-\rightleftharpoons\mathrm{Red}\) 为例。反应标准自由能与标准还原电势满足 \(\Delta_rG^\circ=-nFE^\circ\)，对一般非标准活度则有</p>
+<div class="math-display">\[\Delta_rG=\Delta_rG^\circ+RT\ln Q=-nFE.\]</div>
+<p>两式相减得</p>
+<div class="math-display">\[-nF(E-E^\circ)=RT\ln Q
+\quad\Longrightarrow\quad
+E=E^\circ-\frac{RT}{nF}\ln Q.\]</div>
+<p>这里 \(Q\) 是无量纲反应商，固体纯相的活度在标准近似下取 1，离子活度通常不应简单用浓度代替。298 K 时 \(2.303RT/F\approx0.0592\,\mathrm V\)，所以对一电子反应，十倍反应商变化对应约 59 mV 的电势移动。</p>
+<h3 id="sec-11-09">从平衡电流到界面动力学</h3>
+<p>在平衡点附近，氧化与还原方向的部分电流大小均约为交换电流密度 \(j_0\)，净电流为零。过电势 \(\eta=E-E_{eq}\) 改变反应活化自由能。以电荷转移系数 \(\alpha\) 为模型参数，则</p>
+<div class="math-display">\[j=j_0\left[\exp\left(\frac{\alpha nF\eta}{RT}\right)-\exp\left(-\frac{(1-\alpha)nF\eta}{RT}\right)\right].\]</div>
+<p>若 \(|nF\eta|\ll RT\)，对指数分别展开到一阶，两个常数项抵消，得到</p>
+<div class="math-display">\[j\simeq j_0\left(\frac{\alpha nF\eta}{RT}+\frac{(1-\alpha)nF\eta}{RT}\right)=\frac{nFj_0}{RT}\eta.\]</div>
+<p>因此近零过电势是线性电荷转移电阻区域，其面积比电阻约为 \(R_{ct}=RT/(nFj_0)\)。大过电势下若只有单侧反应贡献占优，则可得到 Tafel 对数关系，但扩散极限电流、电极膜阻抗与溶液欧姆降会使真实曲线偏离无限指数增长。</p>
+<h3 id="sec-11-10">腐蚀电流与腐蚀电位</h3>
+<p>在开放的腐蚀体系中，金属的阳极溶解和氧还原或析氢等阴极反应耦合。混合电位 \(E_{corr}\) 由总阳极电流与总阴极电流的大小平衡确定，此处净外电流可为零，但各部分反应仍在进行，因此存在有限的腐蚀电流密度 \(j_{corr}\)。<strong>腐蚀电位不等于腐蚀速率</strong>：后者还取决于交换电流、传质、界面面积和电化学反应的电子数。</p>
+<p>若已知金属密度 \(\rho\)、摩尔质量 \(M\)、溶解反应电子数 \(n\) 与腐蚀电流密度 \(j_{corr}\)，Faraday 定律给出理想均匀腐蚀的厚度下降速度</p>
+<div class="math-display">\[\frac{\mathrm dh}{\mathrm dt}=\frac{j_{corr}M}{nF\rho}.\]</div>
+<p>例如取某二价金属 \(j_{corr}=0.1\,\mathrm{A/m^2}\)、\(M=0.05585\,\mathrm{kg/mol}\)、\(\rho=7870\,\mathrm{kg/m^3}\)，则速度约为 \(3.7\times10^{-12}\,\mathrm{m/s}\)，即约 \(0.12\,\mathrm{mm/year}\)。这个结果假定电子效率为 100%、表面均匀溶解，不适用于孔蚀深度预测。</p>
+<h3 id="sec-11-11">固体离子电导与跳跃扩散</h3>
+<p>带电粒子数密度 \(n\) 和电荷 \(q\) 的漂移电流密度为 \(j=nqv_d\)。若迁移率定义为 \(v_d=\mu E\)，则电导率 \(\sigma=nq\mu\)。在稀独立粒子、局部热平衡假设下，Einstein 关系为 \(D=\mu k_BT/q\)，于是</p>
+<div class="math-display">\[\sigma=\frac{nq^2D}{k_BT}.\]</div>
+<p>这表达了一个经常混淆的问题：空位浓度增加不自动意味着导电率按同样倍数增加；空位可与掺杂离子缔合，迁移势垒和迁移相关性也可能发生变化。<a href="../models/11-crystal-chemistry/ion_transport.html">理想离子电导</a> 仅展示这些效应被忽略的基准关系。</p>
+<h2 id="sec-11-12">典型无机材料：从化学式到可计算性质</h2>
+<h3 id="sec-11-13">NaCl：岩盐结构与高配位的静电稳定</h3>
+<p>NaCl 的理想岩盐结构中每个 \(\mathrm{Na^{+}}\) 由六个 \(\mathrm{Cl^{-}}\) 围绕、每个 \(\mathrm{Cl^{-}}\) 同样由六个 \(\mathrm{Na^{+}}\) 围绕，整体是互相穿插的两个面心立方子点阵。若立方晶胞边长为 \(a\)，最近邻距为 \(r_0=a/2\)；一个常规晶胞含四个 NaCl 化学式单位，因此密度为</p>
+<div class="math-display">\[\rho=\frac{4M_{\rm NaCl}}{N_Aa^3}.\]</div>
+<p>例如以 \(a\approx0.564\,\mathrm{nm}\)、\(M_{\rm NaCl}=58.44\,\mathrm{g/mol}\) 估算，得到 \(\rho\approx2.16\,\mathrm{g/cm^3}\)。<a href="../models/11-crystal-chemistry/born_lande.html">晶格能模拟</a> 中最近邻距离取约 \(0.282\,\mathrm{nm}\)，与 \(a/2\) 一致。<strong>晶胞总粒子数与化学式单位数是两个不同的计数对象</strong>：一个常规晶胞含四个 \(\mathrm{Na^{+}}\) 和四个 \(\mathrm{Cl^{-}}\)，共有八个离子、四个化学式单位。</p>
+<h3 id="sec-11-14">CsCl：不能把结构类型直接当作 Bravais 点阵</h3>
+<p>CsCl 结构中一类离子位于立方体八个顶点，另一类位于体心；其配位数为 8。由于两种离子化学种类不同，将体心原子与顶点原子互换的平移不能保持完整晶体结构，因此 CsCl 的 <strong>Bravais 点阵是简单立方</strong>，原胞基底包含两个不同种类的原子，而不是“体心立方 Bravais 点阵”。</p>
+<p>CsCl 最近邻距离为体对角线一半，\(r_0=\sqrt3a/2\)，如果把两个离子半径视为相切，则 \(r_++r_-=\sqrt3a/2\)。这一表达式可与 <a href="../models/11-crystal-chemistry/radius_ratio.html">离子半径比模型</a> 联立用于几何比较，但结构是否稳定还取决于具体阳阴离子的自由能。</p>
+<h3 id="sec-11-15">ZnS：闪锌矿与纤锌矿</h3>
+<p>ZnS 常见的闪锌矿（立方）与纤锌矿（六方）多型分别对应阴离子子晶格的 ABCABC 与 ABAB 堆垛，但两者中 Zn 与 S 的理想局域配位均为四面体。该事实说明局域配位<strong>并不唯一确定</strong>长程堆垛或空间群。若把 ZnS 看作强混合离子—共价键材料，只用硬球半径比判断结构会漏掉成键方向性。</p>
+<h3 id="sec-11-16">MgO：二价离子晶体的库仑能</h3>
+<p>Born–Landé 晶格能中电荷因子是 \(|z_+z_-|\)。MgO 的名义离子价数分别为 \(+2\) 与 \(-2\)，故电荷因子为 4；NaCl 为 1。其他参数不变时库仑项会增加四倍，但不同晶体的最近邻距、排斥指数以及极化可同时改变，不能据此简单认定实验熔点恰为四倍。<a href="../models/11-crystal-chemistry/born_lande.html">晶格能</a> 中可直接调节电荷数观察这类尺度变化。</p>
+<h3 id="sec-11-17">掺杂氧化锆：化学计量与氧空位</h3>
+<p>以 \(\mathrm{Y^{3+}}\) 取代 \(\mathrm{ZrO_{2}}\) 中的 \(\mathrm{Zr^{4+}}\)，晶体中每发生两次有效负电荷取代，需要一个二价有效正电荷的氧空位补偿。在 Kröger–Vink 记号下可写出典型受主掺杂反应：</p>
+<div class="math-display">\[\mathrm{Y_2O_3}\ \xrightarrow{\mathrm{ZrO_2}}\ 2\mathrm{Y}_{\mathrm{Zr}}^{\prime}+V_{\mathrm O}^{\bullet\bullet}+3\mathrm O_{\mathrm O}^{\times}.\]</div>
+<p>因此理想电中性条件为 \(2[V_{\mathrm O}^{\bullet\bullet}]\approx[\mathrm{Y}_{\mathrm{Zr}}^{\prime}]\)，这里浓度必须选取相同的归一化方式。氧空位作为扩散载体可以促进高温氧离子输运，但实际迁移率还受空位—掺杂离子缔合、迁移势垒和晶界电阻影响；可结合 <a href="../models/11-crystal-chemistry/vacancies.html">空位形成</a>、<a href="../models/11-crystal-chemistry/diffusivity.html">扩散系数</a>、<a href="../models/11-crystal-chemistry/ion_transport.html">离子电导</a> 观察温度与载流子浓度的不同作用。</p>
+<h3 id="sec-11-18">过渡金属离子：价态与配体场不可混同</h3>
+<p>在八面体配位的 \(d^6\) 金属中心上，选择高自旋或低自旋由能级分裂与配对代价竞争。两种状态都可有同一整数氧化态，但未成对电子数不同，因此磁矩不同。若使用自旋纯贡献近似，\(\mu_{\rm spin}\approx\sqrt{n_u(n_u+2)}\,\mu_B\)，高自旋 \(d^6\) 的 \(n_u=4\)，低自旋 \(n_u=0\)。这是一种典型的<strong>化学价态不变而磁响应变化</strong>的例子，轨道磁矩与自旋–轨道耦合会修正实际数值。</p>
+<h3 id="sec-11-19">锂离子电池：自由能与电化学电势</h3>
+<p>当一摩尔反应转移 \(n\) 摩尔电子时，若电池开路电压近似可逆，则 \(\Delta_rG=-nFE\)。若取 \(n=1\)、\(E=3.7\,\mathrm V\)，则可逆电功的量级为</p>
+<div class="math-display">\[|\Delta_rG|=(96485\,\mathrm{C/mol})(3.7\,\mathrm V)
+\approx357\,\mathrm{kJ/mol}.\]</div>
+<p>这是按转移一摩尔电子定义的反应自由能，不应与按每摩尔电极材料或每千克电池的比能量混淆。若电极活度随嵌锂状态变化，电压由 <a href="../models/11-crystal-chemistry/nernst.html">Nernst 关系</a> 和非理想固溶体自由能共同决定；在强相互作用体系还可能出现相共存平台。<a href="../models/11-crystal-chemistry/regular_solution.html">正则溶液自由能</a> 可帮助理解相分离平台出现的热力学条件，但不足以直接预测某特定电极的实际电压曲线。</p>
+<h3 id="sec-11-20">钙钛矿 \(\mathrm{ABO_{3}}\)：几何容忍因子与结构转变</h3>
+<p>在理想立方钙钛矿中，B 位阳离子与氧构成顶点共享的 \(\mathrm{BO_{6}}\) 八面体，B–O 距离近似为 \(a/2\)。A 位阳离子位于立方体中心，与最近邻氧的距离为 \(a/\sqrt2\)，故在硬球近似下将两种距离消去晶胞参数可得</p>
+<div class="math-display">\[t=\frac{r_A+r_O}{\sqrt2(r_B+r_O)}.\]</div>
+<p>采用 \(\mathrm{Sr^{2+}}\) 十二配位有效半径 0.144 nm、\(\mathrm{Ti^{4+}}\) 六配位 0.0605 nm 和氧离子 0.140 nm，可得到 \(t\approx1.002\)。这提示几何上接近理想立方构型，但八面体倾转、铁电软模、应力和温度仍可能导致相变。调整 <a href="../models/11-crystal-chemistry/perovskite_tolerance.html">容忍因子</a> 的有效半径只能比较结构几何，不直接给出转变温度。</p>
+<h3 id="sec-11-21">Langmuir 吸附与催化表面</h3>
+<p>独立等能位点的吸附动力学可写成 \(\mathrm d\theta/\mathrm dt=k_ap(1-\theta)-k_d\theta\)，达到平衡时 \(k_ap(1-\theta)=k_d\theta\)。令 \(K=k_a/k_d\)，可得 \(\theta=Kp/(1+Kp)\)。当 \(p=1/K\) 时达到半覆盖，压力继续升高后逐渐饱和。<a href="../models/11-crystal-chemistry/langmuir_adsorption.html">吸附等温线</a> 可直观比较位点常数与气体分压的作用。</p>
+<h3 id="sec-11-22">氧化物稳定性与氧分压</h3>
+<p>对反应 \(M+\tfrac12O_2\to MO\)，若凝聚相活度取 1，平衡反应商为 \(Q=(p_{O_2}/p^\circ)^{-1/2}\)。利用 \(\Delta G=\Delta H^\circ-T\Delta S^\circ+RT\ln Q=0\)，整理得到</p>
+<div class="math-display">\[\log_{10}\frac{p_{O_2}}{p^\circ} =\frac{2(\Delta H^\circ-T\Delta S^\circ)}{RT\ln10}.\]</div>
+<p><a href="../models/11-crystal-chemistry/ellingham.html">Ellingham 模型</a> 的输出为平衡氧分压的对数而不是材料的腐蚀电流；实际反应速率还由界面动力学控制。</p>
+<h3 id="sec-11-23">分子构型和点群</h3>
+<p>同一组键连关系未必对应唯一点群。以乙烷为例，交错式理想构象是 \(D_{3d}\)，重叠式为 \(D_{3h}\)；水的弯曲结构是 \(C_{2v}\)，线性 \(\mathrm{CO_{2}}\) 是 \(D_{\infty h}\)，而正四面体甲烷是 \(T_d\)。这类对称性不是把分子“贴上一个标签”就完成了：群元必须逐一保持核构型。</p>
+<p>可直接进入<a href="../molecules/index.html">22 个分子点群三维实例</a>，逐个核查旋转、反演与镜面对具体核的置换；理论推导见<a href="02-crystallography.html#sec-02-16">分子点群专题</a>。</p>
+<h2 id="sec-11-24">混合、成核、润湿与凝固</h2>
+<h3 id="sec-11-25">二元固溶体的混合自由能</h3>
+<p>设 A、B 原子摩尔分数分别为 \(1-x\) 与 \(x\)。理想构型熵按独立格点占据计数可得 \(\Delta S_m=-R[(1-x)\ln(1-x)+x\ln x]\)。若同种与异种原子接触能差用正则溶液参数 \(\Omega\) 近似，则 \(\Delta H_m=\Omega x(1-x)\)。两项相减：</p>
+<div class="math-display">\[\Delta G_m=RT[(1-x)\ln(1-x)+x\ln x]+\Omega x(1-x).\]</div>
+<p>先求一阶导数，再求二阶导数：</p>
+<div class="math-display">\[\frac{\partial\Delta G_m}{\partial x}
+=RT\ln\frac{x}{1-x}+\Omega(1-2x),\]</div>
+<div class="math-display">\[\frac{\partial^2\Delta G_m}{\partial x^2}
+=RT\left(\frac1x+\frac1{1-x}\right)-2\Omega
+=\frac{RT}{x(1-x)}-2\Omega.\]</div>
+<p>当二阶导数为负时，均匀固溶体对无限小成分起伏不稳定；对称临界点 \(x_c=1/2\) 满足 \(T_c=\Omega/(2R)\)。自旋线是局部失稳边界，<em>双切线</em>决定两相共存的平衡组成，两者不应当互相替代。对应 <a href="../models/11-crystal-chemistry/regular_solution.html">正则溶液模型</a>。</p>
+<h4 id="sec-11-26">从自由能曲线到温度—成分相图</h4>
+<p>以下包络针对与温度无关、且 \(\Omega&gt;0\) 的对称正则溶液。对称性给出 \(x_\beta=1-x_\alpha\)，混合自由能的共切线为水平线。因此共存端点满足 \(\partial_x\Delta G_m=0\)，得到共存线与局部失稳线：</p>
+<div class="math-display">\[T_b(x)=\frac{\Omega(2x-1)}{R\ln[x/(1-x)]},\qquad T_s(x)=\frac{2\Omega x(1-x)}{R}.\]</div>
+<p>两者在 \(x=1/2\) 相交于 \(T_c=\Omega/(2R)\)。共存线的中点表达式按极限取值；纯组元端点 \(x\to0,1\) 均有 \(T_b\to0\)。界面中 \(\Omega\) 采用 kJ/mol，代入以 J/(mol·K) 为单位的 \(R\) 前需乘 \(10^3\)。当 \(\Omega\le0\) 且 \(T&gt;0\) 时自由能严格凸，不存在该不互溶区。</p>
+<p>在两相域内，平均成分 \(x\) 由杠杆规则分配：</p>
+<div class="math-display">\[f_\beta=\frac{x-x_\alpha}{x_\beta-x_\alpha},\qquad f_\alpha=1-f_\beta,\qquad x=f_\alpha x_\alpha+f_\beta x_\beta.\]</div>
+<p>联动界面的左图用同一 \(T\) 截取温度—成分包络，右图显示该温度下的自由能、共切线与曲率。共存线与失稳线之间是均匀态的亚稳区；只有进入 \(G''&lt;0\) 的区间，均匀态才对无限小成分扰动局部不稳定。相分数条表示平衡摩尔分数，不表示实际微结构、相区形状或相分离动力学。</p>
+<h3 id="sec-11-27">经典球核成核势垒</h3>
+<p>半径 \(r\) 的球形新相晶核产生面积 \(4\pi r^2\) 与体积 \(4\pi r^3/3\)。取单位面积界面能 \(\gamma&gt;0\)，单位体积转变自由能降低幅度 \(\Delta g_v&gt;0\)，总变化为</p>
+<div class="math-display">\[\Delta G(r)=4\pi r^2\gamma-\frac{4\pi r^3}{3}\Delta g_v.\]</div>
+<p>驻点方程 \(\mathrm d\Delta G/\mathrm dr=8\pi r\gamma-4\pi r^2\Delta g_v=0\) 的非零根为 \(r^*=2\gamma/\Delta g_v\)，继续代回得到</p>
+<div class="math-display">\[\Delta G^*=\frac{16\pi\gamma^3}{3\Delta g_v^2}.\]</div>
+<p>对无量纲半径 \(u=r/r^*\)，消去材料参数后统一曲线为</p>
+<div class="math-display">\[\frac{\Delta G(r)}{\Delta G^*}=3u^2-2u^3.\]</div>
+<p>交互 <a href="../models/11-crystal-chemistry/nucleation.html">经典成核模型</a> 的横纵坐标就是这一普适结果。势垒越大并不直接等于形核速率越低多少，因为还需原子附着动力学与前因子。</p>
+<h3 id="sec-11-28">润湿角与界面自由能</h3>
+<p>对光滑均匀的固体表面，接触线处沿平面的界面力平衡给出 Young 方程</p>
+<div class="math-display">\[\gamma_{SV}=\gamma_{SL}+\gamma_{LV}\cos\theta.\]</div>
+<p>因此 \(\cos\theta=(\gamma_{SV}-\gamma_{SL})/\gamma_{LV}\)，其数值必须处在 \([-1,1]\) 才有有限接触角解。若计算比值大于 1，则表示理想完全润湿倾向，不能将反余弦作用于一个超过定义域的值。可逆分离的 Dupré 黏附功为 \(W_{ad}=\gamma_{SV}+\gamma_{LV}-\gamma_{SL}\)。模型包括 <a href="../models/11-crystal-chemistry/contact_angle.html">接触角和黏附功</a>。</p>
+<h3 id="sec-11-29">Scheil 偏析式的质量守恒推导</h3>
+<p>固液界面局部平衡时 \(C_s=kC_l\)，这里 \(k\) 是分配系数。假定液相充分混匀、固相无反扩散。剩余液体中的溶质量是 \((1-f_s)C_l\)，每凝固质量分数 \(\mathrm df_s\) 转入固体的溶质为 \(C_s\mathrm df_s\)。溶质守恒为</p>
+<div class="math-display">\[\mathrm d[(1-f_s)C_l]=-kC_l\mathrm df_s.\]</div>
+<p>对左边展开，得 \((1-f_s)\mathrm dC_l-C_l\mathrm df_s=-kC_l\mathrm df_s\)，整理为</p>
+<div class="math-display">\[\frac{\mathrm dC_l}{C_l}=(1-k)\frac{\mathrm df_s}{1-f_s}.\]</div>
+<p>从 \(f_s=0\)、\(C_l=C_0\) 积分到一般凝固分数，得到 \(C_l=C_0(1-f_s)^{k-1}\)，最终</p>
+<div class="math-display">\[C_s=kC_0(1-f_s)^{k-1}.\]</div>
+<p><a href="../models/11-crystal-chemistry/scheil.html">凝固偏析模型</a> 中，当 \(k&lt;1\) 且 \(f_s\to1\) 时形式上发散，此时“固相零扩散、液相无限混合”的极限假设已不能保证可用，尤其当出现共晶、有限溶解度或液相体积分数趋零时。</p>
+<h2 id="sec-11-30">从缺陷到器件输运</h2>
+<p>同一电解质的导电率和器件电流回答不同的问题。前者由载流子数及迁移规律决定，后者还取决于膜厚和电极。这里用一个可闭合的理想氧离子导体，把组成、温度、空间电势和频率响应联系起来。</p>
+<h3 id="sec-11-31">缺陷与电导</h3>
+<p>设母体为四价阳离子氧化物，三价受主占阳离子位的分数为 \(x\)，阳离子位点数密度为 \(N_c\)，单位为 \(\mathrm{m^{-3}}\)。仅允许氧空位补偿时，两个受主对应一个双正有效电荷的空位。因此</p>
+<div class="math-display">\[
+n_v=\frac{xN_c}{2},\qquad f_v=\frac{n_v}{2N_c}=\frac{x}{4},\qquad q=2e.
+\]</div>
+<p>\(n_v\) 是单位体积空位数，\(f_v\) 是氧位空位比例，\(e\) 是正的元电荷。控件的 \(x\) 是阳离子百分比，不是添加氧化物的摩尔百分比。若用 \((1-y)MO_2+yA_2O_3\) 的混合比例记掺杂，换算为 \(x=2y/(1+y)\)。</p>
+<p>以互不关联的跳跃扩散作为基准，空位扩散系数取</p>
+<div class="math-display">\[
+D=D_0\exp\left(-\frac{E_m}{k_BT}\right).
+\]</div>
+<p>这里 \(T\) 是绝对温度，\(k_B\) 是 Boltzmann 常数，\(E_m\) 为每个空位的迁移势垒。电迁移率定义为正电荷漂移速度与电场之比。Einstein 关系及电流定义依次给出</p>
+<div class="math-display">\[
+\mu=\frac{qD}{k_BT},\qquad
+j=n_vq\mu E,\qquad
+\sigma=\frac{n_vq^2D}{k_BT}.
+\]</div>
+<p>\(\mu\) 的单位是 \(\mathrm{m^2/(V\,s)}\)，\(\sigma\) 的单位是 \(\mathrm{S/m}\)。热图使用固定的 \(T,x\) 范围与固定电导色标，等值线表示相同 \(\sigma\) 可由不同组成与温度达到。热激活变化不能由对当前数据重新归一化而消失。</p>
+<h3 id="sec-11-32">两个界面与一层体相</h3>
+<p>考虑厚度 \(L\) 的均匀膜，两端是相同、可交换氧的非阻挡电极，两侧氧活度相同。两端平衡电势差为零；界面的平衡跃变已扣除。控件 \(V\) 表示额外外加偏压，不是单电极的绝对电势。空间坐标 \(s\) 从左向右，令右端电极相对左端高 \(V\)，正的空位电流 \(j\) 定义为由右向左。</p>
+<p>均匀载流子浓度和一维稳态电荷守恒使膜内 \(j\) 为常数，体相面积比电阻为</p>
+<div class="math-display">\[
+R_b=\frac{L}{\sigma},\qquad \Delta V_b=jR_b.
+\]</div>
+<p>\(R_b\) 的单位是 \(\mathrm{\Omega\,m^2}\)，不是以欧姆为单位的整器件电阻。面积为 \(A\) 时，总电流为 \(I=jA\)，体电阻为 \(R_b/A\)。</p>
+<p>两个相同界面采用对称的唯象 Butler–Volmer 关系。用有效转移电荷 \(q\) 与交换电流密度 \(j_0\) 参数化每个界面：</p>
+<div class="math-display">\[
+j=2j_0\sinh\left(\frac{q\eta}{2k_BT}\right),\qquad
+\eta(j)=\frac{2k_BT}{q}\operatorname{arsinh}\left(\frac{j}{2j_0}\right).
+\]</div>
+<p>为使组成与界面模型的关系明确，选取理想边界定律 \(j_0=qn_vk_s\)，其中 \(k_s=k_{s0}\exp[-E_s/(k_BT)]\)，\(k_s\) 的单位为 \(\mathrm{m/s}\)。这是一种指定的有效边界模型，不意味着真实多步骤氧交换反应普遍遵从同一幂律。总偏压必须同时满足</p>
+<div class="math-display">\[
+V=jR_b+\frac{4k_BT}{q}\operatorname{arsinh}\left(\frac{j}{2j_0}\right).
+\]</div>
+<p>右边对 \(j\) 的导数严格为正：</p>
+<div class="math-display">\[
+\frac{\mathrm dV}{\mathrm dj}
+=R_b+\frac{2k_BT}{qj_0\sqrt{1+[j/(2j_0)]^2}}&gt;0.
+\]</div>
+<p>故每个给定偏压有唯一稳态电流。程序对正偏压在 \(0\) 与 \(\min\{V/R_b,2j_0\sinh[qV/(4k_BT)]\}\) 之间二分求根；负偏压利用奇对称性。读数、曲线和空间电势由同一个根驱动。伏安图的纵轴位置采用 \(\operatorname{arsinh}[j/(1\,\mathrm{A/m^2})]\) 映射，刻度仍标实际电流密度；共同固定范围让不同参数下的曲线可比较，正负电流和零点均有定义。</p>
+<p>扣除平衡跃变后，左侧体相电势为 \(\eta\)，右侧为 \(V-\eta\)，膜内</p>
+<div class="math-display">\[
+\phi(s)=\eta+\frac{j}{\sigma}s,\qquad 0&lt;s&lt;L.
+\]</div>
+<p>图上两端竖直跳变表示界面过电势；它们没有画成可被体相电导解释的线性斜坡。正空位流向与氧离子的粒子运动相反。功率密度守恒为</p>
+<div class="math-display">\[
+jV=j^2R_b+2j\eta\ge0.
+\]</div>
+<h3 id="sec-11-33">由偏置点到阻抗</h3>
+<p>在已求得的直流偏置点叠加足够小的正弦电压 \(\delta V\)，定义面积比阻抗 \(Z=\delta V/\delta j\)。每个界面的微分电荷转移电阻为</p>
+<div class="math-display">\[
+R_{ct}=\left(\frac{\mathrm dj}{\mathrm d\eta}\right)^{-1}
+=\frac{k_BT}{qj_0\sqrt{1+[j/(2j_0)]^2}}.
+\]</div>
+<p>给每个界面并联面积比电容 \(C_{dl}\)，单位 \(\mathrm{F/m^2}\)。采用 \(e^{i\omega t}\) 约定，有 \(\delta j=(R_{ct}^{-1}+i\omega C_{dl})\delta\eta\)。两个界面与体相串联便得</p>
+<div class="math-display">\[
+Z(\omega)=R_b+\frac{2R_{ct}}{1+i\omega R_{ct}C_{dl}},\qquad \omega=2\pi f.
+\]</div>
+<p>由此立即检查 \(Z(0)=\mathrm dV/\mathrm dj\) 和 \(Z(\infty)=R_b\)。改变频率游标时，幅值与相角必须对应同一个复数；改变直流偏压则通过 \(R_{ct}\) 改变整条小信号曲线。图上 \(f_c=1/(2\pi R_{ct}C_{dl})\) 是单界面 RC 时间常数对应频率，不必等于总器件相角最小值所在频率。横轴用 Hz，阻抗从 \(\mathrm{\Omega\,m^2}\) 乘 \(10^4\) 显示为 \(\mathrm{\Omega\,cm^2}\)。</p>
+<h3 id="sec-11-34">可以直接检验的设计结论</h3>
+<p>在本模型中，\(\sigma\) 与 \(j_0\) 都正比于 \(x\)。固定 \(T,L,V\) 时，电流正比于 \(x\)，而两端过电势和体相压降比例保持不变。增加理想独立载流子数能够降低总阻抗，却不能单独改变限制机制。真实掺杂出现导电峰值，需要加入缔合、迁移势垒变化或跳跃相关性。</p>
+<p>在零偏压附近，体相与两个界面电阻相等的厚度为</p>
+<div class="math-display">\[
+L_* =2\sigma R_{ct}(0)=\frac{2D}{k_s}.
+\]</div>
+<p>这一结果中载流子数完全消去。温度通过不同的体迁移与界面反应势垒改变 \(L_*\)，薄膜化及电极改善因而有不同的收益上限。较快的界面会暴露体相电阻；很薄的膜仍可能受界面限制。</p>
+<p>模型参数为 \(N_c=2.8\times10^{28}\,\mathrm{m^{-3}}\)、\(D_0=10^{-6}\,\mathrm{m^2/s}\)、\(E_m=0.80\,\mathrm{eV}\)、\(k_{s0}=10^{-4}\,\mathrm{m/s}\)、\(E_s=0.55\,\mathrm{eV}\)、\(C_{dl}=0.20\,\mathrm{F/m^2}\)。能量代入 SI 公式时先由 eV 转成焦耳。它们共同定义一个教学材料，不是 YSZ 或某个电极组合的实验拟合。界面倍数只改变 \(k_{s0}\)。</p>
+<p>体相近似保持电中性、均匀温度和均匀载流子浓度；未解 Poisson 空间电荷层、浓差极化、电子泄漏、晶界阻抗或焦耳升温。阻抗中没有扩散项，不能从它推断 Warburg 尾。界面关系和独立载流子近似都有适用范围。</p>
+<h3 id="sec-11-35">与基础实验共享同一个工作点</h3>
+<p>“电荷补偿”把 \(x\) 作为阳离子位分数传给缺陷化学模型，两边的氧位空位比例同为 \(x/4\)。这一步传递组成定义，不把阳离子百分数直接当作氧化物摩尔百分数。</p>
+<p>“扩散电导”传递当前的 \(n_v,D,T,q=2e\)。基础控件以 \(10^{26}\,\mathrm{m^{-3}}\) 为浓度单位，因此只在接口处使用 \(n_v/10^{26}\)；扩散系数仍以 m²/s 传入。两边在该工作点给出相同的 \(\sigma=n_vq^2D/(k_BT)\)。基础页的温度曲线在固定 \(D\) 下扫描，器件页则由 Arrhenius 定律同步改变 \(D\)；它们在共同工作点一致，但不表示两条温度扫描曲线应当重合。</p>
+<p>“界面反应”传递已解得的单界面 \(\eta\)、当前 \(j_0\) 和 \(T\)，并设置 \(\alpha=1/2,n=2\)。由于 \(F/R_g=e/k_B\)，基础 Butler–Volmer 公式在该点的净电流与器件电流相同。传入的是 \(\eta=(V-jR_b)/2\)，不是总偏压 \(V\)，也不是两个界面过电势之和。这条连接只在涉及器件与界面的视图出现；它保留了体相与界面串联约束的物理含义。</p>
+<h3 id="sec-11-36">参考</h3>
+<ul><li><a href="https://doc.comsol.com/6.3/doc/com.comsol.help.battery/battery_ug_modeling.05.08.html">COMSOL：电化学反应建模</a>：平衡电势、过电势和电荷转移速率的区分。</li><li><a href="https://doc.comsol.com/6.4/doc/com.comsol.help.models.corr.impedance_spectroscopy/impedance_spectroscopy.html">COMSOL：电化学阻抗谱</a>：围绕直流状态的小信号线性化。</li><li><a href="https://doi.org/10.1016/j.ssi.2012.01.031">Malyi et al., Solid State Ionics 2012</a>：氧空位的形成与迁移势垒依赖于具体材料；本文教学参数不取自该计算。</li></ul>
+<h2 id="sec-models">各模型观察要点</h2>
+<p><a href="../models/11-crystal-chemistry/ionicity.html">电负性差与离子性</a>：Pauling 经验式 P=1−exp[−(Δχ)²/4] 表示电负性差和键极性的趋势，不是唯一、可测的部分电荷定义。</p>
+<p><a href="../models/11-crystal-chemistry/radius_ratio.html">离子半径比与配位几何</a>：半径比规则由硬球接触几何给配位区间；离子半径依赖价态和配位，几何阈值不能充分预测稳定晶体结构。</p>
+<p><a href="../models/11-crystal-chemistry/born_lande.html">Born–Landé 晶格能</a>：Born–Landé 公式给指定平衡最近邻距下的离子晶格组装能，依赖 Madelung 常数、价数与 Born 排斥指数。</p>
+<p><a href="../models/11-crystal-chemistry/morse.html">化学键势阱与键刚度</a>：Morse 势的井深为 D_e，平衡点曲率为 2D_ea²；力由 −dU/dr 得到。单键局域刚度还需结构几何才能映射到宏观模量。</p>
+<p><a href="../models/11-crystal-chemistry/vacancies.html">空位形成的温度依赖</a>：两态独立格点满足 c_v/(1−c_v)=exp(ΔS_f/k_B−ΔH_f/k_BT)，稀极限为 c_v≈exp(−G_f/k_BT)。每缺陷能量与 k_B 配对。</p>
+<p><a href="../models/11-crystal-chemistry/nernst.html">Nernst 电极电势</a>：Nernst 式 E=E°−RT lnQ/(nF) 给平衡电势，Q 必须为无量纲活度商。它不决定界面反应速率，也不是外加过电势。</p>
+<p><a href="../models/11-crystal-chemistry/butler_volmer.html">电极界面反应动力学</a>：Butler–Volmer 关系将单界面过电势与正反反应电流联系；单独的 η–j 曲线不包含电解质欧姆降。</p>
+<p><a href="../models/11-crystal-chemistry/regular_solution.html">正则溶液与相分离</a>：温度与相互作用参数改变自由能；公切线、双节线与旋节线区分平衡和失稳。</p>
+<p><a href="../models/11-crystal-chemistry/contact_angle.html">界面能与接触角</a>：接触角由固气、固液、液气界面自由能平衡决定；超出 |cosθ|≤1 时有限角度解不成立。</p>
+<p><a href="../models/11-crystal-chemistry/nucleation.html">均匀成核临界半径</a>：球核的表面能与体自由能竞争，给出临界半径 r* 和形核能垒 ΔG*。</p>
+<p><a href="../models/11-crystal-chemistry/diffusivity.html">扩散系数与扩散长度</a>：Arrhenius 扩散系数 D=D₀exp(−Q/RT) 与时间共同决定一维均方根位移 √(2Dt)。扩散宽度是概率尺度，不是确定运动前沿。</p>
+<p><a href="../models/11-crystal-chemistry/ion_transport.html">离子扩散与电导率</a>：独立载流子满足 Nernst–Einstein 关系 σ=nq²D/(k_BT)。载流子数、扩散系数和器件厚度分别改变电导与电阻，界面还会限制总电流。</p>
+<p><a href="../models/11-crystal-chemistry/scheil.html">非平衡凝固溶质分配</a>：Scheil 极限用局部界面平衡与质量守恒计算偏析，并在组成域外停止报告。</p>
+<p><a href="../models/11-crystal-chemistry/bond_valence.html">键价和与局域配位</a>：键价和 V=Σexp[(R₀−R_ij)/B] 用配位键距检验经验价态一致性。R₀、B 必须按离子对及价态标定。</p>
+<p><a href="../models/11-crystal-chemistry/cfse_d6.html">八面体 d⁶ 晶场与自旋态</a>：八面体 d⁶ 简化晶场模型中 E_HS=−0.4Δ+P、E_LS=−2.4Δ+3P，故 Δ=P 时两态等能。</p>
+<p><a href="../models/11-crystal-chemistry/perovskite_tolerance.html">钙钛矿容忍因子与结构畸变</a>：容忍因子 t=(r_A+r_O)/[√2(r_B+r_O)] 比较理想钙钛矿的离子尺寸匹配。t 不是相稳定、畸变方向或铁电性的充分判据。</p>
+<p><a href="../models/11-crystal-chemistry/ysz_doping.html">受主掺杂氧化锆的电荷补偿</a>：仅氧空位补偿时，三价受主阳离子分数 x 对应每阳离子 x/2 个空位、氧位空位比例 x/4，组成为 M₁₋ₓAₓO₂₋ₓ/₂。</p>
+<p><a href="../models/11-crystal-chemistry/ellingham.html">金属氧化与平衡氧分压</a>：对 \(\mathrm{M}+\frac12\mathrm{O}_2\to\mathrm{MO}\)，纯凝聚相活度为1时 \(\log_{10}(p_{\mathrm{O}_2}/p^\circ)=2(\Delta H^\circ-T\Delta S^\circ)/(RT\ln 10)\)。\(\Delta G^\circ\) 对 T 的斜率为 \(-\Delta S^\circ\)，\(\log p\) 含 \(1/T\) 项；常焓熵近似忽略热容和相变。</p>
+<p><a href="../models/11-crystal-chemistry/langmuir_adsorption.html">Langmuir 吸附等温线</a>：Langmuir 模型假设等能、独立、单层位点，给出 θ=Kp/(1+Kp) 及半覆盖点 p=1/K。</p>
+  </main>
+  <script src="../assets/theme.js"></script>
+</body>
+</html>

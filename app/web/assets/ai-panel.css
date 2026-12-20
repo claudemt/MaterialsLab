@@ -1,0 +1,47 @@
+/* MaterialsLab AI 浮窗主题：仅设置 ShareAgent 设计变量与入口按钮样式，其余复用共享样式。 */
+.sa-root.materialslab-ai,
+.sa-float-panel.materialslab-ai,
+.sa-float-launcher.materialslab-ai,
+.sa-dialog-backdrop.materialslab-ai {
+  --sa-bg: var(--ui-bg, #edf2f6);
+  --sa-panel: var(--ui-surface, #ffffff);
+  --sa-panel-alt: var(--ui-control, #f0f5f8);
+  --sa-text: var(--ui-text, #142737);
+  --sa-muted: var(--ui-muted, #4d697b);
+  --sa-border: var(--ui-line, #b9cbd7);
+  --sa-accent: var(--ui-accent, #176d70);
+  --sa-accent-soft: rgba(23, 109, 112, 0.12);
+  --sa-ok: #36725c;
+  --sa-ok-soft: rgba(54, 114, 92, 0.12);
+  --sa-warn: var(--ui-warning, #875015);
+  --sa-warn-soft: rgba(135, 80, 21, 0.12);
+  --sa-danger: #a84444;
+  --sa-danger-soft: rgba(168, 68, 68, 0.12);
+  --sa-radius: var(--ui-panel-radius, 12px);
+  --sa-font: var(--ui-font, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
+  --sa-mono: var(--font-mono, ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace);
+}
+
+.platform .studio-actions > .studio-spark {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  padding: 6px;
+  color: var(--ml-text);
+}
+.platform .studio-spark svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  stroke: none;
+}
+.platform .studio-spark:hover {
+  color: var(--ml-strong);
+  background: var(--ml-hover);
+}
+.platform .studio-spark[aria-pressed="true"] {
+  color: var(--ml-accent);
+  background: var(--ui-selected);
+}
+
+.sa-float-panel.materialslab-ai { border-radius: var(--sa-radius); }

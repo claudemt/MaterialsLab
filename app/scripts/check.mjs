@@ -16,7 +16,7 @@ const attrs=node=>Object.fromEntries((node.attrs||[]).map(x=>[x.name,x.value]));
 const text=node=>(node.childNodes||[]).map(x=>x.value||'').join('');
 function imports(ast){const result=[];const pending=[ast];while(pending.length){const n=pending.pop();if(!n||typeof n!=='object')continue;if(['ImportDeclaration','ExportNamedDeclaration','ExportAllDeclaration','ImportExpression'].includes(n.type)&&n.source?.type==='Literal'&&typeof n.source.value==='string')result.push(n.source.value);for(const value of Object.values(n)){if(Array.isArray(value))pending.push(...value);else if(value&&typeof value==='object')pending.push(value);}}return result;}
 function localTarget(value,base){const pathname=decodeURIComponent(value.split(/[?#]/,1)[0]);return pathname.startsWith('/')?path.resolve(web,'.'+pathname):path.resolve(path.dirname(base),pathname);}
-export async function checkProject(){
+async function checkProject(){
   const errors=[],stats={html:0,javascriptFiles:0,inlineScripts:0,eventHandlers:0,importMaps:0,moduleEntries:0,models:0,workspaces:0};
   const error=(file,message)=>errors.push(relativeName(file)+': '+message);
   try{await verifyDependencies();}catch(e){errors.push('Dependencies: '+e.message);}
@@ -71,8 +71,24 @@ export async function checkProject(){
     const modelIDs=new Set(models.map(m=>m.id)),workspaceIDs=new Set(workspaces.map(w=>w.id));
     if(modelIDs.size!==models.length||workspaceIDs.size!==workspaces.length)error(registryPath,'duplicate IDs');
     const membership=groups.flatMap(g=>g.models||[]);if(membership.length!==modelIDs.size||new Set(membership).size!==modelIDs.size||membership.some(id=>!modelIDs.has(id)))error(registryPath,'group membership does not match models');
-    const actual=new Set(files.filter(p=>p.startsWith(path.join(web,'models')+path.sep)&&p.endsWith('.html')).map(p=>path.relative(web,p).split(path.sep).join('/'))),listed=new Set(models.map(m=>m.path));
+    const modelRoot=path.join(web,'models'),modelFiles=files.filter(p=>p.startsWith(modelRoot+path.sep));
+    for(const file of modelFiles)if(!file.endsWith('.html'))error(file,'models directory may only contain .html files');
+    const actual=new Set(modelFiles.filter(p=>p.endsWith('.html')).map(p=>path.relative(web,p).split(path.sep).join('/'))),listed=new Set(models.map(m=>m.path));
     if(actual.size!==listed.size||[...actual].some(p=>!listed.has(p)))error(registryPath,'model files and catalog routes differ');
+    const chapterDirs=new Map();
+    for(const m of models){
+      const parts=String(m.path||'').split('/');
+      if(parts[0]!=='models'||!parts[1]?.startsWith(m.chapter+'-')||!m.path.endsWith('.html'))error(registryPath,m.id+' path must be models/'+m.chapter+'-*/<Name>.html');
+      else if(chapterDirs.has(m.chapter)&&chapterDirs.get(m.chapter)!==parts[1])error(registryPath,m.id+' chapter directory '+parts[1]+' differs from '+chapterDirs.get(m.chapter));
+      else chapterDirs.set(m.chapter,parts[1]);
+      if(!String(m.doc||'').startsWith('docs/'+m.chapter+'-'))error(registryPath,m.id+' doc must match chapter '+m.chapter);
+    }
+    const panelWorkspaces=workspaces.filter(w=>w.panel),panelFiles=new Set(files.filter(p=>p.startsWith(path.join(web,'panels')+path.sep)&&p.endsWith('.html')).map(p=>path.relative(web,p).split(path.sep).join('/')));
+    if(panelFiles.size!==panelWorkspaces.length||panelWorkspaces.some(w=>!panelFiles.has(w.path)))error(registryPath,'panel pages and panel workspaces differ');
+    for(const w of panelWorkspaces){
+      if(w.path!=='panels/'+w.id.replace(/^panel-/,'')+'.html')error(registryPath,w.id+' path should match workspace id');
+      if(w.module!=='assets/panel-studio.js'||w.exportName!=='mountPanel'||w.panel!==true)error(registryPath,w.id+' has invalid panel registration');
+    }
     for(const entry of [...models,...workspaces]){
       for(const target of [entry.path,entry.module,entry.doc,...(entry.css||[])])if(target)await reference(target,path.join(web,'index.html'));
       for(const id of entry.related||[])if(!modelIDs.has(id))error(registryPath,entry.id+' refers to unknown model '+id);

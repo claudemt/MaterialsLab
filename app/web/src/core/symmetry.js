@@ -114,16 +114,6 @@ export function latticePointGroup(primitive,tol=2e-7){
   return {...cached,metric:g};
 }
 
-export function orbitOfFractionalPoint(primitive,fractional=[0.173,0.287,0.361],tol=1e-8){
-  const group=latticePointGroup(primitive),A=basisMatrix(primitive),pts=[];
-  for(const op of group.operations){
-    const x=op.M.map(r=>r.reduce((s,v,j)=>s+v*fractional[j],0));
-    const p=A.map(r=>r.reduce((s,v,j)=>s+v*x[j],0));
-    if(!pts.some(q=>q.reduce((s,v,j)=>s+(v-p[j])**2,0)<tol**2))pts.push(p);
-  }
-  return {points:pts,group};
-}
-
 export function littleGroupAtK(primitive,q,tol=1e-8){
   const group=latticePointGroup(primitive),operations=[];
   for(const op of group.operations){

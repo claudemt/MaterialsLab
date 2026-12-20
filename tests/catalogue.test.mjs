@@ -6,6 +6,7 @@ import path from 'node:path';
 import {assertCatalogue, DOMAINS} from '../app/web/assets/workspace-catalog.js';
 import {assertExperiments, EXPERIMENT_PATHS, MATERIAL_STUDIES, STUDY_FOUNDATIONS, studyFoundations} from '../app/web/assets/experiment-paths.js';
 import {STRUCTURES} from '../app/web/assets/crystal-core.mjs';
+import {PANELS} from '../app/web/assets/panel-registry.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const web = path.join(root, 'app', 'web');
@@ -80,6 +81,33 @@ test('registered content, related destinations and lecture sections exist', asyn
   }
 });
 
+test('panel registry stays aligned with panel workspaces and pages', async () => {
+  assert.equal(PANELS.length, 30);
+  const panelWorkspaces = registry.workspaces.filter(workspace => workspace.panel);
+  assert.equal(panelWorkspaces.length, PANELS.length);
+  const files = (await readdir(path.join(web, 'panels'))).filter(name => name.endsWith('.html')).sort();
+  assert.deepEqual(files, PANELS.map(panel => panel.id + '.html').sort());
+  const workspaceIds = new Set();
+  for (const panel of PANELS) {
+    const workspace = workspaces.get(panel.workspace);
+    assert(workspace?.panel, panel.id + ' workspace missing');
+    assert.equal(workspaceIds.has(panel.workspace), false, 'duplicate panel workspace ' + panel.workspace);
+    workspaceIds.add(panel.workspace);
+    assert.equal(workspace.title, panel.title);
+    assert.equal(workspace.path, 'panels/' + panel.id + '.html');
+    assert.equal(workspace.module, 'assets/panel-studio.js');
+    assert.equal(workspace.exportName, 'mountPanel');
+    assert.deepEqual(workspace.topics, panel.chapters);
+    assert.deepEqual(workspace.sourceModels, panel.models);
+    assert.deepEqual(Object.keys(panel.cues), panel.models);
+    assert.equal(new Set(panel.models).size, panel.models.length, panel.id + ' repeated model');
+    for (const id of panel.models) {
+      assert(models.has(id), panel.id + ' unknown model ' + id);
+      assert(panel.cues[id], panel.id + ' missing cue for ' + id);
+    }
+  }
+});
+
 test('each material observable has a small, valid set of relevant principles', async () => {
   let viewCount = 0;
   for (const study of MATERIAL_STUDIES) {
@@ -121,6 +149,8 @@ test('document index includes every published lecture and only real sections', a
   assert.equal(index.version, 1);
   assert(index.documents.length > 150);
   const files = (await readdir(path.join(web, 'docs'))).filter(name => name.endsWith('.html')).sort();
+  assert.equal(files.length, 12);
+  assert.equal(files.length, registry.groups.length);
   assert.deepEqual([...new Set(index.documents.map(document => document.path.split('#')[0].replace(/^docs\//, '')))].sort(), files);
   assert.equal(new Set(index.documents.map(document => document.path)).size, index.documents.length);
   for (const document of index.documents) {
@@ -145,14 +175,14 @@ test('full-text search finds scientific content, normalizes text and reuses the 
     assert.deepEqual(await searchDocuments('  '), []);
     assert.equal(requests, 0);
     const fixtures = [
-      ['Hall–Petch', 'materials-plasticity.html'],
-      ['晶界', 'materials-interfaces.html'],
-      ['Cahn', 'materials-transformations.html'],
-      ['Scheil', 'materials-chem-thermodynamics.html'],
-      ['Debye', 'materials-characterization.html'],
-      ['Nernst', 'materials-electrochemistry.html'],
-      ['氧空位', 'materials-transport.html'],
-      ['单相退火', 'materials-processing.html']
+      ['Hall–Petch', '12-mechanics.html'],
+      ['晶界', '08-interfaces.html'],
+      ['Cahn', '10-transformations.html'],
+      ['Scheil', '06-thermodynamics.html'],
+      ['Debye', '04-diffraction.html'],
+      ['Nernst', '11-crystal-chemistry.html'],
+      ['氧空位', '11-crystal-chemistry.html'],
+      ['单相退火', '10-transformations.html']
     ];
     for (const [query, filename] of fixtures) {
       const results = await searchDocuments(query);

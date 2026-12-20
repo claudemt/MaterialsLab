@@ -98,7 +98,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -1074,7 +1074,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       if (loadingEl) {
         while (loadingEl.firstChild) loadingEl.removeChild(loadingEl.firstChild);
         var box = document.createElement("div");
-        box.style.cssText = "text-align:left;padding:20px;font-size:13px;color:#ff0054;line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;";
+        box.style.cssText = "text-align:left;padding:20px;font-size:13px;color:#a84444;line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;";
         var h = document.createElement("b"); h.textContent = "💥 启动失败: ";
         box.appendChild(h);
         box.appendChild(document.createTextNode(String(initErr && initErr.message ? initErr.message : initErr)));

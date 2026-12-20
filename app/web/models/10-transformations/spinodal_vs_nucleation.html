@@ -109,7 +109,7 @@ canvas { display: block; outline: 0; touch-action: none; }
   
 
   <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 <script src="../../assets/regular-solution-core.js"></script>
@@ -204,7 +204,7 @@ canvas { display: block; outline: 0; touch-action: none; }
         </div>
       </div>
       <div class="ctrl-section">
-        <div class="ctrl-label" id="l-preset">一键对照</div>
+        <div class="ctrl-label" id="l-preset">并排对照</div>
         <div class="chip-row">
           <div class="chip preset active" id="pre-spin" onclick="applyPreset('spin')"><span id="p-spin">调幅区</span></div>
           <div class="chip preset" id="pre-meta" onclick="applyPreset('meta')"><span id="p-meta">亚稳区</span></div>
@@ -267,7 +267,7 @@ canvas { display: block; outline: 0; touch-action: none; }
         lT: "温度 T/T_c",
         lKap: "梯度能系数 κ",
         lMob: "迁移率倍率 M",
-        lRun: "演化控制", lPreset: "一键对照", lView: "显示与提示", lEvo: "演化选项",
+        lRun: "演化控制", lPreset: "并排对照", lView: "显示与提示", lEvo: "演化选项",
         cRun: "⏸ 暂停", cRunGo: "▶ 播放", cReset: "↺ 重置", cNoise: "零均值扰动",
         cFast: "⏩ 快进 ×3", cBeta: "波长如何选出", cRstar: "R* 参考圈",
         cLock: "锁定色标", cJump: "→ 规则溶液 G–x",
@@ -296,7 +296,7 @@ canvas { display: block; outline: 0; touch-action: none; }
         naSpin: "—（不在调幅区）",
         naR: "—（不在亚稳区）",
         drift: "实测峰起初锁定在 kₘ，随粗化向低 k 漂移。",
-        numericStop: "已暂停：步长或组成触及数值边界，请重置或调整参数。",
+        numericStop: "已暂停：触及数值边界。重置或调整参数。",
         seedLimited: "溶质量有限：种核幅度已缩小",
         pause: "已暂停"
       },
@@ -766,7 +766,7 @@ canvas { display: block; outline: 0; touch-action: none; }
 
       var px = fieldSize / N;
       fctx.save();
-      fctx.font = "600 11px " + readVar("--font-ui", "sans-serif");
+      fctx.font = "600 12px " + readVar("--font-ui", "sans-serif");
       fctx.textBaseline = "top";
 
       // λ_m 标尺
@@ -823,11 +823,11 @@ canvas { display: block; outline: 0; touch-action: none; }
       pctx.moveTo(r.x, r.y); pctx.lineTo(r.x, r.y + r.h); pctx.lineTo(r.x + r.w, r.y + r.h);
       pctx.stroke();
       pctx.fillStyle = COL.textMain;
-      pctx.font = "700 11.5px " + readVar("--font-ui", "sans-serif");
+      pctx.font = "700 12px " + readVar("--font-ui", "sans-serif");
       pctx.textAlign = "left"; pctx.textBaseline = "top";
       pctx.fillText(title, r.x - 6, r.y - 17);
       pctx.fillStyle = COL.textSub;
-      pctx.font = "600 10px " + readVar("--font-ui", "sans-serif");
+      pctx.font = "600 12px " + readVar("--font-ui", "sans-serif");
       pctx.textAlign = "right"; pctx.textBaseline = "top";
       pctx.fillText(xlab, r.x + r.w, r.y + r.h + 15);
       pctx.save();
@@ -868,7 +868,7 @@ canvas { display: block; outline: 0; touch-action: none; }
       band(cSp1, cSp2, rgba(COL.sD, 0.15));
 
       // 区名
-      pctx.font = "700 10px " + readVar("--font-ui", "sans-serif");
+      pctx.font = "700 12px " + readVar("--font-ui", "sans-serif");
       pctx.textAlign = "center"; pctx.textBaseline = "top";
       // 窄框里「稳定」「亚稳」两个区名会叠在一起：叠了就把「稳定」错到下一行（顶部留白已保证不碰曲线）
       var xSt = PX(cAlpha * 0.5), xMe = PX((cAlpha + cSp1) / 2);
@@ -912,14 +912,14 @@ canvas { display: block; outline: 0; touch-action: none; }
       pctx.setLineDash([]);
       pctx.fillStyle = COL.marker;
       pctx.beginPath(); pctx.arc(PX(c0), PY(gfun(c0)), 4.4, 0, 6.2832); pctx.fill();
-      pctx.font = "700 10px " + readVar("--font-ui", "sans-serif");
+      pctx.font = "700 12px " + readVar("--font-ui", "sans-serif");
       pctx.textAlign = c0 > 0.8 ? "right" : "left";
       pctx.fillText("C₀ = " + c0.toFixed(3), PX(c0) + (c0 > 0.8 ? -5 : 5), r.y + r.h - 15);
       pctx.textAlign = "left";
 
       // x 轴刻度
       pctx.fillStyle = COL.textSub;
-      pctx.font = "600 10px " + readVar("--font-ui", "sans-serif");
+      pctx.font = "600 12px " + readVar("--font-ui", "sans-serif");
       pctx.textAlign = "center"; pctx.textBaseline = "top";
       [0, 0.25, 0.5, 0.75, 1].forEach(function (v) {
         pctx.fillText(v.toFixed(2), PX(v), r.y + r.h + 3);
@@ -995,7 +995,7 @@ canvas { display: block; outline: 0; touch-action: none; }
       pctx.stroke();
 
       // k_c / k_m / 实测峰
-      pctx.font = "700 10px " + readVar("--font-ui", "sans-serif");
+      pctx.font = "700 12px " + readVar("--font-ui", "sans-serif");
       pctx.textBaseline = "top";
       function vline(kv, col, lab, dash) {
         if (!(kv > 0) || kv > kmax) return;
@@ -1015,7 +1015,7 @@ canvas { display: block; outline: 0; touch-action: none; }
       if (skReady) vline(2 * Math.PI * skPeakJ / N, COL.sk, T.lbKp, true);
 
       // 图例
-      pctx.font = "600 10px " + readVar("--font-ui", "sans-serif");
+      pctx.font = "600 12px " + readVar("--font-ui", "sans-serif");
       pctx.textAlign = "right"; pctx.textBaseline = "top";
       pctx.fillStyle = COL.bk; pctx.fillText(T.lbCont + " / " + T.lbDisc, r.x + r.w, r.y + 2);
       pctx.fillStyle = COL.sk; pctx.fillText(T.lbSk, r.x + r.w, r.y + 14);
@@ -1023,7 +1023,7 @@ canvas { display: block; outline: 0; touch-action: none; }
 
       // x 轴刻度
       pctx.fillStyle = COL.textSub;
-      pctx.font = "600 10px " + readVar("--font-ui", "sans-serif");
+      pctx.font = "600 12px " + readVar("--font-ui", "sans-serif");
       pctx.textAlign = "center";
       for (i = 0; i <= 4; i++) {
         var kv = kmax * i / 4;
@@ -1349,9 +1349,9 @@ canvas { display: block; outline: 0; touch-action: none; }
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[spinodal_vs_nucleation] 启动失败:", initErr);

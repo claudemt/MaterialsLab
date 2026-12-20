@@ -15,7 +15,7 @@
 }
 </script>
 <link rel="modulepreload" href="../../deps/three/three.module.min.js">
-<script>window.addEventListener("error",(function(e){if(e.message&&e.message.includes("域名未授权"))return;const t=document.getElementById("loading");t&&(t.innerHTML='<div style="text-align:left; padding: 20px; font-size:14px; color:#ff0054; line-height:1.5; background:#000; width:100%; height:100%; box-sizing:border-box; overflow:auto;"><b>💥 代码执行异常:</b> '+(e.message||"未知错误")+"<br><br><b>📍 行号:</b> "+(e.lineno||"N/A")+'<br><br><b>📝 堆栈:</b><br><pre style="white-space:pre-wrap; color:#a0aab5; font-size:12px;">'+(e.error?e.error.stack:"无")+"</pre></div>")})),document.addEventListener("contextmenu",(e=>e.preventDefault())),document.addEventListener("keydown",(e=>{if("F12"===e.key||e.ctrlKey&&e.shiftKey&&("I"===e.key||"J"===e.key)||e.ctrlKey&&"U"===e.key)return e.preventDefault(),!1}))</script>
+<script>window.addEventListener("error",(function(e){if(e.message&&e.message.includes("域名未授权"))return;const t=document.getElementById("loading");t&&(t.innerHTML='<div style="text-align:left; padding: 20px; font-size:14px; color:#ff0054; line-height:1.5; background:#ffffff; width:100%; height:100%; box-sizing:border-box; overflow:auto;"><b>💥 代码执行异常:</b> '+(e.message||"未知错误")+"<br><br><b>📍 行号:</b> "+(e.lineno||"N/A")+'<br><br><b>📝 堆栈:</b><br><pre style="white-space:pre-wrap; color:#a0aab5; font-size:12px;">'+(e.error?e.error.stack:"无")+"</pre></div>")})),document.addEventListener("contextmenu",(e=>e.preventDefault())),document.addEventListener("keydown",(e=>{if("F12"===e.key||e.ctrlKey&&e.shiftKey&&("I"===e.key||"J"===e.key)||e.ctrlKey&&"U"===e.key)return e.preventDefault(),!1}))</script>
 
 
 <style>:root {--bg-dark:#060812;--panel-bg:rgba(14, 18, 28, 0.65);--panel-bg-strong:rgba(14, 18, 28, 0.85);--panel-border:rgba(255, 255, 255, 0.08);--panel-border-hover:rgba(255, 255, 255, 0.15);--text-main:#ffffff;--text-sub:#8b9bb4;--text-dim:#5a6478;--bg-radial-start:#1a1f35;--bg-radial-end:#060812;--grid-line-color:rgba(255, 255, 255, 0.02);--c-valid:#00f5d4;--c-valid-soft:rgba(0, 245, 212, 0.15);--c-invalid:#fca311;--c-invalid-soft:rgba(252, 163, 17, 0.15);--theme-accent:#ff0054;--color-c:#fca311;--theme-color:var(--c-invalid);--theme-color-glow:rgba(252, 163, 17, 0.5);--theme-color-soft:rgba(252, 163, 17, 0.1);--btn-bg:rgba(14, 18, 28, 0.85);--btn-border:var(--theme-color);--btn-text:var(--theme-color);--btn-hover-bg:rgba(255, 255, 255, 0.06);--val-display-bg:rgba(255, 255, 255, 0.04);--slider-track-bg:linear-gradient(90deg, var(--theme-color-soft), rgba(255, 255, 255, 0.15));--thumb-border:#fff;--shadow-glow:0 8px 32px rgba(0, 0, 0, 0.5),0 0 0 1px rgba(255, 255, 255, 0.03) inset;--shadow-soft:0 4px 20px rgba(0, 0, 0, 0.3);--radius-lg:18px;--radius-md:12px;--radius-sm:8px;--ease-bounce:cubic-bezier(0.34, 1.56, 0.64, 1);--ease-smooth:cubic-bezier(0.4, 0, 0.2, 1)}
@@ -57,7 +57,7 @@ canvas {display:block;width:100%;height:100%;outline:0}
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -172,7 +172,7 @@ const CONFIG = {
 /* ============ 晶系数据字典（中英文 + DoF + 标准参数 + 描述） ============ */
 const SYS_DB = {
   invalid: {zh:"无效晶胞", en:"Invalid cell", dof:"—",
-    dzh:"三组晶胞角不满足正定 Gram 矩阵；请调整角度。", den:"Cell angles do not form a positive-definite metric."},
+    dzh:"三组晶胞角不满足正定 Gram 矩阵；调整角度。", den:"Cell angles do not form a positive-definite metric."},
   tri:  { zh:"三斜晶系", en:"Triclinic",  dof:6, p:{a:1.2,b:1.5,c:1.8,al:75,be:85,ga:90}, dzh:"六个独立度量参数；须满足正定性，才能形成非退化晶胞。", den:"Six independent metric parameters; a nondegenerate cell requires a positive-definite metric." },
   mono: { zh:"单斜晶系", en:"Monoclinic", dof:4, p:{a:1.2,b:1.8,c:1.5,al:90,be:100,ga:90}, dzh:"α=γ=90°，唯一独立角 β。", den:"α=γ=90°; only β independent." },
   orth: { zh:"正交晶系", en:"Orthorhombic", dof:3, p:{a:1.2,b:1.7,c:2.1,al:90,be:90,ga:90}, dzh:"三轴正交，三边各不相等。", den:"3 orthogonal axes, all unequal." },
@@ -472,10 +472,11 @@ function updateLabels(){
     const p=o.get().clone().add(center);
     p.add(o.get().clone().normalize().multiplyScalar(0.18));
     p.project(activeCamera);
-    if(p.z>1){ o.el.style.opacity=0; continue; }
+    if(p.z>1||p.z<-1||Math.abs(p.x)>.92||Math.abs(p.y)>.92){ o.el.style.opacity=0; continue; }
     o.el.style.opacity=1;
-    o.el.style.left=(p.x*0.5+0.5)*w+"px";
-    o.el.style.top=(-p.y*0.5+0.5)*h+"px";
+    const hw=(o.el.offsetWidth||30)/2+16, hh=(o.el.offsetHeight||30)/2+16;
+    o.el.style.left=Math.min(w-hw,Math.max(hw,(p.x*0.5+0.5)*w))+"px";
+    o.el.style.top=Math.min(h-hh,Math.max(hh,(-p.y*0.5+0.5)*h))+"px";
   }
 }
 function handleResize(){

@@ -101,7 +101,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
 
@@ -724,7 +724,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
         ctx.strokeStyle = scheme.href; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
         ctx.beginPath(); ctx.moveTo(PX(xL0), GY(gL0)); ctx.lineTo(PX(xR0), GY(gL0)); ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = scheme.textFaint; ctx.font = "10px " + FONT;
+        ctx.fillStyle = scheme.textFaint; ctx.font = "12px " + FONT;
         ctx.textAlign = "center"; ctx.textBaseline = "top";
         ctx.fillText(tt.hRef, PX((xL0 + xR0) / 2), GY(gL0) + 3);
         ctx.restore();
@@ -926,7 +926,7 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       ctx.strokeStyle = scheme.axis; ctx.lineWidth = 1.1; ctx.globalAlpha = 0.8;
       ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.x, r.y + r.h); ctx.lineTo(r.x + r.w, r.y + r.h); ctx.stroke();
       ctx.globalAlpha = 1;
-      ctx.fillStyle = scheme.textSub; ctx.font = "10px " + FONT;
+      ctx.fillStyle = scheme.textSub; ctx.font = "12px " + FONT;
       ctx.textAlign = "right"; ctx.textBaseline = "middle";
       for (i = 2; i <= 13; i += (small ? 2 : 1)) {
         var yy = TY(i / 10); if (yy < r.y - 1 || yy > r.y + r.h + 1) continue;
@@ -1320,9 +1320,9 @@ canvas#render-canvas { display: block; width: 100%; height: 100%; outline: 0; cu
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>&#128165; 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>&#128221; 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[gx_to_eutectic] 启动失败:", initErr);

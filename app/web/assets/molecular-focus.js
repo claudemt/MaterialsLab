@@ -47,7 +47,7 @@ function mount(){
  const characters=document.createElement('div');characters.className='mf-characters';
  const charFormula=document.createElement('p');charFormula.className='mf-character-formula';
  const reprState=document.createElement('p');reprState.className='mf-repr-state';
- const theoryLink=document.createElement('a');theoryLink.className='mf-theory-link';theoryLink.href='../docs/molecular-point-groups.html';theoryLink.textContent='推导';panes.representation.append(equation,characters,charFormula,repr,reprState,theoryLink);
+ const theoryLink=document.createElement('a');theoryLink.className='mf-theory-link';theoryLink.href='../docs/02-crystallography.html';theoryLink.textContent='推导';panes.representation.append(equation,characters,charFormula,repr,reprState,theoryLink);
  inspector.id='mf-inspector';inspector.setAttribute('aria-label','测量与表示');inspector.replaceChildren(head,...Object.values(panes));
  const backdrop=document.createElement('button');backdrop.type='button';backdrop.className='mf-backdrop';backdrop.setAttribute('aria-label','关闭浮层');backdrop.hidden=true;shell.append(backdrop);
  const closeIndex=document.createElement('button');closeIndex.type='button';closeIndex.className='mf-icon mf-close-index';closeIndex.textContent='×';closeIndex.setAttribute('aria-label','关闭分子选择');$('.mol-index-head').append(closeIndex);$('#mol-index-toggle').hidden=true;

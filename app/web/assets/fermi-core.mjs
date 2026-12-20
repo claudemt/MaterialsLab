@@ -1,5 +1,5 @@
 export const KB_EV=8.617333262145e-5;
-export const BAND_CURVATURE=2.5; 
+const BAND_CURVATURE=2.5;
 export function occupation(E,Ef,T){
  if(!(T>0))return E<Ef?1:E>Ef?0:.5;
  const x=(E-Ef)/(KB_EV*T);

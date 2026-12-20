@@ -57,7 +57,7 @@
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 9px;
     }
     .circuit-steps .cs {
-      font-size: 11.5px; line-height: 1.15; padding: 5px 2px; border-radius: 4px;
+      font-size: 12px; line-height: 1.15; padding: 5px 2px; border-radius: 4px;
       text-align: center; white-space: nowrap; color: var(--text-2);
       background: color-mix(in srgb, var(--text-2) 7%, transparent);
       border: 1px solid transparent;
@@ -130,21 +130,6 @@
 .anno-plane { font-size: 12px; padding: 4px 8px; }
 .anno-b, .anno-success { font-size: 13px; padding: 4px 10px; }
 }
-@media (min-width: 769px){
-  /* 本页仅一个滑块：右栏改放页面自带的回路状态卡，避免大面积留白并去掉底部镜像重复 */
-  body.ms-minimal-layout #app-layout:has(> #graph-wrapper) > #status-panel {
-    display: flex !important; flex-direction: column !important;
-    grid-column: 2 !important; grid-row: 2 !important;
-    align-self: start !important; margin: 0 !important;
-    height: auto !important; max-height: none !important; overflow: visible !important;
-  }
-  body.ms-minimal-layout #app-layout:has(> #graph-wrapper) > #controls-bottom {
-    grid-row: 3 !important; align-self: start !important;
-  }
-  body.ms-minimal-layout #app-layout:has(> #graph-wrapper) > .ms-minimal-status {
-    display: none !important;
-  }
-}
 </style>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../../assets/theme.css">
@@ -157,10 +142,9 @@
 
 
 <link rel="stylesheet" href="../../assets/math-ui.css">
-  <script id="ms-math-config">window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$','$$']],processEscapes:true},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code','option']}};</script>
+  <script id="ms-math-config" src="../../assets/mathjax-config.js"></script>
   <script defer src="../../deps/mathjax/tex-svg.js"></script>
   <script defer src="../../assets/math-ui.js"></script>
-<link rel="stylesheet" href="defects-polish.css" data-defects-polish="1">
 
 
 
@@ -709,9 +693,9 @@ function animate() {
       if (loadingEl) {
         loadingEl.innerHTML =
           '<div style="text-align:left;padding:20px;font-size:13px;color:#ff0054;' +
-          'line-height:1.5;background:#000;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
+          'line-height:1.5;background:#ffffff;width:100%;height:100%;box-sizing:border-box;overflow:auto;">' +
           '<b>💥 启动失败:</b> ' + (initErr.message || initErr) + '<br><br>' +
-          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:11px;">' +
+          '<b>📝 堆栈:</b><br><pre style="white-space:pre-wrap;color:#a0aab5;font-size:12px;">' +
           (initErr.stack || "无堆栈") + '</pre></div>';
       }
       console.error("[Burgers_edge_dislocation] 启动失败:", initErr);

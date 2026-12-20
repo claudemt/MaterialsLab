@@ -1,10 +1,10 @@
 
-export const apply3=(Q,r)=>Q.map(row=>row.reduce((sum,x,i)=>sum+x*r[i],0));
+const apply3=(Q,r)=>Q.map(row=>row.reduce((sum,x,i)=>sum+x*r[i],0));
 export const multiply3=(A,B)=>A.map(row=>B[0].map((_,j)=>row.reduce((sum,x,k)=>sum+x*B[k][j],0)));
 export const numberLabel=value=>Math.abs(value)<1e-8?'0':Math.abs(value-Math.round(value))<1e-7?String(Math.round(value)):Number(value.toFixed(3)).toString();
-export const escapeMarkup=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const escapeMarkup=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-export function permutationCycles(mapping){
+function permutationCycles(mapping){
  const seen=new Set(),cycles=[];
  for(let i=0;i<mapping.length;i++){
   if(seen.has(i))continue;

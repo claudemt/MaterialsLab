@@ -4,19 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="description" content="晶格、局域配位、晶面与间隙的统一材料物理工作区。">
-  <title>MaterialsLab</title>
+  <title>晶体结构 · MaterialsLab</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/theme.css">
+  <link rel="stylesheet" href="assets/shell-ui.css">
   <link rel="stylesheet" href="assets/structure-lab.css">
   <script type="importmap">{"imports":{"three":"./deps/three/three.module.min.js","three/addons/":"./deps/three/addons/"}}</script>
   <script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},svg:{fontCache:'global'},options:{enableMenu:false}};</script>
   <script defer src="deps/mathjax/tex-svg.js"></script>
 </head>
 <body class="structure-document">
-  <header class="structure-header">
-    <a href="index.html?tool=structures" aria-label="返回工作区" title="返回工作区">←</a><h1>晶体结构</h1>
+  <header class="site-bar" data-ml-chrome>
+    <a class="site-bar-back" href="index.html?tool=structures" aria-label="返回目录" title="返回目录"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>
+    <a class="site-bar-title" href="docs/03-crystal-structures.html" title="打开讲义">晶体结构</a>
+    <span class="site-bar-spacer"></span>
+    <nav class="site-bar-actions"><a class="text-btn" href="quiz/index.html?topic=3">小测</a></nav>
   </header>
   <main id="structure-root" aria-label="晶体结构工作区"></main>
-  <noscript>此工作区需要 JavaScript。请启用后重新打开页面。</noscript>
+  <noscript>需要 JavaScript。</noscript>
+  <script src="assets/theme.js"></script>
   <script type="module">
     import { mountStructureLab, stateFromURL } from './assets/structure-lab.js';
     const params = new URLSearchParams(location.search);
@@ -24,7 +30,7 @@
     try {
       window.MaterialsLabStructure = mountStructureLab(document.getElementById('structure-root'), { state: stateFromURL(), embedded: false });
     } catch (error) {
-      document.getElementById('structure-root').textContent = '三维引擎未能启动。请确认浏览器允许 WebGL，并通过项目启动脚本访问。';
+      document.getElementById('structure-root').textContent = '场景启动失败';
       console.error(error);
     }
   </script>
